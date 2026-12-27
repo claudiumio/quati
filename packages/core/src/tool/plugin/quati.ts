@@ -225,6 +225,8 @@ export const Plugin = {
               Effect.gen(function* () {
                 // Removing a worktree deletes files, so it requires the same approval as editing them.
                 const target = yield* access.resolve({ path: input.directory, kind: "directory" })
+                // Fica quase sempre fora do projeto, onde a regra que libera edições não vale.
+                yield* access.authorizeExternal([target], context)
                 yield* permission.assert({
                   action: "edit",
                   resources: [target.resource],

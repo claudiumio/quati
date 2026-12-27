@@ -674,7 +674,11 @@ it.live(
         yield* Effect.promise(() => fs.mkdir(configDirectory))
         const quati = yield* EffectSdk.create(
           {
-            config: { directory: configDirectory, project: false, content: "{}" },
+            config: {
+              directory: configDirectory,
+              project: false,
+              content: JSON.stringify({ permissions: [{ action: "shell", resource: "*", effect: "allow" }] }),
+            },
             workspaceProviders: { fake: driver },
           },
           {

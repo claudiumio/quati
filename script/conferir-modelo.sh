@@ -12,8 +12,7 @@ ollama pull "$modelo" | tail -1
 casa=$(mktemp -d) && mkdir -m 700 "$casa/rt" && mkdir -p "$casa/.config/quati"
 cat > "$casa/.config/quati/quati.jsonc" <<J
 {
-  "model": "ollama/$modelo",
-  "permissions": [{ "action": "shell", "resource": "*", "effect": "ask" }]
+  "model": "ollama/$modelo"
 }
 J
 projeto() {

@@ -21,7 +21,7 @@ const global = Global.make({ data: "/data", config: "/config", tmp: "/tmp/quati"
 const globalLayer = Layer.succeed(Global.Service, Global.Service.of(global))
 
 const it = testEffect(
-  AppNodeBuilder.build(LayerNode.group([Agent.node, Bus.node, Location.node, Flag.node]), [
+  AppNodeBuilder.build(LayerNode.group([Agent.node, Bus.node, Global.node, Location.node, Flag.node]), [
     Global.node.replace(globalLayer),
     Location.node.replace(locationLayer),
     Flag.node.replace(Flag.testLayer()),
@@ -133,27 +133,17 @@ describe("Agent", () => {
       expect(info?.permissions.slice(0, Agent.Info.default(id).permissions.length)).toEqual(
         Agent.Info.default(id).permissions,
       )
-      expect(
-        Permission.evaluate("external_directory", path.join(global.data, "shell", "*", "*"), info?.permissions ?? [])
-          .effect,
-      ).toBe("allow")
-      expect(
-        Permission.evaluate("external_directory", path.join(global.data, "tool-output", "*"), info?.permissions ?? [])
-          .effect,
-      ).toBe("allow")
-      expect(
-        Permission.evaluate("external_directory", path.join(global.config, "*"), info?.permissions ?? []).effect,
-      ).toBe("allow")
-      expect(
-        Permission.evaluate("external_directory", path.join(global.tmp, "*"), info?.permissions ?? []).effect,
-      ).toBe("allow")
+      expect(Permission.evaluate("edit", "src/index.ts", info?.permissions ?? []).effect).toBe("allow")
+      expect(Permission.evaluate("shell", "ls", info?.permissions ?? []).effect).toBe("ask")
+      expect(Permission.evaluate("todowrite", "*", info?.permissions ?? []).effect).toBe("allow")
+      expect(Permission.evaluate("servidor_ferramenta", "*", info?.permissions ?? []).effect).toBe("ask")
 
       yield* agent.transform((editor) => editor.remove(id))
       expect(yield* agent.get(id)).toBeUndefined()
     }),
   )
 
-  it.effect("allows external directories without opting built-in agents into bash", () =>
+  it.effect("asks before commands, the internet, and other directories in every built-in agent", () =>
     Effect.gen(function* () {
       const agent = yield* Agent.Service
       yield* AgentPlugin.Plugin.effect(
@@ -179,24 +169,41 @@ describe("Agent", () => {
       expect(compaction?.system).toBeUndefined()
       expect(compaction?.model).toBeUndefined()
       expect(compaction?.request).toEqual(Agent.Info.default(Agent.ID.make("compaction")).request)
-      expect(compaction?.permissions).toEqual(permissions.filter((rule) => rule.action !== "question"))
+      expect(compaction?.permissions).toEqual([
+        ...Agent.Info.default(Agent.ID.make("compaction")).permissions,
+        ...Agent.pastasDoQuati(global),
+      ])
       expect(
         Permission.evaluate("external_directory", path.join(global.data, "shell", "*", "*"), permissions).effect,
       ).toBe("allow")
       expect(
         Permission.evaluate("external_directory", path.join(global.data, "tool-output", "*"), permissions).effect,
       ).toBe("allow")
-      expect(Permission.evaluate("external_directory", path.join(global.config, "*"), permissions).effect).toBe("allow")
+      expect(Permission.evaluate("external_directory", path.join(global.config, "*"), permissions).effect).toBe("ask")
       expect(Permission.evaluate("external_directory", path.join(global.tmp, "*"), permissions).effect).toBe("allow")
-      expect(Permission.evaluate("external_directory", "/outside/*", permissions).effect).toBe("allow")
+      expect(Permission.evaluate("external_directory", "/outside/*", permissions).effect).toBe("ask")
       const explore = yield* agent.get(Agent.ID.make("explore"))
-      expect(Permission.evaluate("shell", "git log -5", explore?.permissions ?? []).effect).toBe("allow")
+      for (const id of ["build", "general", "explore"]) {
+        const rules = (yield* agent.get(Agent.ID.make(id)))?.permissions ?? []
+        expect(Permission.evaluate("shell", "git log -5", rules).effect).toBe("ask")
+        expect(Permission.evaluate("webfetch", "https://example.com", rules).effect).toBe("ask")
+        expect(Permission.evaluate("websearch", "quati", rules).effect).toBe("ask")
+        expect(Permission.evaluate("external_directory", "/outside/*", rules).effect).toBe("ask")
+        expect(Permission.evaluate("servidor_mcp_ferramenta", "*", rules).effect).toBe(
+          id === "explore" ? "deny" : "ask",
+        )
+      }
+      expect(Permission.evaluate("edit", "src/index.ts", permissions).effect).toBe("allow")
+      for (const file of ["quati.json", "app/quati.jsonc", ".quati/plugin/a.ts", ".git/hooks/pre-commit"])
+        expect(Permission.evaluate("edit", file, permissions).effect).toBe("ask")
       expect(Permission.evaluate("edit", "src/index.ts", explore?.permissions ?? []).effect).toBe("deny")
       expect(Permission.evaluate("read", ".env", explore?.permissions ?? []).effect).toBe("ask")
       expect(Permission.evaluate("read", ".env.local", explore?.permissions ?? []).effect).toBe("ask")
       expect(Permission.evaluate("read", ".env.example", explore?.permissions ?? []).effect).toBe("allow")
       expect(Permission.evaluate("read", "src/index.ts", explore?.permissions ?? []).effect).toBe("allow")
-      expect(Permission.evaluate("external_directory", "/outside/*", explore?.permissions ?? []).effect).toBe("allow")
+      expect(
+        Permission.evaluate("external_directory", path.join(global.tmp, "*"), explore?.permissions ?? []).effect,
+      ).toBe("allow")
       for (const item of agents) {
         expect(item.permissions.some((rule) => rule.action === "bash" && rule.effect !== "deny")).toBe(false)
       }
