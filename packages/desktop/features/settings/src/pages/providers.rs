@@ -6,8 +6,8 @@
 pub mod split_bridge;
 mod view;
 
-use opencode_ui::palette::Pal;
-use opencode_ui::popup::PopupHost;
+use quati_ui::palette::Pal;
+use quati_ui::popup::PopupHost;
 use rune::machine::Effects;
 use rune::{Cx, El, TextEdit, Tx};
 

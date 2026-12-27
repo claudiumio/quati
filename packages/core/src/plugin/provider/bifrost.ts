@@ -1,7 +1,8 @@
-import type { ProviderEditor } from "@opencode/plugin/effect/provider"
-import { define } from "@opencode/plugin/effect/plugin"
-import { Form } from "@opencode/schema/form"
-import { Money } from "@opencode/schema/money"
+import { Achadas } from "../../achadas.js"
+import type { ProviderEditor } from "@quati/plugin/effect/provider"
+import { define } from "@quati/plugin/effect/plugin"
+import { Form } from "@quati/schema/form"
+import { Money } from "@quati/schema/money"
 import { Effect, Option, Result, Schema, Stream } from "effect"
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
 import { App } from "../../app.js"
@@ -22,7 +23,7 @@ import { ProviderRefresh } from "./refresh.js"
 
 const providerID = Provider.ID.make("bifrost")
 const integrationID = Integration.ID.make("bifrost")
-const modelPackage = "@opencode/ai/providers/openai-compatible"
+const modelPackage = "@quati/ai/providers/openai-compatible"
 const keyEnv = ["BIFROST_API_KEY"]
 const baseURLEnv = "BIFROST_BASE_URL"
 // Bifrost reads a virtual key from `x-bf-vk` before any other header, and only from there when it lacks the `sk-bf-`
@@ -33,7 +34,7 @@ const catalogIDs: Record<string, string> = {
   bedrock: "amazon-bedrock",
   fireworks: "fireworks-ai",
   gemini: "google",
-  "opencode-zen": "opencode",
+  "opencode-zen": "quati",
   vertex: "google-vertex",
 }
 // When the provider's own catalog doesn't know a model, its maker's entry has the limits and capabilities.
@@ -105,7 +106,7 @@ const baseURLField = Form.StringField.make({
 })
 
 export const BifrostPlugin = define({
-  id: "opencode.provider.bifrost",
+  id: "quati.provider.bifrost",
   effect: Effect.fn(function* (ctx) {
     if (!(yield* Flag.enabled("bifrost"))) return
     const config = yield* Effect.serviceOption(Config.Service)
@@ -134,7 +135,7 @@ export const BifrostPlugin = define({
         identity: provider?.experimental?.identity ?? configured.identity,
         headers: provider?.headers ?? configured.headers ?? {},
         apiKey:
-          configured.env.map((name) => process.env[name]).find(Boolean) ??
+          configured.env.map(Achadas.ler).find(Boolean) ??
           configuredAPIKey(provider?.settings) ??
           configuredAPIKey(configured.settings),
       }
@@ -295,7 +296,7 @@ export const BifrostPlugin = define({
     )
 
     // The package sends the key as a bearer token, which Bifrost reads only with the `sk-bf-` prefix. Only a key
-    // OpenCode knows is moved, so an identity's token or one set in the provider's headers is left as it is. Saved keys
+    // Quati knows is moved, so an identity's token or one set in the provider's headers is left as it is. Saved keys
     // other than the active one count too: a session resolved before a switch still sends the key it resolved.
     yield* ctx.session.hook(
       "http.request",
@@ -314,7 +315,7 @@ export const BifrostPlugin = define({
         }),
       { providerID },
     )
-    // Bifrost's own wording points at its headers; these point at what to change in OpenCode.
+    // Bifrost's own wording points at its headers; these point at what to change in Quati.
     yield* ctx.session.hook(
       "http.response",
       Effect.fn(function* (event) {
@@ -465,7 +466,7 @@ function lookup(editor: ProviderEditor, prefix: string | undefined, bare: string
     .find((model) => model !== undefined && model.enabled)
 }
 
-// Bifrost prices per token as decimal strings; OpenCode per million. Rounding drops the float noise of the conversion.
+// Bifrost prices per token as decimal strings; Quati per million. Rounding drops the float noise of the conversion.
 function pricing(item: Listed): Model.Info["cost"][number] | undefined {
   const input = perMillion(item.pricing?.prompt)
   const output = perMillion(item.pricing?.completion)

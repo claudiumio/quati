@@ -1,5 +1,5 @@
-import type { ModelInfo, SessionMessageAssistant } from "@opencode/client"
-import { GoRefusal } from "@opencode/schema/go-refusal"
+import type { ModelInfo, SessionMessageAssistant } from "@quati/client"
+import { GoRefusal } from "@quati/schema/go-refusal"
 import { TextAttributes } from "@opentui/core"
 import { createEffect, createMemo, createSignal, For, Match, onCleanup, onMount, Show, Switch } from "solid-js"
 import { useData } from "../context/data"
@@ -30,7 +30,7 @@ import {
 } from "../util/usage-limits"
 
 /**
- * The OpenCode Console limits on this location's models. Limits load once; `refresh` reloads them, since spend moves
+ * The Quati Console limits on this location's models. Limits load once; `refresh` reloads them, since spend moves
  * with every request, and keeps showing the ones already loaded meanwhile.
  */
 export function useUsageLimits() {
@@ -44,7 +44,7 @@ export function useUsageLimits() {
     return value ? modelUsage(value, model, providers().get(model.providerID)) : undefined
   }
   return {
-    /** Undefined until loaded, and null when the location isn't signed in to OpenCode Console. */
+    /** Undefined until loaded, and null when the location isn't signed in to Quati Console. */
     info,
     load: (refresh = false) => {
       if (refresh) data.location.usage.invalidate(ref())
@@ -55,9 +55,9 @@ export function useUsageLimits() {
     /** The workspace's Go allowance, shown at the top of `/usage`. */
     go: () => info()?.go,
     served: (providerID: string) => servedByConsole(providers().get(providerID)),
-    /** Whether OpenCode Console serves the provider, Go included. */
-    fromConsole: (providerID: string) => providers().get(providerID)?.integrationID === "opencode",
-    /** A paid model OpenCode Console serves without any limit on it. */
+    /** Whether Quati Console serves the provider, Go included. */
+    fromConsole: (providerID: string) => providers().get(providerID)?.integrationID === "quati",
+    /** A paid model Quati Console serves without any limit on it. */
     unlimited: (model: ModelInfo) =>
       Boolean(info()) &&
       servedByConsole(providers().get(model.providerID)) &&
@@ -150,7 +150,7 @@ export function DialogUsage() {
       <Match when={limits.info() === null}>
         <DialogLayout header={<DialogHeader title="Usage" />}>
           <text fg={theme.text.muted} wrapMode="word">
-            Sign in to OpenCode Console with /connect to see your workspace's usage limits.
+            Sign in to Quati Console with /connect to see your workspace's usage limits.
           </text>
         </DialogLayout>
       </Match>
@@ -240,7 +240,7 @@ const GO_WINDOWS = [
   ["monthly", "Monthly"],
 ] as const
 
-// Each warning shows once per model while OpenCode runs, however many sessions use the model.
+// Each warning shows once per model while Quati runs, however many sessions use the model.
 const warned = new Set<string>()
 
 /** Reloads limits as the session's turns end, and warns once as the selected model runs low and once at its limit. */
@@ -318,14 +318,14 @@ export function useLimitNotice(message: () => SessionMessageAssistant) {
     if (error.status === 402 && limits.served(value.model.providerID))
       return {
         title: `${limits.info()?.workspace.name ?? "Your workspace"} is out of credits`,
-        body: "Paid models are paused until an admin adds credits in OpenCode Console.",
+        body: "Paid models are paused until an admin adds credits in Quati Console.",
       }
     return undefined
   })
 }
 
 /**
- * A Go refusal, usage limit or empty balance says what happened, when Go comes back, and links the steps OpenCode
+ * A Go refusal, usage limit or empty balance says what happened, when Go comes back, and links the steps Quati
  * Console offers in its metadata. Without an offered step it is left to the notice or error line shown before, except
  * that a limit or empty balance names who can take the step.
  */
@@ -334,7 +334,7 @@ function goNotice(error: NonNullable<SessionMessageAssistant["error"]>, resets: 
   // Go model, not a step in Console's metadata.
   if (error.type === "provider.go-active")
     return { title: "OpenCode Go is active", body: "Switch to an OpenCode Go model with" }
-  // Any provider can answer 402 with a body, so only OpenCode Console's own gets Go's wording.
+  // Any provider can answer 402 with a body, so only Quati Console's own gets Go's wording.
   const funding = error.status === 402 && fromConsole
   if (!funding && error.type !== "provider.go-limit" && error.type !== "provider.go-access") return
   const refusal = GoRefusal.decode(error.response?.body)
@@ -356,7 +356,7 @@ function goNotice(error: NonNullable<SessionMessageAssistant["error"]>, resets: 
     }
   }
   if (error.type === "provider.go-limit") {
-    const title = `OpenCode ${plan} ${[goWindowName(refusal.limitName), "limit reached"].filter(Boolean).join(" ")}`
+    const title = `Quati ${plan} ${[goWindowName(refusal.limitName), "limit reached"].filter(Boolean).join(" ")}`
     if (links.length === 0 && refusal.workspace === undefined) return
     return {
       title,
@@ -367,17 +367,17 @@ function goNotice(error: NonNullable<SessionMessageAssistant["error"]>, resets: 
   if (links.length === 0) return
   const body = (text: string) => ({ body: `${text} Switch to a free model with`, links })
   if (refusal.reason === "ended")
-    return { title: `OpenCode ${plan} has ended`, ...body("Your sessions and settings are unchanged.") }
+    return { title: `Quati ${plan} has ended`, ...body("Your sessions and settings are unchanged.") }
   if (refusal.reason === "paused")
     return refusal.resumesAt === undefined
-      ? { title: `OpenCode ${plan} is paused`, ...body("It resumes on its own at the end of the pause.") }
+      ? { title: `Quati ${plan} is paused`, ...body("It resumes on its own at the end of the pause.") }
       : {
-          title: `OpenCode ${plan} is paused until ${formatDay(refusal.resumesAt)}`,
+          title: `Quati ${plan} is paused until ${formatDay(refusal.resumesAt)}`,
           ...body("It resumes on its own then."),
         }
   if (refusal.reason === "lapsed")
     return {
-      title: `OpenCode ${plan} is waiting for its renewal`,
+      title: `Quati ${plan} is waiting for its renewal`,
       ...body(
         refusal.action?.kind === "pay"
           ? `${plan} comes back as soon as next month is paid.`

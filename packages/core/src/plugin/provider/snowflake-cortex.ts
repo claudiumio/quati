@@ -1,5 +1,6 @@
-import { define } from "@opencode/plugin/effect/plugin"
-import { Form } from "@opencode/schema/form"
+import { Achadas } from "../../achadas.js"
+import { define } from "@quati/plugin/effect/plugin"
+import { Form } from "@quati/schema/form"
 import { Clock, Deferred, Effect, Exit, Option, Schema } from "effect"
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
 import { App } from "../../app.js"
@@ -37,7 +38,7 @@ const decodeError = Schema.decodeUnknownOption(
 )
 
 export const SnowflakeCortexPlugin = define({
-  id: "opencode.provider.snowflake.cortex",
+  id: "quati.provider.snowflake.cortex",
   effect: Effect.fn(function* (ctx) {
     const http = yield* HttpClient.HttpClient
     const credentials = yield* Credential.Service
@@ -259,5 +260,5 @@ function endpoint(value: unknown, account: string) {
 }
 
 function envToken() {
-  return process.env.SNOWFLAKE_CORTEX_TOKEN ?? process.env.SNOWFLAKE_CORTEX_PAT
+  return Achadas.ler("SNOWFLAKE_CORTEX_TOKEN") ?? Achadas.ler("SNOWFLAKE_CORTEX_PAT")
 }

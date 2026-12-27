@@ -1,9 +1,9 @@
 import { expect } from "bun:test"
 import { Cause, Deferred, Effect, Exit, Fiber } from "effect"
-import { Plugin } from "@opencode/plugin"
-import type { WorktreeDefinition } from "@opencode/plugin/effect/worktree"
-import { PluginPromise } from "@opencode/core/plugin/promise"
-import { State } from "@opencode/core/state"
+import { Plugin } from "@quati/plugin"
+import type { WorktreeDefinition } from "@quati/plugin/effect/worktree"
+import { PluginPromise } from "@quati/core/plugin/promise"
+import { State } from "@quati/core/state"
 import { it } from "../lib/effect"
 import { host } from "./host"
 

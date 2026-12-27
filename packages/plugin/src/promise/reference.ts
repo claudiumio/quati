@@ -1,5 +1,5 @@
-import type { ReferenceApi } from "@opencode/client/promise/api"
-import type { ReferenceGitSource, ReferenceLocalSource } from "@opencode/client"
+import type { ReferenceApi } from "@quati/client/promise/api"
+import type { ReferenceGitSource, ReferenceLocalSource } from "@quati/client"
 import type { Transform } from "./registration.js"
 
 export interface ReferenceEditor {

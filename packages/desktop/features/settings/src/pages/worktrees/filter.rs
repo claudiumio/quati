@@ -1,9 +1,9 @@
 //! Settings › Worktrees' project filter menu in the toolbar.
 
-use opencode_i18n::t;
-use opencode_ui::focus::FocusExt;
-use opencode_ui::palette::Pal;
-use opencode_ui::popup::{self, Item, Menu, MenuButton as _, PopupHost};
+use quati_i18n::t;
+use quati_ui::focus::FocusExt;
+use quati_ui::palette::Pal;
+use quati_ui::popup::{self, Item, Menu, MenuButton as _, PopupHost};
 use rune::{Align, El, Tx, icon, row, text};
 use rune_theme_opencode::icons as ic;
 

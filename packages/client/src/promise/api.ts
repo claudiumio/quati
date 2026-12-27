@@ -1,6 +1,6 @@
-import type { OpenCode } from "./client.js"
+import type { Quati } from "./client.js"
 
-type Client = ReturnType<typeof OpenCode.make>
+type Client = ReturnType<typeof Quati.make>
 
 export type { RpcApi, RpcCallOptions, RpcClient, RpcEventPayload } from "./rpc.js"
 export type { SelectedEvent, SubscribeOptions } from "../shared-events.js"

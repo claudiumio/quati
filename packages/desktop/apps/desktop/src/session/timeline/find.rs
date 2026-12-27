@@ -1,4 +1,4 @@
-//! Desktop host adapter for `opencode-feature-find` (`features/find`).
+//! Desktop host adapter for `quati-feature-find` (`features/find`).
 //!
 //! `FIND: Slot<Find>` stays registered eagerly (starting at `State::Closed`) because existing
 //! callers across `apps/desktop` read it directly via `StateSlots::get` / `untracked` / `get_mut`
@@ -17,12 +17,12 @@ pub(crate) mod split;
 
 use std::borrow::Cow;
 
-pub use opencode_feature_find::State;
+pub use quati_feature_find::State;
 #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-pub use opencode_feature_find::typed;
-use opencode_feature_find::{Find, FindHost, HighlightBatchCallback};
-use opencode_kernel::{CommandEntry, EscapeLayer, Feature, KernelBuilder, Slot};
-use opencode_kit::model::Transcript;
+pub use quati_feature_find::typed;
+use quati_feature_find::{Find, FindHost, HighlightBatchCallback};
+use quati_kernel::{CommandEntry, EscapeLayer, Feature, KernelBuilder, Slot};
+use quati_kit::model::Transcript;
 use rune::{El, KeyEvent, MenuItem, Tx};
 use session_view::disclosure::Disclosures;
 use session_view::palette::Pal;
@@ -87,7 +87,7 @@ impl FindHost for App {
     }
 
     fn session_revert(&self, session: &str) -> Option<&str> {
-        self.session_untracked(session).and_then(opencode_kit::model::SessionInfo::revert)
+        self.session_untracked(session).and_then(quati_kit::model::SessionInfo::revert)
     }
 
     fn is_session_stopped(&self, session: &str) -> bool {
@@ -226,16 +226,16 @@ pub fn shortcut(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
 }
 
 /// Native Edit menu items (`Find…`, `Find Next`, `Find Previous`) routed through the split facade
-/// so constructing the menu bar never pulls `opencode-feature-find` into `main.wasm`.
+/// so constructing the menu bar never pulls `quati-feature-find` into `main.wasm`.
 pub fn menu_items() -> Vec<MenuItem<App>> {
     let item = |title, id, key: Bind, f: fn(&mut App, &mut Tx)| {
         crate::menubar::keyed(MenuItem::new(title, f).id(id).menu("Edit").after("selectAll:"), key).keys_first()
     };
     vec![
         MenuItem::separator().menu("Edit").after("selectAll:"),
-        item(opencode_i18n::t!("rune.menu.edit.find"), "Edit/Find", Bind::Find, split::open_from_menu),
-        item(opencode_i18n::t!("rune.menu.edit.findNext"), "Edit/FindNext", Bind::FindNext, |s, tx| split::step(s, 1, tx)),
-        item(opencode_i18n::t!("rune.menu.edit.findPrevious"), "Edit/FindPrevious", Bind::FindPrev, |s, tx| split::step(s, -1, tx)),
+        item(quati_i18n::t!("rune.menu.edit.find"), "Edit/Find", Bind::Find, split::open_from_menu),
+        item(quati_i18n::t!("rune.menu.edit.findNext"), "Edit/FindNext", Bind::FindNext, |s, tx| split::step(s, 1, tx)),
+        item(quati_i18n::t!("rune.menu.edit.findPrevious"), "Edit/FindPrevious", Bind::FindPrev, |s, tx| split::step(s, -1, tx)),
     ]
 }
 
@@ -275,7 +275,7 @@ impl Feature<App> for FindFeature {
         builder.add_command(
             CommandEntry::<App>::from_key(
                 "find",
-                opencode_i18n::key!("rune.command.session.find"),
+                quati_i18n::key!("rune.command.session.find"),
                 crate::commands::order::FIND,
                 |s, tx| s.open_find(tx),
             )
@@ -283,7 +283,7 @@ impl Feature<App> for FindFeature {
             .when(|s| s.active_session_id().is_some()),
         );
         builder.register_overlay(
-            opencode_kernel::OverlayRegistration::<App>::new("overlay.find_preview")
+            quati_kernel::OverlayRegistration::<App>::new("overlay.find_preview")
                 .with_render(crate::overlays::layer::SURFACE_POPOVER, |s, cx| {
                     if s.window.is_settings()
                         || App::settings_open(s)
@@ -332,7 +332,7 @@ impl Feature<App> for FindFeature {
 
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
 mod attachment_chips_split {
-    use opencode_kernel::Slot;
+    use quati_kernel::Slot;
     use rune::{Tx, WakeKey, Waker};
     use session_view::composer::attachments::split_bridge::{
         AttachmentChipsLoadState, has_deferred, has_request, install_split_hooks, register_host,

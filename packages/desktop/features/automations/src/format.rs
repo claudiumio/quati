@@ -4,9 +4,9 @@
 use std::cmp::Ordering;
 use std::sync::OnceLock;
 
-use opencode_i18n::date::{self, Moment, Style, Unit, Width};
-use opencode_i18n::{list, t};
-use opencode_kit::model::{AutomationInfo, AutomationOutcome, AutomationStatus, AutomationTrigger};
+use quati_i18n::date::{self, Moment, Style, Unit, Width};
+use quati_i18n::{list, t};
+use quati_kit::model::{AutomationInfo, AutomationOutcome, AutomationStatus, AutomationTrigger};
 
 /// Fallback reference instant (2026-01-01T00:00:00Z) when a record has no timestamp yet.
 const FALLBACK_REF_MS: i64 = 1_767_225_600_000;
@@ -54,7 +54,7 @@ pub fn trigger_time_span(row: &AutomationInfo, label: &str) -> Option<(String, S
 /// Intentional departure from official (`packages/app/src/automations/format.ts`): single-instant
 /// `At` schedules render in the system's local time, and recurring cron schedules that depend on a
 /// wall-clock hour or zone append `row.tz` when it differs from the system's zone so the list does
-/// not require hover or mental zone conversion (`opencode-rune#2142`).
+/// not require hover or mental zone conversion (`quati-rune#2142`).
 pub fn trigger_label(row: &AutomationInfo) -> String {
     format_trigger(&row.trigger, Some(row))
 }
@@ -152,7 +152,7 @@ fn describe_cron(cron: &str) -> Option<CronDesc> {
 
     if !days.is_empty() {
         if let ([day], [hour], [minute], true) = (&days[..], &hours[..], &minutes[..], weekdays.is_empty()) {
-            let day = opencode_i18n::integer(i64::from(*day));
+            let day = quati_i18n::integer(i64::from(*day));
             return Some(CronDesc {
                 label: t!("rune.automations.trigger.monthly", day = day, time = clock(*hour, *minute)),
                 zone_kind: CronZoneKind::Clock,
@@ -391,9 +391,9 @@ fn parse_hhmm_offset(s: &str) -> Option<i32> {
 /// which converts instants to `row.tz` via `Intl.DateTimeFormat(..., { timeZone })`: Rune has no
 /// bundled IANA tz database, and rendering single instants with the system's own DST offset for
 /// `at_ms` via `rune::LocalTime::at` avoids mental zone conversion while keeping the automation's
-/// zone in the tooltip (`opencode-rune#2142`).
+/// zone in the tooltip (`quati-rune#2142`).
 pub fn format_date(at_ms: i64) -> String {
-    date::format(Style::DateTime, opencode_ui::style::moment(rune::LocalTime::at(at_ms)))
+    date::format(Style::DateTime, quati_ui::style::moment(rune::LocalTime::at(at_ms)))
 }
 
 /// Unix milliseconds as the server reads a time with an offset, in the system's local time:
@@ -504,7 +504,7 @@ fn cron_matches_local_instant(cron: &str, instant_ms: i64) -> Option<bool> {
     let months = parse_cron_field(fields[3], 1, 12, false)?;
     let weekdays = parse_cron_field(fields[4], 0, 6, true)?;
     let local = rune::LocalTime::at(instant_ms);
-    let wd = opencode_ui::style::moment(local).weekday();
+    let wd = quati_ui::style::moment(local).weekday();
     Some(
         (minutes.is_empty() || minutes.contains(&local.minute))
             && (hours.is_empty() || hours.contains(&local.hour))

@@ -1,9 +1,9 @@
 export * as ToolInputRepairPlugin from "./tool-input-repair.js"
 
-import { define } from "@opencode/plugin/effect/plugin"
+import { define } from "@quati/plugin/effect/plugin"
 import { Effect, JsonSchema, Option, Schema } from "effect"
-import { toolExpression } from "@opencode/codemode"
-import { isRecord } from "@opencode/util/record"
+import { toolExpression } from "@quati/codemode"
+import { isRecord } from "@quati/util/record"
 import { CodeModeTool } from "../codemode/tool.js"
 import { definition, normalizeContent } from "../tool/runtime.js"
 import { ToolFailureWithNote } from "../session/to-session-error.js"
@@ -29,7 +29,7 @@ const aliases = new Map([
 ])
 
 export const Plugin = define({
-  id: "opencode.tool.input.repair",
+  id: "quati.tool.input.repair",
   effect: (ctx) =>
     Effect.gen(function* () {
       // Calls run under another tool or inside Code Mode, so the result can say how to call it next time. Keyed by the

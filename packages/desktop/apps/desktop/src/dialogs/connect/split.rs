@@ -27,16 +27,16 @@ mod views;
 
 use std::collections::VecDeque;
 use std::sync::OnceLock;
-use opencode_feature_connect::{
+use quati_feature_connect::{
     Connect, ConnectHost, ConnectReply, ConnectRequest, Modal, OVERLAY_ID,
     activate_account as run_activate_account, apply_reply_on as connect_apply_reply_on,
     catalogs_changed_on, close as connect_close, close_detached as connect_close_detached_impl,
     execute_request as connect_execute_request, key as connect_key, open as connect_open,
     open_accounts as connect_open_accounts, unpaid, usage_limit, view as connect_view,
 };
-use opencode_kernel::{AppEnv, AppOverlays, Slot};
-use opencode_kit::client::Server;
-use opencode_kit::servers::ServerKey;
+use quati_kernel::{AppEnv, AppOverlays, Slot};
+use quati_kit::client::Server;
+use quati_kit::servers::ServerKey;
 use rune::lazy::{LazyError, LazyState};
 use rune::split::{SplitError, SplitSlot, slot};
 use rune::{Cx, El, Key, KeyEvent, Tx, Waker};
@@ -76,7 +76,7 @@ pub(crate) struct ConnectDialogsModule {
     close_connect_detached: fn(&mut App, &mut Tx),
     key_connect: fn(&mut App, &KeyEvent, &mut Tx) -> bool,
     catalogs_changed_on: fn(&mut App, &ServerKey, &mut Tx),
-    pub(super) execute_connect_request: fn(&Server, ConnectRequest) -> opencode_kit::async_task::BoxFuture<'_, ConnectReply>,
+    pub(super) execute_connect_request: fn(&Server, ConnectRequest) -> quati_kit::async_task::BoxFuture<'_, ConnectReply>,
     pub(super) apply_connect_reply_on: fn(&mut App, &ServerKey, ConnectReply, &mut Tx),
     render_overlay: fn(&App, &Pal, &Cx<App>, SplitOverlay) -> Vec<El>,
     dismiss_overlay: fn(&mut App, &mut Tx, SplitOverlay),

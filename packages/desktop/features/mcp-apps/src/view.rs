@@ -4,12 +4,12 @@
 use std::rc::Rc;
 
 use browser_pane::{BrowserHost, ENGINE_DOWNLOAD_MB, EngineStatus};
-use opencode_i18n::t;
-use opencode_kit::model::ToolStatus;
-use opencode_ui::focus::FocusExt;
-use opencode_ui::palette::{Pal, kit};
-use opencode_ui::style::{UI, UI_MED};
-use opencode_ui::widgets::button;
+use quati_i18n::t;
+use quati_kit::model::ToolStatus;
+use quati_ui::focus::FocusExt;
+use quati_ui::palette::{Pal, kit};
+use quati_ui::style::{UI, UI_MED};
+use quati_ui::widgets::button;
 use rune::{Align, El, Icon, Tx, col, icon, row, text};
 #[allow(deprecated)]
 use rune_kit::ButtonSize;

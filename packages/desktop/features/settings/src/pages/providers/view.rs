@@ -11,15 +11,15 @@ use std::any::Any;
 #[cfg(target_arch = "wasm32")]
 use std::marker::PhantomData;
 
-use opencode_i18n::t;
-use opencode_kit::integration::{ConnectionStatus, Integration};
-use opencode_ui::focus::FocusExt;
-use opencode_ui::palette::{Pal, kit};
+use quati_i18n::t;
+use quati_kit::integration::{ConnectionStatus, Integration};
+use quati_ui::focus::FocusExt;
+use quati_ui::palette::{Pal, kit};
 #[cfg(not(target_arch = "wasm32"))]
-use opencode_ui::popup::{self, MenuButton as _, PopupHost};
-use opencode_ui::popup::{Item, Menu, dots_menu_button_face};
-use opencode_ui::virtual_key::with_prefixed_key;
-use opencode_ui::widgets::{self, DialogSize, Fit, badge, button, dialog_window, sized_modal};
+use quati_ui::popup::{self, MenuButton as _, PopupHost};
+use quati_ui::popup::{Item, Menu, dots_menu_button_face};
+use quati_ui::virtual_key::with_prefixed_key;
+use quati_ui::widgets::{self, DialogSize, Fit, badge, button, dialog_window, sized_modal};
 use rune::machine::Effects;
 use rune::{Align, Color, Cursor, Cx, El, Key, KeyEvent, Link, LinkPaint, TextStyle, Tx, col, el, icon, row, spacer, text};
 use rune_kit::{Button, ButtonVariant};
@@ -59,7 +59,7 @@ fn step_machine(accounts: &mut Accounts, event: Event) -> Effects<Effect> { spli
 
 fn note(id: &str) -> Option<&'static str> {
     Some(match id {
-        "opencode-go" => t!("dialog.provider.opencodeGo.tagline"),
+        "opencode-go" => t!("dialog.provider.quatiGo.tagline"),
         "anthropic" => t!("dialog.provider.anthropic.note"),
         "claude-agent" => t!("dialog.provider.claudeAgent.note"),
         "openai" => t!("dialog.provider.openai.note"),
@@ -95,7 +95,7 @@ pub(super) fn step_accounts_impl(s: &mut dyn SettingsHost, event: Event, tx: &mu
 fn ask_disconnect_provider(s: &mut dyn SettingsHost, id: &str, name: &str, tx: &mut Tx) {
     let providers = s.provider_rows(None);
     let count = providers.iter().filter(|pi| pi.integration.as_deref().unwrap_or(&pi.id) == id).count();
-    let description = if id == "opencode" && count > 1 {
+    let description = if id == "quati" && count > 1 {
         let workspace = s
             .integrations(None)
             .unwrap_or_default()
@@ -103,7 +103,7 @@ fn ask_disconnect_provider(s: &mut dyn SettingsHost, id: &str, name: &str, tx: &
             .find(|i| i.id == id)
             .and_then(|i| i.connections.iter().find(|c| c.credential))
             .map_or(t!("usage.workspace.fallback"), |c| c.label.as_str());
-        opencode_i18n::plural!("settings.providers.disconnect.consoleDescription", count, workspace = workspace)
+        quati_i18n::plural!("settings.providers.disconnect.consoleDescription", count, workspace = workspace)
     } else {
         t!("settings.providers.disconnect.description").to_owned()
     };
@@ -204,10 +204,10 @@ fn collect_provider_lists<'a>(
     integrations: &[std::sync::Arc<Integration>],
     managed: Option<&ConsoleGroup>,
 ) -> (Vec<&'a ProviderRow>, Vec<(String, String)>) {
-    let console_connected = integrations.iter().find(|i| i.id == "opencode").is_some_and(|i| !i.connections.is_empty());
+    let console_connected = integrations.iter().find(|i| i.id == "quati").is_some_and(|i| !i.connections.is_empty());
     let paid = |id: &str| s.models().iter().any(|m| m.provider() == id && !m.free());
     let mut connected: Vec<&ProviderRow> = provider_rows.iter()
-        .filter(|pi| pi.id != "opencode" || managed.is_some() || console_connected || paid(&pi.id))
+        .filter(|pi| pi.id != "quati" || managed.is_some() || console_connected || paid(&pi.id))
         .collect();
     if let Some(pos) = connected.iter().position(|pi| pi.id == "opencode-go") {
         connected[..=pos].rotate_right(1);
@@ -220,10 +220,7 @@ fn collect_provider_lists<'a>(
     let popular_order = popular_ids();
     let mut popular: Vec<(usize, String, String)> = integrations.iter()
         .filter(|i| popular_order.contains(&i.id.as_str()))
-        // OpenCode Go connects through OpenCode, so it is listed only for someone who has saved a Go
-        // key (`providers.tsx` `popular`, opencode#65740).
-        .filter(|i| i.id != "opencode-go" || i.connections.iter().any(|c| c.credential))
-        .filter(|i| if i.id == "opencode" { i.connections.iter().find(|c| c.credential).is_none_or(|c| c.method != "oauth") } else { !ids.contains(&i.id.as_str()) })
+        .filter(|i| if i.id == "quati" { i.connections.iter().find(|c| c.credential).is_none_or(|c| c.method != "oauth") } else { !ids.contains(&i.id.as_str()) })
         .enumerate().map(|(seq, i)| (seq, i.id.clone(), i.name.clone())).collect();
     popular.sort_unstable_by_key(|(seq, id, _)| (popular_order.iter().position(|p| p == id), *seq));
     // Claude Agent connects from Anthropic's row while both are still to connect (`providers.tsx`
@@ -432,11 +429,11 @@ fn toggle_console_providers(s: &mut dyn SettingsHost, tx: &mut Tx) {
 
 #[inline(never)]
 fn console_toggle_face(p: &Pal, count: usize, expanded: bool) -> El {
-    let count_label = opencode_i18n::plural!("settings.providers.console.available", count);
+    let count_label = quati_i18n::plural!("settings.providers.console.available", count);
     row().key("settings-provider-console-toggle").role("button").label(count_label.clone()).expanded(expanded)
         .h(28.0).px(4.0).gap(2.0).center_y().radius(4.0).cursor(Cursor::Pointer).focus_default(p).hover_group_focus().hover(p.hover)
         .child(text(count_label).font(NAME_REGULAR).color(p.muted).group_color(p.text))
-        .child(opencode_ui::style::turn_icon(icon(&ic::CHEVRON_DOWN, 14.0).color(p.icon_muted), if expanded { 0.0 } else { -std::f32::consts::FRAC_PI_2 }).mirror_in_rtl())
+        .child(quati_ui::style::turn_icon(icon(&ic::CHEVRON_DOWN, 14.0).color(p.icon_muted), if expanded { 0.0 } else { -std::f32::consts::FRAC_PI_2 }).mirror_in_rtl())
 }
 
 #[inline(never)]
@@ -444,16 +441,16 @@ fn console_item_face(p: &Pal, prov: &ProviderRow) -> El {
     with_prefixed_key("settings-provider-console-item-", &prov.id, |k| row().key(k)).role("button").label(prov.name.clone())
         .w_full().min_h(24.0).px(10.0).gap(2.0).center_y().radius(4.0).cursor(Cursor::Pointer).focus_default(p).hover(p.hover).hover_group_focus()
         .child(text(prov.name.clone()).font(NAME_REGULAR).color(p.text).truncate())
-        .child(opencode_ui::style::turn_icon(icon(&ic::CHEVRON_DOWN, 14.0).color(p.icon), -std::f32::consts::FRAC_PI_2).mirror_in_rtl().group_opacity(0.0, 1.0))
+        .child(quati_ui::style::turn_icon(icon(&ic::CHEVRON_DOWN, 14.0).color(p.icon), -std::f32::consts::FRAC_PI_2).mirror_in_rtl().group_opacity(0.0, 1.0))
 }
 
 #[inline(never)]
 fn console_row_frame(p: &Pal, pi_id: &str, workspace: &str, toggle: Option<El>, trailing: El, items: Option<Vec<El>>) -> El {
     let summary = row().gap(4.0).shrink().min_w(0.0).wrap().center_y()
-        .child(row().gap(8.0).shrink().min_w(0.0).center_y().child(text(t!("provider.connect.opencode.name")).font(NAME).color(p.text).truncate()).child(badge(p, workspace)))
+        .child(row().gap(8.0).shrink().min_w(0.0).center_y().child(text(t!("provider.connect.quati.name")).font(NAME).color(p.text).truncate()).child(badge(p, workspace)))
         .children(toggle);
     let lead = row().grow(1.0).shrink().min_w(0.0).gap(8.0).center_y()
-        .child(widgets::provider_mark("opencode", if p.dark { Color::WHITE } else { Color::BLACK }))
+        .child(widgets::provider_mark("quati", if p.dark { Color::WHITE } else { Color::BLACK }))
         .child(summary);
     let mut header = row().key("settings-provider-console-header").w_full().min_h(48.0).py(10.0).gap(16.0).center_y().child(lead).child(trailing);
     if crate::rows_wrap() {
@@ -468,15 +465,15 @@ fn console_row_frame(p: &Pal, pi_id: &str, workspace: &str, toggle: Option<El>, 
     block
 }
 
-/// Connected OpenCode Console workspace row (`providers.tsx:551-612`, `settings.css:1079-1200`):
-/// `OpenCode` + workspace badge, expandable provider list where clicking any provider jumps to
+/// Connected Quati Console workspace row (`providers.tsx:551-612`, `settings.css:1079-1200`):
+/// `Quati` + workspace badge, expandable provider list where clicking any provider jumps to
 /// Settings › Models, expands its section, and scrolls/focuses it.
 #[inline(never)]
 fn console_row(
     s: &dyn SettingsHost, ops: &dyn ProvidersOps, p: &Pal, pi: &ProviderRow, cg: &ConsoleGroup, integration: Option<&Integration>,
 ) -> El {
     let expanded = s.settings_pages().console_expanded;
-    let display = t!("provider.connect.opencode.name");
+    let display = t!("provider.connect.quati.name");
     let toggle = (cg.providers.len() > 1).then(|| ops.wire_console_toggle(console_toggle_face(p, cg.providers.len(), expanded)));
     let accounts = integration.map(Integration::accounts).unwrap_or_default();
     let id = pi.integration.clone().unwrap_or_else(|| pi.id.clone());
@@ -569,11 +566,11 @@ fn connected_row(s: &dyn SettingsHost, ops: &dyn ProvidersOps, p: &Pal, pi: &Pro
 #[inline(never)]
 fn popular_row_frame(p: &Pal, id: &str, name: &str, connect_btn: El) -> El {
     let mut main = row().gap(8.0).center_y().child(text(name.to_owned()).font(NAME).color(p.text));
-    if id == "opencode" || id == "opencode-go" {
+    if id == "quati" || id == "opencode-go" {
         main = main.child(badge(p, t!("dialog.provider.tag.recommended")));
     }
     let copy = col().grow(1.0).shrink().min_w(0.0).gap(6.0).child(main).children(note(id).map(|n| text(n).font(BODY).color(p.muted).wrap()));
-    let mark_ink = if id == "opencode" { if p.dark { Color::WHITE } else { Color::BLACK } } else { p.icon };
+    let mark_ink = if id == "quati" { if p.dark { Color::WHITE } else { Color::BLACK } } else { p.icon };
     with_prefixed_key("settings-popular-", id, |k| row().key(k)).w_full().py(16.0).gap(16.0).center_y()
         .child(row().grow(1.0).shrink().min_w(0.0).gap(8.0).child(widgets::provider_mark(id, mark_ink)).child(copy))
         .child(connect_btn)

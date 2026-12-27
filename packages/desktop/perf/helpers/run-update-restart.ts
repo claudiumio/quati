@@ -135,7 +135,7 @@ async function main(): Promise<void> {
   const resolved = resolveAppExecutable(flagValue("--exe"))
   const fixture = resolve(flagValue("--fixture"))
   const scenario = flagValue("--scenario", "same_vol")
-  const modeRaw = flagValue("--mode", process.env.OPENCODE_UPDATE_CLICK_MODE === "1" ? "full-click" : "helper-swap")
+  const modeRaw = flagValue("--mode", process.env.QUATI_UPDATE_CLICK_MODE === "1" ? "full-click" : "helper-swap")
   const mode: Mode = modeRaw === "full-click" ? "full-click" : "helper-swap"
   const timeoutMs = Number(flagValue("--timeout-ms", "60000"))
 
@@ -144,9 +144,9 @@ async function main(): Promise<void> {
   }
   if (!existsSync(fixture)) throw new Error(`fixture not found: ${fixture}`)
 
-  const scratchParent = process.env.OPENCODE_UPDATE_BENCH_DIR ?? tmpdir()
+  const scratchParent = process.env.QUATI_UPDATE_BENCH_DIR ?? tmpdir()
   mkdirSync(scratchParent, { recursive: true })
-  const work = mkdtempSync(join(scratchParent, "opencode-upd-bench-"))
+  const work = mkdtempSync(join(scratchParent, "quati-upd-bench-"))
   const home = join(work, "home")
   const updates = join(work, "updates")
   const tracePath = join(work, "relaunch-trace.jsonl")
@@ -154,7 +154,7 @@ async function main(): Promise<void> {
 
   const dllSrc = findCompanionDll(resolved.exe)
   const dllBytes = dllSrc ? statSync(dllSrc).size : 0
-  const appId = `opencode.perf.update.${process.pid}`
+  const appId = `quati.perf.update.${process.pid}`
   const spawnedPids = new Set<number>()
   const recordedPids = new Set<number>()
   const exitedPids = new Set<number>()
@@ -163,9 +163,9 @@ async function main(): Promise<void> {
 
   try {
     const baseEnv = buildIsolatedEnv(home, {
-      OPENCODE_NO_LOCAL_SERVER: "1",
-      OPENCODE_RUNE_OTEL: "0",
-      OPENCODE_RUNE_HOLD_UPDATER_DORMANT: "1",
+      QUATI_NO_LOCAL_SERVER: "1",
+      QUATI_RUNE_OTEL: "0",
+      QUATI_RUNE_HOLD_UPDATER_DORMANT: "1",
       RUNE_PERF_WARN: "0",
     })
     const relaunchArgs = [
@@ -234,7 +234,7 @@ async function main(): Promise<void> {
       }
       const artifact = process.arch === "arm64" ? "windows-arm64" : "windows-x64"
       const receipt = JSON.stringify({
-        app: "OpenCode Dev",
+        app: "Quati Dev",
         artifact,
         channel: "dev",
         method: "direct",
@@ -243,7 +243,7 @@ async function main(): Promise<void> {
       writeFileSync(join(root, "install.json"), receipt)
       writeFileSync(join(staged, "install.json"), receipt)
 
-      helperExe = join(updates, `opencode-update-helper-${process.pid}.exe`)
+      helperExe = join(updates, `quati-update-helper-${process.pid}.exe`)
       linkOrCopy(join(staged, exeName), helperExe)
       if (dllSrc) {
         linkOrCopy(join(staged, basename(dllSrc)), helperExe.replace(/\.exe$/i, ".dll"))
@@ -456,17 +456,17 @@ async function runFullClick(args: {
   recordedPids: Set<number>
   exitedPids: Set<number>
 }): Promise<void> {
-  const triggerScript = process.env.OPENCODE_UPDATE_CLICK_SCRIPT
-  const feedUrl = process.env.OPENCODE_UPDATE_FEED_URL ?? process.env.OPENCODE_RUNE_UPDATE_FEED
-  const stagedDir = process.env.OPENCODE_UPDATE_STAGED_DIR
+  const triggerScript = process.env.QUATI_UPDATE_CLICK_SCRIPT
+  const feedUrl = process.env.QUATI_UPDATE_FEED_URL ?? process.env.QUATI_RUNE_UPDATE_FEED
+  const stagedDir = process.env.QUATI_UPDATE_STAGED_DIR
   if (!triggerScript || !existsSync(triggerScript)) {
     throw new Error(
-      "full-click mode requires OPENCODE_UPDATE_CLICK_SCRIPT pointing to a window script that triggers the staged update restart (use --mode helper-swap otherwise)",
+      "full-click mode requires QUATI_UPDATE_CLICK_SCRIPT pointing to a window script that triggers the staged update restart (use --mode helper-swap otherwise)",
     )
   }
   if (!feedUrl && (!stagedDir || !existsSync(stagedDir))) {
     throw new Error(
-      "full-click mode requires OPENCODE_UPDATE_FEED_URL (or OPENCODE_RUNE_UPDATE_FEED) or an existing OPENCODE_UPDATE_STAGED_DIR so a signed update is actually staged (use --mode helper-swap otherwise)",
+      "full-click mode requires QUATI_UPDATE_FEED_URL (or QUATI_RUNE_UPDATE_FEED) or an existing QUATI_UPDATE_STAGED_DIR so a signed update is actually staged (use --mode helper-swap otherwise)",
     )
   }
 
@@ -490,12 +490,12 @@ async function runFullClick(args: {
   const env: Record<string, string> = {
     ...args.baseEnv,
     // Allow updater inside scratch `RUNE_DIRS_ROOT` (`features/updater/src/host.rs`).
-    OPENCODE_RUNE_ALLOW_HARNESS_UPDATES: "1",
-    ...(feedUrl ? { OPENCODE_RUNE_UPDATE_FEED: feedUrl } : {}),
+    QUATI_RUNE_ALLOW_HARNESS_UPDATES: "1",
+    ...(feedUrl ? { QUATI_RUNE_UPDATE_FEED: feedUrl } : {}),
     RUNE_UPDATE_CLICK_EPOCH_US: String(clickEpochUs),
   }
   // `plugin-dormancy` checks variable presence (`var_os(...).is_some()`), so delete rather than set "0".
-  delete env.OPENCODE_RUNE_HOLD_UPDATER_DORMANT
+  delete env.QUATI_RUNE_HOLD_UPDATER_DORMANT
   const startedMs = performance.now()
   const proc = Bun.spawn([launchExe, "--window-script", triggerScript, ...args.relaunchArgs], {
     cwd: dirname(launchExe),

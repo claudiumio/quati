@@ -2,12 +2,12 @@
 //! dialog (`dialog.css:141-234`) over `SearchList` (`ui/forms/search-list/search-list.css`), its
 //! rows `PaletteRow` with `palette-menu.css`'s title and `keybind.css`'s chips.
 
-use opencode_i18n::t;
-use opencode_ui::dialog as dlg;
-use opencode_ui::palette::{Elevate as _, Pal};
-use opencode_ui::style::{UI, UI_SMALL, touch_controls};
-use opencode_ui::virtual_key::{format_u64, with_prefixed_key, with_stack_key_parts};
-use opencode_ui::widgets::DialogSize;
+use quati_i18n::t;
+use quati_ui::dialog as dlg;
+use quati_ui::palette::{Elevate as _, Pal};
+use quati_ui::style::{UI, UI_SMALL, touch_controls};
+use quati_ui::virtual_key::{format_u64, with_prefixed_key, with_stack_key_parts};
+use quati_ui::widgets::DialogSize;
 use rune::{Cx, Direction, El, RetainedRegion, Span, Spring, TextStyle, Transition, Tx, col, el, row, text};
 use rune_theme_opencode::icons as ic;
 
@@ -21,7 +21,7 @@ mod tabs;
 use memo::memo_row;
 use snippet::{SNIPPET_H, SnippetQuery, snippet};
 
-pub use opencode_ui::dialog::highlight_match as highlighted;
+pub use quati_ui::dialog::highlight_match as highlighted;
 pub use parts::relative_time;
 pub use snippet::{snippet_line, snippet_line_parts};
 
@@ -36,6 +36,8 @@ const UNIFIED_SEARCH_H: f32 = 36.0;
 const UNIFIED_PAD_Y: f32 = 8.0;
 /// A row whose description goes under its title in a window 640 pt or narrower (`min-height: 40px`).
 const STACKED_H: f32 = 40.0;
+/// Quati: a altura de uma linha da busca e dos comandos.
+const LINHA_H: f32 = 36.0;
 
 fn entry_height(stacked: bool) -> f32 {
     if touch_controls() {
@@ -43,7 +45,7 @@ fn entry_height(stacked: bool) -> f32 {
     } else if stacked {
         STACKED_H
     } else {
-        dlg::COMPACT_ROW_H
+        LINHA_H
     }
 }
 
@@ -133,8 +135,8 @@ impl<H: SwitcherPalette> SwitcherDialogOps for H {
     }
 
     fn scroll(&self, p: &Pal, viewport: El, content: El) -> El {
-        opencode_ui::scroller::scroller("switcher-scroll")
-            .bar(opencode_ui::scroller::Bar::MenuScroll)
+        quati_ui::scroller::scroller("switcher-scroll")
+            .bar(quati_ui::scroller::Bar::MenuScroll)
             .build::<H>(p, viewport, content)
     }
 

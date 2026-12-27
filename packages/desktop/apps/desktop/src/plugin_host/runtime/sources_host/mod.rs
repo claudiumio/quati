@@ -14,12 +14,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use opencode_kit::client::Server;
-use opencode_kit::servers::ServerKey;
-use opencode_plugin_runtime::machines::Trust;
-use opencode_plugin_runtime::sources::Found;
-use opencode_plugin_runtime::sources::{Origin, Tier};
-use opencode_plugin_spec::Manifest;
+use quati_kit::client::Server;
+use quati_kit::servers::ServerKey;
+use quati_plugin_runtime::machines::Trust;
+use quati_plugin_runtime::sources::Found;
+use quati_plugin_runtime::sources::{Origin, Tier};
+use quati_plugin_spec::Manifest;
 use rune::{Tx, Waker};
 use rune_psychoscript::LogLevel;
 use serde_json::Value;
@@ -34,7 +34,7 @@ pub(in crate::plugin_host::runtime) fn env() -> PluginSourcesEnv {
     adapter::sources_env()
 }
 
-/// Per-window reconciliation watermark stored in `opencode_kernel::StateSlots` (zero fields
+/// Per-window reconciliation watermark stored in `quati_kernel::StateSlots` (zero fields
 /// added to `struct App`).
 #[derive(Default)]
 pub(crate) struct WindowSidecarSync {
@@ -120,7 +120,7 @@ pub(in crate::plugin_host::runtime) struct PluginSourcesEnv {
     pub(in crate::plugin_host::runtime) is_builtin_id: fn(&str) -> bool,
     /// Wakes all live application windows (safe to call from background threads).
     pub(in crate::plugin_host::runtime) wake_all_windows: fn(),
-    /// Clears cached local `opencode.json` plugin options after a sidecar snapshot swap.
+    /// Clears cached local `quati.json` plugin options after a sidecar snapshot swap.
     pub(in crate::plugin_host::runtime) invalidate_local_options: fn(),
     /// Monotonic generation counter for the local sidecar process or connection (UI thread only).
     pub(in crate::plugin_host::runtime) sidecar_stamp: fn() -> u64,

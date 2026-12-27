@@ -1,5 +1,5 @@
-use opencode_kit::integration::{Authorization, McpStatus};
-use opencode_kit::servers::ServerKey;
+use quati_kit::integration::{Authorization, McpStatus};
+use quati_kit::servers::ServerKey;
 
 use super::{Detail, Dialog, Mcp, Toggle};
 

@@ -1,18 +1,18 @@
-//! Desktop host adapter for `opencode-feature-mcp` (`features/mcp`).
+//! Desktop host adapter for `quati-feature-mcp` (`features/mcp`).
 
 #[cfg(feature = "perf-monitor")]
-pub use opencode_feature_mcp::Detail;
-pub use opencode_feature_mcp::{OVERLAY_ID, SIGN_IN_OVERLAY_ID, SIGN_OUT_OVERLAY_ID, view};
+pub use quati_feature_mcp::Detail;
+pub use quati_feature_mcp::{OVERLAY_ID, SIGN_IN_OVERLAY_ID, SIGN_OUT_OVERLAY_ID, view};
 
 use std::time::Duration;
 
 #[cfg(not(target_arch = "wasm32"))]
-use opencode_feature_mcp::sign_in;
-use opencode_feature_mcp::{Mcp, McpHost, McpJob, McpRequest};
+use quati_feature_mcp::sign_in;
+use quati_feature_mcp::{Mcp, McpHost, McpJob, McpRequest};
 
-use opencode_kernel::{CommandEntry, Feature, KernelBuilder, OverlayRegistration, Slot};
-use opencode_kit::integration::McpServer;
-use opencode_kit::servers::ServerKey;
+use quati_kernel::{CommandEntry, Feature, KernelBuilder, OverlayRegistration, Slot};
+use quati_kit::integration::McpServer;
+use quati_kit::servers::ServerKey;
 use rune::machine::Attempt;
 use rune::{KeyEvent, Tx};
 
@@ -55,7 +55,7 @@ impl McpHost for App {
         active_mcp_directory(self)
     }
 
-    fn integration_on(&self, server: &ServerKey, dir: &str, id: &str) -> Option<opencode_kit::integration::Integration> {
+    fn integration_on(&self, server: &ServerKey, dir: &str, id: &str) -> Option<quati_kit::integration::Integration> {
         crate::connect::ConnectHost::catalogs(self).integration_of(server, Some(dir), id).cloned()
     }
 
@@ -211,11 +211,11 @@ impl Feature<App> for McpFeature {
         builder.add_command(
             CommandEntry::<App>::from_key(
                 "mcp.toggle",
-                opencode_i18n::key!("command.mcp.toggle"),
+                quati_i18n::key!("command.mcp.toggle"),
                 crate::commands::order::MCP_TOGGLE,
                 |s, tx| s.toggle_mcp_dialog(tx),
             )
-            .describe(opencode_i18n::key!("command.mcp.toggle.description"))
+            .describe(quati_i18n::key!("command.mcp.toggle.description"))
             .slash("mcp")
             .bind_id(Bind::McpToggle.id()),
         );

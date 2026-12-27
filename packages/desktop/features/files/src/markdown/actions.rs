@@ -133,7 +133,7 @@ pub(super) fn sync_markdown_find(
         v.applied_mermaid_gen = mermaid_gen;
         return false;
     }
-    let fold = rune_kit::search::Fold::for_language(opencode_i18n::locale().tag());
+    let fold = rune_kit::search::Fold::for_language(quati_i18n::locale().tag());
     let split = crate::frontmatter::split(raw_text);
     // The rendered body's offsets, which the highlights in [`rendered`] are given in.
     v.matches = rune_kit::markdown::find_with(&split.body, &q, Case::Folded(fold), super::DIALECT);

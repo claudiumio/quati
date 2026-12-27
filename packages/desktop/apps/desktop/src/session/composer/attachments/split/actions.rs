@@ -9,7 +9,7 @@
 
 use std::path::Path;
 
-use opencode_i18n::t;
+use quati_i18n::t;
 use rune::{FileHandle, Key, KeyEvent, Tx};
 
 use super::attach_split;

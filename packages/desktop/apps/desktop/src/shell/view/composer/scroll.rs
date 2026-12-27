@@ -20,8 +20,8 @@
 
 use std::cell::RefCell;
 
-use opencode_kernel::Slot;
-use opencode_kit::servers::ServerKey;
+use quati_kernel::Slot;
+use quati_kit::servers::ServerKey;
 use rune::tracked::Paused;
 use rune::{Tracked, Tx};
 

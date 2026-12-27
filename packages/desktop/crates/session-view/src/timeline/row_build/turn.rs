@@ -6,7 +6,7 @@ mod inner;
 #[path = "unmemo.rs"]
 mod unmemo;
 
-use opencode_kit::model::{Message, Transcript};
+use quati_kit::model::{Message, Transcript};
 use rune::El;
 
 use super::super::group_hash::RowMemoContext;
@@ -29,7 +29,7 @@ mod ops {
     use std::ops::Range;
     use std::rc::Rc;
 
-    use opencode_kit::model::{ToolPayload, ToolStatus};
+    use quati_kit::model::{ToolPayload, ToolStatus};
     use rune::El;
 
     use super::super::super::group_hash::plan::Dependencies;
@@ -83,10 +83,10 @@ mod ops {
             stamp_cache::store_group(self, c.t, c.spec, c.proj, c.ctx, write, ver_hash, dep_end, aux);
         }
         fn build_planned(&self, c: &TurnCall<'_>, p: &Pal, plan: &Rc<GroupPlan>, range: Range<usize>, live: bool) -> El {
-            c.spec.wrap(self, turns::planned_group(self, p, &c.t.session, &c.spec.key, plan, &c.t.messages, range, live, c.ctx.fade).pt(c.span.pt))
+            c.spec.wrap(self, quati_ui::visual::chamada(p, turns::planned_group(self, p, &c.t.session, &c.spec.key, plan, &c.t.messages, range, live, c.ctx.fade).pt(c.span.pt), c.span.pt))
         }
         fn build_group(&self, c: &TurnCall<'_>, p: &Pal, steps: &[Step<'_>], group: &[Loc], range: Range<usize>, (extra_after, live): (&HashSet<&str>, bool)) -> El {
-            c.spec.wrap(self, turns::group(self, p, &c.t.session, &c.spec.key, steps, group, range, live, c.ctx.fade, extra_after).pt(c.span.pt))
+            c.spec.wrap(self, quati_ui::visual::chamada(p, turns::group(self, p, &c.t.session, &c.spec.key, steps, group, range, live, c.ctx.fade, extra_after).pt(c.span.pt), c.span.pt))
         }
         fn build_fallback(&self, c: &TurnCall<'_>, p: &Pal, g: GroupFallbackArgs) -> El {
             let visible = &c.t.messages[..c.t.visible_len(<S as TimelineHost>::session_revert(self, &c.t.session))];
@@ -156,7 +156,7 @@ mod ops {
         fn build_calls(&self, c: &TurnCall<'_>, p: &Pal, steps: &[Step<'_>], a: CallsBuildArgs, out_after: &ScriptOutputs<'_>) -> El {
             c.spec.wrap_calls(
                 self, &c.t.session, a.kind, steps, a.live, a.after,
-                turns::calls_row(self, p, &c.t.session, a.kind, steps, a.live, a.after, out_after, c.span.pt),
+                quati_ui::visual::chamada(p, turns::calls_row(self, p, &c.t.session, a.kind, steps, a.live, a.after, out_after, c.span.pt), c.span.pt),
             )
         }
     }

@@ -3,9 +3,9 @@
 //! `automations_once` (`DateTimeField` / `TimeField` controls and calendar popover) WebAssembly
 //! chunks, plus the `automations`-owned `CoreOps` vtable.
 //!
-//! Compiled strictly under `target_arch = "wasm32"` because `opencode-feature-automations` has no
+//! Compiled strictly under `target_arch = "wasm32"` because `quati-feature-automations` has no
 //! `build.rs` check-cfg for split web builds. Native builds bypass this module completely.
-//! `opencode-desktop` calls [`install_core_for`] inside `automations` initialization (and before
+//! `quati-desktop` calls [`install_core_for`] inside `automations` initialization (and before
 //! Frame 0 on unsplit web builds), [`install_for`] from `automations_edit`, and
 //! [`install_picker_for`] from `automations_once` (first rendered on `Once | Daily | ends_on`).
 
@@ -16,12 +16,12 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::thread::LocalKey;
 
-use opencode_i18n::t;
-use opencode_kit::model::{AutomationInfo, AutomationUpdate};
-use opencode_kit::servers::ServerKey;
-use opencode_ui::dialog::TITLE;
-use opencode_ui::palette::{Pal, kit};
-use opencode_ui::widgets::{
+use quati_i18n::t;
+use quati_kit::model::{AutomationInfo, AutomationUpdate};
+use quati_kit::servers::ServerKey;
+use quati_ui::dialog::TITLE;
+use quati_ui::palette::{Pal, kit};
+use quati_ui::widgets::{
     BODY, DialogKind, DialogSize, Fit, button, dialog_card, dialog_window, sized_modal,
 };
 use rune::{Cx, El, Tracked, Tx, col, row, spacer, text};
@@ -32,7 +32,7 @@ use super::schedule_view::{DateTimeFieldSpec, DateTimeSlot, EditPickerAccess};
 use crate::source::{Entry, ProbeToken};
 use crate::{AutomationsHost, State};
 
-/// Load lifecycle mirrored from `opencode-desktop`'s `automations_edit` and `automations_once`
+/// Load lifecycle mirrored from `quati-desktop`'s `automations_edit` and `automations_once`
 /// split drivers.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum LoadState {
@@ -43,7 +43,7 @@ pub enum LoadState {
     Failed { stale: bool },
 }
 
-/// Narrow mutable slot accessor implemented by `opencode-desktop`'s `App` for `automations_once`
+/// Narrow mutable slot accessor implemented by `quati-desktop`'s `App` for `automations_once`
 /// so `DateTimeField::on_edit` / `TimeField::on_edit` bind without referencing `AutomationsHost`.
 pub trait AutomationsStateMut: 'static {
     fn automations_state_mut(&mut self) -> &mut State;
@@ -623,7 +623,7 @@ mod core_cold {
     use std::any::Any;
     use std::rc::Rc;
 
-    use opencode_kit::servers::ServerKey;
+    use quati_kit::servers::ServerKey;
 
     use super::CoreOps;
     use crate::source::{self, Entry, MutatePhase};
@@ -672,7 +672,7 @@ mod core_cold {
 mod cold {
     use std::any::Any;
 
-    use opencode_ui::palette::Pal;
+    use quati_ui::palette::Pal;
     use rune::{Cx, El, Tx};
 
     use super::EditHooks;

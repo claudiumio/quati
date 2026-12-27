@@ -1,6 +1,6 @@
 //! Project icons (`project-icon`) in this app's palette: soft candy dome tiles.
 
-use opencode_kit::model::Project;
+use quati_kit::model::Project;
 use project_icon::{Finish, Look, Palette, Style};
 use rune::{Cx, El, el};
 
@@ -62,7 +62,7 @@ pub fn shortcut_badge(p: &Pal, shortcut: usize) -> El {
 /// A session row's avatar (`SessionTabAvatarView`): the project's badge, the open-tab bar 6 before
 /// it when `open`, and the unread dot on its corner when `unread`, cut clear of the badge.
 pub fn session_avatar(s: &App, p: &Pal, project: Option<&Project>, name: &str, open: bool, unread: bool) -> El {
-    let face = if unread {
+    let face = if unread && !quati_ui::visual::nosso(p) {
         let project = project.map(Into::into).unwrap_or_else(|| project_icon::Project::named(name));
         s.appearance_state.icons.unread_face(&palette(p), project)
     } else { badge(s, p, project, name) };

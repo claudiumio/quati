@@ -413,7 +413,7 @@ fn start_player(source: &str, waker: Option<&Waker>, kind: ClipKind) -> Player {
 
 #[inline(never)]
 fn failed_clip_button_inner(p: &Pal, key: String, name: &str, focus_ring: bool) -> El {
-    let label = opencode_i18n::t!("common.open");
+    let label = quati_i18n::t!("common.open");
     let btn = el()
         .key(key)
         .role("button")

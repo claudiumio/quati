@@ -14,6 +14,7 @@ pub(super) fn sidebar_region(s: &App, p: &Pal) -> El {
         crate::shell::perf::spans::VIEW_SIDEBAR,
         Some("view.sidebar"),
         || {
+            let p = &quati_ui::visual::moldura(p);
             let inputs = sidebar::region_inputs(s, p);
             rune::region_with("sidebar", inputs, || sidebar(s, p))
         },
@@ -53,8 +54,8 @@ pub(super) fn pin_to_main(
 /// Untracked inputs shared across top-level shell panel cached regions.
 pub(super) fn shell_region_stamp(p: &Pal) -> impl std::hash::Hash {
     (
-        (p.theme, p.generation, p.dark, p.readable, opencode_ui::readability::stamp()),
-        opencode_i18n::locale().id(),
+        (p.theme, p.generation, p.dark, p.readable, quati_ui::readability::stamp()),
+        quati_i18n::locale().id(),
         chrome(),
         (
             session_view::scroller::device_scale().to_bits(),
@@ -72,7 +73,7 @@ pub(super) fn shell_region_stamp(p: &Pal) -> impl std::hash::Hash {
 }
 
 pub(super) fn project_servers_stamp() -> impl std::hash::Hash {
-    (crate::plugin_host::server_sources::version(), opencode_kit::model::project_sandboxes_version())
+    (crate::plugin_host::server_sources::version(), quati_kit::model::project_sandboxes_version())
 }
 
 /// Top-level Home cached region (tracks all `Tracked` / `StateSlots` reads automatically).
@@ -93,8 +94,8 @@ pub(super) fn draft_region(s: &App, p: &Pal, panel_sz: (f32, f32)) -> El {
     let inputs = (
         draft::composer_stamp(s, p),
         [panel_sz.0.to_bits(), panel_sz.1.to_bits()],
-        crate::plugin_host::ui::slots::slot_surfaces_version(s, opencode_plugin_spec::SlotName::NewSessionComposerAfter),
-        crate::plugin_host::ui::slots::slot_surfaces_version(s, opencode_plugin_spec::SlotName::ComposerBefore),
+        crate::plugin_host::ui::slots::slot_surfaces_version(s, quati_plugin_spec::SlotName::NewSessionComposerAfter),
+        crate::plugin_host::ui::slots::slot_surfaces_version(s, quati_plugin_spec::SlotName::ComposerBefore),
     );
     let page = rune::region_with("draft", inputs, || draft_page(s, p, panel_sz));
     if *s.diag.debug {
@@ -139,8 +140,6 @@ pub(super) fn settings_region(s: &App, p: &Pal, settings_sz: (f32, f32)) -> El {
     )
         // Settings › Updates also says how far a check someone waits on is.
         .then(|| (crate::updater::revision_untracked(s), crate::updater::progress_revision_untracked(s)));
-    let about_others = matches!(active_page, crate::settings::pages::Page::About)
-        .then(crate::settings::about_others);
     let shortcuts_ver = matches!(active_page, crate::settings::pages::Page::Shortcuts)
         .then(crate::plugin_host::contrib::epoch);
     let active_renderer = matches!(active_page, crate::settings::pages::Page::Appearance)
@@ -149,7 +148,7 @@ pub(super) fn settings_region(s: &App, p: &Pal, settings_sz: (f32, f32)) -> El {
         shell_region_stamp(p),
         [settings_sz.0.to_bits(), settings_sz.1.to_bits()],
         crate::speech::listening(s),
-        (updater_rev, about_others, shortcuts_ver, active_renderer, project_servers_stamp()),
+        (updater_rev, shortcuts_ver, active_renderer, project_servers_stamp()),
         crate::plugin_host::ui::view::settings_surfaces_version(s),
         s.kernel.slots.version(&crate::settings::SETTINGS_SPLIT),
         [
@@ -159,7 +158,7 @@ pub(super) fn settings_region(s: &App, p: &Pal, settings_sz: (f32, f32)) -> El {
             "settings-theme-picker-scroll",
             "settings-results-scroll",
         ]
-        .map(|k| opencode_ui::scroller::gutter(k) > 0.0),
+        .map(|k| quati_ui::scroller::gutter(k) > 0.0),
     );
     rune::region_with("settings-page", inputs, || crate::settings::render_page_lazy(s, p, settings_sz))
 }

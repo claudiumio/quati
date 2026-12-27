@@ -10,7 +10,7 @@
 //!
 //! `SplitOverlay::Unpaid` (and `open_unpaid`) intentionally remain in `connect` without emitting a
 //! `connect_aux_core_ops` split symbol:
-//! - `opencode_feature_connect::unpaid::dialog` calls `opencode_feature_connect::open` directly
+//! - `quati_feature_connect::unpaid::dialog` calls `quati_feature_connect::open` directly
 //!   (not through a host-trait hook), transitively reaching `open_with`, `connect_event`,
 //!   `dialog::transition`, `machine`, `form`, `run::run_effect`, `view::enter_group`, and
 //!   `steps::{field_default, inputs_id, connection_groups}` (`~150–159 KiB` raw Wasm). Calling
@@ -25,17 +25,17 @@
 
 use std::collections::VecDeque;
 
-use opencode_feature_connect::{Connect, Modal, usage_limit, welcome};
-use opencode_feature_mcp::{
+use quati_feature_connect::{Connect, Modal, usage_limit, welcome};
+use quati_feature_mcp::{
     McpReply, McpRequest, OVERLAY_ID as MCP_OVERLAY_ID, SIGN_OUT_OVERLAY_ID as MCP_SIGN_OUT_OVERLAY_ID, apply_reply_on as mcp_apply_reply_on, close_dialog as mcp_close_dialog,
     close_for_server as mcp_close_for_server_impl, close_sign_out as mcp_close_sign_out,
     execute_request as mcp_execute_request, key as mcp_key, open_dialog as mcp_open_dialog,
     sign_in as mcp_sign_in, toggle_dialog as mcp_toggle_dialog, view as mcp_view,
 };
-use opencode_kernel::{AppEnv, AppOverlays};
-use opencode_kit::async_task::BoxFuture;
-use opencode_kit::client::Server;
-use opencode_kit::servers::ServerKey;
+use quati_kernel::{AppEnv, AppOverlays};
+use quati_kit::async_task::BoxFuture;
+use quati_kit::client::Server;
+use quati_kit::servers::ServerKey;
 use rune::lazy::LazyView;
 use rune::split::SplitSlot;
 use rune::{Cx, El, KeyEvent, Tx, el};

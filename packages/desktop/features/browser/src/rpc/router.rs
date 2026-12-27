@@ -8,8 +8,8 @@
 use std::collections::{BTreeSet, HashMap};
 use std::time::Duration;
 
-use opencode_kit::browser_rpc::{AttachEffect, AttachEvent, Command, RpcCallError};
-use opencode_kit::servers::ServerKey;
+use quati_kit::browser_rpc::{AttachEffect, AttachEvent, Command, RpcCallError};
+use quati_kit::servers::ServerKey;
 use rune::time::Instant;
 use rustc_hash::FxHashMap;
 

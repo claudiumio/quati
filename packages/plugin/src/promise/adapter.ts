@@ -1,8 +1,8 @@
-import { Session } from "@opencode/schema/session"
-import { Tool } from "@opencode/schema/tool"
-import type { Rpc } from "@opencode/schema/rpc"
-import type { OpenCodeEvent } from "@opencode/client"
-import type { RpcCallOptions, RpcEventPayload, SelectedEvent, SubscribeOptions } from "@opencode/client/promise/api"
+import { Session } from "@quati/schema/session"
+import { Tool } from "@quati/schema/tool"
+import type { Rpc } from "@quati/schema/rpc"
+import type { QuatiEvent } from "@quati/client"
+import type { RpcCallOptions, RpcEventPayload, SelectedEvent, SubscribeOptions } from "@quati/client/promise/api"
 import { Effect, Schema, SchemaAST, Stream } from "effect"
 import type { Scope } from "effect"
 import { HttpApiEndpoint, HttpApiSchema } from "effect/http-api"
@@ -223,14 +223,14 @@ export function fromPromise(plugin: Plugin) {
     id: plugin.id,
     effect: (host) =>
       Effect.gen(function* () {
-        const [{ ClientApi }, { OpenCodeEvent }, { SessionNotFoundError }] = yield* Effect.promise(() =>
+        const [{ ClientApi }, { QuatiEvent }, { SessionNotFoundError }] = yield* Effect.promise(() =>
           Promise.all([
-            import("@opencode/protocol/client"),
-            import("@opencode/protocol/groups/event"),
-            import("@opencode/protocol/errors"),
+            import("@quati/protocol/client"),
+            import("@quati/protocol/groups/event"),
+            import("@quati/protocol/errors"),
           ]),
         )
-        const encodeOpenCodeEvent = Schema.encodeUnknownEffect(OpenCodeEvent)
+        const encodeQuatiEvent = Schema.encodeUnknownEffect(QuatiEvent)
         const AgentEndpoints = ClientApi.groups["server.agent"].endpoints
         const CommandEndpoints = ClientApi.groups["server.command"].endpoints
         const CredentialEndpoints = ClientApi.groups["server.credential"].endpoints
@@ -386,14 +386,14 @@ export function fromPromise(plugin: Plugin) {
           },
           event: {
             subscribe: <
-              Type extends Exclude<OpenCodeEvent["type"], "server.connected" | `experimental.space.${string}`>,
+              Type extends Exclude<QuatiEvent["type"], "server.connected" | `experimental.space.${string}`>,
             >(
               options?: SubscribeOptions<Type>,
             ) =>
               streams(
                 host.event.subscribe({ types: options?.types }).pipe(
-                  Stream.mapEffect((event) => encodeOpenCodeEvent(event)),
-                  Stream.map((event) => event as SelectedEvent<OpenCodeEvent, Type>),
+                  Stream.mapEffect((event) => encodeQuatiEvent(event)),
+                  Stream.map((event) => event as SelectedEvent<QuatiEvent, Type>),
                 ),
                 options,
               ),

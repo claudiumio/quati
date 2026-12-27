@@ -1,6 +1,6 @@
 import { Effect } from "effect"
-import { AI, ai } from "@opencode/ai/effect"
-import { xai } from "@opencode/ai/providers"
+import { AI, ai } from "@quati/ai/effect"
+import { xai } from "@quati/ai/providers"
 
 // #region video-jobs
 const model = xai().video("grok-imagine-video-1.5")

@@ -16,8 +16,8 @@ use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use opencode_search::{SlabFind, SlabMatch};
-use opencode_ui::palette::Pal;
+use quati_search::{SlabFind, SlabMatch};
+use quati_ui::palette::Pal;
 use rune::{Color, El, GrowthSpec, ScrollSpec, Span, TextHighlight, TextStyle, Tx, col, el, row, text};
 use rune_kit::ScrollBar;
 
@@ -348,7 +348,7 @@ fn paint_run(
     };
     let words: &str = &run.words;
     let mut key_buf = [0u8; 32];
-    let run_key = opencode_ui::virtual_key::format_index_key(b"html-run-", n, &mut key_buf);
+    let run_key = quati_ui::virtual_key::format_index_key(b"html-run-", n, &mut key_buf);
     text(words)
         .key(run_key)
         .w_full()
@@ -450,7 +450,7 @@ fn paint_item(
             }
             let wrapped = if col_count > 4 {
                 let mut key_buf = [0u8; 32];
-                let table_key = opencode_ui::virtual_key::format_index_key(
+                let table_key = quati_ui::virtual_key::format_index_key(
                     b"html-table-",
                     *id,
                     &mut key_buf,
@@ -556,7 +556,7 @@ fn prepare_html_doc(path: &str, width: ReadWidth) -> El {
             .label(path.to_owned())
             .w_full(),
     );
-    if opencode_ui::style::a11y_active() {
+    if quati_ui::style::a11y_active() {
         doc_el = doc_el.selection_group(true).caret_browsing(true).tab_index(-1).no_focus_ring();
     }
     doc_el
@@ -573,10 +573,10 @@ fn html_virtual_stamps(sid: &str, path: &str, p: &Pal) -> (u64, u64) {
         let mut h = DefaultHasher::new();
         (
             (p.theme, p.generation, p.dark, p.forced, p.readable),
-            opencode_ui::readability::stamp(),
+            quati_ui::readability::stamp(),
             rune::text::font_epoch(),
-            opencode_i18n::locale().id(),
-            opencode_i18n::direction() == opencode_i18n::Direction::Rtl,
+            quati_i18n::locale().id(),
+            quati_i18n::direction() == quati_i18n::Direction::Rtl,
         )
             .hash(&mut h);
         h.finish()
@@ -636,7 +636,7 @@ fn wrap_html_view(
             .fill(p.bg_base)
             .scroll(ScrollSpec { stick_bottom: false })
             .child(content)
-            .scroll_bar_styled(opencode_ui::scroller::native_bar(p));
+            .scroll_bar_styled(quati_ui::scroller::native_bar(p));
     }
 
     // Certified `PoseOnly` vertical scroll (`R1-W2a` / `C7-3` Phase 1):
@@ -654,7 +654,7 @@ fn wrap_html_view(
         .min_h(0.0)
         .scroll(ScrollSpec { stick_bottom: false })
         .child(content)
-        .scroll_bar_styled(opencode_ui::scroller::native_bar(p));
+        .scroll_bar_styled(quati_ui::scroller::native_bar(p));
     let view = col()
         .key(format!("{scroll_key}-view"))
         .w_full()
@@ -697,7 +697,7 @@ pub(crate) fn view<H: 'static>(
             .virtual_rows_key_with(
                 doc.items.len(),
                 ITEM_EST_H,
-                |_: &H, n, emit| opencode_ui::virtual_key::emit_index_key("html-item-", n, emit),
+                |_: &H, n, emit| quati_ui::virtual_key::emit_index_key("html-item-", n, emit),
                 move |_: &H, n| render_virtual_html_item(&doc_v, doc_id, &pal, memo_scope, pal_stamp, n, &marks),
             )
             .virtual_overscan(0.5, 0.25)

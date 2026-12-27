@@ -1,6 +1,6 @@
-import { Message } from "@opencode/ai/effect"
-import { define } from "@opencode/plugin/effect/plugin"
-import type { SessionRequest } from "@opencode/plugin/effect/session"
+import { Message } from "@quati/ai/effect"
+import { define } from "@quati/plugin/effect/plugin"
+import type { SessionRequest } from "@quati/plugin/effect/session"
 import { Clock, Effect, Option, Schema, Stream } from "effect"
 import { Model } from "../model.js"
 import { Provider } from "../provider.js"
@@ -19,7 +19,7 @@ Before finishing, consider what you would do if the user said "keep going". If a
 // HACK: Persistent mode's deadline and clock are recorded as hidden synthetic messages, then rewritten to developer
 // messages on the way out. A proper mechanism replaces this later this week; do not copy it.
 const PERSISTENT_REMINDER = "openai.persistent-reminder"
-// OpenAI's turn budget for gpt-6.3-astra, minus its pointer to a clock tool opencode doesn't have.
+// OpenAI's turn budget for gpt-6.3-astra, minus its pointer to a clock tool quati doesn't have.
 const PERSISTENT_BUDGET = `# Instructions
 
 Be extremely persistent. Use your 24-hour time budget fully to produce the best answer you can. Keep improving and verifying your work before submitting your final answer.
@@ -39,7 +39,7 @@ const decodeReminder = Schema.decodeUnknownOption(PersistentReminder)
 const utc = (at: number) => `${new Date(at).toISOString().slice(0, 19).replace("T", " ")} UTC`
 
 export const PersistentPlugin = define({
-  id: "opencode.provider.openai.persistent-reminders",
+  id: "quati.provider.openai.persistent-reminders",
   effect: Effect.fn(function* (ctx) {
     // Older catalogs predate API-specific effort support. Keep the original OpenAI picker until they refresh.
     yield* ctx.model.transform((models) => {

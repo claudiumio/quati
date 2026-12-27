@@ -1,17 +1,17 @@
 [package]
-name = "opencode-feature-tab-preview"
+name = "quati-feature-tab-preview"
 version = "0.0.1"
-description = "Session-tab hover preview card, hover/scroll/floating state machines, tuning knobs, and native PopupHost bridge for OpenCode (Rune)"
+description = "Session-tab hover preview card, hover/scroll/floating state machines, tuning knobs, and native PopupHost bridge for Quati (Rune)"
 edition.workspace = true
 license.workspace = true
 publish = false
 
 [features]
-# Retained-heap attribution helper (`floating::estimated_bytes`) used when `opencode-desktop` enables `perf-monitor`.
+# Retained-heap attribution helper (`floating::estimated_bytes`) used when `quati-desktop` enables `perf-monitor`.
 perf-monitor = []
 
 [dependencies]
-opencode-ui = { path = "../../crates/opencode-ui" }
+quati-ui = { path = "../../crates/quati-ui" }
 rune.workspace = true
 rune-knobs.workspace = true
 

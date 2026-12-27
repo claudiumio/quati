@@ -1,6 +1,6 @@
 // WSL's commands and what they print (Desktop's `runtime.ts`, `remote-cli.ts`): `wsl.exe`'s
 // arguments, the scripts run inside a distro, and the parsers for `--list --verbose`,
-// `--list --online` and `opencode --version`.
+// `--list --online` and `quati --version`.
 
 const decode = require("./decode");
 
@@ -12,7 +12,7 @@ runtime.TIMEOUT = 20;
 // Optional `service.json` read on sidecar start: short enough that a slow login shell cannot
 // stall spawning the sidecar for the full `TIMEOUT`.
 runtime.SERVICE_CONFIG_TIMEOUT = 5;
-// Installs (WSL, a distro, OpenCode).
+// Installs (WSL, a distro, Quati).
 runtime.INSTALL_TIMEOUT = 15 * 60;
 // How long a started server has to answer `/api/info`.
 runtime.HEALTH_TIMEOUT = 30;
@@ -49,8 +49,8 @@ const ENV_KEY = /^[A-Za-z_][A-Za-z0-9_]*$/;
 // Sidecar-authoritative keys that saved `service.json` `env` may not override
 // (`XDG_STATE_HOME` matches `packages/cli/src/services/service-config.ts` `processEnv`).
 const RESERVED_ENV_KEYS = new Set([
-    "OPENCODE_SERVER_PASSWORD",
-    "OPENCODE_CLIENT",
+    "QUATI_SERVER_PASSWORD",
+    "QUATI_CLIENT",
     "WSLENV",
     "XDG_STATE_HOME",
 ]);
@@ -68,11 +68,11 @@ function isAllowedServiceEnv(key, value) {
 }
 
 // The managed CLI's path, falling back to non-Windows-interop PATH entries and standard
-// install locations (so package-managed installs like `/usr/bin/opencode` are discovered).
+// install locations (so package-managed installs like `/usr/bin/quati` are discovered).
 runtime.DISCOVER_SCRIPT = [
     'cli=""',
-    'if [ -n "${HOME:-}" ] && [ -f "$HOME/.opencode/bin/opencode" ] && [ -x "$HOME/.opencode/bin/opencode" ]; then',
-    '  cli="$HOME/.opencode/bin/opencode"',
+    'if [ -n "${HOME:-}" ] && [ -f "$HOME/.quati/bin/quati" ] && [ -x "$HOME/.quati/bin/quati" ]; then',
+    '  cli="$HOME/.quati/bin/quati"',
     'fi',
     'if [ -z "$cli" ]; then',
     '  __oc_rest="${PATH:-}:"',
@@ -85,19 +85,19 @@ runtime.DISCOVER_SCRIPT = [
     '      *) continue ;;',
     '    esac',
     '    __oc_dir="${__oc_dir%/}"',
-    '    if [ -f "$__oc_dir/opencode" ] && [ -x "$__oc_dir/opencode" ]; then',
-    '      cli="$__oc_dir/opencode"',
+    '    if [ -f "$__oc_dir/quati" ] && [ -x "$__oc_dir/quati" ]; then',
+    '      cli="$__oc_dir/quati"',
     '      break',
     '    fi',
     '  done',
     'fi',
     'if [ -z "$cli" ]; then',
-    '  if [ -n "${HOME:-}" ] && [ -f "$HOME/.local/bin/opencode" ] && [ -x "$HOME/.local/bin/opencode" ]; then',
-    '    cli="$HOME/.local/bin/opencode"',
-    '  elif [ -f /usr/local/bin/opencode ] && [ -x /usr/local/bin/opencode ]; then',
-    '    cli=/usr/local/bin/opencode',
-    '  elif [ -f /usr/bin/opencode ] && [ -x /usr/bin/opencode ]; then',
-    '    cli=/usr/bin/opencode',
+    '  if [ -n "${HOME:-}" ] && [ -f "$HOME/.local/bin/quati" ] && [ -x "$HOME/.local/bin/quati" ]; then',
+    '    cli="$HOME/.local/bin/quati"',
+    '  elif [ -f /usr/local/bin/quati ] && [ -x /usr/local/bin/quati ]; then',
+    '    cli=/usr/local/bin/quati',
+    '  elif [ -f /usr/bin/quati ] && [ -x /usr/bin/quati ]; then',
+    '    cli=/usr/bin/quati',
     '  fi',
     'fi',
     'if [ -n "$cli" ]; then printf \'%s\\n\' "$cli"; fi',
@@ -106,13 +106,13 @@ runtime.DISCOVER_SCRIPT = [
 
 // Prints the saved `service.json` (or `service-local.json` falling back to `service.json` for
 // local builds) inside a format-split sentinel so login-shell startup output cannot corrupt JSON
-// parsing. Matches `shell_env.rs` config-dir resolution: `OPENCODE_CONFIG_DIR`, else
-// `<XDG_CONFIG_HOME || $HOME/.config>/opencode`. Prints nothing when absent or unreadable.
+// parsing. Matches `shell_env.rs` config-dir resolution: `QUATI_CONFIG_DIR`, else
+// `<XDG_CONFIG_HOME || $HOME/.config>/quati`. Prints nothing when absent or unreadable.
 runtime.serviceConfigScript = function serviceConfigScript(packaged, marker) {
     const lines = [
-        '__oc_d="${OPENCODE_CONFIG_DIR:-}"',
-        '[ -n "$__oc_d" ] || [ -z "${XDG_CONFIG_HOME:-}" ] || __oc_d="$XDG_CONFIG_HOME/opencode"',
-        '[ -n "$__oc_d" ] || [ -z "${HOME:-}" ] || __oc_d="$HOME/.config/opencode"',
+        '__oc_d="${QUATI_CONFIG_DIR:-}"',
+        '[ -n "$__oc_d" ] || [ -z "${XDG_CONFIG_HOME:-}" ] || __oc_d="$XDG_CONFIG_HOME/quati"',
+        '[ -n "$__oc_d" ] || [ -z "${HOME:-}" ] || __oc_d="$HOME/.config/quati"',
         packaged ? '__oc_f="$__oc_d/service.json"' : '__oc_f="$__oc_d/service-local.json"',
     ];
     if (!packaged) {
@@ -194,13 +194,13 @@ runtime.installScript = function installScript(version) {
     return (
         "set -eu\ncurl -fsSL https://raw.githubusercontent.com/anomalyco/opencode/v2/install | bash -s -- --version " +
         runtime.quote(version) +
-        '\n"$HOME/.opencode/bin/opencode" --version >/dev/null\n'
+        '\n"$HOME/.quati/bin/quati" --version >/dev/null\n'
     );
 };
 
 // Shared bash environment prelude: bounded login-shell PATH probe (merged ahead of inherited
 // PATH and deduplicated), standard user bin dirs, Windows `/mnt/*` stripped, saved
-// `opencode service set env` applied before loopback `NO_PROXY`/`no_proxy` merge and
+// `quati service set env` applied before loopback `NO_PROXY`/`no_proxy` merge and
 // sidecar-authoritative overrides.
 function envPreludeLines(serviceEnv) {
     const envLines = [];
@@ -278,7 +278,7 @@ function envPreludeLines(serviceEnv) {
         "fi",
         'PATH="${PATH:-}"',
         'if [ -n "${HOME:-}" ]; then',
-        '  for __oc_dir in "$HOME/.local/bin" "$HOME/.opencode/bin"; do',
+        '  for __oc_dir in "$HOME/.local/bin" "$HOME/.quati/bin"; do',
         '    case ":$PATH:" in',
         '      *":$__oc_dir:"*) ;;',
         '      *) PATH="${__oc_dir}${PATH:+:$PATH}" ;;',
@@ -301,7 +301,7 @@ function envPreludeLines(serviceEnv) {
         'PATH="$__oc_clean"',
         "export PATH",
         "export WSLENV=",
-        "export OPENCODE_EXPERIMENTAL_DISABLE_FILEWATCHER=true",
+        "export QUATI_EXPERIMENTAL_DISABLE_FILEWATCHER=true",
         ...envLines,
         '__oc_no_proxy=""',
         'for __oc_np_src in "${NO_PROXY:-}" "${no_proxy:-}" "127.0.0.1,localhost,::1"; do',
@@ -320,26 +320,26 @@ function envPreludeLines(serviceEnv) {
         "done",
         'export NO_PROXY="$__oc_no_proxy"',
         'export no_proxy="$__oc_no_proxy"',
-        "export OPENCODE_CLIENT=desktop",
+        "export QUATI_CLIENT=desktop",
         'if [ -z "${XDG_STATE_HOME:-}" ] && [ -n "$__oc_probed_state" ]; then XDG_STATE_HOME="$__oc_probed_state"; fi',
         'export XDG_STATE_HOME="${XDG_STATE_HOME:-${HOME:-}/.local/state}"',
     ];
 }
 
-// Standalone sidecar fallback script: runs `opencode serve` directly on `port`.
-runtime.sidecarScript = function sidecarScript(opencode, password, port, packaged, serviceEnv) {
+// Standalone sidecar fallback script: runs `quati serve` directly on `port`.
+runtime.sidecarScript = function sidecarScript(quati, password, port, packaged, serviceEnv) {
     return [
         ...envPreludeLines(serviceEnv),
-        `export OPENCODE_SERVER_PASSWORD=${runtime.quote(password)}`,
-        `exec ${runtime.quote(opencode)} --log-level ${packaged ? "warn" : "info"} serve --hostname 0.0.0.0 --port ${port}`,
+        `export QUATI_SERVER_PASSWORD=${runtime.quote(password)}`,
+        `exec ${runtime.quote(quati)} --log-level ${packaged ? "warn" : "info"} serve --hostname 0.0.0.0 --port ${port}`,
         "",
     ].join("\n");
 };
 
 // Best-effort stop of the shared WSL background service (used only before replacing the CLI
 // binary in `installCli`, never on app quit).
-runtime.stopServiceScript = function stopServiceScript(opencode) {
-    const bin = runtime.quote(opencode);
+runtime.stopServiceScript = function stopServiceScript(quati) {
+    const bin = runtime.quote(quati);
     return `if [ -x ${bin} ]; then ${bin} service stop </dev/null >/dev/null 2>&1 || true; fi\n`;
 };
 
@@ -468,11 +468,11 @@ function serviceFilename(channel) {
     return `service-${ch.replace(/[^a-zA-Z0-9._-]/g, "-")}.json`;
 }
 
-// Adopts a running WSL `opencode serve --service` (or starts it via `service start` when none
+// Adopts a running WSL `quati serve --service` (or starts it via `service start` when none
 // is live), selects a single winning registration per scan (avoiding re-reading from disk),
 // prints `watcher_pid=<N>` and that exact payload inside format-split random sentinels, then
 // holds the WSL session open while the selected daemon PID stays alive.
-runtime.serviceSidecarScript = function serviceSidecarScript(opencode, marker, serviceEnv, channel) {
+runtime.serviceSidecarScript = function serviceSidecarScript(quati, marker, serviceEnv, channel) {
     if (typeof marker !== "string" || marker.length === 0) return "exit 1\n";
     const qBegin = runtime.quote(`WSL_REG_BEGIN_${marker}`);
     const qEnd = runtime.quote(`WSL_REG_END_${marker}`);
@@ -482,7 +482,7 @@ runtime.serviceSidecarScript = function serviceSidecarScript(opencode, marker, s
     const qChannelFile = runtime.quote(serviceFilename(channel));
     return [
         ...envPreludeLines(serviceEnv),
-        `__oc_bin=${runtime.quote(opencode)}`,
+        `__oc_bin=${runtime.quote(quati)}`,
         '__oc_state="$XDG_STATE_HOME"',
         `__oc_channel_file=${qChannelFile}`,
         "__oc_tab=$(printf '\\t')",
@@ -524,11 +524,11 @@ runtime.serviceSidecarScript = function serviceSidecarScript(opencode, marker, s
         '  __oc_status_norm=$(__oc_norm_url "$__oc_status")',
         '  __oc_pid=""; __oc_sel_json=""',
         '  if [ -n "$__oc_status_norm" ]; then',
-        '    for __oc_file in "$__oc_state"/opencode/service*.json; do',
+        '    for __oc_file in "$__oc_state"/quati/service*.json; do',
         '      if __oc_check_file "$__oc_file"; then break; fi',
         "    done",
         "  else",
-        '    __oc_check_file "$__oc_state/opencode/$__oc_channel_file" || true',
+        '    __oc_check_file "$__oc_state/quati/$__oc_channel_file" || true',
         "  fi",
         "  unset __oc_raw",
         "}",
@@ -680,7 +680,7 @@ runtime.firstLine = function firstLine(value) {
     return null;
 };
 
-// `opencode --version`'s version: the word after its last ` v`, or the line.
+// `quati --version`'s version: the word after its last ` v`, or the line.
 // Reject error text that wsl.exe prints to stdout when a distro is missing.
 runtime.parseVersion = function parseVersion(output) {
     const line = runtime.firstLine(output);

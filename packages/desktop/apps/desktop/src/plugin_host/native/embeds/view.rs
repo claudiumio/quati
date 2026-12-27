@@ -1,8 +1,8 @@
 //! `ui.embed` host node rendering: live isolated browser surface (main window or auxiliary
 //! window forwarding) with clean fallback status frame on unsupported / `wasm32` / error states.
 
-use opencode_ui::palette::{self, Pal};
-use opencode_ui::style::{UI_MED, UI_SMALL};
+use quati_ui::palette::{self, Pal};
+use quati_ui::style::{UI_MED, UI_SMALL};
 #[cfg(not(target_arch = "wasm32"))]
 use rune::el;
 use rune::{Align, El, col, icon, text};

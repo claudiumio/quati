@@ -2,9 +2,10 @@
 
 use std::borrow::Cow;
 
-use opencode_ui::dialog as dlg;
-use opencode_ui::palette::Pal;
-use opencode_ui::style::UI;
+use quati_ui::dialog as dlg;
+use quati_ui::palette::Pal;
+use quati_ui::quati;
+use quati_ui::style::UI;
 use rune::{Color, Direction, El, PointerEvent, Spring, Transition, Tx, col, icon, row};
 use rune_theme_opencode::{file_icons, icons as ic};
 
@@ -80,7 +81,11 @@ fn entry_row_shell(
             (crate::scope::picking(s) && sw.filter.is_none()).then(|| (icon(&ic::CHECK, 16.0).color(p.icon_muted).key("check"), 16.0)),
         ),
         Action::NewSession { server, .. } => (Some(s.session_avatar(p, project_of(s, server, &e.project), &e.description, false, false)), None),
-        Action::Command(_) => (None, command_keys(p, e, active)),
+        // Quati: todo comando tem ícone, para o olho achar antes de ler.
+        Action::Command(id) => (
+            Some(icon(quati::icone(id).unwrap_or(&ic::CODE_SLASH), 16.0).key("icone").color(if active { p.accent } else { p.icon_muted })),
+            command_keys(p, e, active),
+        ),
         Action::File(_) | Action::Setting(_) => (None, None),
     };
     let found_snippet = snippet(e, sq, fulltext);
@@ -135,7 +140,7 @@ fn option_shell(p: &Pal, e: &Entry, active: bool, shell: El) -> El {
         .pl(8.0)
         .pr(6.0)
         .radius(6.0)
-        .fill(if active { p.hover } else { Color::TRANSPARENT })
+        .fill(if active { p.accent.alpha(if p.dark { 0.16 } else { 0.08 }) } else { Color::TRANSPARENT })
         // A contrast theme's highlight is an edge, not only a wash it may lose.
         .border(if active && p.forced { 2.0 } else { 0.0 }, p.text)
         // Each row is a `<button>`, so Tab goes from the search field down the rows and wraps in
@@ -186,14 +191,14 @@ fn row_text(p: &Pal, e: &Entry, q: &str, w: f32, archived: bool, words: Words) -
 }
 
 /// Zero-alloc split of a workspace file path into `(display_dir, basename)`, matching
-/// `format!("{}/", opencode_kit::path::parent(path))` byte for byte (`getDirectory`: the folder
+/// `format!("{}/", quati_kit::path::parent(path))` byte for byte (`getDirectory`: the folder
 /// with its trailing `/`, or a bare `"/"` for a file at the root).
 pub(super) fn file_parts(path: &str) -> (Cow<'_, str>, &str) {
-    let (split_dir, name) = opencode_kit::path::split(path);
+    let (split_dir, name) = quati_kit::path::split(path);
     if split_dir.is_empty() {
         return (Cow::Borrowed("/"), name);
     }
-    let parent = opencode_kit::path::parent(path);
+    let parent = quati_kit::path::parent(path);
     if parent.is_empty() {
         return (Cow::Borrowed("/"), name);
     }

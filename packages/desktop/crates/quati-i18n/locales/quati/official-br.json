@@ -1,0 +1,11 @@
+{
+  "dialog.mcp.options": "Mais opções de {{name}}",
+  "dialog.mcp.signOut": "Sair",
+  "dialog.mcp.signOut.description": "{{name}} para de funcionar até você entrar de novo.",
+  "dialog.mcp.signOut.done": "Você saiu de {{name}}",
+  "dialog.mcp.signOut.title": "Sair de {{name}}?",
+  "settings.general.row.theme.description": "Escolha as cores do Quati.",
+  "settings.general.row.showCustomAgents.description": "Alternar entre agentes na área de composição. Quando oculto, usa o agente Construir.",
+  "settings.about.typeset": "Composto em Instrument Sans e Spline Sans Mono",
+  "ui.messagePart.context.updates": "Em andamento"
+}

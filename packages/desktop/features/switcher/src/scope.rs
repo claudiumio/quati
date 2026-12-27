@@ -3,10 +3,10 @@
 
 use std::ops::Range;
 
-use opencode_i18n::t;
-use opencode_kit::model::Project;
-use opencode_kit::servers::ServerKey;
-use opencode_search::case_fold::LowerQuery;
+use quati_i18n::t;
+use quati_kit::model::Project;
+use quati_kit::servers::ServerKey;
+use quati_search::case_fold::LowerQuery;
 use rune::{TextEdit, Tx};
 
 use crate::entries::{Action, Entry};

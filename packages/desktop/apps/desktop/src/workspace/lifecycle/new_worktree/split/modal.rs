@@ -4,12 +4,12 @@
 
 #![deny(unsafe_code)]
 
-use opencode_feature_workspace_tools::new_worktree::TriggerBranch;
-use opencode_i18n::t;
-use opencode_ui::focus::FocusExt;
-use opencode_ui::keymap::Bind;
-use opencode_ui::palette::Elevate;
-use opencode_ui::style::UI;
+use quati_feature_workspace_tools::new_worktree::TriggerBranch;
+use quati_i18n::t;
+use quati_ui::focus::FocusExt;
+use quati_ui::keymap::Bind;
+use quati_ui::palette::Elevate;
+use quati_ui::style::UI;
 use rune::lazy::{LazyError, LazyView};
 use rune::split::SplitError;
 use rune::{Align, Color, Cx, El, Side, Spring, Transition, Tx, col, el, icon, row, text};

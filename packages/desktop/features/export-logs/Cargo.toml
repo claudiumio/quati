@@ -1,7 +1,7 @@
 [package]
-name = "opencode-feature-export-logs"
+name = "quati-feature-export-logs"
 version = "0.0.1"
-description = "Anonymized diagnostic archive builder, log/trace redactor, PKZIP writer, and Export Logs state machine for OpenCode (Rune)"
+description = "Anonymized diagnostic archive builder, log/trace redactor, PKZIP writer, and Export Logs state machine for Quati (Rune)"
 edition.workspace = true
 license.workspace = true
 publish = false
@@ -16,10 +16,10 @@ perf-monitor = ["dep:procwatch", "dep:rune-perf-monitor"]
 browser-pane = { path = "../../crates/browser-pane" }
 harness-log = { path = "../../crates/harness-log" }
 net-trust = { path = "../../crates/net-trust" }
-opencode-i18n = { path = "../../crates/opencode-i18n" }
-opencode-plugin-spec = { path = "../../crates/opencode-plugin-spec" }
-opencode-servers = { path = "../../crates/opencode-servers" }
-opencode-storage = { path = "../../crates/opencode-storage" }
+quati-i18n = { path = "../../crates/quati-i18n" }
+quati-plugin-spec = { path = "../../crates/quati-plugin-spec" }
+quati-servers = { path = "../../crates/quati-servers" }
+quati-storage = { path = "../../crates/quati-storage" }
 procwatch = { workspace = true, optional = true }
 rune.workspace = true
 rune-deflate.workspace = true

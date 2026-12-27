@@ -6,7 +6,7 @@
 
 use std::cell::Cell;
 
-use opencode_kit::path::basename;
+use quati_kit::path::basename;
 use rune::{El, Player, TextStyle, Tx, WakeKey, el, icon, row, text};
 
 use super::{
@@ -235,7 +235,7 @@ fn on_load(s: &mut dyn ops::AudioOps, key: &ClipKey, path: &str, folder: Option<
 
 #[inline(never)]
 fn toggle_button_face(p: &Pal, playing: bool, name: &str) -> El {
-    let action = if playing { opencode_i18n::t!("lab.pause") } else { opencode_i18n::t!("lab.play") };
+    let action = if playing { quati_i18n::t!("lab.pause") } else { quati_i18n::t!("lab.play") };
     el().key("toggle")
         .size(26.0, 26.0)
         .center()
@@ -296,7 +296,7 @@ fn resolved_bar(p: &Pal, index: usize, name: String, pres: Presentation, play_bt
 
 #[inline(never)]
 fn unloaded_pill(p: &Pal, index: usize, display_path: &str, name: String, loading: bool) -> El {
-    let play = opencode_i18n::t!("lab.play");
+    let play = quati_i18n::t!("lab.play");
     let shown_path = middle_truncate(display_path, 56);
     inline_play_pill(
         p,

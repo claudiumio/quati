@@ -1,8 +1,8 @@
 #!/usr/bin/env bun
 import { $ } from "bun"
 import pkg from "../package.json"
-import { Script } from "@opencode/script"
-import { archiveDir as defaultArchiveDir, npmDir as defaultNpmDir } from "@opencode/script/pack"
+import { Script } from "@quati/script"
+import { archiveDir as defaultArchiveDir, npmDir as defaultNpmDir } from "@quati/script/pack"
 import { existsSync } from "fs"
 import { chmod, mkdir, rm, utimes } from "node:fs/promises"
 import path from "node:path"
@@ -24,25 +24,25 @@ if (!nodeOnly) {
   await packDistribution({
     root,
     name: pkg.name,
-    command: "opencode",
-    legacyCommand: "opencode2",
-    binary: "opencode",
-    packagePrefix: "@opencode/cli-",
+    command: "quati",
+    legacyCommand: "quati2",
+    binary: "quati",
+    packagePrefix: "@quati/cli-",
     archive: (target) => target.startsWith("linux-"),
   })
 }
 if (nodeOnly || existsSync(path.join(root, "node"))) {
-  const writeWrapper = !nodeOnly || !process.env.OPENCODE_TARGET || process.env.OPENCODE_TARGET === "linux-x64"
+  const writeWrapper = !nodeOnly || !process.env.QUATI_TARGET || process.env.QUATI_TARGET === "linux-x64"
   await packDistribution({
     root: path.join(root, "node"),
-    name: "@opencode/cli-node",
-    command: "opencode2-node",
-    binary: "opencode2-node",
-    packagePrefix: "@opencode/cli-node-",
+    name: "@quati/cli-node",
+    command: "quati2-node",
+    binary: "quati2-node",
+    packagePrefix: "@quati/cli-node-",
     archive: () => true,
     writeWrapper,
     wrapperDependencies: nodeOnly
-      ? Object.fromEntries(NODE_TARGETS.map((target) => [`@opencode/cli-node-${target}`, Script.version]))
+      ? Object.fromEntries(NODE_TARGETS.map((target) => [`@quati/cli-node-${target}`, Script.version]))
       : undefined,
   })
 }
@@ -71,14 +71,14 @@ async function packDistribution(input: {
   if (!version) throw new Error(`No binary packages found for ${input.name}`)
   if (version !== Script.version) throw new Error(`Expected ${Script.version}, got ${version} for ${input.name}`)
 
-  await Promise.all(Object.keys(binaries).map((name) => pack(`${input.root}/${name.replace("@opencode/", "")}`)))
+  await Promise.all(Object.keys(binaries).map((name) => pack(`${input.root}/${name.replace("@quati/", "")}`)))
   await Promise.all(
     Object.keys(binaries)
       .map((name) => name.slice(input.packagePrefix.length))
       .filter(input.archive)
       .map((target) =>
         archive(
-          path.join(input.root, `${input.packagePrefix.replace("@opencode/", "")}${target}`, "bin"),
+          path.join(input.root, `${input.packagePrefix.replace("@quati/", "")}${target}`, "bin"),
           target,
           input.binary,
         ),
@@ -106,7 +106,7 @@ async function packDistribution(input: {
           [input.command]: `./bin/${input.command}.exe`,
           ...(input.legacyCommand ? { [input.legacyCommand]: `./bin/${input.command}.exe` } : {}),
         },
-        ...(input.command !== input.binary ? { opencodeSourceBinary: input.binary } : {}),
+        ...(input.command !== input.binary ? { quatiSourceBinary: input.binary } : {}),
         scripts: { postinstall: "node ./postinstall.mjs" },
         version,
         license: pkg.license,

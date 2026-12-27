@@ -1,18 +1,18 @@
 //! The project/worktree/branch switcher dialog view (`new-session/location/dialog.tsx`):
 //! `<Dialog size="large" fit>` on `bg-base` with `--v2-elevation-overlay` and 12 pt corners.
 
-use opencode_i18n::t;
-use opencode_kit::servers::ServerKey;
-use opencode_search::query::{Highlight, Lit};
-use opencode_ui::dialog as dlg;
-use opencode_ui::focus::FocusExt as _;
-use opencode_ui::keycap::{self, Size as KeycapSize, Tone as KeycapTone};
-use opencode_ui::keymap::Bind;
-use opencode_ui::palette::Pal;
-use opencode_ui::popover::ViewportWindow;
-use opencode_ui::scroller::{Bar, scroller};
-use opencode_ui::style::{UI, hover_reveal};
-use opencode_ui::widgets::DialogSize;
+use quati_i18n::t;
+use quati_kit::servers::ServerKey;
+use quati_search::query::{Highlight, Lit};
+use quati_ui::dialog as dlg;
+use quati_ui::focus::FocusExt as _;
+use quati_ui::keycap::{self, Size as KeycapSize, Tone as KeycapTone};
+use quati_ui::keymap::Bind;
+use quati_ui::palette::Pal;
+use quati_ui::popover::ViewportWindow;
+use quati_ui::scroller::{Bar, scroller};
+use quati_ui::style::{UI, hover_reveal};
+use quati_ui::widgets::DialogSize;
 use rune::{Cx, Direction, El, PointerEvent, Transition, Tx, col, el, icon, row, text};
 use rune_theme_opencode::icons as ic;
 
@@ -20,7 +20,12 @@ use super::{ProjectSwitcherHost, RowKind, StepMode, SwitcherRow, active, branche
 
 /// Row-count threshold above which [`view`] windows offscreen rows behind exact-height spacers.
 const WINDOW_THRESHOLD: usize = 24;
-const ROW_STRIDE: f32 = dlg::COMPACT_ROW_H + dlg::COMPACT_ROW_GAP;
+/// Quati: um projeto ocupa duas linhas, com o branch embaixo do nome e o movimento no fim.
+const PROJETO_H: f32 = 50.0;
+
+fn alto(r: &SwitcherRow) -> f32 {
+    if matches!(r.kind, RowKind::Project { .. }) { PROJETO_H } else { dlg::COMPACT_ROW_H }
+}
 
 static DASHED_SQUARE: rune::Icon = rune::Icon {
     name: "dashed-square",
@@ -154,7 +159,7 @@ fn view_inner(host: &dyn ProjectSwitcherHost, ops: &dyn ProjectSwitcherOps, p: &
     let numbered = host.offers_scratch();
     let mut shown_other_heading = false;
     let mut children = Vec::with_capacity(if window.is_some() { 32 } else { list_rows.len() });
-    let mut skipped: Option<(usize, usize)> = None;
+    let mut skipped: Option<(usize, f32)> = None;
     for (idx, r) in list_rows.iter().enumerate() {
         if !q.is_empty() && open.mode == StepMode::Projects && r.section == "Other projects" && !shown_other_heading {
             shown_other_heading = true;
@@ -171,14 +176,10 @@ fn view_inner(host: &dyn ProjectSwitcherHost, ops: &dyn ProjectSwitcherOps, p: &
             y += 7.0;
         }
         let row_y = y;
-        y += ROW_STRIDE;
+        y += alto(r) + dlg::COMPACT_ROW_GAP;
         let is_active = lit.as_deref() == Some(r.key.as_str());
-        if !is_active && window.is_some_and(|vp| !vp.contains(row_y, dlg::COMPACT_ROW_H)) {
-            if let Some((_, count)) = &mut skipped {
-                *count += 1;
-            } else {
-                skipped = Some((idx, 1));
-            }
+        if !is_active && window.is_some_and(|vp| !vp.contains(row_y, alto(r))) {
+            skipped.get_or_insert((idx, -dlg::COMPACT_ROW_GAP)).1 += alto(r) + dlg::COMPACT_ROW_GAP;
             continue;
         }
         flush_gap(&mut children, &mut skipped);
@@ -257,12 +258,11 @@ fn total_content_h(list_rows: &[SwitcherRow], mode: &StepMode, q: &str, has_titl
         let dividers = (1..list_rows.len()).filter(|&i| has_divider(list_rows, i)).count();
         h += dividers as f32 * 7.0;
     }
-    h + list_rows.len() as f32 * ROW_STRIDE - dlg::COMPACT_ROW_GAP
+    h + list_rows.iter().map(|r| alto(r) + dlg::COMPACT_ROW_GAP).sum::<f32>() - dlg::COMPACT_ROW_GAP
 }
 
-fn flush_gap(children: &mut Vec<El>, skipped: &mut Option<(usize, usize)>) {
-    if let Some((first, count)) = skipped.take() {
-        let spacer_h = count as f32 * ROW_STRIDE - dlg::COMPACT_ROW_GAP;
+fn flush_gap(children: &mut Vec<El>, skipped: &mut Option<(usize, f32)>) {
+    if let Some((first, spacer_h)) = skipped.take() {
         children.push(el().key(format!("psw-gap-{first}")).w_full().h(spacer_h).transition(Transition::none()));
     }
 }
@@ -278,7 +278,7 @@ fn draw_row(host: &dyn ProjectSwitcherHost, ops: &dyn ProjectSwitcherOps, p: &Pa
     // Only a moving pointer takes the row (`dialog.tsx:395-399`), so rows the keys scroll
     // under a still one leave the highlight alone.
     let line = ops.wire_row(
-        dlg::compact_option_row(p, format!("psw-{}", r.key), r.title.clone(), active, 8.0).child(main),
+        dlg::compact_option_row(p, format!("psw-{}", r.key), r.title.clone(), active, 8.0).h(alto(r)).child(main),
         &r.key,
     );
     match &r.kind {
@@ -308,7 +308,27 @@ fn row_main(s: &dyn ProjectSwitcherHost, p: &Pal, r: &SwitcherRow, q: &str, w: f
     let named = |t: El, share: f32| row().key("name").max_w(text_w * share).center_y().child(t.shrink().min_w(0.0));
     let main = row().key("main").grow(1.0).shrink().min_w(0.0).gap(8.0).center_y();
     match &r.kind {
-        RowKind::Project { id, server, .. } | RowKind::Worktree { project_id: id, main: true, server, .. } => {
+        RowKind::Project { id, server, directory, .. } => {
+            let (project, tag) = match server {
+                Some(k) => (servers::project(s, k, id), servers::tag(s, p, k)),
+                None => (s.project(id), None),
+            };
+            let m = if server.is_none() { s.movimento(id) } else { super::Movimento::default() };
+            let branch = branches::checkout(s, server.as_ref(), directory).map(|b| row().gap(4.0).center_y().shrink_by(0.0)
+                .child(icon(&ic::BRANCH, 16.0).color(p.icon_muted)).child(text(b.to_owned()).font(UI).color(p.muted).truncate()));
+            let fim = if m.rodando > 0 {
+                Some(row().key("rodando").gap(6.0).center_y().child(quati_ui::quati::aneis(p, m.rodando.min(3)))
+                    .child(text(quati_i18n::plural!("navigation.running", m.rodando)).font(UI).color(p.text)))
+            } else {
+                m.quando.map(|q| text(q).key("quando").font(UI).color(p.faint))
+            };
+            main.gap(12.0).child(s.projeto_grande(p, project, &r.title))
+                .child(col().key("text").grow(1.0).shrink().min_w(0.0).gap(1.0)
+                    .child(row().gap(6.0).center_y().child(dlg::highlight_folded(&r.title, q, quati_ui::style::UI_MED, title_ink, p.accent).shrink().min_w(0.0)).children(tag))
+                    .child(row().w_full().gap(8.0).center_y().children(branch).child(description(&r.subtitle))))
+                .children(fim)
+        }
+        RowKind::Worktree { project_id: id, main: true, server, .. } => {
             // Another server's project shows its server's tag after its name (`ServerTag`).
             let (project, tag) = match server {
                 Some(k) => (servers::project(s, k, id), servers::tag(s, p, k)),
@@ -350,7 +370,7 @@ fn row_main(s: &dyn ProjectSwitcherHost, p: &Pal, r: &SwitcherRow, q: &str, w: f
         RowKind::NoProject => main
             .child(icon(&DASHED_SQUARE, 16.0).color(p.icon_muted))
             .child(title.shrink().min_w(0.0))
-            .children(s.draft_dir().is_some_and(opencode_kit::path::is_scratch).then(|| icon(&ic::CHECK, 16.0).color(p.icon_muted))),
+            .children(s.draft_dir().is_some_and(quati_kit::path::is_scratch).then(|| icon(&ic::CHECK, 16.0).color(p.icon_muted))),
         RowKind::Add => main.child(icon(&ic::PLUS, 16.0).color(p.icon_muted)).child(title.shrink().min_w(0.0)),
     }
 }

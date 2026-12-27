@@ -1,6 +1,7 @@
+import { Achadas } from "../../achadas.js"
 import { Effect } from "effect"
 import { HttpClient } from "effect/http"
-import { define } from "@opencode/plugin/effect/plugin"
+import { define } from "@quati/plugin/effect/plugin"
 import { IntegrationConnection } from "../../integration/connection.js"
 import { ModalModels } from "../../modal/models.js"
 import { Provider } from "../../provider.js"
@@ -12,7 +13,7 @@ import { ProviderRefresh } from "./refresh.js"
 const providerID = Provider.ID.make("modal")
 
 export const ModalPlugin = define({
-  id: "opencode.provider.modal",
+  id: "quati.provider.modal",
   effect: Effect.fn(function* (ctx) {
     const providers = yield* Provider.Service
     const cache = yield* SharedCache.Service
@@ -28,7 +29,7 @@ export const ModalPlugin = define({
       reload: ctx.provider.reload(),
       load: Effect.fn("ModalPlugin.load")(function* (_, options) {
         const { connection, credential } = yield* activeCredential(ctx, "modal")
-        const apiKey = credential?.type === "key" ? credential.key : process.env.MODAL_PROXY_TOKEN
+        const apiKey = credential?.type === "key" ? credential.key : Achadas.ler("MODAL_PROXY_TOKEN")
         const provider = yield* providers.get(providerID)
         const baseURL = typeof provider?.settings?.baseURL === "string" ? provider.settings.baseURL : undefined
         if (!apiKey || !baseURL) return { connection, value: {}, poll: Boolean(apiKey) }
@@ -38,7 +39,7 @@ export const ModalPlugin = define({
             ...options,
             load: (connection ? ctx.integration.connection.resolve(connection) : Effect.undefined).pipe(
               Effect.map((current) =>
-                current?.type === "key" ? current.key : connection ? undefined : process.env.MODAL_PROXY_TOKEN,
+                current?.type === "key" ? current.key : connection ? undefined : Achadas.ler("MODAL_PROXY_TOKEN"),
               ),
               Effect.flatMap((key) =>
                 key ? ModalModels.load(http, baseURL, key) : Effect.fail(new Error("Modal connection has no API key")),

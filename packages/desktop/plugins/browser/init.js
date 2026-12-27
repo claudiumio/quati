@@ -4,7 +4,7 @@
 // options popover + More tools submenu, Find in page bar, Refusal notices with 500 ms activation
 // delay, Device toolbar, plain-language error page, new tab page, and MCP tools.
 
-const plugin = require("@opencode/plugin");
+const plugin = require("@quati/plugin");
 
 let _extensions = null;
 function getExtensions() {
@@ -18,7 +18,7 @@ function getMcp() {
 // Lightweight boot-time constants mirroring their lazily loaded sub-modules so waking for
 // commands, Settings, or dormant record capture never parses unused browser UI/MCP modules.
 const DEFAULT_PREFS = Object.freeze({
-    linksInOpenCode: false,
+    linksInQuati: false,
     agentPages: true,
     advanced: false,
     welcomed: false,
@@ -32,7 +32,7 @@ function normalizePreferences(raw) {
         return { ...DEFAULT_PREFS };
     }
     return {
-        linksInOpenCode: raw.linksInOpenCode === true,
+        linksInQuati: raw.linksInQuati === true,
         agentPages: raw.agentPages !== false,
         advanced: raw.advanced === true,
         welcomed: raw.welcomed === true,
@@ -48,7 +48,7 @@ function settingsEntries(i18n, caps) {
             id: "settings-browser-links",
             title: i18n.T("settings.links.title"),
             description: i18n.T("settings.links.description"),
-            keywords: "links open system default browser opencode's browser web shift click",
+            keywords: "links open system default browser quati's browser web shift click",
         },
         {
             id: "settings-browser-mute-agent",
@@ -151,37 +151,37 @@ function registerMcpTools(ctx, Browser, Layout) {
     }
 
     const baseSpecs = [
-        makeSpec("browser_tabs", "List browser tabs in this session's OpenCode (Rune) side panel and which tab is focused.", {}, null),
-        makeSpec("browser_open", "Open a URL or local ':port' in a new browser tab in the OpenCode (Rune) side panel.", {
+        makeSpec("browser_tabs", "List browser tabs in this session's Quati (Rune) side panel and which tab is focused.", {}, null),
+        makeSpec("browser_open", "Open a URL or local ':port' in a new browser tab in the Quati (Rune) side panel.", {
             url: { type: "string", description: "URL or ':port' address to open (defaults to 'about:blank')." },
         }, null),
-        makeSpec("browser_navigate", "Navigate a browser tab in OpenCode (Rune) to a URL or ':port', opening a tab if none exists.", {
+        makeSpec("browser_navigate", "Navigate a browser tab in Quati (Rune) to a URL or ':port', opening a tab if none exists.", {
             url: { type: "string", description: "URL or ':port' address to navigate to." },
             tabID: tabSchema("Target browser tab ID (defaults to this session's active browser tab)."),
         }, ["url"]),
-        makeSpec("browser_focus", "Show and focus an existing browser tab in the OpenCode (Rune) side panel.", {
+        makeSpec("browser_focus", "Show and focus an existing browser tab in the Quati (Rune) side panel.", {
             tabID: { type: "integer", minimum: 1, description: "Browser tab ID from browser_tabs." },
         }, ["tabID"]),
-        makeSpec("browser_close", "Close a browser tab in the OpenCode (Rune) side panel.", {
+        makeSpec("browser_close", "Close a browser tab in the Quati (Rune) side panel.", {
             tabID: tabSchema("Browser tab ID to close (defaults to this session's active browser tab)."),
         }, null),
-        makeSpec("browser_snapshot", "Read the accessibility tree of a browser tab in OpenCode (Rune) with '@eN' refs on actionable elements.", {
+        makeSpec("browser_snapshot", "Read the accessibility tree of a browser tab in Quati (Rune) with '@eN' refs on actionable elements.", {
             tabID: tabSchema(DEFAULT_TAB),
             depth: { type: "integer", minimum: 1, maximum: 32, description: "Maximum accessibility tree depth (default 8)." },
         }, null),
-        makeSpec("browser_highlight", "Highlight an '@eN' accessibility ref in a browser tab in OpenCode (Rune), or omit 'ref' to clear.", {
+        makeSpec("browser_highlight", "Highlight an '@eN' accessibility ref in a browser tab in Quati (Rune), or omit 'ref' to clear.", {
             ref: { type: "string", description: "Element ref from browser_snapshot (e.g. '@e3'); omit or pass '' to clear." },
             tabID: tabSchema(DEFAULT_TAB),
         }, null),
-        makeSpec("browser_evaluate", "Evaluate a JavaScript expression in a browser tab in OpenCode (Rune) and return its value.", {
+        makeSpec("browser_evaluate", "Evaluate a JavaScript expression in a browser tab in Quati (Rune) and return its value.", {
             expression: { type: "string", description: "JavaScript expression to evaluate (promises are awaited)." },
             tabID: tabSchema(DEFAULT_TAB),
         }, ["expression"]),
-        makeSpec("browser_screenshot", "Capture a screenshot of a browser tab in OpenCode (Rune), returning compact metadata and the image.", {
+        makeSpec("browser_screenshot", "Capture a screenshot of a browser tab in Quati (Rune), returning compact metadata and the image.", {
             tabID: tabSchema(DEFAULT_TAB),
             format: { type: "string", enum: ["png", "jpeg", "webp"], description: "Image format (default 'png')." },
         }, null),
-        makeSpec("browser_cdp", "Send an allow-listed Chrome DevTools Protocol command to a browser tab in OpenCode (Rune).", {
+        makeSpec("browser_cdp", "Send an allow-listed Chrome DevTools Protocol command to a browser tab in Quati (Rune).", {
             method: { type: "string", description: "Allow-listed CDP method name, e.g. 'Input.dispatchMouseEvent' or 'DOM.getDocument'." },
             params: { type: "object", description: "CDP method parameters." },
             tabID: tabSchema(DEFAULT_TAB),
@@ -192,10 +192,10 @@ function registerMcpTools(ctx, Browser, Layout) {
     // The file tools exist only while an engine that keeps downloads runs (its Ready says so):
     // an engine from before downloads would answer an empty list for ever.
     const fileSpecs = [
-        makeSpec("browser_files", "List the files a browser tab in OpenCode (Rune) downloaded (a click on a download link keeps the file for these tools until the tab closes; over 5 MiB is cancelled, at most 64 a tab), with each file's id, name, MIME type, size and state.", {
+        makeSpec("browser_files", "List the files a browser tab in Quati (Rune) downloaded (a click on a download link keeps the file for these tools until the tab closes; over 5 MiB is cancelled, at most 64 a tab), with each file's id, name, MIME type, size and state.", {
             tabID: tabSchema(DEFAULT_TAB),
         }, null),
-        makeSpec("browser_file", "Read a completed download of a browser tab in OpenCode (Rune) by its id from browser_files: its text when it's UTF-8, else its bytes in base64. At most 5 MiB.", {
+        makeSpec("browser_file", "Read a completed download of a browser tab in Quati (Rune) by its id from browser_files: its text when it's UTF-8, else its bytes in base64. At most 5 MiB.", {
             tabID: tabSchema(DEFAULT_TAB),
             fileID: { type: "string", description: "File id from browser_files, e.g. 'file_1'." },
         }, ["fileID"]),
@@ -272,7 +272,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const extLinkEditor = ctx.CreateEditor("");
     const siteSearch = ctx.CreateEditor("");
     const stored = Store.Value("history", { visits: [] });
-    const prefsStore = Store.Value("preferences", { linksInOpenCode: false, agentPages: true, advanced: false, welcomed: false });
+    const prefsStore = Store.Value("preferences", { linksInQuati: false, agentPages: true, advanced: false, welcomed: false });
     const sitePermsStore = Store.Value("rune.sitePermissions", []);
     const extensionsStore = Store.Value("extensions", []);
     const extContract = Contracts.Use("browser.extensions");

@@ -51,7 +51,7 @@ struct GroupCall<'a, 'b> {
 }
 struct PlannedGroupCall<'a> {
     session: &'a str, key: &'a str, plan: &'a Rc<GroupPlan>,
-    messages: &'a [opencode_kit::model::Message], turn: std::ops::Range<usize>, live: bool, fade: f32,
+    messages: &'a [quati_kit::model::Message], turn: std::ops::Range<usize>, live: bool, fade: f32,
 }
 struct DrawGroupCall<'a> {
     session: &'a str, key: &'a str, heading: &'a Heading, plan: Option<&'a Rc<GroupPlan>>,
@@ -115,7 +115,7 @@ mod ops {
     use std::collections::HashMap;
     use std::rc::Rc;
 
-    use opencode_kit::model::{Notice, Transcript};
+    use quati_kit::model::{Notice, Transcript};
     use rune::El;
     use rune_knobs::Knobs;
 
@@ -372,7 +372,7 @@ fn planned_group_inner(s: &dyn ops::GroupOps, p: &Pal, a: PlannedGroupCall<'_>) 
     let apps = plan.deps.mcp_apps.then(|| {
         crate::timeline::group_hash::steps_from_locs(&plan.at, &messages[turn.clone()], s.full_codemode(session))
     }).flatten();
-    let start_id = messages.get(turn.start).map(opencode_kit::model::Message::id);
+    let start_id = messages.get(turn.start).map(quati_kit::model::Message::id);
     let row = draw_group(s, p, DrawGroupCall { session, key, heading: &plan.heading, plan: Some(plan), turn, start_id, live, fade });
     match apps {
         Some(steps) => with_apps(s, p, session, row, &steps),
@@ -384,7 +384,7 @@ fn planned_group_inner(s: &dyn ops::GroupOps, p: &Pal, a: PlannedGroupCall<'_>) 
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn planned_group<S: TimelineHost>(
     s: &S, p: &Pal, session: &str, key: &str, plan: &Rc<GroupPlan>,
-    messages: &[opencode_kit::model::Message], turn: std::ops::Range<usize>, live: bool, fade: f32,
+    messages: &[quati_kit::model::Message], turn: std::ops::Range<usize>, live: bool, fade: f32,
 ) -> El {
     planned_group_inner(s, p, PlannedGroupCall { session, key, plan, messages, turn, live, fade })
 }
@@ -507,7 +507,7 @@ impl<'a> StepMemoCtx<'a> {
         let mut h = DefaultHasher::new();
         (
             scope, (p.theme, p.generation, p.dark, p.forced, p.readable, rune::theme::blends_srgb()),
-            (opencode_ui::readability::stamp(), rune::text::font_epoch(), opencode_i18n::locale().id(), opencode_i18n::direction() as u8),
+            (quati_ui::readability::stamp(), rune::text::font_epoch(), quati_i18n::locale().id(), quati_i18n::direction() as u8),
             (crate::scroller::device_scale().to_bits(), crate::style::hover_none(), crate::style::content_w().to_bits(), crate::style::narrow()),
             (snap.flags, snap.detail, snap.source_id, snap.session_dir),
             (top.to_bits(), live, fade.to_bits(), script_diffs),

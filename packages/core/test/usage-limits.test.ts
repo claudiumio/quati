@@ -1,11 +1,11 @@
 import { expect } from "bun:test"
-import { Credential } from "@opencode/core/credential"
-import { Integration } from "@opencode/core/integration"
-import { ProviderRefresh } from "@opencode/core/plugin/provider/refresh"
-import { UsageLimits } from "@opencode/core/usage-limits"
-import { Model } from "@opencode/schema/model"
-import { Money } from "@opencode/schema/money"
-import { Provider } from "@opencode/schema/provider"
+import { Credential } from "@quati/core/credential"
+import { Integration } from "@quati/core/integration"
+import { ProviderRefresh } from "@quati/core/plugin/provider/refresh"
+import { UsageLimits } from "@quati/core/usage-limits"
+import { Model } from "@quati/schema/model"
+import { Money } from "@quati/schema/money"
+import { Provider } from "@quati/schema/provider"
 import { Effect, Exit, Layer } from "effect"
 import { HttpClient, type HttpClientRequest, HttpClientResponse } from "effect/http"
 import { TestClock } from "effect/testing"
@@ -35,7 +35,7 @@ const budget = {
   coverage: "models",
   models: [
     {
-      providerID: "opencode",
+      providerID: "quati",
       connectionID: "conn_managed",
       modelID: "gpt-6-astra",
       name: "GPT-6 Astra",
@@ -55,7 +55,7 @@ const goUsage = {
   usage: { rolling: meter("ok", 42), weekly: meter("ok", 18), monthly: meter("rate-limited", 100) },
 }
 
-/** Usage limits for a location whose active OpenCode Console connection resolves to `credential`. */
+/** Usage limits for a location whose active Quati Console connection resolves to `credential`. */
 const withLimits = <A, E>(
   credential: Credential.Value | undefined,
   respond: (url: string) => Response,
@@ -162,7 +162,7 @@ it.effect("reads the member's Go allowance and budgets from the Console they sig
           coverage: "models",
           models: [
             {
-              providerID: Provider.ID.make("opencode"),
+              providerID: Provider.ID.make("quati"),
               modelID: Model.ID.make("gpt-6-astra"),
               name: "GPT-6 Astra",
               spent: Money.USD.make(15),
@@ -177,8 +177,8 @@ it.effect("reads the member's Go allowance and budgets from the Console they sig
       ],
     })
     // A Go allowance is what the provider config may still lack, so the read asks for a reload.
-    expect(refreshes).toEqual(["opencode"])
-    // Console reads the workspace from x-org-id; inference, which serves Go, from x-opencode-org-id.
+    expect(refreshes).toEqual(["quati"])
+    // Console reads the workspace from x-org-id; inference, which serves Go, from x-quati-org-id.
     expect(
       requests
         .map((request) => ({
@@ -196,7 +196,7 @@ it.effect("reads the member's Go allowance and budgets from the Console they sig
       {
         url: "https://dev.opencode.ai/zen/go/v1/usage",
         authorization: "Bearer console-access",
-        workspace: [["x-opencode-org-id", "wrk_anomaly"]],
+        workspace: [["x-quati-org-id", "wrk_anomaly"]],
       },
     ])
   }),
@@ -214,13 +214,13 @@ it.effect("asks for a config reload once a minute while Console reports Go", () 
           yield* limits.get()
           yield* TestClock.adjust("30 seconds")
           yield* limits.get()
-          expect(refreshes).toEqual(["opencode"])
+          expect(refreshes).toEqual(["quati"])
           yield* TestClock.adjust("31 seconds")
           yield* limits.get()
         }),
     )
 
-    expect(refreshes).toEqual(["opencode", "opencode"])
+    expect(refreshes).toEqual(["quati", "quati"])
   }),
 )
 
@@ -249,7 +249,7 @@ it.effect("has no Go allowance or budgets to show where Console refuses them", (
   }),
 )
 
-it.effect("has nothing to show for a location that isn't signed in to OpenCode Console", () =>
+it.effect("has nothing to show for a location that isn't signed in to Quati Console", () =>
   Effect.gen(function* () {
     expect(yield* read(undefined, () => Response.json([budget]))).toBeUndefined()
   }),

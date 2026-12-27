@@ -28,45 +28,45 @@ const MAX_HISTORY_LOOKBACK: u64 = 16;
 const HISTORY_DEADLINE: Duration = Duration::from_secs(10);
 
 /// The index's URL: `https://`, `http://` (loopback only, unless the trust rule is a publisher or
-/// hashes), or `file:`. Set when the app is built (`OPENCODE_OFFICE_ENGINE_SOURCE`).
-pub const SOURCE: &str = match option_env!("OPENCODE_OFFICE_ENGINE_SOURCE") {
+/// hashes), or `file:`. Set when the app is built (`QUATI_OFFICE_ENGINE_SOURCE`).
+pub const SOURCE: &str = match option_env!("QUATI_OFFICE_ENGINE_SOURCE") {
     Some(s) => s,
     None => DEV_SOURCE,
 };
 
-/// Which archives install (`OPENCODE_OFFICE_ENGINE_TRUST`, set when the app is built):
+/// Which archives install (`QUATI_OFFICE_ENGINE_TRUST`, set when the app is built):
 /// - `publisher:<name>`: every program and library in it is signed by `<name>`.
 /// - `sha256:<hex>[,<hex>...]`: the archive is one of these.
 /// - `local`: whatever a loopback or `file:` source lists, checked against size and SHA-256.
-pub const TRUST: &str = match option_env!("OPENCODE_OFFICE_ENGINE_TRUST") {
+pub const TRUST: &str = match option_env!("QUATI_OFFICE_ENGINE_TRUST") {
     Some(t) => t,
     None => DEV_TRUST,
 };
 
-const RELEASE_SOURCE: &str = match option_env!("OPENCODE_RUNE_BUILD_CHANNEL") {
+const RELEASE_SOURCE: &str = match option_env!("QUATI_RUNE_BUILD_CHANNEL") {
     Some(ch) if matches!(ch.as_bytes(), b"stable" | b"latest") => {
-        "https://opencode.ai/update/api/latest/office-engine/opencode"
+        "https://opencode.ai/update/api/latest/office-engine/quati"
     }
     Some(ch) if matches!(ch.as_bytes(), b"dev") => {
-        "https://opencode.ai/update/api/dev/office-engine/opencode"
+        "https://opencode.ai/update/api/dev/office-engine/quati"
     }
     Some(ch) if matches!(ch.as_bytes(), b"beta") => "",
     None => {
         if cfg!(debug_assertions) {
-            "https://opencode.ai/update/api/dev/office-engine/opencode"
+            "https://opencode.ai/update/api/dev/office-engine/quati"
         } else {
             ""
         }
     }
     Some(ch) if matches!(ch.as_bytes(), b"" | b"local") => {
         if cfg!(debug_assertions) {
-            "https://opencode.ai/update/api/dev/office-engine/opencode"
+            "https://opencode.ai/update/api/dev/office-engine/quati"
         } else {
             ""
         }
     }
     Some(_) => panic!(
-        "unknown OPENCODE_RUNE_BUILD_CHANNEL; expected 'dev', 'stable', 'latest', 'beta', or 'local'"
+        "unknown QUATI_RUNE_BUILD_CHANNEL; expected 'dev', 'stable', 'latest', 'beta', or 'local'"
     ),
 };
 const _: &str = RELEASE_SOURCE;
@@ -101,7 +101,7 @@ const DEV_SOURCE: &str = "";
 #[cfg(not(any(windows, target_os = "macos", all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64")))))]
 const DEV_TRUST: &str = "";
 
-/// This platform's target in the release index (audited directly by `.github/release/opencode-rune-check-office.sh`).
+/// This platform's target in the release index (audited directly by `.github/release/quati-rune-check-office.sh`).
 const TARGET: &str = if cfg!(all(windows, target_arch = "aarch64")) {
     "windows-arm64"
 } else if cfg!(windows) {
@@ -134,8 +134,8 @@ fn inputs() -> (String, String) {
     #[cfg(target_arch = "wasm32")]
     let runtime = |_: &str| None::<String>;
     (
-        runtime("OPENCODE_OFFICE_ENGINE_SOURCE").unwrap_or_else(|| SOURCE.to_owned()),
-        runtime("OPENCODE_OFFICE_ENGINE_TRUST").unwrap_or_else(|| TRUST.to_owned()),
+        runtime("QUATI_OFFICE_ENGINE_SOURCE").unwrap_or_else(|| SOURCE.to_owned()),
+        runtime("QUATI_OFFICE_ENGINE_TRUST").unwrap_or_else(|| TRUST.to_owned()),
     )
 }
 

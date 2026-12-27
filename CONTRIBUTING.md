@@ -6,6 +6,8 @@ Issues e pull requests são bem-vindos, em português ou inglês.
 - O que é nosso fica em arquivos próprios sempre que dá, para o Quati continuar recebendo as
   atualizações do opencode. Um defeito que também existe no opencode é melhor corrigir
   [lá](https://github.com/anomalyco/opencode) primeiro.
+- No que é nosso, use só o [Bun](https://bun.sh) para pacotes e scripts, sem npm. O Quati continua
+  abrindo projetos em npm, pnpm e yarn normalmente.
 - As regras de código do app desktop estão em [packages/desktop/AGENTS.md](packages/desktop/AGENTS.md).
 - Ao trazer código de outro projeto, mantenha a licença e o aviso de copyright dele em
   [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

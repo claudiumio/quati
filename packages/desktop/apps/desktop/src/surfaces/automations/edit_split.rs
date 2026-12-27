@@ -1,7 +1,7 @@
 //! Lazy WebAssembly code-splitting boundary (`#[rune::split("automations_edit")]`) for
-//! `opencode-feature-automations`' edit dialog, schedule picker, and form/save state machine.
+//! `quati-feature-automations`' edit dialog, schedule picker, and form/save state machine.
 //!
-//! `opencode-feature-automations` has no `build.rs` check-cfg for `rune_wasm_split`, so its
+//! `quati-feature-automations` has no `build.rs` check-cfg for `rune_wasm_split`, so its
 //! `edit::split_bridge` compiles under `target_arch = "wasm32"`. Unsplit `wasm32` builds install
 //! hooks synchronously via [`install_eager`] before Frame 0 (called from `split::init_eager`);
 //! split `wasm32` builds wire [`setup_waker`] once the `automations` chunk initializes and drive
@@ -14,8 +14,8 @@
 #[cfg(all(target_arch = "wasm32", not(rune_wasm_split)))]
 #[inline]
 pub(super) fn install_eager() {
-    opencode_feature_automations::edit::split_bridge::install_core_for::<crate::App>();
-    opencode_feature_automations::edit::split_bridge::install_for::<crate::App>();
+    quati_feature_automations::edit::split_bridge::install_core_for::<crate::App>();
+    quati_feature_automations::edit::split_bridge::install_for::<crate::App>();
 }
 
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
@@ -28,9 +28,9 @@ pub(super) use imp::{
 mod imp {
     use std::any::Any;
 
-    use opencode_feature_automations::edit::split_bridge::{self, LoadState};
-    use opencode_kernel::Slot;
-    use opencode_kit::servers::ServerKey;
+    use quati_feature_automations::edit::split_bridge::{self, LoadState};
+    use quati_kernel::Slot;
+    use quati_kit::servers::ServerKey;
     use rune::{Tracked, Tx, WakeKey, Waker};
 
     use crate::surfaces::automations::adapter::AUTOMATIONS;

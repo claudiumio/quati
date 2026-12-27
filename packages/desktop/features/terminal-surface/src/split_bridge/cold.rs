@@ -7,7 +7,7 @@
 
 use std::any::Any;
 
-use opencode_ui::palette::Pal;
+use quati_ui::palette::Pal;
 use rune::{Cx, El};
 
 use super::{OverlayHooks, core_ops, fallback};

@@ -2,27 +2,27 @@
 //! place of Home, Search and the tab strip, showing the open tab's avatar, title and the tab
 //! count, which opens a drawer of every tab, New session, Home, Search, Settings and Help.
 
-use opencode_i18n::t;
+use quati_i18n::t;
 use rune::{El, Icon, PointerPress, TextStyle, Tx, col, el, icon, row, text};
 
 /// `sessions-stack` (`packages/ui/src/icons/catalog.ts:393`, `titlebar.tsx:796,879`, `opencode#66594`).
 static SESSIONS_STACK: Icon = Icon {
     name: "sessions-stack",
     view: 16.0,
-    body: r#"<path d="M3.5 3.5H12.5M1.5 5.5V12.5H14.5V5.5H12.5H3.5H1.5Z" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/>"#,
+    body: r#"<path d="M4.75 5.75H11.25A3.0 3.0 0 0 1 14.25 8.75V13.25H4.75A3.0 3.0 0 0 1 1.75 10.25V8.75A3.0 3.0 0 0 1 4.75 5.75ZM3.5 3H12.5" stroke="currentColor" stroke-width="1.5"/>"#,
 };
 
 /// Matches `apps/desktop/src/shell/view/tab_strip.rs::DRAFT_PENCIL` (`DraftTabItem`).
 static DRAFT_PENCIL: Icon = Icon {
     name: "draft-pencil",
     view: 16.0,
-    body: r#"<path d="M9.00002 13.5H14M2.60419 10.9167V13.3958H5.08335L13.3959 5.08333L10.9167 2.60416L2.60419 10.9167Z" stroke="currentColor"/>"#,
+    body: r#"<path d="M10.75 2.25L13.75 5.25L5.75 13.25H2.75V10.25ZM9 13.25H11M12.5 13.25H14.25" stroke="currentColor" stroke-width="1.5"/>"#,
 };
 use rune_theme_opencode::icons as ic;
-use opencode_ui::focus::FocusExt;
-use opencode_ui::palette::{Pal, kit};
-use opencode_ui::style::{activity_ring, tab_busy_glyph};
-use opencode_ui::tab::TabExt;
+use quati_ui::focus::FocusExt;
+use quati_ui::palette::{Pal, kit};
+use quati_ui::style::{activity_ring, tab_busy_glyph};
+use quati_ui::tab::TabExt;
 
 use crate::host::{NarrowHost, NarrowTab, NarrowTabStatus};
 use crate::machine::TabsEvent;
@@ -139,7 +139,7 @@ const ROW_H_POINTER: f32 = 28.0;
 const MIN_TABS_H: f32 = 44.0 * 2.0 + 2.0;
 
 fn button_height() -> f32 {
-    if opencode_ui::style::touch_controls() { ROW_H_TOUCH } else { ROW_H_POINTER }
+    if quati_ui::style::touch_controls() { ROW_H_TOUCH } else { ROW_H_POINTER }
 }
 
 /// The drawer's contents (`mobile-tabs-drawer`): 8 below the handle, its sections 8 apart.
@@ -279,7 +279,7 @@ fn drawer_for_height_inner(s: &dyn NarrowHost, p: &Pal, win_h: f32, ops: &dyn Ta
         .child(search)
         .child(row().key("narrow-tabs-utility").w_full().gap(FOOT_GAP).center_y().child(settings).child(help));
     let fixed_h = DRAWER_MT + 2.0 * DRAWER_GAP + FOOT_PT + 2.0 * FOOT_GAP + 4.0 * button_height();
-    let sticky_foot = opencode_ui::sheet::content_max_h(win_h) >= fixed_h + MIN_TABS_H;
+    let sticky_foot = quati_ui::sheet::content_max_h(win_h) >= fixed_h + MIN_TABS_H;
     let drawer = col()
         .key("narrow-tabs-drawer")
         .w_full()
@@ -290,7 +290,7 @@ fn drawer_for_height_inner(s: &dyn NarrowHost, p: &Pal, win_h: f32, ops: &dyn Ta
     if sticky_foot {
         drawer
             // The drawer's vertical tab strip: no bar, as Desktop hides it (`no-scrollbar`, `tab-strip.tsx:629`).
-            .child(opencode_ui::scroller::scroller("narrow-tabs-scroll").hidden(col().w_full().shrink().min_h(0.0), tabs))
+            .child(quati_ui::scroller::scroller("narrow-tabs-scroll").hidden(col().w_full().shrink().min_h(0.0), tabs))
             .child(new.w_full())
             .child(foot)
     } else {
@@ -303,7 +303,7 @@ fn drawer_for_height_inner(s: &dyn NarrowHost, p: &Pal, win_h: f32, ops: &dyn Ta
             .child(tabs)
             .child(new.w_full())
             .child(foot);
-        drawer.child(opencode_ui::scroller::scroller("narrow-tabs-scroll").hidden(col().w_full().shrink().min_h(0.0), body))
+        drawer.child(quati_ui::scroller::scroller("narrow-tabs-scroll").hidden(col().w_full().shrink().min_h(0.0), body))
     }
 }
 

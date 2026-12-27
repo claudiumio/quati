@@ -12,18 +12,18 @@ use std::cell::Cell;
 #[cfg(not(target_arch = "wasm32"))]
 use std::cell::RefCell;
 
-use opencode_feature_windows::host::{
+use quati_feature_windows::host::{
     self, WindowSnapshot, WindowsEnv, WindowsHost, WindowsStorage,
 };
 #[cfg(not(target_arch = "wasm32"))]
-use opencode_feature_windows::host::{ClosedWindowArchive, WindowCells, WindowCommand};
-use opencode_feature_windows::persist_poll_impl::{self, PersistDefer};
+use quati_feature_windows::host::{ClosedWindowArchive, WindowCells, WindowCommand};
+use quati_feature_windows::persist_poll_impl::{self, PersistDefer};
 #[cfg(not(target_arch = "wasm32"))]
-use opencode_feature_windows::reopen_impl;
-use opencode_feature_windows::{close, persistence, registry, shown};
-use opencode_kernel::Slot;
+use quati_feature_windows::reopen_impl;
+use quati_feature_windows::{close, persistence, registry, shown};
+use quati_kernel::Slot;
 #[cfg(not(target_arch = "wasm32"))]
-use opencode_storage::{StorageOp, WindowFrame};
+use quati_storage::{StorageOp, WindowFrame};
 #[cfg(target_arch = "wasm32")]
 use rune::{AppHandle, Tx};
 #[cfg(not(target_arch = "wasm32"))]
@@ -103,7 +103,7 @@ fn dispatch_app(id: &str, cmd: WindowCommand) {
             app.update_if(move |s, _| {
                 crate::undo::offer(
                     s,
-                    opencode_i18n::t!("rune.undo.windowClosed"),
+                    quati_i18n::t!("rune.undo.windowClosed"),
                     crate::undo::Undoable::Window { id },
                 );
                 true
@@ -443,7 +443,7 @@ impl WindowsHost for App {
         // name can't tell windows apart.
         #[cfg(not(target_arch = "wasm32"))]
         if !*self.kernel.slots.untracked(&crate::app::FRAMED) && Tracked::untracked(&self.window).id.is_empty() {
-            *self.kernel.slots.get_mut(&crate::app::FRAMED) = rune_mac::remember_frame("OpenCodeRuneMain");
+            *self.kernel.slots.get_mut(&crate::app::FRAMED) = rune_mac::remember_frame("QuatiRuneMain");
         }
     }
 

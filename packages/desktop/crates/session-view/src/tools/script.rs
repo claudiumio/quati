@@ -10,8 +10,8 @@ mod heights;
 use std::fmt::Write as _;
 use std::hash::{Hash, Hasher};
 
-use opencode_kit::model::{ToolFileSummary, ToolPayload, ToolStatus};
-use opencode_ui::virtual_key::with_prefixed_key;
+use quati_kit::model::{ToolFileSummary, ToolPayload, ToolStatus};
+use quati_ui::virtual_key::with_prefixed_key;
 use rune::{El, col};
 
 use self::heights::block_has_open_fallback_in;
@@ -73,7 +73,7 @@ struct StackedArgs<'a> {
 }
 
 mod ops {
-    use opencode_kit::model::ToolFileSummary;
+    use quati_kit::model::ToolFileSummary;
     use rune::El;
 
     use super::{Call, Ctx, StackedArgs};
@@ -278,7 +278,7 @@ fn changes_inner(
     // across the script, including changes after an Output row, for the file menu.
     let mut deleted = std::collections::BTreeSet::new();
     for (_, _, _, file, _) in list {
-        if file.status == Some(opencode_kit::model::FileChangeStatus::Deleted) {
+        if file.status == Some(quati_kit::model::FileChangeStatus::Deleted) {
             deleted.insert(file.file.as_ref());
         } else {
             deleted.remove(file.file.as_ref());

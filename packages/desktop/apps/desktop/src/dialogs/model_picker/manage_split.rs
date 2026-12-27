@@ -1,7 +1,7 @@
 //! Lazy WebAssembly code-splitting boundary (`#[rune::split("picker_manage")]`) for the Manage
-//! models modal (`opencode_pickers::manage::layer` and `manage_ui`).
+//! models modal (`quati_pickers::manage::layer` and `manage_ui`).
 //!
-//! `opencode-pickers` has no `build.rs` check-cfg for `rune_wasm_split`, so its
+//! `quati-pickers` has no `build.rs` check-cfg for `rune_wasm_split`, so its
 //! `manage::split_bridge` compiles strictly under `target_arch = "wasm32"`. Unsplit `wasm32`
 //! builds install both `ManageCoreOps` and the modal hooks synchronously via `install_eager` before
 //! Frame 0; split `wasm32` builds install `ManageCoreOps` from a secondary `pickers_overlay` split
@@ -16,8 +16,8 @@
 #[cfg(all(target_arch = "wasm32", not(rune_wasm_split)))]
 #[inline]
 pub(super) fn install_eager() {
-    opencode_pickers::manage::split_bridge::install_core_for::<crate::App>();
-    opencode_pickers::manage::split_bridge::install_for::<crate::App>();
+    quati_pickers::manage::split_bridge::install_core_for::<crate::App>();
+    quati_pickers::manage::split_bridge::install_for::<crate::App>();
 }
 
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
@@ -28,9 +28,9 @@ mod imp {
     use std::any::Any;
     use std::cell::{Cell, RefCell};
 
-    use opencode_kernel::Slot;
-    use opencode_kit::async_task::try_block_on_ready;
-    use opencode_pickers::manage::split_bridge::{self, LoadState};
+    use quati_kernel::Slot;
+    use quati_kit::async_task::try_block_on_ready;
+    use quati_pickers::manage::split_bridge::{self, LoadState};
     use rune::tracked::Paused;
     use rune::{Tx, WakeKey, Waker};
 
@@ -218,7 +218,7 @@ mod imp {
 
     #[allow(unused_braces)]
     mod core_ops_loader {
-        use opencode_pickers::manage::split_bridge::{self, ManageCoreOps};
+        use quati_pickers::manage::split_bridge::{self, ManageCoreOps};
 
         use crate::App;
 

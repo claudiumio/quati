@@ -24,7 +24,7 @@ mod vtable;
 #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
 use std::sync::OnceLock;
 
-use opencode_kernel::Slot;
+use quati_kernel::Slot;
 use rune::Waker;
 use rune::split::{SplitSlot, slot};
 
@@ -99,8 +99,8 @@ pub(crate) mod lazy {
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, Mutex};
 
-    use opencode_kernel::Slot;
-    use opencode_kit::servers::ServerKey;
+    use quati_kernel::Slot;
+    use quati_kit::servers::ServerKey;
     use rune::{Tx, Waker};
 
     use super::super::LOCATION_MISSING;

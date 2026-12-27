@@ -9,10 +9,10 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
-use opencode_plugin_runtime::bindings::{TypedCompleter, services::{http as http_binding, server as server_binding}};
-use opencode_plugin_spec as spec;
+use quati_plugin_runtime::bindings::{TypedCompleter, services::{http as http_binding, server as server_binding}};
+use quati_plugin_spec as spec;
 
-use opencode_plugin_runtime::js::{Completer, Data, DirectArgs, HostCtx, JsError, JsResult, Val, arg_str, arg_val, async_method, encode_uri};
+use quati_plugin_runtime::js::{Completer, Data, DirectArgs, HostCtx, JsError, JsResult, Val, arg_str, arg_val, async_method, encode_uri};
 
 pub use super::fs_net_adapter::build_http as build;
 pub(super) use super::fs_net_adapter::{attach_server_asyncs, pair_spec, rpc_spec};
@@ -46,7 +46,7 @@ pub(super) fn relative_path(path: String, directory: String) -> JsResult<Option<
     let verified = with_host("Workspace.Relative", |host| {
         #[cfg(not(target_arch = "wasm32"))]
         if host.can_reveal_outside() && host.live() {
-            let abs = opencode_kit::path::absolute(&directory, &rel);
+            let abs = quati_kit::path::absolute(&directory, &rel);
             return Ok(browser_policy::verify_within_root(&abs, &directory, false).is_some());
         }
         let _ = host;
@@ -88,7 +88,7 @@ pub(super) fn enforce_server_scope(
         let local_alias = is_own
             && matches!(
                 target.as_str(),
-                opencode_kit::servers::ServerScope::LOCAL | opencode_kit::servers::ServerKey::SIDECAR
+                quati_kit::servers::ServerScope::LOCAL | quati_kit::servers::ServerKey::SIDECAR
             );
         if !local_alias && target.trim_end_matches('/') != norm {
             return Err(format!("Remote plugin cannot target server {target:?}"));
@@ -140,7 +140,7 @@ fn decode_server_opts(
         None
     } else {
         Some(
-            opencode_plugin_runtime::js::decode_data(&Data::from_val(ctx, options))
+            quati_plugin_runtime::js::decode_data(&Data::from_val(ctx, options))
                 .map_err(|e| JsError::runtime(format!("ServerRequestOptions: {e}")))?,
         )
     };
@@ -152,7 +152,7 @@ fn dispatch_server(
     origin_server: Option<&str>,
     explicit_server: Option<String>,
     path: String,
-    work: impl FnOnce(opencode_kit::client::Server, String) -> opencode_kit::async_task::BoxFuture<'static, ()> + Send + 'static,
+    work: impl FnOnce(quati_kit::client::Server, String) -> quati_kit::async_task::BoxFuture<'static, ()> + Send + 'static,
     on_unavailable: impl FnOnce(String),
 ) -> JsResult<()> {
     let explicit_server = match enforce_server_scope(origin_server, explicit_server, &path) {
@@ -177,7 +177,7 @@ fn dispatch_server(
             let stripped = path.strip_prefix("local:").map(str::to_owned);
             let clean = stripped.unwrap_or(path);
             match host.live_server_for_target(&target) {
-                Some(srv) => opencode_plugin_runtime::tasks::run_async(async move { work(srv, clean).await }),
+                Some(srv) => quati_plugin_runtime::tasks::run_async(async move { work(srv, clean).await }),
                 None => on_unavailable(format!("Server {target:?} is not connected")),
             }
             return;
@@ -193,14 +193,14 @@ fn dispatch_server(
         let stripped = path.strip_prefix("local:").map(str::to_owned);
         match (stripped, own) {
             (Some(local), Some(own)) => {
-                opencode_plugin_runtime::tasks::run_async(async move { work(own, local).await });
+                quati_plugin_runtime::tasks::run_async(async move { work(own, local).await });
             }
             (local, _) => {
                 let is_local = local.is_some();
                 let path = local.unwrap_or(path);
                 match host.live_server_cloned() {
                     Some(srv) => {
-                        opencode_plugin_runtime::tasks::run_async(async move { work(srv, path).await });
+                        quati_plugin_runtime::tasks::run_async(async move { work(srv, path).await });
                     }
                     None => {
                         let error = if is_local {
@@ -358,7 +358,7 @@ pub(super) fn save_download_spec(
 ) {
     let persists = with_host_opt(|host| host.persists()).unwrap_or(false);
     let saved = if persists {
-        opencode_kit::client::save_download(&name, &content)
+        quati_kit::client::save_download(&name, &content)
     } else {
         Err("This window doesn't save files".to_owned())
     };

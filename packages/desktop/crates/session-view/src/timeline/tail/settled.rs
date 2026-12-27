@@ -1,7 +1,7 @@
 //! Settled turn footers (`settled_tail`) and shared footer widgets for `TurnTail` / `TurnFooter`.
 
-use opencode_kit::model::{Message, Part, Transcript};
-use opencode_ui::virtual_key::with_prefixed_key;
+use quati_kit::model::{Message, Part, Transcript};
+use quati_ui::virtual_key::with_prefixed_key;
 use rune::{El, Tx, row, text};
 
 use super::super::parts::{META, reply_meta, settled_hover, sources_of};
@@ -98,7 +98,7 @@ pub(in crate::timeline) fn sealed_row<S: TimelineHost>(
 /// The 20 pt Copy icon button: wired for press when `enabled`, inert placeholder while hidden so
 /// its fade stays bound on the active lane.
 pub(super) fn copy_button<S: TimelineHost>(s: &S, p: &Pal, session: &str, id: &str, enabled: bool, turn: Option<usize>) -> El {
-    let button = row().key("copy").role("button").label_static(opencode_i18n::t!("ui.message.copyResponse"))
+    let button = row().key("copy").role("button").label_static(quati_i18n::t!("ui.message.copyResponse"))
         .size(COPY, COPY).center().radius(4.0);
     if enabled {
         let copy_key = format!("copy-{id}");
@@ -131,7 +131,7 @@ pub(super) fn meta_row(p: &Pal, items: Vec<(String, bool, Option<String>)>) -> E
 /// Input can be dispatched against the previous frame as a late delta arrives.
 fn copy_press<S: TimelineHost>(s: &S, p: &Pal, button: El, session: &str, id: &str, copy_key: String, turn: Option<usize>) -> El {
     let done = crate::copied::is_copied(s, &copy_key);
-    let label = if done { opencode_i18n::t!("ui.message.copied") } else { opencode_i18n::t!("ui.message.copyResponse") };
+    let label = if done { quati_i18n::t!("ui.message.copied") } else { quati_i18n::t!("ui.message.copyResponse") };
     let (session, id) = (session.to_owned(), id.to_owned());
     let button = match turn {
         Some(n) => button.label(format!("{label} ({n})")),

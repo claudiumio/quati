@@ -2,9 +2,9 @@
 //! tracking, and unloaded fallbacks for the lazy `automations_inspector` WebAssembly chunk
 //! (`detail`, `delete_dialog`, and `source::mutate`).
 //!
-//! Compiled strictly under `target_arch = "wasm32"` because `opencode-feature-automations` has no
+//! Compiled strictly under `target_arch = "wasm32"` because `quati-feature-automations` has no
 //! `build.rs` check-cfg for split web builds. Native builds bypass this module completely.
-//! `opencode-desktop` installs [`InspectorCoreOps`] via [`build_core_ops`] / [`install_core_ops`]
+//! `quati-desktop` installs [`InspectorCoreOps`] via [`build_core_ops`] / [`install_core_ops`]
 //! from the `automations` chunk (or eagerly before Frame 0 on unsplit web builds) and calls
 //! [`install_for`] exclusively from its `automations_inspector` loader (or eagerly before Frame 0
 //! on unsplit web builds).
@@ -17,14 +17,14 @@ use std::rc::Rc;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
-use opencode_i18n::t;
-use opencode_kit::async_task::BoxFuture;
-use opencode_kit::client::Server;
-use opencode_kit::model::{AutomationAction, AutomationInfo};
-use opencode_kit::servers::ServerKey;
-use opencode_ui::dialog::TITLE;
-use opencode_ui::palette::{Pal, kit};
-use opencode_ui::widgets::{BODY, DialogKind, DialogSize, Fit, button, dialog_card, dialog_window, sized_modal};
+use quati_i18n::t;
+use quati_kit::async_task::BoxFuture;
+use quati_kit::client::Server;
+use quati_kit::model::{AutomationAction, AutomationInfo};
+use quati_kit::servers::ServerKey;
+use quati_ui::dialog::TITLE;
+use quati_ui::palette::{Pal, kit};
+use quati_ui::widgets::{BODY, DialogKind, DialogSize, Fit, button, dialog_card, dialog_window, sized_modal};
 use rune::{Color, Cx, Direction, El, Icon, TextStyle, Tracked, Tx, Waker, col, row, spacer, text};
 use rune_kit::{ButtonVariant, ControlSize, Kit, Loader};
 
@@ -431,7 +431,7 @@ fn fallback_delete_modal<H: AutomationsHost + 'static>(s: &H, p: &Pal, cx: &Cx<H
         .key("auto-delete-card").role("dialog").label_static(title)
         .modal_tx(true, dismiss_delete_from_view::<H>)
         .child(body).child(footer);
-    sized_modal("auto-delete-dialog", p, DialogSize::Normal, Fit::Content, dialog_window(cx, <H as opencode_kernel::AppEnv>::zoom(s)), card)
+    sized_modal("auto-delete-dialog", p, DialogSize::Normal, Fit::Content, dialog_window(cx, <H as quati_kernel::AppEnv>::zoom(s)), card)
 }
 
 /// Core submodule bindings reachable exclusively through [`build_core_ops`].
@@ -439,10 +439,10 @@ mod core_cold {
     use std::any::Any;
     use std::rc::Rc;
 
-    use opencode_kit::client::Server;
-    use opencode_kit::model::AutomationInfo;
-    use opencode_kit::servers::ServerKey;
-    use opencode_ui::palette::Pal;
+    use quati_kit::client::Server;
+    use quati_kit::model::AutomationInfo;
+    use quati_kit::servers::ServerKey;
+    use quati_ui::palette::Pal;
     use rune::{El, TextStyle, Tx};
 
     use super::InspectorCoreOps;
@@ -517,7 +517,7 @@ mod cold {
     use std::any::Any;
     use std::rc::Rc;
 
-    use opencode_ui::palette::Pal;
+    use quati_ui::palette::Pal;
     use rune::{Cx, El, Tx};
 
     use super::InspectorHooks;

@@ -5,9 +5,9 @@
 
 use std::cell::Cell;
 use std::sync::{Arc, Mutex, atomic::{AtomicBool, Ordering}};
-use opencode_feature_switcher::{OVERLAY_ID, SwitcherMode, SwitcherPhase};
-use opencode_i18n::t;
-use opencode_kernel::{AppEnv, AppOverlays};
+use quati_feature_switcher::{OVERLAY_ID, SwitcherMode, SwitcherPhase};
+use quati_i18n::t;
+use quati_kernel::{AppEnv, AppOverlays};
 use rune::lazy::LazyView;
 use rune::tracked::Paused;
 use rune::{Cx, El, Key, KeyEvent, Tracked, Tx, Waker};

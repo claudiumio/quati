@@ -26,9 +26,9 @@ pub mod tabs;
 pub mod view;
 pub mod width;
 
-use opencode_ui::keymap::Bind;
+use quati_ui::keymap::Bind;
 use rune::{El, Icon, IconSource, Tx};
-use opencode_ui::palette::Pal;
+use quati_ui::palette::Pal;
 
 pub use host::{PanelChrome, PanelsHost};
 pub use keys::{
@@ -37,7 +37,7 @@ pub use keys::{
 };
 pub use menus::{
     LAUNCHER_POSE_SCROLL, PosePaneTarget, designated_pose_pane, launcher_pose_scroll, };
-pub use opencode_runtime::DockPlacement;
+pub use quati_runtime::DockPlacement;
 pub use state::{
     BackgroundOpen, BackgroundOpenEvent, CloseTabGuard, CloseTabGuardEffect, CloseTabGuardEvent,
     EmptySpan, FocusMode, NewTabEntry, ResolvedEntry, ResolvedRegion,
@@ -58,7 +58,7 @@ pub const TERMINAL_PLUGIN: &str = "terminal";
 pub static TERMINAL_ICON: Icon = Icon {
     name: "terminal-tab",
     view: 20.0,
-    body: r#"<path d="M6.5 8L8.64286 10L6.5 12M10.9286 12H13.5M2 18H18V2H2V18Z" stroke="currentColor" stroke-linecap="square" fill="none"/>"#,
+    body: r#"<g transform="scale(1.25)"><path d="M4.75 2.25H11.25A3.0 3.0 0 0 1 14.25 5.25V13.75H4.75A3.0 3.0 0 0 1 1.75 10.75V5.25A3.0 3.0 0 0 1 4.75 2.25ZM4.5 5.75L7 8.25L4.5 10.75M8.5 10.75H11.5" stroke="currentColor" stroke-width="1.5"/></g>"#,
 };
 
 /// Physical pane inside a session where a tab currently lives (`session-tabs.ts`).
@@ -277,7 +277,7 @@ impl PanelLauncherDesc {
         if let Some(&bind) = self.shortcut.iter().find(|b| !b.keycaps().is_empty()) {
             return bind.keycaps();
         }
-        self.command.map_or_else(Vec::new, |id| opencode_ui::keymap::sequence::caps(&host.command_strokes(id)))
+        self.command.map_or_else(Vec::new, |id| quati_ui::keymap::sequence::caps(&host.command_strokes(id)))
     }
 }
 

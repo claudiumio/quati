@@ -1,11 +1,11 @@
 //! Settings › Experimental (`settings/experimental/experimental.tsx`): Rune's own Readability, Styled menus (macOS) and Snooze tabs; then the host's Developer section (Rewind).
 
-use opencode_i18n::{key, t};
-use opencode_ui::palette::Pal;
-use opencode_ui::popup::PopupHost;
+use quati_i18n::{key, t};
+use quati_ui::palette::Pal;
+use quati_ui::popup::PopupHost;
 use rune::{El, col};
 
-use opencode_kit::servers::ServerKey;
+use quati_kit::servers::ServerKey;
 
 use super::{header, page};
 use crate::host::SettingsHost;
@@ -83,8 +83,8 @@ fn toggle_mcp_apps(host: &mut dyn SettingsHost) {
 const fn exp_switch(
     target: &'static str,
     control: &'static str,
-    title: opencode_i18n::Key,
-    description: opencode_i18n::Key,
+    title: quati_i18n::Key,
+    description: quati_i18n::Key,
     get: fn(&Settings) -> bool,
     write: fn(&mut Settings, bool),
     keywords: &'static str,

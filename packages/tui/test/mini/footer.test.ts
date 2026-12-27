@@ -11,7 +11,7 @@ import type { MiniSettingChange, MiniSettings, RunAgent, RunTuiConfig, StreamCom
 import { createTuiResolvedConfig } from "../fixture/tui-runtime"
 import { tmpdir } from "../fixture/fixture"
 import { createFooterApiFixture } from "./fixture/footer-api"
-import { getOpenCodeTheme } from "../../src/theme"
+import { getQuatiTheme } from "../../src/theme"
 
 function progress(input: Partial<StreamCommit> = {}): StreamCommit {
   return {
@@ -220,17 +220,17 @@ test("Mini reports pending work and blockers until the footer is destroyed", asy
     const reports = Array.from(app.output.join("").matchAll(/\x1b\]7501;([^\x1b\x07]*)/g), (match) => match[1])
     expect(reports).toEqual([
       "?",
-      "state=idle:app=opencode",
-      "state=working:app=opencode",
-      "state=working:id=ses_mini:app=opencode",
-      expect.stringContaining("state=blocked:kind=question:app=opencode"),
-      expect.stringContaining("state=blocked:id=ses_mini:kind=question:app=opencode"),
-      expect.stringContaining("state=blocked:kind=permission:app=opencode"),
-      expect.stringContaining("state=blocked:id=ses_mini:kind=permission:app=opencode"),
-      "state=working:app=opencode",
-      "state=working:id=ses_mini:app=opencode",
+      "state=idle:app=quati",
+      "state=working:app=quati",
+      "state=working:id=ses_mini:app=quati",
+      expect.stringContaining("state=blocked:kind=question:app=quati"),
+      expect.stringContaining("state=blocked:id=ses_mini:kind=question:app=quati"),
+      expect.stringContaining("state=blocked:kind=permission:app=quati"),
+      expect.stringContaining("state=blocked:id=ses_mini:kind=permission:app=quati"),
+      "state=working:app=quati",
+      "state=working:id=ses_mini:app=quati",
       "state=clear:id=ses_mini",
-      "state=idle:app=opencode",
+      "state=idle:app=quati",
       "state=clear",
     ])
   } finally {
@@ -466,8 +466,8 @@ test.each([false, true])("production footer preserves wrapped input and status o
 
 test("explicit theme refresh reloads custom colors without a palette event", async () => {
   await using tmp = await tmpdir()
-  const previous = process.env.OPENCODE_CONFIG_DIR
-  process.env.OPENCODE_CONFIG_DIR = tmp.path
+  const previous = process.env.QUATI_CONFIG_DIR
+  process.env.QUATI_CONFIG_DIR = tmp.path
   const app = await setup({ mono: false, theme: { name: "mini-refresh", mode: "dark" } })
   app.renderer.getPalette = async () => {
     throw new Error("no OSC response")
@@ -479,8 +479,8 @@ test("explicit theme refresh reloads custom colors without a palette event", asy
       await Bun.write(
         path.join(tmp.path, "themes", "mini-refresh.json"),
         JSON.stringify({
-          base: { ...getOpenCodeTheme().base, text: { ...getOpenCodeTheme().base.text, base: color } },
-          dark: { hue: getOpenCodeTheme().dark.hue },
+          base: { ...getQuatiTheme().base, text: { ...getQuatiTheme().base.text, base: color } },
+          dark: { hue: getQuatiTheme().dark.hue },
         }),
       )
       await app.footer.refreshTheme()
@@ -496,8 +496,8 @@ test("explicit theme refresh reloads custom colors without a palette event", asy
   } finally {
     app.footer.destroy()
     app.renderer.destroy()
-    if (previous === undefined) delete process.env.OPENCODE_CONFIG_DIR
-    else process.env.OPENCODE_CONFIG_DIR = previous
+    if (previous === undefined) delete process.env.QUATI_CONFIG_DIR
+    else process.env.QUATI_CONFIG_DIR = previous
   }
 })
 

@@ -1,14 +1,14 @@
-//! OpenCode Console extension sources and link components for Settings › Extensions and
+//! Quati Console extension sources and link components for Settings › Extensions and
 //! Project › Extensions (`packages/app/src/settings/providers/console-link.tsx`,
 //! `anomalyco/opencode#63125`).
 
-use opencode_i18n::t;
-use opencode_kit::integration::{McpServer, McpStatus};
-use opencode_kit::model::{ConsoleMcp, ConsoleMcpLinks, ConsoleWorkspace, SkillInfo, console_mcp_links, console_skill_link, console_workspace};
-use opencode_ui::focus::FocusExt;
-use opencode_ui::palette::{Pal, kit};
-use opencode_ui::virtual_key::with_prefixed_key;
-use opencode_ui::widgets;
+use quati_i18n::t;
+use quati_kit::integration::{McpServer, McpStatus};
+use quati_kit::model::{ConsoleMcp, ConsoleMcpLinks, ConsoleWorkspace, SkillInfo, console_mcp_links, console_skill_link, console_workspace};
+use quati_ui::focus::FocusExt;
+use quati_ui::palette::{Pal, kit};
+use quati_ui::virtual_key::with_prefixed_key;
+use quati_ui::widgets;
 use rune::{Cursor, El, Icon, Span, TextStyle, Tx, icon, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize};
 
@@ -19,7 +19,7 @@ use crate::host::SettingsHost;
 pub(crate) static ARROW_UP_RIGHT: Icon = Icon {
     name: "arrow-up-right",
     view: 16.0,
-    body: r#"<path d="M11 9.56V5H6.44M11 5L5 11" stroke="currentColor"/>"#,
+    body: r#"<path d="M6.25 4.75H11.25V9.75M11 5L7.4 8.6M6.4 9.6L5 11" stroke="currentColor" stroke-width="1.5"/>"#,
 };
 
 /// Loaded Console-managed MCP servers for one Extensions page.
@@ -73,13 +73,13 @@ impl ConsoleSources {
     }
 }
 
-/// Whether the user has an active OpenCode Console credential on the server (`console-link.tsx:47`).
+/// Whether the user has an active Quati Console credential on the server (`console-link.tsx:47`).
 pub fn console_signed_in(s: &dyn SettingsHost, dir: Option<&str>) -> bool {
     let list = s.integrations(dir).or_else(|| dir.and_then(|_| s.integrations(None)));
     list.is_some_and(|items| {
         items
             .iter()
-            .find(|i| i.id == "opencode")
+            .find(|i| i.id == "quati")
             .is_some_and(|i| i.connections.iter().any(|c| c.credential))
     })
 }
@@ -187,7 +187,7 @@ fn console_name_inner(p: &Pal, key: String, name: &str, href: String, muted: boo
     console_link_button(p, key, name, href, text_el, wire)
 }
 
-/// `.settings-console-name`: an extension's name that opens where OpenCode Console manages it.
+/// `.settings-console-name`: an extension's name that opens where Quati Console manages it.
 #[inline]
 pub fn console_name<H: SettingsHost + 'static>(p: &Pal, key: String, name: &str, href: String, muted: bool) -> El {
     console_name_inner(p, key, name, href, muted, wire_open_press::<H>)
@@ -209,7 +209,7 @@ pub fn console_replaced<H: SettingsHost + 'static>(p: &Pal, key: String, name: &
 #[inline(never)]
 fn skills_link_inner(p: &Pal, font: TextStyle, wire: fn(El) -> El) -> El {
     let words = t!("settings.extensions.addSkills");
-    const URL: &str = "https://opencode.ai/docs/skills";
+    const URL: &str = "https://github.com/claudiumio/quati#readme";
     wire(
         text(words)
             .key("settings-extension-link")

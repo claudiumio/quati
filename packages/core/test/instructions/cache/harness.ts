@@ -1,62 +1,62 @@
 // The app the prompt-cache model drives: the real session runner, instruction sources and state over one
 // database that outlives each simulated process. See README.md next to this file.
-import { type LLMRequest } from "@opencode/ai/effect"
-import { ChatCompletions } from "@opencode/ai/apis"
-import { TestLLM, compileRequest } from "@opencode/ai/testing"
-import { Database } from "@opencode/core/database/database"
-import { makeLocationNode } from "@opencode/util/effect/app-node"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { LayerNodePlatform } from "@opencode/core/effect/app-node-platform"
-import { LayerNode } from "@opencode/util/effect/layer-node"
-import { Bus } from "@opencode/core/bus"
-import { Permission } from "@opencode/core/permission"
-import { Project } from "@opencode/core/project"
-import { ProjectTable } from "@opencode/core/project/sql"
-import { Form } from "@opencode/core/form"
-import { Job } from "@opencode/core/job"
-import { AbsolutePath } from "@opencode/core/schema"
-import { Session } from "@opencode/core/session"
-import { Snapshot } from "@opencode/core/snapshot"
-import { SessionCompaction } from "@opencode/core/session/compaction"
-import { SessionContext } from "@opencode/core/session/context"
-import { SessionInbox } from "@opencode/core/session/inbox"
-import { SessionModelTransport } from "@opencode/core/session/model-transport"
-import { SessionProjector } from "@opencode/core/session/projector"
-import { SessionExecution } from "@opencode/core/session/execution"
-import { SessionRunCoordinator } from "@opencode/core/session/run-coordinator"
-import { SessionRunner } from "@opencode/core/session/runner/index"
-import { SessionRunnerLLM } from "@opencode/core/session/runner/llm"
-import { SessionRunnerModel } from "@opencode/core/session/runner/model"
-import { PluginSupervisor } from "@opencode/core/plugin/supervisor"
-import { Plugin } from "@opencode/core/plugin"
-import { PluginHooks } from "@opencode/core/plugin/hooks"
-import { OptimizePlugin } from "@opencode/core/plugin/optimize"
-import { IdentityPlugin } from "@opencode/core/plugin/identity"
-import { PlanPlugin } from "@opencode/core/plugin/plan"
-import { PersistentPlugin } from "@opencode/core/plugin/persistent"
-import { Agent } from "@opencode/core/agent"
-import { Config } from "@opencode/core/config"
-import { Tool } from "@opencode/core/tool"
+import { type LLMRequest } from "@quati/ai/effect"
+import { ChatCompletions } from "@quati/ai/apis"
+import { TestLLM, compileRequest } from "@quati/ai/testing"
+import { Database } from "@quati/core/database/database"
+import { makeLocationNode } from "@quati/util/effect/app-node"
+import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
+import { LayerNodePlatform } from "@quati/core/effect/app-node-platform"
+import { LayerNode } from "@quati/util/effect/layer-node"
+import { Bus } from "@quati/core/bus"
+import { Permission } from "@quati/core/permission"
+import { Project } from "@quati/core/project"
+import { ProjectTable } from "@quati/core/project/sql"
+import { Form } from "@quati/core/form"
+import { Job } from "@quati/core/job"
+import { AbsolutePath } from "@quati/core/schema"
+import { Session } from "@quati/core/session"
+import { Snapshot } from "@quati/core/snapshot"
+import { SessionCompaction } from "@quati/core/session/compaction"
+import { SessionContext } from "@quati/core/session/context"
+import { SessionInbox } from "@quati/core/session/inbox"
+import { SessionModelTransport } from "@quati/core/session/model-transport"
+import { SessionProjector } from "@quati/core/session/projector"
+import { SessionExecution } from "@quati/core/session/execution"
+import { SessionRunCoordinator } from "@quati/core/session/run-coordinator"
+import { SessionRunner } from "@quati/core/session/runner/index"
+import { SessionRunnerLLM } from "@quati/core/session/runner/llm"
+import { SessionRunnerModel } from "@quati/core/session/runner/model"
+import { PluginSupervisor } from "@quati/core/plugin/supervisor"
+import { Plugin } from "@quati/core/plugin"
+import { PluginHooks } from "@quati/core/plugin/hooks"
+import { OptimizePlugin } from "@quati/core/plugin/optimize"
+import { IdentityPlugin } from "@quati/core/plugin/identity"
+import { PlanPlugin } from "@quati/core/plugin/plan"
+import { PersistentPlugin } from "@quati/core/plugin/persistent"
+import { Agent } from "@quati/core/agent"
+import { Config } from "@quati/core/config"
+import { Tool } from "@quati/core/tool"
 import {
   InstructionBlobTable,
   InstructionStateTable,
   SessionMessageTable,
   SessionTable,
-} from "@opencode/core/session/sql"
-import { InstructionState } from "@opencode/core/session/instruction-state"
-import { InstructionEntry } from "@opencode/core/session/instruction-entry"
-import { SessionStore } from "@opencode/core/session/store"
-import { Instructions } from "@opencode/core/instructions/index"
-import { InstructionBuiltIns } from "@opencode/core/instructions/builtins"
-import { InstructionDiscovery } from "@opencode/core/instruction-discovery"
-import { SkillInstructions } from "@opencode/core/skill/instructions"
-import { ReferenceInstructions } from "@opencode/core/reference/instructions"
-import { Mcp } from "@opencode/core/mcp/index"
-import { Model } from "@opencode/core/model"
-import { Provider } from "@opencode/core/provider"
-import { Location } from "@opencode/core/location"
-import { LocationServiceMap } from "@opencode/core/location-service-map"
-import { Global } from "@opencode/util/global"
+} from "@quati/core/session/sql"
+import { InstructionState } from "@quati/core/session/instruction-state"
+import { InstructionEntry } from "@quati/core/session/instruction-entry"
+import { SessionStore } from "@quati/core/session/store"
+import { Instructions } from "@quati/core/instructions/index"
+import { InstructionBuiltIns } from "@quati/core/instructions/builtins"
+import { InstructionDiscovery } from "@quati/core/instruction-discovery"
+import { SkillInstructions } from "@quati/core/skill/instructions"
+import { ReferenceInstructions } from "@quati/core/reference/instructions"
+import { Mcp } from "@quati/core/mcp/index"
+import { Model } from "@quati/core/model"
+import { Provider } from "@quati/core/provider"
+import { Location } from "@quati/core/location"
+import { LocationServiceMap } from "@quati/core/location-service-map"
+import { Global } from "@quati/util/global"
 import { Clock, Context, Effect, Exit, Layer, ManagedRuntime, Schema, Scope } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { and, asc, eq, gte } from "drizzle-orm"
@@ -127,14 +127,14 @@ const directory = AbsolutePath.make("/project")
 const projectFile = "/project/AGENTS.md"
 const fixedGlobal = Global.make({
   home: "/home/tear",
-  data: "/home/tear/.local/share/opencode",
-  cache: "/home/tear/.cache/opencode",
-  config: "/home/tear/.config/opencode",
-  state: "/home/tear/.local/state/opencode",
-  tmp: "/tmp/opencode-tear",
-  bin: "/home/tear/.cache/opencode/bin",
-  log: "/home/tear/.local/share/opencode/log",
-  repos: "/home/tear/.local/share/opencode/repos",
+  data: "/home/tear/.local/share/quati",
+  cache: "/home/tear/.cache/quati",
+  config: "/home/tear/.config/quati",
+  state: "/home/tear/.local/state/quati",
+  tmp: "/tmp/quati-tear",
+  bin: "/home/tear/.cache/quati/bin",
+  log: "/home/tear/.local/share/quati/log",
+  repos: "/home/tear/.local/share/quati/repos",
 })
 
 const reviewer = Agent.ID.make("reviewer")

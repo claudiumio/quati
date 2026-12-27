@@ -1,11 +1,11 @@
 export * as SpaceStore from "./space-store"
 
-import { SpaceRows } from "@opencode/core/space"
-import { Database } from "@opencode/core/database/database"
-import { KeyedMutex } from "@opencode/core/effect/keyed-mutex"
-import { Space } from "@opencode/schema/space"
-import { Event } from "@opencode/schema/event"
-import { makeGlobalNode } from "@opencode/util/effect/app-node"
+import { SpaceRows } from "@quati/core/space"
+import { Database } from "@quati/core/database/database"
+import { KeyedMutex } from "@quati/core/effect/keyed-mutex"
+import { Space } from "@quati/schema/space"
+import { Event } from "@quati/schema/event"
+import { makeGlobalNode } from "@quati/util/effect/app-node"
 import { Clock, Context, Effect, Layer, Scope } from "effect"
 import { EventFeed } from "./event-feed"
 
@@ -63,7 +63,7 @@ export interface Interface {
   readonly listen: (listener: Listener) => Effect.Effect<Effect.Effect<void>>
 }
 
-export class Service extends Context.Service<Service, Interface>()("@opencode/server/SpaceStore") {}
+export class Service extends Context.Service<Service, Interface>()("@quati/server/SpaceStore") {}
 
 const layer = Layer.effect(
   Service,

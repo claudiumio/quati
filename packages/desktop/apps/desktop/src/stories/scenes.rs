@@ -1,12 +1,12 @@
 #[cfg(not(target_arch = "wasm32"))]
-use opencode_kit::model::Message;
+use quati_kit::model::Message;
 
 #[cfg(any(not(target_arch = "wasm32"), feature = "web-preview"))]
 use crate::{App, Route};
 
 #[cfg(any(not(target_arch = "wasm32"), feature = "web-preview"))]
 pub(crate) fn open_scene(s: &mut App) {
-    opencode_ui::readability::reset_table_look();
+    quati_ui::readability::reset_table_look();
     let id = s.fixture_run.fixture["open"].as_str().map(str::to_owned).or_else(|| s.sessions.first().map(|x| x.id.to_string()));
     if let Some(id) = id {
         *s.route = Route::here(id.clone());
@@ -32,6 +32,30 @@ pub(crate) fn busy_scene(s: &mut App) {
             a.completed = None.into();
         }
         s.running.insert(id);
+    }
+}
+
+/// As edições soltas e abertas, para as telas do protótipo mostrarem um diff.
+#[cfg(not(target_arch = "wasm32"))]
+fn quati_edicao(s: &mut App) {
+    let mut d = session_view::detail::PRESETS[2].2;
+    d.set(session_view::detail::Category::Edit, session_view::detail::PRESETS[0].2.get(session_view::detail::Category::Edit));
+    s.settings.timeline_detail = d;
+}
+
+/// Quati: um branch em cada projeto da cena.
+fn quati_config(s: &mut App, page: crate::settings::pages::Page, busca: &str) {
+    let sp = s.kernel.slots.get_mut(&crate::settings::SETTINGS_PAGES);
+    sp.page = page;
+    sp.find.query = rune::TextEdit::new(busca);
+    sp.find.query.focused = !busca.is_empty();
+}
+
+fn quati_branches(s: &mut App) {
+    let server = crate::servers::runtime::active(s).clone();
+    let dirs: Vec<String> = s.projects.iter().map(|p| p.directory.clone()).collect();
+    for (dir, b) in dirs.iter().zip(["frete-no-carrinho", "pix-parcelado", "main", "notas-no-pdf", "main", "rust-1.99"]) {
+        s.sidebar_inbox.branches.updated_vcs(&server, dir, Some(b.into()), false);
     }
 }
 
@@ -141,13 +165,13 @@ pub(crate) fn seed_subagents(
     let (project, directory) = s
         .session(parent)
         .map(|from| (from.project.clone(), from.directory.share()))
-        .unwrap_or_else(|| (Default::default(), opencode_kit::model::intern_directory(&s.default_dir)));
-    let agent = opencode_kit::model::intern_agent_opt(agent);
+        .unwrap_or_else(|| (Default::default(), quati_kit::model::intern_directory(&s.default_dir)));
+    let agent = quati_kit::model::intern_agent_opt(agent);
     for &(id, title, created, updated) in specs {
         if !s.sessions.iter().any(|info| info.id == id) {
-            s.sessions.push(opencode_kit::model::SessionInfo {
+            s.sessions.push(quati_kit::model::SessionInfo {
                 id: id.into(),
-                parent: opencode_kit::model::intern_parent(parent),
+                parent: quati_kit::model::intern_parent(parent),
                 project: project.clone(),
                 directory: directory.share(),
                 title: title.into(),
@@ -246,7 +270,7 @@ rune_register::register!(SCENE_LIST: Scene = [
     // A projectless draft and its session in New Navigation, grouped by project.
     ("no-project", |s| {
         side_tabs(s);
-        s.fixture_run.fixture["scratch"] = "/demo/opencode/scratch/560fc64f-cce4-40d2-8f1b-f23716d1f6b6".into();
+        s.fixture_run.fixture["scratch"] = "/demo/quati/scratch/560fc64f-cce4-40d2-8f1b-f23716d1f6b6".into();
         s.settings.new_navigation.mode = crate::settings::new_navigation::NavMode::Sessions;
         s.settings.new_navigation.sidebar_sort = crate::settings::new_navigation::SidebarSort::Recent;
         s.settings.new_navigation.group_by = crate::settings::new_navigation::GroupBy::Project;
@@ -280,7 +304,7 @@ rune_register::register!(SCENE_LIST: Scene = [
     }),
     ("sidebar-rows-time-actions", |s| {
         sidebar_rows(s, true, false, false);
-        s.settings.new_navigation.row_actions = opencode_feature_settings::new_navigation::RowAction::ALL.to_vec();
+        s.settings.new_navigation.row_actions = quati_feature_settings::new_navigation::RowAction::ALL.to_vec();
     }),
     ("sidebar-manual-pinned-time-project", |s| {
         manual_rows(s, true, true, false);
@@ -304,7 +328,7 @@ rune_register::register!(SCENE_LIST: Scene = [
     }),
     ("sidebar-manual-time-actions", |s| {
         manual_rows(s, true, false, false);
-        s.settings.new_navigation.row_actions = opencode_feature_settings::new_navigation::RowAction::ALL.to_vec();
+        s.settings.new_navigation.row_actions = quati_feature_settings::new_navigation::RowAction::ALL.to_vec();
     }),
     ("sidebar-manual-time-project", |s| manual_rows(s, true, true, false)),
     ("sidebar-manual-project-server", |s| manual_rows(s, false, true, true)),
@@ -325,14 +349,14 @@ rune_register::register!(SCENE_LIST: Scene = [
     // Every action turned on, shown on the second tab as while its menu is open.
     ("sidebar-manual-actions", |s| {
         manual_rows(s, true, true, false);
-        s.settings.new_navigation.row_actions = opencode_feature_settings::new_navigation::RowAction::ALL.to_vec();
+        s.settings.new_navigation.row_actions = quati_feature_settings::new_navigation::RowAction::ALL.to_vec();
         let target = s.tabs.get(1).map(|t| crate::view::tab_strip::target(s, t));
         s.kernel.slots.get_mut(&crate::session_menu::MENUS).on = target;
     }),
     // Actions on, a single line: the default row with its hover's buttons.
     ("sidebar-manual-actions-plain", |s| {
         manual_rows(s, false, false, false);
-        s.settings.new_navigation.row_actions = opencode_feature_settings::new_navigation::RowAction::ALL.to_vec();
+        s.settings.new_navigation.row_actions = quati_feature_settings::new_navigation::RowAction::ALL.to_vec();
         let target = s.tabs.get(1).map(|t| crate::view::tab_strip::target(s, t));
         s.kernel.slots.get_mut(&crate::session_menu::MENUS).on = target;
     }),
@@ -361,6 +385,37 @@ rune_register::register!(SCENE_LIST: Scene = [
         *s.fixture_run.playback = [(5.6, "session.inbox.delivered".into(), next("steer")), (6.6, "session.inbox.delivered".into(), next("queue")), (7.6, "session.inbox.delivered".into(), next("queue"))].into();
     }),
     ("draft", |s| { s.open_draft_tab(); }),
+    ("quati-lado", |s| { open_side_tabs(s); quati_edicao(s); }),
+    ("quati-topo", |s| { open_settled(s); quati_edicao(s); }),
+    ("quati-nova", |s| { side_tabs(s); s.open_draft_tab(); quati_branches(s); }),
+    ("quati-modelos", |s| { open_side_tabs(s); quati_edicao(s); crate::pickers::PickerHost::open_picker(s, crate::pickers::Kind::Model); }),
+    ("quati-rabo", |s| { open_side_tabs(s); quati_edicao(s); crate::pickers::PickerHost::open_picker(s, crate::pickers::Kind::Effort); }),
+    ("quati-preferencias", |s| { open_settled(s); s.open_settings(); quati_config(s, crate::settings::pages::Page::General, ""); }),
+    ("quati-busca", |s| { open_settled(s); s.open_settings(); quati_config(s, crate::settings::pages::Page::General, "tema"); }),
+    ("quati-provedores", |s| { open_settled(s); s.open_settings(); quati_config(s, crate::settings::pages::Page::Providers, ""); }),
+    ("quati-config-modelos", |s| { open_settled(s); s.open_settings(); quati_config(s, crate::settings::pages::Page::Models, ""); }),
+    ("quati-atalhos", |s| { open_settled(s); s.open_settings(); quati_config(s, crate::settings::pages::Page::Shortcuts, ""); }),
+    ("quati-servidor", |s| { open_settled(s); s.open_settings(); quati_config(s, crate::settings::pages::Page::Servers, ""); }),
+    ("quati-temas", |s| { open_settled(s); s.open_settings(); s.kernel.slots.get_mut(&crate::settings::SETTINGS_PAGES).todos_os_temas = true; }),
+    ("quati-comandos", |s| { open_side_tabs(s); quati_edicao(s); s.open_command_search(&mut rune::Tx::default()); }),
+    ("quati-buscar", |s| { open_side_tabs(s); quati_edicao(s); s.open_switcher(); }),
+    ("quati-menu", |s| {
+        open_side_tabs(s);
+        quati_edicao(s);
+        let t = crate::session_menu::Target::on(&crate::servers::runtime::active(s).clone(), &crate::stories::sid(s), crate::session_menu::Spot::Header);
+        crate::session_menu::open(s, t, (560.0, 60.0), &mut rune::Tx::default());
+    }),
+    ("quati-agente", |s| { open_side_tabs(s); quati_edicao(s); crate::pickers::PickerHost::open_picker(s, crate::pickers::Kind::Agent); }),
+    ("quati-permissao", |s| {
+        open_side_tabs(s);
+        quati_edicao(s);
+        let _ = s.add_pending(quati_kit::model::Pending::Permission {
+            id: "per_quati".into(), session: crate::stories::sid(s), action: "bash".into(),
+            resources: vec!["bun test src/carrinho --coverage".into(), "git push origin frete-no-carrinho".into()],
+            message: String::new(), input: None, can_save: true, automation: None, required: false,
+        });
+    }),
+    ("quati-projetos", |s| { side_tabs(s); s.open_draft_tab(); quati_branches(s); s.open_project_switcher(); }),
     ("settings", |s| { open_settled(s); s.open_settings(); }),
     // The storybook (⌘⇧D)'s stories are scenes too, under their paths ("Timeline/Send"):
     // `--playground PATH [--variant NAME]` opens one with its motion playing (`stories/mod.rs`).
@@ -394,10 +449,10 @@ rune_register::register!(SCENE_LIST: Scene = [
         let id = crate::stories::sid(s);
         let msg_id = "msg_quote_long_selector";
         let selector = r#"div.tp-x.3.py-2\.5 > div.flex.items-center > a.p-1\.5.min-w-\[44px\] > span.material-symbols-outlined"#;
-        opencode_kit::model::set_user_comments(
+        quati_kit::model::set_user_comments(
             msg_id,
             vec![
-                opencode_kit::model::NoteComment {
+                quati_kit::model::NoteComment {
                     origin: "browser".into(),
                     label: "Selected element".into(),
                     title: Some(selector.into()),
@@ -408,7 +463,7 @@ rune_register::register!(SCENE_LIST: Scene = [
                     ..Default::default()
                 }
                 .into(),
-                opencode_kit::model::FileComment {
+                quati_kit::model::FileComment {
                     path: "packages/session-ui/src/components/navigation/header_action_toolbar_button_layout.tsx".into(),
                     lines: Some((118, 142)),
                     comment: "Keep the icon alignment consistent with the toolbar button styles.".into(),
@@ -423,10 +478,10 @@ rune_register::register!(SCENE_LIST: Scene = [
                     id: msg_id.into(),
                     text: "Normal paragraph text in the same user bubble wraps cleanly across multiple lines while the attached browser element selector and file reference below truncate inside the bubble width.".into(),
                 },
-                Message::Assistant(opencode_kit::model::Assistant {
+                Message::Assistant(quati_kit::model::Assistant {
                     id: "msg_quote_long_selector_reply".into(),
                     completed: Some(1).into(),
-                    parts: vec![opencode_kit::model::Part::Text {
+                    parts: vec![quati_kit::model::Part::Text {
                         text: "Updated the button alignment and verified the 44px minimum target size.".into(),
                     }]
                     .into(),

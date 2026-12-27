@@ -5,13 +5,13 @@
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 
-use opencode_kit::servers::ServerKey;
-use opencode_plugin_runtime::bindings::{
+use quati_kit::servers::ServerKey;
+use quati_plugin_runtime::bindings::{
     Encoded, TypedVal, TypedVec,
     services::{models as models_binding, servers as servers_binding, theme as theme_binding},
 };
-use opencode_plugin_spec as spec;
-use opencode_ui::virtual_key::with_stack_key_parts;
+use quati_plugin_spec as spec;
+use quati_ui::virtual_key::with_stack_key_parts;
 
 use super::session::{other_server_session, server_id, session_value};
 use super::{
@@ -32,7 +32,7 @@ fn hash_of(val: impl Hash) -> u64 {
 
 /// Resolves a plugin server key (`ServerInfo.key`, `"local"` for sidecar) into a `ServerKey`.
 pub fn resolve_server_key(key: &str) -> ServerKey {
-    if key == opencode_kit::servers::ServerScope::LOCAL {
+    if key == quati_kit::servers::ServerScope::LOCAL {
         ServerKey::sidecar()
     } else {
         ServerKey::new(key)
@@ -62,7 +62,7 @@ pub(super) fn scoped_server_key(origin: Option<&str>, requested: Option<&str>) -
     let Some(origin) = origin else { return Some(requested.map(resolve_server_key)); };
     let norm = origin.trim_end_matches('/');
     let is_own = origin_matches_key(norm, &ServerKey::sidecar());
-    if requested.is_some_and(|r| r.trim_end_matches('/') != norm && !(is_own && matches!(r, opencode_kit::servers::ServerScope::LOCAL | ServerKey::SIDECAR))) {
+    if requested.is_some_and(|r| r.trim_end_matches('/') != norm && !(is_own && matches!(r, quati_kit::servers::ServerScope::LOCAL | ServerKey::SIDECAR))) {
         return None;
     }
     Some(Some(if is_own { ServerKey::sidecar() } else { resolve_server_key(norm) }))
@@ -74,7 +74,7 @@ pub(super) fn scoped_event_filter(origin: Option<&str>, options: Option<spec::Se
     if scoped_server_key(Some(origin), req.as_deref()).is_none() {
         return Err(super::JsError::runtime("Remote plugin cannot subscribe to events from another server"));
     }
-    Ok(Some(if origin_matches_key(origin, &ServerKey::sidecar()) { opencode_kit::servers::ServerScope::LOCAL.to_owned() } else { origin.trim_end_matches('/').to_owned() }))
+    Ok(Some(if origin_matches_key(origin, &ServerKey::sidecar()) { quati_kit::servers::ServerScope::LOCAL.to_owned() } else { origin.trim_end_matches('/').to_owned() }))
 }
 
 /// Whether `key` refers to `active`, accounting for remote `--server` URLs keyed as `sidecar`.
@@ -85,7 +85,7 @@ pub(super) fn is_active_server(key: &ServerKey, active: &ServerKey) -> bool {
                 .is_some_and(|s| s.base.trim_end_matches('/') == key.as_str().trim_end_matches('/')))
 }
 
-/// Returns a live `opencode_kit::client::Server` handle for `key` across all connected servers.
+/// Returns a live `quati_kit::client::Server` handle for `key` across all connected servers.
 /// Listed, signed-in server keys outside `active`, deduplicating `wasm32` peer aliases.
 pub(super) fn distinct_other_listed_keys(active: &ServerKey) -> Vec<ServerKey> {
     let mut out: Vec<ServerKey> = Vec::new();
@@ -101,7 +101,7 @@ pub(super) fn distinct_other_listed_keys(active: &ServerKey) -> Vec<ServerKey> {
     out
 }
 
-pub(crate) fn live_server(app: &App, key: &ServerKey) -> Option<opencode_kit::client::Server> {
+pub(crate) fn live_server(app: &App, key: &ServerKey) -> Option<quati_kit::client::Server> {
     if crate::servers::runtime::signed_out(key) {
         return None;
     }
@@ -250,8 +250,8 @@ fn server_endpoint_record(app: &App, window: bool, key: Option<String>) -> Optio
     Some(spec::ServerEndpointInfo { key: server_id(&target), url, same_machine })
 }
 
-fn health_record(health: Option<&opencode_servers::health::Health>) -> Option<spec::ServerHealth> {
-    use opencode_servers::health::{Health, ProbeResult};
+fn health_record(health: Option<&quati_servers::health::Health>) -> Option<spec::ServerHealth> {
+    use quati_servers::health::{Health, ProbeResult};
     let base = spec::ServerHealth { healthy: false, version: None, incompatible: None, checking: None };
     match health {
         Some(Health::Probe(ProbeResult::Healthy { version, .. })) => {
@@ -267,7 +267,7 @@ fn health_record(health: Option<&opencode_servers::health::Health>) -> Option<sp
 /// Detailed session status for `Session.status`, distinguishing waiting-for-input from active work.
 pub(super) fn session_status_for(
     app: &App,
-    info: &opencode_kit::model::SessionInfo,
+    info: &quati_kit::model::SessionInfo,
     busy: bool,
     has_error: bool,
 ) -> &'static str {
@@ -316,7 +316,7 @@ pub(super) fn session_status_for(
 fn peer_session_record(
     ctx: &mut HostCtx<'_>,
     key: &ServerKey,
-    info: &opencode_kit::model::SessionInfo,
+    info: &quati_kit::model::SessionInfo,
     busy: bool,
     messages: Option<usize>,
 ) -> JsResult<TypedVal<spec::Session>> {
@@ -435,7 +435,7 @@ impl servers_binding::Service for ServersHost {
                         _ => None,
                     };
                     let local = x.connection.as_ref().is_some_and(|c| c.local(own.as_deref()));
-                    let version = opencode_servers::health::version(x.health.as_ref()).map(str::to_owned);
+                    let version = quati_servers::health::version(x.health.as_ref()).map(str::to_owned);
                     (server_id(&x.key), x.name.clone(), label, state, local, self.window && x.key == active, version)
                 })
                 .collect();
@@ -510,11 +510,11 @@ impl theme_binding::Service for ThemeHost {
         let index = crate::palette::pal(dark).theme;
         // Skip initializing the bundled themes catalog when painting unmodified default `oc-2`.
         if index == 0 && session_view::themes::generation() == 0 {
-            let ver = hash_of((index, dark, Some((session_view::themes::DEFAULT, "OpenCode"))));
+            let ver = hash_of((index, dark, Some((session_view::themes::DEFAULT, "Quati"))));
             return TypedVal::snapshot(ctx, "theme", ver, || {
                 Ok(spec::ThemeInfo {
                     id: session_view::themes::DEFAULT.to_owned(),
-                    name: "OpenCode".to_owned(),
+                    name: "Quati".to_owned(),
                     scheme: if dark { spec::ColorScheme::Dark } else { spec::ColorScheme::Light },
                 })
             })
@@ -542,7 +542,7 @@ impl theme_binding::Service for ThemeHost {
         let c = if color.starts_with('#') {
             match spec::ColorSpec::parse(&color) {
                 Some(spec::ColorSpec::Rgba(rgba)) => {
-                    Some(opencode_plugin_runtime::theme::srgb_rgba8(rgba))
+                    Some(quati_plugin_runtime::theme::srgb_rgba8(rgba))
                 }
                 _ => None,
             }
@@ -589,7 +589,7 @@ pub(super) fn build_theme(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, obj: Val) -> JsR
     lazy_signals(ctx, vmx, obj, theme_binding::SERVICE, theme_binding::SIGNALS)
 }
 
-type ModelsVersionCache = (opencode_kit::servers::ServerKey, (u64, u64), (u64, u64), u64);
+type ModelsVersionCache = (quati_kit::servers::ServerKey, (u64, u64), (u64, u64), u64);
 
 thread_local! {
     static MODELS_VERSION: std::cell::RefCell<Option<ModelsVersionCache>> = const { std::cell::RefCell::new(None) };
@@ -772,7 +772,7 @@ pub(super) fn build_models(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, obj: Val) -> Js
             if !ctx.is_object(go_val) {
                 return Err(JsError::type_error("Models.SetGoUsage expects an object or null"));
             }
-            let window_of = |key: Key, name: &str| -> JsResult<opencode_pickers::GoWindow> {
+            let window_of = |key: Key, name: &str| -> JsResult<quati_pickers::GoWindow> {
                 let w = ctx
                     .obj_get(go_val, key)
                     .filter(|v| ctx.is_object(*v))
@@ -781,9 +781,9 @@ pub(super) fn build_models(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, obj: Val) -> Js
                 let percent = ctx.obj_get_f64(w, KEY_PERCENT).ok_or_else(|| miss("percent"))?;
                 let limited = ctx.obj_get(w, KEY_LIMITED).and_then(Val::as_bool).ok_or_else(|| miss("limited"))?;
                 let resets_at = ctx.obj_get_f64(w, KEY_RESETS_AT).ok_or_else(|| miss("resetsAt"))?.floor() as i64;
-                Ok(opencode_pickers::GoWindow { percent, limited, resets_at })
+                Ok(quati_pickers::GoWindow { percent, limited, resets_at })
             };
-            Some(opencode_pickers::GoUsage {
+            Some(quati_pickers::GoUsage {
                 rolling: window_of(KEY_ROLLING, "rolling")?,
                 weekly: window_of(KEY_WEEKLY, "weekly")?,
                 monthly: window_of(KEY_MONTHLY, "monthly")?,

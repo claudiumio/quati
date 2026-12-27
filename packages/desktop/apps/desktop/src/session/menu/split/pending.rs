@@ -6,10 +6,10 @@
 use std::collections::VecDeque;
 use std::sync::Weak;
 
-use opencode_feature_session_menu::{DELETE_OVERLAY_ID, RENAME_OVERLAY_ID, Spot, Target};
-use opencode_i18n::t;
-use opencode_kernel::AppOverlays;
-use opencode_kit::servers::ServerKey;
+use quati_feature_session_menu::{DELETE_OVERLAY_ID, RENAME_OVERLAY_ID, Spot, Target};
+use quati_i18n::t;
+use quati_kernel::AppOverlays;
+use quati_kit::servers::ServerKey;
 use rune::{PopupAnchor, Tracked, Tx};
 
 use super::super::MENUS;

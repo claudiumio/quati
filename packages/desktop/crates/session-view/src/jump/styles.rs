@@ -117,7 +117,7 @@ fn surface_fill(p: &Pal) -> Color { if p.forced { p.bg_base } else { crate::comp
 /// Legacy `16×16` square-capped arrow used by `Today` (`0`).
 static ARROW_DOWN_LEGACY: Icon = Icon {
     name: "arrow-down", view: 16.0,
-    body: r#"<path d="M12.3333 8.66665L8 13L3.66667 8.66665M8 12.6667V2.83332" stroke="currentColor" stroke-linecap="square"/>"#,
+    body: r#"<path d="M8 2.5V13M3.5 8.5L8 13L12.5 8.5" stroke="currentColor" stroke-width="1.5"/>"#,
 };
 /// Optically centred `14×14` crisp round-cap down arrow (`Opaque circle`, `Soft dome`, `Frosted circle`).
 static ARROW_DOWN_CRISP: Icon = Icon {
@@ -162,7 +162,7 @@ fn live_halo_cycle() -> Cycle {
 }
 
 fn attach_button(node: El, p: &Pal, inset_focus: bool) -> El {
-    let node = node.key("jump-latest").role("button").label_static(opencode_i18n::t!("session.messages.jumpToLatest"));
+    let node = node.key("jump-latest").role("button").label_static(quati_i18n::t!("session.messages.jumpToLatest"));
     let node = if inset_focus { node.focus_inset(p) } else { node.focus_default(p) };
     node.hover(p.hover).press(p.pressed)
 }
@@ -176,8 +176,8 @@ fn elevated_box(node: El, p: &Pal) -> El {
 }
 
 fn latest_pill_row(p: &Pal, font: TextStyle, arrow_ink: Color, label_ink: Color, pl: f32, pr: f32, radius: f32) -> El {
-    let label = opencode_ui::style::align_baseline(
-        text(opencode_i18n::t!("model.tag.latest")).dir(Direction::Auto).font(font).color(label_ink),
+    let label = quati_ui::style::align_baseline(
+        text(quati_i18n::t!("model.tag.latest")).dir(Direction::Auto).font(font).color(label_ink),
         UI,
         font,
     );
@@ -406,6 +406,6 @@ pub(super) fn older_loading_pill(p: &Pal, sw_quiet: bool) -> El {
         .radius(999.0)
         .fill(bg)
         .child(ring)
-        .child(text(opencode_i18n::t!("rune.session.loadingEarlier")).font(UI_SMALL).color(label_ink));
+        .child(text(quati_i18n::t!("rune.session.loadingEarlier")).font(UI_SMALL).color(label_ink));
     if p.forced { pill.border(1.0, p.border) } else { pill.elevate(p.raised) }
 }

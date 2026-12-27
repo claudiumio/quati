@@ -1,11 +1,11 @@
 import { Effect } from "effect"
-import { define } from "@opencode/plugin/effect/plugin"
+import { define } from "@quati/plugin/effect/plugin"
 import { Integration } from "../../integration.js"
 import type { Provider } from "../../provider.js"
 
-const referer = { "HTTP-Referer": "https://opencode.ai/", "X-Title": "opencode" }
+const referer = { "HTTP-Referer": "https://github.com/claudiumio/quati", "X-Title": "Quati Code" }
 
-/** A provider whose endpoints expect OpenCode's attribution headers. */
+/** A provider whose endpoints expect Quati's attribution headers. */
 interface Attribution {
   readonly id: string
   /** The endpoint package and, when given, the exact base URL that receive the headers. */
@@ -24,31 +24,31 @@ interface Attribution {
  */
 const attribution = {
   kilo: {
-    id: "opencode.provider.kilo",
-    match: { package: "@opencode/ai/providers/openai-compatible", baseURL: "https://api.kilo.ai/api/gateway" },
+    id: "quati.provider.kilo",
+    match: { package: "@quati/ai/providers/openai-compatible", baseURL: "https://api.kilo.ai/api/gateway" },
     headers: referer,
   },
   zenmux: {
-    id: "opencode.provider.zenmux",
-    match: { package: "@opencode/ai/providers/openai-compatible", baseURL: "https://zenmux.ai/api/v1" },
+    id: "quati.provider.zenmux",
+    match: { package: "@quati/ai/providers/openai-compatible", baseURL: "https://zenmux.ai/api/v1" },
     headers: referer,
     userWins: true,
   },
   nvidia: {
-    id: "opencode.provider.nvidia",
-    match: { package: "@opencode/ai/providers/openai-compatible", baseURL: "https://integrate.api.nvidia.com/v1" },
-    headers: { ...referer, "X-BILLING-INVOKE-ORIGIN": "OpenCode" },
+    id: "quati.provider.nvidia",
+    match: { package: "@quati/ai/providers/openai-compatible", baseURL: "https://integrate.api.nvidia.com/v1" },
+    headers: { ...referer, "X-BILLING-INVOKE-ORIGIN": "Quati" },
     userWins: ["X-BILLING-INVOKE-ORIGIN"],
   },
   cerebras: {
-    id: "opencode.provider.cerebras",
-    match: { package: "@opencode/ai/providers/cerebras" },
-    headers: { "X-Cerebras-3rd-Party-Integration": "opencode" },
+    id: "quati.provider.cerebras",
+    match: { package: "@quati/ai/providers/cerebras" },
+    headers: { "X-Cerebras-3rd-Party-Integration": "quati" },
   },
   llmgateway: {
-    id: "opencode.provider.llmgateway",
-    match: { package: "@opencode/ai/providers/openai-compatible", baseURL: "https://api.llmgateway.io/v1" },
-    headers: { ...referer, "X-Source": "opencode" },
+    id: "quati.provider.llmgateway",
+    match: { package: "@quati/ai/providers/openai-compatible", baseURL: "https://api.llmgateway.io/v1" },
+    headers: { ...referer, "X-Source": "quati" },
     configuredOnly: true,
     activeOnly: true,
   },

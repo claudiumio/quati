@@ -1,10 +1,10 @@
 // Checks hand-maintained tables and generated bindings for drift:
 //   1. apps/desktop/src/stories/order.rs <-> STORY_LIST story registrations
 //   2. apps/desktop/src/shell/commands/order.rs <-> built-in CommandEntry registrations
-//   3. crates/opencode-i18n/locales/rune/*.json coverage + unknown keys vs rune/en.json
+//   3. crates/quati-i18n/locales/rune/*.json coverage + unknown keys vs rune/en.json
 //   3b. plugins/*/locales/{,fill/}*.json schema, keys, placeholders + context/updater 100% coverage
 //   3c. prebaked dormant plugin records <-> dormant::VERSION + FNV-1a-64 plugin hashes
-//   4. crates/opencode-plugin-spec generated files <-> contract.json (`--check`)
+//   4. crates/quati-plugin-spec generated files <-> contract.json (`--check`)
 // Runs on Bun or Node >= 18. Usage: scripts/tables-check.sh
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -170,10 +170,10 @@ const desktopRs = gitLsFiles(root, "apps/desktop/src/*.rs");
   summaries.push(`commands: ${registeredCmds} registered, ${consts.size} unique order slots`);
 }
 
-// ── 3. i18n: crates/opencode-i18n/locales/rune/*.json coverage + extra keys ───
+// ── 3. i18n: crates/quati-i18n/locales/rune/*.json coverage + extra keys ───
 
 {
-  const runeDirRel = "crates/opencode-i18n/locales/rune";
+  const runeDirRel = "crates/quati-i18n/locales/rune";
   const runeDir = join(root, runeDirRel);
   const enPath = join(runeDir, "en.json");
   if (!existsSync(enPath)) {
@@ -275,7 +275,7 @@ const readPluginBuf = (rel, full) => {
     return set.size > 0 ? set : EMPTY_SET;
   };
 
-  const localesMetaRel = "crates/opencode-i18n/locales/locales.json";
+  const localesMetaRel = "crates/quati-i18n/locales/locales.json";
   let nonEnLocales = [];
   try {
     const meta = JSON.parse(readText(localesMetaRel));
@@ -530,7 +530,7 @@ const readPluginBuf = (rel, full) => {
   };
   const cmpUtf8 = (a, b) => Buffer.compare(Buffer.from(a, "utf8"), Buffer.from(b, "utf8"));
 
-  const dormantPath = "crates/opencode-plugin-runtime/src/dormant.rs";
+  const dormantPath = "crates/quati-plugin-runtime/src/dormant.rs";
   const dormantClean = stripRust(readText(dormantPath));
   const verM = dormantClean.match(/\bconst\s+VERSION\s*:\s*u32\s*=\s*(\d+)\s*;/);
 
@@ -559,7 +559,7 @@ const readPluginBuf = (rel, full) => {
         .map((d) => d.name)
         .sort(cmpUtf8)
     : [];
-  // `apps/web/Cargo.toml` builds `opencode-desktop` without the `office` feature (`embed_plugins.rs`).
+  // `apps/web/Cargo.toml` builds `quati-desktop` without the `office` feature (`embed_plugins.rs`).
   const webIds = exclM
     ? nativeIds.filter((id) => {
         if (wasmExcluded.has(id) || id === "microsoft-office") return false;
@@ -678,48 +678,48 @@ const readPluginBuf = (rel, full) => {
   }
 }
 
-// ── 4. Plugin contract bindings: opencode-plugin-spec -- --check ──────────────
+// ── 4. Plugin contract bindings: quati-plugin-spec -- --check ──────────────
 
 // The one step here that starts cargo, and so a compiler whenever the spec crate or its contract
-// changed since its last run. OPENCODE_GUARDRAILS_NO_CARGO=1 skips it on a machine that must not
+// changed since its last run. QUATI_GUARDRAILS_NO_CARGO=1 skips it on a machine that must not
 // compile; CI never sets it, so the check on a pull request's head always runs.
-// Canonical SHA-256 of opencode-plugin-spec inputs/outputs (plus optional build.rs and
+// Canonical SHA-256 of quati-plugin-spec inputs/outputs (plus optional build.rs and
 // rust-toolchain.toml), its sorted Cargo.lock closure, [workspace.package], and matched
 // [workspace.dependencies]. Any mismatch/symlink/ambiguous lockfile runs `--check`.
 const PLUGIN_SPEC_SHA256 = "b321edd786ac15aa9d2b0fc18477778bb4aaaec30a8935d3eb7f840745eafa26";
 const PLUGIN_SPEC_PATHS = [
-  "crates/opencode-plugin-spec/Cargo.toml",
-  "crates/opencode-plugin-spec/build.rs",
-  "crates/opencode-plugin-spec/contract.json",
-  "crates/opencode-plugin-spec/docs/api.md",
-  "crates/opencode-plugin-spec/src",
-  "crates/opencode-plugin-runtime/src/generated",
-  "plugins/opencode.d.ts",
+  "crates/quati-plugin-spec/Cargo.toml",
+  "crates/quati-plugin-spec/build.rs",
+  "crates/quati-plugin-spec/contract.json",
+  "crates/quati-plugin-spec/docs/api.md",
+  "crates/quati-plugin-spec/src",
+  "crates/quati-plugin-runtime/src/generated",
+  "plugins/quati.d.ts",
   "plugins/plugin.schema.json",
   "plugins/tsconfig.json",
   "plugins/types/plugin.d.ts",
   "plugins/types/ui.d.ts",
   "rust-toolchain.toml",
 ];
-const skipCargo = process.env.OPENCODE_GUARDRAILS_NO_CARGO === "1";
+const skipCargo = process.env.QUATI_GUARDRAILS_NO_CARGO === "1";
 
 if (skipCargo) {
   console.log("  SKIP   step 4 skipped locally (plugin-spec check runs in CI)");
 } else {
-  const digest = hashPluginSpecDigest(root, "opencode-plugin-spec", PLUGIN_SPEC_PATHS);
+  const digest = hashPluginSpecDigest(root, "quati-plugin-spec", PLUGIN_SPEC_PATHS);
   if (digest === PLUGIN_SPEC_SHA256) {
     summaries.push(`plugin spec: ok (sha256 ${digest.slice(0, 12)} unchanged)`);
   } else {
-    const res = spawnSync("cargo", ["run", "-q", "-p", "opencode-plugin-spec", "--", "--check"], {
+    const res = spawnSync("cargo", ["run", "-q", "-p", "quati-plugin-spec", "--", "--check"], {
       cwd: root,
       encoding: "utf8",
       maxBuffer: 16 * 1024 * 1024,
     });
     if (res.error) {
-      errors.push(`opencode-plugin-spec --check: failed to run cargo (${res.error.message})`);
+      errors.push(`quati-plugin-spec --check: failed to run cargo (${res.error.message})`);
     } else if (res.status !== 0) {
       const detail = (res.stderr || res.stdout || "").trim().replace(/\r?\n/g, " | ");
-      errors.push(`opencode-plugin-spec --check failed (exit ${res.status}): ${detail}`);
+      errors.push(`quati-plugin-spec --check failed (exit ${res.status}): ${detail}`);
     } else {
       const out = (res.stdout || "").trim();
       const hint = digest ? ` (update PLUGIN_SPEC_SHA256 to ${digest} to skip cargo)` : "";

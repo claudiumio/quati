@@ -16,13 +16,13 @@ mod view;
 use std::cell::Cell;
 use std::collections::HashSet;
 
-use opencode_kernel::{Feature, KernelBuilder, Slot};
-use opencode_kit::model::{
+use quati_kernel::{Feature, KernelBuilder, Slot};
+use quati_kit::model::{
     GoAction, GoActionKind, GoFundingSource, GoProduct, GoReason, GoWindow, Message, ModelRef,
     NoticeKind, decode_go_limit_legacy, decode_go_refusal, has_raw_go_action, legacy_go_link,
 };
-use opencode_kit::servers::ServerKey;
-use opencode_ui::palette::Pal;
+use quati_kit::servers::ServerKey;
+use quati_ui::palette::Pal;
 use rune::{El, Tracked, Tx};
 use serde_json::Value;
 
@@ -94,7 +94,7 @@ pub enum GoNextKind {
     GoActive,
 }
 
-/// What OpenCode Console's refusal metadata says, and the steps it offers.
+/// What Quati Console's refusal metadata says, and the steps it offers.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GoNext {
     pub kind: GoNextKind,
@@ -659,7 +659,7 @@ pub(crate) fn dock_stamp(s: &App) -> Option<(u64, i64, bool)> {
     None
 }
 
-fn is_listed_free_model(s: &App, m: &opencode_kit::model::Model) -> bool {
+fn is_listed_free_model(s: &App, m: &quati_kit::model::Model) -> bool {
     let pk = &s.composer_ext.pickers;
     let cat = &*pk.catalog;
     let connected = cat.provider_order.is_empty() || cat.provider_order.iter().any(|p| p.as_str() == m.provider());
@@ -697,9 +697,9 @@ fn finish_choose_go_synced(s: &mut App, tx: &mut Tx) {
     dispatch(s, Event::Dismiss);
     let keys = go_model_keys(s);
     // The refusal names the workspace that has Go. If this client is signed in to another one,
-    // its catalog has no Go models to pick, so connecting the OpenCode account fixes it.
+    // its catalog has no Go models to pick, so connecting the Quati account fixes it.
     if keys.is_empty() {
-        s.open_connect(Some("opencode"), false, tx);
+        s.open_connect(Some("quati"), false, tx);
         return;
     }
     crate::model_prefs::ensure_loaded(s);

@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test"
-import { AIError, ProviderID, ToolFailure, HttpContext } from "@opencode/ai/effect"
-import { Permission } from "@opencode/core/permission"
-import { ID } from "@opencode/core/model"
-import { ModelResolver } from "@opencode/core/model-resolver"
-import { Provider } from "@opencode/core/provider"
-import { Tool } from "@opencode/schema/tool"
-import { toSessionError } from "@opencode/core/session/to-session-error"
+import { AIError, ProviderID, ToolFailure, HttpContext } from "@quati/ai/effect"
+import { Permission } from "@quati/core/permission"
+import { ID } from "@quati/core/model"
+import { ModelResolver } from "@quati/core/model-resolver"
+import { Provider } from "@quati/core/provider"
+import { Tool } from "@quati/schema/tool"
+import { toSessionError } from "@quati/core/session/to-session-error"
 import { Effect } from "effect"
 import { httpFailure } from "./fixture/provider-failure"
 
@@ -66,7 +66,7 @@ describe("toSessionError", () => {
       }),
     )
     expect(toSessionError(selfSigned).message).toContain("NODE_EXTRA_CA_CERTS")
-    expect(toSessionError(selfSigned).message).toContain("opencode service restart")
+    expect(toSessionError(selfSigned).message).toContain("quati service restart")
     expect(
       toSessionError(
         llm(
@@ -77,7 +77,7 @@ describe("toSessionError", () => {
           }),
         ),
       ).message,
-    ).toContain("opencode service restart")
+    ).toContain("quati service restart")
     expect(
       toSessionError(
         llm(
@@ -89,7 +89,7 @@ describe("toSessionError", () => {
           }),
         ),
       ).message,
-    ).not.toContain("opencode service restart")
+    ).not.toContain("quati service restart")
   })
 
   test("separates the free and Go usage limits from paid rate limits, credit limits, and other providers' 429s", async () => {
@@ -152,7 +152,7 @@ describe("toSessionError", () => {
     expect(toSessionError(go)).toEqual({
       type: "provider.go-limit",
       message:
-        "OpenCode Go 5 hour usage limit reached. Switch to a free model, or turn on Extra Usage on the Go page in OpenCode Console to keep going.",
+        "OpenCode Go 5 hour usage limit reached. Switch to a free model, or turn on Extra Usage on the Go page in Quati Console to keep going.",
       status: 429,
       response: { body: JSON.stringify(goBody) },
       retryAfterMs: 120_000,
@@ -389,7 +389,7 @@ describe("toSessionError", () => {
     const configuration = new ModelResolver.ModelConfigurationError({
       providerID: Provider.ID.make("azure"),
       modelID: ID.make("gpt-5.4-nano"),
-      package: "@opencode/ai/providers/azure/responses",
+      package: "@quati/ai/providers/azure/responses",
       detail: "Azure requires resourceName or baseURL",
     })
     expect(toSessionError(configuration)).toEqual({
@@ -399,13 +399,13 @@ describe("toSessionError", () => {
     const initialization = new ModelResolver.ModelInitializationError({
       providerID: Provider.ID.make("custom"),
       modelID: ID.make("model"),
-      package: "@opencode/ai/providers/custom",
+      package: "@quati/ai/providers/custom",
       phase: "load",
-      detail: "Provider package @opencode/ai/providers/custom is broken",
+      detail: "Provider package @quati/ai/providers/custom is broken",
     })
     expect(toSessionError(initialization)).toEqual({
       type: "provider.no-route",
-      message: "Cannot initialize custom/model: Provider package @opencode/ai/providers/custom is broken",
+      message: "Cannot initialize custom/model: Provider package @quati/ai/providers/custom is broken",
     })
   })
 

@@ -3,7 +3,7 @@
 
 use std::cell::{Cell, RefCell};
 
-use opencode_ui::virtual_key::with_prefixed_key;
+use quati_ui::virtual_key::with_prefixed_key;
 use rustc_hash::FxHashMap;
 
 const LAST_SLOT_CAP: usize = 512;
@@ -126,9 +126,9 @@ fn cache_bytes_impl() -> usize {
 #[inline]
 fn current_env() -> SlotEnv {
     SlotEnv {
-        rtl: opencode_i18n::direction() == opencode_i18n::Direction::Rtl,
+        rtl: quati_i18n::direction() == quati_i18n::Direction::Rtl,
         font_epoch: rune::text::font_epoch(),
-        readability: opencode_ui::readability::stamp(),
+        readability: quati_ui::readability::stamp(),
         scale_bits: crate::scroller::device_scale().to_bits(),
     }
 }

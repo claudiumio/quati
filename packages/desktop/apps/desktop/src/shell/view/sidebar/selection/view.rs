@@ -1,12 +1,12 @@
 //! Sidebar selection bar, bulk context menu, and bulk delete confirmation dialog
 //! (`packages/app/src/shell/titlebar/sidebar-selection.tsx`, `opencode#69476`).
 
-use opencode_i18n::{plural, t};
-use opencode_ui::dialog::TITLE;
-use opencode_ui::focus::FocusExt;
-use opencode_ui::palette::{Pal, kit};
-use opencode_ui::popup::{self, Item, Menu, MenuButton as _};
-use opencode_ui::widgets::{BODY, DialogKind, DialogSize, Fit, button, danger_surface, dialog_card, dialog_window, sized_modal};
+use quati_i18n::{plural, t};
+use quati_ui::dialog::TITLE;
+use quati_ui::focus::FocusExt;
+use quati_ui::palette::{Pal, kit};
+use quati_ui::popup::{self, Item, Menu, MenuButton as _};
+use quati_ui::widgets::{BODY, DialogKind, DialogSize, Fit, button, danger_surface, dialog_card, dialog_window, sized_modal};
 use rune::{Align, Cx, El, Icon, PopupAnchor, TextStyle, Tx, col, el, icon, row, spacer, text};
 use rune_kit::ButtonVariant;
 use rune_theme_opencode::icons as ic;

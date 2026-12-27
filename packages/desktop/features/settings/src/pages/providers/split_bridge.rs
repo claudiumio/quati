@@ -2,10 +2,10 @@
 //! placeholder for the lazy `settings_providers` WebAssembly chunk (`pages::providers` view,
 //! removal confirmation modal, and account-action effects).
 //!
-//! Compiled strictly under `target_arch = "wasm32"` because `opencode-feature-settings` has no
+//! Compiled strictly under `target_arch = "wasm32"` because `quati-feature-settings` has no
 //! `build.rs` check-cfg for split web builds. Native builds bypass this module completely.
 //! `Accounts`, `Removal`, `Event`, `Effect`, `Accounts::step`, `Accounts::blur`, and inline
-//! `Close`/`Cancel` handling stay eager; `opencode-desktop` installs [`ProvidersCoreOps`] via
+//! `Close`/`Cancel` handling stay eager; `quati-desktop` installs [`ProvidersCoreOps`] via
 //! [`build_core_for`] / [`install_core_ops`] from the `settings` chunk (or eagerly before Frame 0
 //! on unsplit web builds) and calls [`install_for`] exclusively from its `settings_providers`
 //! loader (or eagerly before Frame 0 on unsplit web builds).
@@ -16,10 +16,10 @@ use std::any::Any;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use opencode_i18n::t;
-use opencode_ui::palette::{Pal, kit};
-use opencode_ui::popup::{Menu, PopupHost};
-use opencode_ui::widgets::{BODY, button};
+use quati_i18n::t;
+use quati_ui::palette::{Pal, kit};
+use quati_ui::popup::{Menu, PopupHost};
+use quati_ui::widgets::{BODY, button};
 use rune::machine::Effects;
 use rune::{Cx, El, TextEdit, Tracked, Tx, col, row, text};
 use rune_kit::{ButtonVariant, Loader};
@@ -30,7 +30,7 @@ use crate::host::SettingsHost;
 use crate::pages::models::ConsoleGroup;
 use crate::pages::{Page, header_with, page, servers};
 
-/// Load lifecycle mirrored from `opencode-desktop`'s `settings_providers` split driver.
+/// Load lifecycle mirrored from `quati-desktop`'s `settings_providers` split driver.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum LoadState {
     #[default]
@@ -406,8 +406,8 @@ fn fallback_view<H: 'static>(p: &Pal, switcher: Option<El>, state: LoadState) ->
 mod core_cold {
     use std::any::Any;
 
-    use opencode_ui::palette::Pal;
-    use opencode_ui::popup::{self, Menu, MenuButton as _, PopupHost};
+    use quati_ui::palette::Pal;
+    use quati_ui::popup::{self, Menu, MenuButton as _, PopupHost};
     use rune::machine::Effects;
     use rune::{El, Tx};
 
@@ -466,7 +466,7 @@ mod core_cold {
 mod cold {
     use std::any::Any;
 
-    use opencode_ui::palette::Pal;
+    use quati_ui::palette::Pal;
     use rune::{Cx, El};
 
     use super::ProvidersHooks;

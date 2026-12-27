@@ -1,5 +1,5 @@
 //! Views: the shell (sidebar + panel), session pages and settings. Values follow
-//! OpenCode Desktop's v2 styles (`packages/app`, `packages/session-ui`, `packages/ui` tokens).
+//! Quati Desktop's v2 styles (`packages/app`, `packages/session-ui`, `packages/ui` tokens).
 
 use crate::pickers::PickerHost as _;
 
@@ -9,9 +9,9 @@ use rune::{
 };
 
 use rune_theme_opencode::icons as ic;
-use opencode_ui::focus::FocusExt;
-use opencode_ui::tab::TabExt;
-use opencode_kit::model::{self, SessionInfo, Transcript};
+use quati_ui::focus::FocusExt;
+use quati_ui::tab::TabExt;
+use quati_kit::model::{self, SessionInfo, Transcript};
 use crate::palette::{Elevate as _, Pal, pal};
 use crate::{App, Route, TabStatus};
 use crate::pickers::Kind;
@@ -182,11 +182,11 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
         safe[2] = 0.0;
     }
     session_view::style::set_safe_area(safe);
-    opencode_ui::style::set_keyboard_inset(cx.keyboard_inset() / zoom);
-    opencode_ui::style::set_keyboard_resizes_viewport(kb_resizes);
+    quati_ui::style::set_keyboard_inset(cx.keyboard_inset() / zoom);
+    quati_ui::style::set_keyboard_resizes_viewport(kb_resizes);
     let reserve_row = crate::plugin_host::ui::slots::pills::has_persistent_titlebar_items(s);
     set_chrome(cx.chrome_insets(), zoom, cx.env().scale, layout, narrow, s.settings.mobile_titlebar == crate::settings::TitlebarPosition::Bottom, safe[0] > 0.0, reserve_row);
-    if crate::plugin_host::has_running_slot(s, opencode_plugin_spec::SlotName::WindowTop)
+    if crate::plugin_host::has_running_slot(s, quati_plugin_spec::SlotName::WindowTop)
         && let Some([_, h]) = cx.layout_size("plugin-window-top")
     {
         chrome::set_top_slot_h(h.round().max(0.0));
@@ -208,9 +208,9 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
     // A system contrast theme draws them in its text colour, as Desktop's `window-text` (opencode#65324).
     cx.caption_color(if p.forced { p.text } else { caption_color(p.bg_deep) });
     // Text and fields left uncoloured take the theme's text, and focusable controls without a
-    // ring of their own draw the shared one (`opencode_ui::focus`, base.css `:focus-visible`).
+    // ring of their own draw the shared one (`quati_ui::focus`, base.css `:focus-visible`).
     cx.foreground(p.text);
-    cx.focus_ring(opencode_ui::focus::WIDTH, opencode_ui::focus::OFFSET, opencode_ui::focus::color(p));
+    cx.focus_ring(quati_ui::focus::WIDTH, quati_ui::focus::OFFSET, quati_ui::focus::color(p));
     // Every button, link and tab is a Tab stop in document order, and dialogs open focused, as
     // in Desktop's DOM.
     cx.web_focus();
@@ -221,14 +221,14 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
     // Tooltips are Desktop's compact `Tooltip` (`tooltip.css`, `opencode#66789`), placed and timed
     // as its Kobalte: 4px 6px padding and `--line-height-compact` (16px) line-height.
     let tip = rune_kit::TooltipStyle::from_kit(&crate::palette::kit(p), rune_kit::TooltipAppearance::Compact);
-    let tip_font = opencode_ui::tooltip::compact_text_style(tip.text_style());
-    let tip_key_font = rune::TextStyle { family: tip_font.family, ..opencode_ui::keycap::LABEL_SM };
-    let (tip_px, tip_py) = opencode_ui::tooltip::COMPACT_PADDING;
+    let tip_font = quati_ui::tooltip::compact_text_style(tip.text_style());
+    let tip_key_font = rune::TextStyle { family: tip_font.family, ..quati_ui::keycap::LABEL_SM };
+    let (tip_px, tip_py) = quati_ui::tooltip::COMPACT_PADDING;
     cx.help_look(
         tip.padding(tip_px, tip_py)
             .font(tip_font)
             .help_look()
-            .keycaps(opencode_ui::keycap::fill(p, opencode_ui::keycap::Tone::Row), p.muted, tip_key_font, true)
+            .keycaps(quati_ui::keycap::fill(p, quati_ui::keycap::Tone::Row), p.muted, tip_key_font, true)
             .keycap_shape(15.0, 4.0, 3.5, 2.5, 6.0),
     );
     // A quote's source stays lit in the timeline while its comment is written.
@@ -361,7 +361,7 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
     // push-to-talk hotkey) is not routed into pinch_wheel and swallowed before scrolling.
     let root = if s.settings.pinch_zoom { root.on_magnify(|s: &mut App, ev, tx| s.pinch(ev, tx)) } else { root };
     let zoomed = if root_document_active(s) {
-        let doc = if crate::servers::connect_screen::should_show(s) { el().key("app-document").w_full().h_full().child(inner) } else { inner }.role("root_web_area").label_static(opencode_i18n::t!("desktop.menu.app"));
+        let doc = if crate::servers::connect_screen::should_show(s) { el().key("app-document").w_full().h_full().child(inner) } else { inner }.role("root_web_area").label_static(quati_i18n::t!("desktop.menu.app"));
         el().key("zoomed").role("pane").w_full().h_full().child(doc)
     } else { el().key("zoomed").w_full().h_full().child(inner) };
     root
@@ -487,8 +487,8 @@ fn shell(s: &App, p: &Pal, cx: &mut Cx<App>, zoom: f32) -> El {
     // and keep their content clear of them, as the window's colour does under the status bar.
     // With a sidebar, a side region, a bottom pane, or a window edge slot out, the shell stays inside them.
     let bleed = cfg!(target_arch = "wasm32") && s.sidebar_shown_w() == 0.0 && win_w == 0.0 && dock.is_none() && !bottom.visible && !right.visible;
-    let kb = opencode_ui::style::keyboard_inset();
-    let kb_resizes = opencode_ui::style::keyboard_resizes_viewport();
+    let kb = quati_ui::style::keyboard_inset();
+    let kb_resizes = quati_ui::style::keyboard_resizes_viewport();
     let area = safe_area::Insets::new(session_view::style::safe_area(), cx.safe_area(), bleed, kb, zoom);
     let touch_bar = composer::touch::bar(s, p).map(|bar| {
         bar.pl(8.0 + area.inset_l).pr(8.0 + area.inset_r).min_h(57.0 + area.bar_inset_b).h(57.0 + area.bar_inset_b).pb(area.bar_inset_b)
@@ -498,7 +498,7 @@ fn shell(s: &App, p: &Pal, cx: &mut Cx<App>, zoom: f32) -> El {
     // the tabs slide under its edges between the titlebar and the sidebar rather than over the
     // page. The titlebar row comes and goes at once, and below the panel while it does.
     let switching = s.switching_layout();
-    let band = titlebar::band::titlebar_band(s, p, cx, area.inset_l, area.inset_r);
+    let band = titlebar::band::titlebar_band(s, &quati_ui::visual::moldura(p), cx, area.inset_l, area.inset_r);
     let (band_below, band) = if switching { (band, None) } else { (None, band) };
     // Desktop's `<main>` has `contain: content` (`shell.tsx`), so Chromium rounds its origin to a
     // device pixel on its own and everything in it against that: at 1.875x, 44 pt is 82.5 px and
@@ -512,7 +512,7 @@ fn shell(s: &App, p: &Pal, cx: &mut Cx<App>, zoom: f32) -> El {
     // `session/screen.tsx`'s frame: bg-base, 10 pt corners, `--v2-elevation-raised`. Its edge rides
     // the side region's flight by layout in Desktop too, on whole device pixels. Under a phone's
     // side insets the frame reaches the screen's edge and the page (`panel`) sits inside them.
-    let sw = opencode_ui::style::settled_software();
+    let sw = quati_ui::style::settled_software();
     let surface = |frame: El| {
         let frame = frame.grow(1.0).shrink().min_w(0.0).min_h(0.0).ml(sb.panel_inset_x).mt(chrome().top()).mr(sb.panel_inset_x).mb(sb.panel_mb)
             .fill(p.bg_base).elevate(p.raised);
@@ -654,7 +654,7 @@ fn shell(s: &App, p: &Pal, cx: &mut Cx<App>, zoom: f32) -> El {
     }
     // Without a titlebar row, the toggle rides the sidebar header's line (`sidebar-toggle.tsx`).
     if side_tabs && chrome().sidebar_header() {
-        root = root.child(sidebar_toggle(s, p, *s.sidebar_open, w));
+        root = root.child(sidebar_toggle(s, &if *s.sidebar_open { quati_ui::visual::moldura(p) } else { *p }, *s.sidebar_open, w));
     }
     let foot_clear = safe_area::shell_foot_clear(sb.foot_clear, kb, chrome(), cx);
     // Full-width row hosting `window-main` + optional `window.right` below the pinned titlebar band.
@@ -684,7 +684,7 @@ fn shell(s: &App, p: &Pal, cx: &mut Cx<App>, zoom: f32) -> El {
         })
         // The titlebar row before the page, as in Desktop's DOM, so Tab reaches it first.
         .children(band)
-        .child(crate::plugin_host::services::shaders::apply(s, opencode_plugin_spec::ShaderTarget::Content, el().key("window-main").grow(1.0).shrink().min_w(0.0).h_full().child(root)))
+        .child(crate::plugin_host::services::shaders::apply(s, quati_plugin_spec::ShaderTarget::Content, el().key("window-main").grow(1.0).shrink().min_w(0.0).h_full().child(root)))
         .children(right.elements);
     let top_slot = window_slots::resolve_window_top(s, p, cx, true);
     if !top_slot.elements.is_empty() {
@@ -717,7 +717,7 @@ fn shell(s: &App, p: &Pal, cx: &mut Cx<App>, zoom: f32) -> El {
     let window = crate::dropzone::screen(window, covered);
     let window = if p.bg_deep.a < 1.0 { window.fill(p.bg_deep) } else { window };
     crate::plugin_host::services::shaders::sync_statuses(s, cx);
-    let window = crate::plugin_host::services::shaders::apply(s, opencode_plugin_spec::ShaderTarget::Window, window);
+    let window = crate::plugin_host::services::shaders::apply(s, quati_plugin_spec::ShaderTarget::Window, window);
     // The web app's `#root` is `p-px` (`packages/app/index.html`; Desktop's renderer isn't): the
     // whole shell sits 1 pt in from the page's edges, and the panels' shadows end there, as `<main>`'s
     // overflow clips them. Sheets and menus, fixed to the page, don't.
@@ -739,29 +739,29 @@ fn shell(s: &App, p: &Pal, cx: &mut Cx<App>, zoom: f32) -> El {
 /// CSS `text-left` in a right-to-left window: the left edge, which a right-to-left text's
 /// `End` is. `Start` left to right.
 pub(crate) fn text_left() -> Align {
-    match opencode_i18n::direction() {
-        opencode_i18n::Direction::Ltr => Align::Start,
-        opencode_i18n::Direction::Rtl => Align::End,
+    match quati_i18n::direction() {
+        quati_i18n::Direction::Ltr => Align::Start,
+        quati_i18n::Direction::Rtl => Align::End,
     }
 }
 
 /// The window's layout direction: the language's (`language.direction()`).
 pub(crate) fn ui_direction() -> rune::Direction {
-    match opencode_i18n::direction() {
-        opencode_i18n::Direction::Ltr => rune::Direction::Ltr,
-        opencode_i18n::Direction::Rtl => rune::Direction::Rtl,
+    match quati_i18n::direction() {
+        quati_i18n::Direction::Ltr => rune::Direction::Ltr,
+        quati_i18n::Direction::Rtl => rune::Direction::Rtl,
     }
 }
 
 pub(crate) fn title_of(s: &SessionInfo) -> String {
-    opencode_ui::style::single_line_title(&s.title, opencode_i18n::t!("rune.session.untitled")).into_owned()
+    quati_ui::style::single_line_title(&s.title, quati_i18n::t!("rune.session.untitled")).into_owned()
 }
 
 pub(crate) fn project_or_dir(project: Option<&model::Project>, dir: &str) -> String {
-    if opencode_kit::path::is_scratch(dir) {
-        return opencode_i18n::t!("navigation.section.noProject").to_owned();
+    if quati_kit::path::is_scratch(dir) {
+        return quati_i18n::t!("navigation.section.noProject").to_owned();
     }
-    project.map(|p| p.name.clone()).unwrap_or_else(|| opencode_kit::path::basename(dir).to_owned())
+    project.map(|p| p.name.clone()).unwrap_or_else(|| quati_kit::path::basename(dir).to_owned())
 }
 
 /// Key of the currently active visible main tab for `panel-body`'s `aria-labelledby`, or `None`

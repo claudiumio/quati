@@ -1,10 +1,10 @@
 export * as Identity from "./identity.js"
 
-import { makeLocationNode } from "@opencode/util/effect/app-node"
-import { httpFetch } from "@opencode/util/effect/app-node-platform"
-import { AppProcess } from "@opencode/util/process"
-import type { Entry } from "@opencode/schema/config"
-import { ConfigIdentity } from "@opencode/schema/config/identity"
+import { makeLocationNode } from "@quati/util/effect/app-node"
+import { httpFetch } from "@quati/util/effect/app-node-platform"
+import { AppProcess } from "@quati/util/process"
+import type { Entry } from "@quati/schema/config"
+import { ConfigIdentity } from "@quati/schema/config/identity"
 import { Clock, Context, Duration, Effect, Layer, Option, Predicate, Schema } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { ChildProcess } from "effect/process"
@@ -72,7 +72,7 @@ export interface Interface {
   ) => Effect.Effect<Record<string, string> | undefined, Error>
 }
 
-export class Service extends Context.Service<Service, Interface>()("@opencode/Identity") {}
+export class Service extends Context.Service<Service, Interface>()("@quati/Identity") {}
 
 /** Identities from every config document, a later document replacing an earlier one's identity of the same ID. */
 export const configured = (entries: readonly Entry[]): Record<string, ConfigIdentity.Info> =>

@@ -1,4 +1,4 @@
-//! Desktop host adapter for `opencode-feature-tips` (`features/tips`).
+//! Desktop host adapter for `quati-feature-tips` (`features/tips`).
 
 // `deny` instead of `forbid`: `disclosure_split`, `media_split`, `table_split`, and
 // `tool_details_split` expand `#[rune::split]` with `#[allow(unsafe_code)]` under
@@ -14,9 +14,9 @@ mod table_split;
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
 mod tool_details_split;
 
-pub use opencode_feature_tips::*;
+pub use quati_feature_tips::*;
 
-use opencode_kernel::{Feature, KernelBuilder, Slot};
+use quati_kernel::{Feature, KernelBuilder, Slot};
 use rune::Tx;
 
 use crate::App;
@@ -129,7 +129,7 @@ fn poll_system(s: &mut App, tx: &mut Tx) -> bool {
 fn force_scene(s: &mut App, tip: Tip) {
     crate::scenes::open_scene(s);
     s.finish_stream();
-    let _ = opencode_feature_tips::force(s, tip);
+    let _ = quati_feature_tips::force(s, tip);
 }
 
 #[cfg(not(target_arch = "wasm32"))]

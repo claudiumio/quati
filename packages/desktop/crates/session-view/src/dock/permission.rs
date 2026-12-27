@@ -7,9 +7,9 @@
 //! goes and the next queued request (or the composer with its draft) takes its place
 //! (`permission-machine.ts`).
 
-use opencode_i18n::t;
-use opencode_kit::model::{Pending, PermissionAutomation, PermissionInput, capitalize};
-use opencode_ui::focus::split_half;
+use quati_i18n::t;
+use quati_kit::model::{Pending, PermissionAutomation, PermissionInput, capitalize};
+use quati_ui::focus::split_half;
 use rune::{Direction, El, TextStyle, Tx, col, el, icon, row, text};
 use rune_theme_opencode::icons as ic;
 
@@ -116,22 +116,22 @@ pub fn step(state: &mut QueueState, event: QueueEvent<'_>) -> bool {
 /// Desktop has none for `shell` (its key is still `bash`), so a command shows the tool's name.
 pub fn description(action: &str) -> Option<&'static str> {
     Some(match action {
-        "read" => opencode_i18n::t!("settings.permissions.tool.read.description"),
-        "edit" => opencode_i18n::t!("settings.permissions.tool.edit.description"),
-        "glob" => opencode_i18n::t!("settings.permissions.tool.glob.description"),
-        "grep" => opencode_i18n::t!("settings.permissions.tool.grep.description"),
-        "list" => opencode_i18n::t!("settings.permissions.tool.list.description"),
-        "bash" => opencode_i18n::t!("settings.permissions.tool.bash.description"),
-        "task" => opencode_i18n::t!("settings.permissions.tool.task.description"),
-        "skill" => opencode_i18n::t!("settings.permissions.tool.skill.description"),
-        "lsp" => opencode_i18n::t!("settings.permissions.tool.lsp.description"),
-        "todowrite" => opencode_i18n::t!("settings.permissions.tool.todowrite.description"),
-        "webfetch" => opencode_i18n::t!("settings.permissions.tool.webfetch.description"),
-        "websearch" => opencode_i18n::t!("settings.permissions.tool.websearch.description"),
+        "read" => quati_i18n::t!("settings.permissions.tool.read.description"),
+        "edit" => quati_i18n::t!("settings.permissions.tool.edit.description"),
+        "glob" => quati_i18n::t!("settings.permissions.tool.glob.description"),
+        "grep" => quati_i18n::t!("settings.permissions.tool.grep.description"),
+        "list" => quati_i18n::t!("settings.permissions.tool.list.description"),
+        "bash" => quati_i18n::t!("settings.permissions.tool.bash.description"),
+        "task" => quati_i18n::t!("settings.permissions.tool.task.description"),
+        "skill" => quati_i18n::t!("settings.permissions.tool.skill.description"),
+        "lsp" => quati_i18n::t!("settings.permissions.tool.lsp.description"),
+        "todowrite" => quati_i18n::t!("settings.permissions.tool.todowrite.description"),
+        "webfetch" => quati_i18n::t!("settings.permissions.tool.webfetch.description"),
+        "websearch" => quati_i18n::t!("settings.permissions.tool.websearch.description"),
         "external_directory" => {
-            opencode_i18n::t!("settings.permissions.tool.external_directory.description")
+            quati_i18n::t!("settings.permissions.tool.external_directory.description")
         }
-        "doom_loop" => opencode_i18n::t!("settings.permissions.tool.doom_loop.description"),
+        "doom_loop" => quati_i18n::t!("settings.permissions.tool.doom_loop.description"),
         _ => return None,
     })
 }
@@ -294,7 +294,7 @@ fn permission_card_frame(
     fade: rune::Transition,
 ) -> El {
     let queue_counter = (total > 1)
-        .then(|| opencode_i18n::t!("rune.permission.queue", current = 1, total = total));
+        .then(|| quati_i18n::t!("rune.permission.queue", current = 1, total = total));
     let heading = title.key("permission-title").shrink().min_w(0.0).wrap_anywhere();
     let mut prompt = row()
         .key("permission-prompt")
@@ -570,7 +570,7 @@ fn build_permission_details(
 mod face_ops {
     use std::rc::Rc;
 
-    use opencode_kit::model::{AutomationTrigger, Pending};
+    use quati_kit::model::{AutomationTrigger, Pending};
     use rune::{El, Tx};
     use rune_knobs::Knobs;
 

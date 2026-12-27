@@ -6,8 +6,8 @@
 
 use std::sync::Arc;
 
-use opencode_kit::model::ShellFinished;
-use opencode_ui::virtual_key::format_index_key;
+use quati_kit::model::ShellFinished;
+use quati_ui::virtual_key::format_index_key;
 use rune::{El, Transition, Tx, col, el, row, text};
 
 use super::event_row;
@@ -43,7 +43,7 @@ fn is_expandable(e: &Event, sr: Option<&ShellFinished>) -> bool {
 }
 
 fn stopped_label(signal: Option<&str>) -> String {
-    let stopped = opencode_i18n::t!("ui.timeline.shell.stopped");
+    let stopped = quati_i18n::t!("ui.timeline.shell.stopped");
     match signal {
         Some(sig) => format!("{stopped} ({sig})"),
         None => stopped.to_owned(),
@@ -56,15 +56,15 @@ fn status_tag(e: &Event, sr: Option<&ShellFinished>) -> Option<(String, bool)> {
         return Some((stopped_label(signal), false));
     }
     if sr.is_some_and(|r| r.timeout) {
-        return Some((opencode_i18n::t!("ui.timeline.shell.timedOut").to_owned(), true));
+        return Some((quati_i18n::t!("ui.timeline.shell.timedOut").to_owned(), true));
     }
     if let Some(code) = sr.and_then(|r| r.exit).filter(|&c| c != 0) {
-        return Some((opencode_i18n::t!("ui.timeline.shell.exit", code = code), true));
+        return Some((quati_i18n::t!("ui.timeline.shell.exit", code = code), true));
     }
     if let Some(sig) = signal {
         return Some((stopped_label(Some(sig)), true));
     }
-    e.failed.then(|| (opencode_i18n::t!("ui.toolErrorCard.failed").to_owned(), true))
+    e.failed.then(|| (quati_i18n::t!("ui.toolErrorCard.failed").to_owned(), true))
 }
 
 fn tile_state_and_tag(e: &Event, sr: Option<&ShellFinished>, activity: CallActivity) -> (TileState, Option<(String, bool)>) {
@@ -124,7 +124,7 @@ fn build_card<S: TimelineHost>(
     let empty_label = if body.is_some() {
         None
     } else if matches!(resolved, ResolvedShellOutput::None) && live && sr.is_none() {
-        Some(opencode_i18n::t!("session.activity.shell.empty"))
+        Some(quati_i18n::t!("session.activity.shell.empty"))
     } else if sr.and_then(|r| r.exit) == Some(0) {
         Some("(no output, exit code 0)")
     } else {
@@ -164,7 +164,7 @@ pub(super) fn single_tile<S: TimelineHost>(
     let activity = event_row::shell_live_activity(s, session, e);
     let expandable = is_expandable(e, sr.as_deref());
     let (st, tag) = tile_state_and_tag(e, sr.as_deref(), activity);
-    let prefix = format!("{} {}", events::verb_word(e.verb), opencode_i18n::t!("ui.tool.shell"));
+    let prefix = format!("{} {}", events::verb_word(e.verb), quati_i18n::t!("ui.tool.shell"));
     let said = said_label(&prefix, command, tag.as_ref());
     let slot_el = tiles::slot(p, opts, TileKind::Shell, st);
     let right = right_status(p, tag.as_ref());
@@ -237,7 +237,7 @@ fn expandable_item<S: TimelineHost>(
 
 /// One shell item inside a classic / `ContextGroup` events list (`grouped_view`).
 pub(super) fn classic_item<S: TimelineHost>(s: &S, p: &Pal, ids: (&str, &str, &str), nested: bool, k: usize, e: &Event) -> El {
-    let shell = opencode_i18n::t!("ui.tool.shell");
+    let shell = quati_i18n::t!("ui.tool.shell");
     let command = e.title.as_deref().unwrap_or("");
     let sr = resolve_finished(s, ids.0, e);
     let expandable = is_expandable(e, sr.as_deref());
@@ -263,7 +263,7 @@ pub(super) fn classic_item<S: TimelineHost>(s: &S, p: &Pal, ids: (&str, &str, &s
 
 /// One shell item inside a multi-shell tiled events list (`view_tiles`).
 pub(super) fn tile_item<S: TimelineHost>(s: &S, p: &Pal, ids: (&str, &str, &str), k: usize, e: &Event) -> El {
-    let shell = opencode_i18n::t!("ui.tool.shell");
+    let shell = quati_i18n::t!("ui.tool.shell");
     let command = e.title.as_deref().unwrap_or("");
     let sr = resolve_finished(s, ids.0, e);
     let expandable = is_expandable(e, sr.as_deref());

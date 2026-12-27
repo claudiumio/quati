@@ -1,50 +1,50 @@
-import { SubagentTool } from "@opencode/core/tool/plugin/subagent"
+import { SubagentTool } from "@quati/core/tool/plugin/subagent"
 import { describe, expect } from "bun:test"
 import path from "path"
-import { AI, AIError, StreamEvent, SystemPart } from "@opencode/ai/effect"
-import type { LLMRequest } from "@opencode/ai/effect"
-import { ChatCompletions } from "@opencode/ai/apis"
-import { TestLLM } from "@opencode/ai/testing"
-import { Agent } from "@opencode/core/agent"
-import { App } from "@opencode/core/app"
-import { Bus } from "@opencode/core/bus"
-import { CodeModeAgents } from "@opencode/core/codemode/agents"
-import { CodeModeRepl } from "@opencode/core/codemode/repl"
-import { Config } from "@opencode/core/config"
-import { Database } from "@opencode/core/database/database"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { LayerNodePlatform } from "@opencode/core/effect/app-node-platform"
-import { Environment } from "@opencode/core/environment/index"
-import { FileAccess } from "@opencode/core/file-access"
-import { Flag } from "@opencode/core/flag"
-import { Job } from "@opencode/core/job"
-import { KV } from "@opencode/core/kv"
-import { Location } from "@opencode/core/location"
-import { LocationServiceMap } from "@opencode/core/location-service-map"
-import { Model } from "@opencode/core/model"
-import { Permission } from "@opencode/core/permission"
-import { Plugin } from "@opencode/core/plugin"
-import { PluginHooks } from "@opencode/core/plugin/hooks"
-import { PluginSupervisor } from "@opencode/core/plugin/supervisor"
-import { Provider } from "@opencode/core/provider"
-import { AbsolutePath } from "@opencode/core/schema"
-import { Session } from "@opencode/core/session"
-import { NotFoundError as SessionNotFoundError } from "@opencode/core/session/error"
-import { SessionContext } from "@opencode/core/session/context"
-import { SessionExecution } from "@opencode/core/session/execution"
-import { SessionMessage } from "@opencode/core/session/message"
-import { SessionRestart } from "@opencode/core/session/execution/restart"
-import { SessionRunnerModel } from "@opencode/core/session/runner/model"
-import { SessionStore } from "@opencode/core/session/store"
-import { SubagentJob } from "@opencode/core/session/subagent-job"
-import { Skill } from "@opencode/core/skill"
-import { Tool } from "@opencode/core/tool"
-import { CodeModeAgentsPlugin } from "@opencode/core/tool/plugin/codemode-agents"
-import { VideoID } from "@opencode/schema/generate"
-import { CallID } from "@opencode/schema/tool"
-import { makeLocationNode } from "@opencode/util/effect/app-node"
-import { LayerNode } from "@opencode/util/effect/layer-node"
-import { Global } from "@opencode/util/global"
+import { AI, AIError, StreamEvent, SystemPart } from "@quati/ai/effect"
+import type { LLMRequest } from "@quati/ai/effect"
+import { ChatCompletions } from "@quati/ai/apis"
+import { TestLLM } from "@quati/ai/testing"
+import { Agent } from "@quati/core/agent"
+import { App } from "@quati/core/app"
+import { Bus } from "@quati/core/bus"
+import { CodeModeAgents } from "@quati/core/codemode/agents"
+import { CodeModeRepl } from "@quati/core/codemode/repl"
+import { Config } from "@quati/core/config"
+import { Database } from "@quati/core/database/database"
+import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
+import { LayerNodePlatform } from "@quati/core/effect/app-node-platform"
+import { Environment } from "@quati/core/environment/index"
+import { FileAccess } from "@quati/core/file-access"
+import { Flag } from "@quati/core/flag"
+import { Job } from "@quati/core/job"
+import { KV } from "@quati/core/kv"
+import { Location } from "@quati/core/location"
+import { LocationServiceMap } from "@quati/core/location-service-map"
+import { Model } from "@quati/core/model"
+import { Permission } from "@quati/core/permission"
+import { Plugin } from "@quati/core/plugin"
+import { PluginHooks } from "@quati/core/plugin/hooks"
+import { PluginSupervisor } from "@quati/core/plugin/supervisor"
+import { Provider } from "@quati/core/provider"
+import { AbsolutePath } from "@quati/core/schema"
+import { Session } from "@quati/core/session"
+import { NotFoundError as SessionNotFoundError } from "@quati/core/session/error"
+import { SessionContext } from "@quati/core/session/context"
+import { SessionExecution } from "@quati/core/session/execution"
+import { SessionMessage } from "@quati/core/session/message"
+import { SessionRestart } from "@quati/core/session/execution/restart"
+import { SessionRunnerModel } from "@quati/core/session/runner/model"
+import { SessionStore } from "@quati/core/session/store"
+import { SubagentJob } from "@quati/core/session/subagent-job"
+import { Skill } from "@quati/core/skill"
+import { Tool } from "@quati/core/tool"
+import { CodeModeAgentsPlugin } from "@quati/core/tool/plugin/codemode-agents"
+import { VideoID } from "@quati/schema/generate"
+import { CallID } from "@quati/schema/tool"
+import { makeLocationNode } from "@quati/util/effect/app-node"
+import { LayerNode } from "@quati/util/effect/layer-node"
+import { Global } from "@quati/util/global"
 import { Cause, Context, Deferred, Effect, Exit, Fiber, Layer, Queue, Ref, Result, Schema, Stream } from "effect"
 import { tempGlobalLayer } from "./fixture/global"
 import { offlineModels } from "./fixture/models"
@@ -145,7 +145,7 @@ const harness = Effect.fnUntraced(function* (
   const dir = yield* tmpdirScoped()
   yield* Effect.promise(() =>
     Bun.write(
-      path.join(dir.path, "opencode.json"),
+      path.join(dir.path, "quati.json"),
       JSON.stringify({
         experimental: {
           codemode_agents: true,
@@ -710,7 +710,7 @@ describe("agent()", () => {
       const data = yield* implementation.agent.start(input, execution)
       yield* Deferred.await(started)
 
-      // Interrupting the child (as opencode.session.interrupt does) must reject this agent() call, not interrupt the
+      // Interrupting the child (as quati.session.interrupt does) must reject this agent() call, not interrupt the
       // wait and with it the Code Mode run and every sibling lane.
       const waitFiber = yield* Effect.forkChild(implementation.agent.wait(data, input, execution))
       // Let the wait join the child's run first.
@@ -750,7 +750,7 @@ describe("llm()", () => {
       expect(calls).toHaveLength(2)
       expect(calls[0]?.system.map((part) => part.text)).toEqual(["Classify the issue."])
       expect(calls[1]?.system).toEqual([])
-      const ids = calls.map((call) => call.http?.headers?.["x-opencode-session"])
+      const ids = calls.map((call) => call.http?.headers?.["x-quati-session"])
       expect(ids).not.toContain(h.parent.id)
       expect(ids[0]).not.toBe(ids[1])
       for (const call of calls) {
@@ -758,10 +758,10 @@ describe("llm()", () => {
         expect(call.tools).toEqual([])
         expect(call.affinity).toBeUndefined()
         expect(call.http?.headers?.["User-Agent"]).toBe(App.useragent(App.make()))
-        expect(call.http?.headers?.["x-opencode-project"]).toBe(h.parent.projectID)
-        expect(call.http?.headers?.["x-opencode-client"]).toBe("opencode")
-        expect(call.http?.headers?.["x-opencode-session-id"]).toBeUndefined()
-        expect(call.http?.headers?.["x-opencode-session"]).toStartWith("ses_")
+        expect(call.http?.headers?.["x-quati-project"]).toBe(h.parent.projectID)
+        expect(call.http?.headers?.["x-quati-client"]).toBe("quati")
+        expect(call.http?.headers?.["x-quati-session-id"]).toBeUndefined()
+        expect(call.http?.headers?.["x-quati-session"]).toStartWith("ses_")
       }
       expect((yield* h.sessions.get(h.parent.id)).tokens.input).toBe(42)
     }),

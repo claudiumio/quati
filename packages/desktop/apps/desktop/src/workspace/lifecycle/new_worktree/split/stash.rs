@@ -8,9 +8,9 @@
 
 #![deny(unsafe_code)]
 
-use opencode_feature_workspace_tools::new_worktree::{self, NewWorktree, NewWorktreeHost};
-use opencode_kit::client::Request;
-use opencode_kit::model::Project;
+use quati_feature_workspace_tools::new_worktree::{self, NewWorktree, NewWorktreeHost};
+use quati_kit::client::Request;
+use quati_kit::model::Project;
 use rune::{KeyEvent, Tracked, Tx};
 
 use super::actions::request_cycle_location;
@@ -186,17 +186,17 @@ pub(in super::super) fn stashed_managed_worktrees(s: &App, project: &str) -> Vec
 }
 
 pub(in super::super) fn stashed_worktree_at(s: &App, project: &str, dir: &str) -> Option<String> {
-    let target = opencode_kit::path::trim(dir);
+    let target = quati_kit::path::trim(dir);
     find_worktrees_mirror(s, project).and_then(|w| {
         w.directories
             .iter()
-            .find(|d| opencode_kit::path::same(opencode_kit::path::trim(d), target))
+            .find(|d| quati_kit::path::same(quati_kit::path::trim(d), target))
             .cloned()
     })
 }
 
 pub(in super::super) fn draft_git_unloaded(s: &App) -> bool {
-    s.draft_project().is_some_and(|p| opencode_kit::model::project_git(&p.id))
+    s.draft_project().is_some_and(|p| quati_kit::model::project_git(&p.id))
         || s.sidebar_inbox.branches.get(active(s), s.draft_dir()).is_some()
 }
 
@@ -222,11 +222,11 @@ pub(in super::super) fn mark_new_worktree_unloaded(s: &mut App) {
 
 pub(in super::super) fn project_worktrees_unloaded(s: &App, project: &str, root: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
-    let trimmed_root = opencode_kit::path::trim(root);
+    let trimmed_root = quati_kit::path::trim(root);
     let mut push_unique = |dir: String| {
-        let trimmed = opencode_kit::path::trim(&dir);
-        if !opencode_kit::path::same(trimmed, trimmed_root)
-            && !out.iter().any(|cur| opencode_kit::path::same(opencode_kit::path::trim(cur), trimmed))
+        let trimmed = quati_kit::path::trim(&dir);
+        if !quati_kit::path::same(trimmed, trimmed_root)
+            && !out.iter().any(|cur| quati_kit::path::same(quati_kit::path::trim(cur), trimmed))
         {
             out.push(dir);
         }
@@ -236,25 +236,25 @@ pub(in super::super) fn project_worktrees_unloaded(s: &App, project: &str, root:
             push_unique(dir.clone());
         }
     }
-    for dir in opencode_kit::model::project_sandboxes(project) {
+    for dir in quati_kit::model::project_sandboxes(project) {
         push_unique(dir);
     }
     out
 }
 
 pub(in super::super) fn has_worktree_at_unloaded(s: &App, project: &Project, dir: &str) -> bool {
-    let root = opencode_kit::path::trim(&project.directory);
-    let dir = opencode_kit::path::trim(dir.trim());
-    !opencode_kit::path::same(dir, root)
+    let root = quati_kit::path::trim(&project.directory);
+    let dir = quati_kit::path::trim(dir.trim());
+    !quati_kit::path::same(dir, root)
         && (nw(s).has_listed_worktree(&project.id, dir)
-            || opencode_kit::project::project_has_sandbox(&project.id, dir))
+            || quati_kit::project::project_has_sandbox(&project.id, dir))
 }
 
 pub(in super::super) fn draft_location_key_unloaded(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     if !matches!(*s.route, Route::Draft(_))
         || s.settings_open()
         || s.kernel.slots.get(&crate::project_switcher::PROJECT_SWITCHER).is_open()
-        || s.draft_project().is_none_or(|p| !opencode_kit::model::project_git(&p.id))
+        || s.draft_project().is_none_or(|p| !quati_kit::model::project_git(&p.id))
     {
         return false;
     }

@@ -1,21 +1,21 @@
-import { Agent } from "@opencode/core/agent"
-import { Bus } from "@opencode/core/bus"
-import { Config } from "@opencode/core/config"
-import { ConfigIdentityPlugin } from "@opencode/core/config/plugin/identity"
-import { ConfigProviderPlugin } from "@opencode/core/config/plugin/provider"
-import { Credential } from "@opencode/core/credential"
-import { Identity } from "@opencode/core/identity"
-import { Integration } from "@opencode/core/integration"
-import { Model } from "@opencode/core/model"
-import { Plugin } from "@opencode/core/plugin"
-import { PluginHooks } from "@opencode/core/plugin/hooks"
-import { PluginHost } from "@opencode/core/plugin/host"
-import { ProviderPlugins } from "@opencode/core/plugin/provider"
-import { PortkeyPlugin } from "@opencode/core/plugin/provider/portkey"
-import { Provider } from "@opencode/core/provider"
-import { Session } from "@opencode/core/session"
-import { Document, Event, Info } from "@opencode/schema/config"
-import { Money } from "@opencode/schema/money"
+import { Agent } from "@quati/core/agent"
+import { Bus } from "@quati/core/bus"
+import { Config } from "@quati/core/config"
+import { ConfigIdentityPlugin } from "@quati/core/config/plugin/identity"
+import { ConfigProviderPlugin } from "@quati/core/config/plugin/provider"
+import { Credential } from "@quati/core/credential"
+import { Identity } from "@quati/core/identity"
+import { Integration } from "@quati/core/integration"
+import { Model } from "@quati/core/model"
+import { Plugin } from "@quati/core/plugin"
+import { PluginHooks } from "@quati/core/plugin/hooks"
+import { PluginHost } from "@quati/core/plugin/host"
+import { ProviderPlugins } from "@quati/core/plugin/provider"
+import { PortkeyPlugin } from "@quati/core/plugin/provider/portkey"
+import { Provider } from "@quati/core/provider"
+import { Session } from "@quati/core/session"
+import { Document, Event, Info } from "@quati/schema/config"
+import { Money } from "@quati/schema/money"
 import { describe, expect } from "bun:test"
 import { Effect, Schema } from "effect"
 import { TestClock } from "effect/testing"
@@ -89,12 +89,12 @@ const catalog = Effect.fn(function* () {
     editor.add({
       info: {
         ...Provider.Info.empty(Provider.ID.make("reseller")),
-        package: "@opencode/ai/providers/openai-compatible",
+        package: "@quati/ai/providers/openai-compatible",
       },
       models: [model("reseller", "gpt-4o", { name: "GPT-4o (reseller)", limit: { context: 64_000, output: 4_096 } })],
     })
     editor.add({
-      info: { ...Provider.Info.empty(Provider.ID.make("openai")), package: "@opencode/ai/providers/openai" },
+      info: { ...Provider.Info.empty(Provider.ID.make("openai")), package: "@quati/ai/providers/openai" },
       models: [
         model("openai", "gpt-4o", {
           name: "GPT-4o",
@@ -114,7 +114,7 @@ const catalog = Effect.fn(function* () {
       ],
     })
     editor.add({
-      info: { ...Provider.Info.empty(Provider.ID.make("anthropic")), package: "@opencode/ai/providers/anthropic" },
+      info: { ...Provider.Info.empty(Provider.ID.make("anthropic")), package: "@quati/ai/providers/anthropic" },
       models: [
         model("anthropic", "claude-sonnet-4-5", {
           name: "Claude Sonnet 4.5",
@@ -214,7 +214,7 @@ describe("PortkeyPlugin", () => {
   )
 
   it.effect("is registered", () =>
-    Effect.sync(() => expect(ProviderPlugins.map((item) => item.id)).toContain("opencode.provider.portkey")),
+    Effect.sync(() => expect(ProviderPlugins.map((item) => item.id)).toContain("quati.provider.portkey")),
   )
 
   it.effect("offers a key method with an optional gateway URL", () =>
@@ -260,7 +260,7 @@ describe("PortkeyPlugin", () => {
         expect(yield* providers.get(providerID)).toMatchObject({
           name: "Portkey",
           integrationID,
-          package: "@opencode/ai/providers/openai-compatible",
+          package: "@quati/ai/providers/openai-compatible",
           activation: "enabled",
           settings: { baseURL: `${portkey.origin}/v1`, provider: "portkey" },
         })
@@ -492,7 +492,7 @@ describe("PortkeyPlugin", () => {
           const credentials = yield* Credential.Service
           const integrations = yield* Integration.Service
           const plugin = yield* Plugin.Service
-          const identity = { issuer: "https://sso.corp.test", client_id: "opencode" }
+          const identity = { issuer: "https://sso.corp.test", client_id: "quati" }
           yield* configureIdentity(
             {
               identity: "corp",

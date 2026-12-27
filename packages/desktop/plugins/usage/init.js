@@ -3,7 +3,7 @@
 // dialog opens. Limits read before show while the new read runs; a read that fails, or takes
 // longer than 15 s, offers Try again; a server not signed in to Console says so.
 
-const plugin = require("@opencode/plugin");
+const plugin = require("@quati/plugin");
 let _limits = null;
 function getLimits() {
     return _limits || (_limits = require("./limits.js"));
@@ -134,7 +134,7 @@ module.exports = plugin.defineWindow((ctx) => {
     function isServedEntry(m) {
         return (
             m.providerId !== "opencode-go" &&
-            (m.providerId === "opencode" || m.integration === "opencode")
+            (m.providerId === "quati" || m.integration === "quati")
         );
     }
 
@@ -164,7 +164,7 @@ module.exports = plugin.defineWindow((ctx) => {
         if (providerId === "opencode-go") {
             return false;
         }
-        if (providerId === "opencode") {
+        if (providerId === "quati") {
             return true;
         }
         const srv = server != null ? server : readServer();
@@ -192,7 +192,7 @@ module.exports = plugin.defineWindow((ctx) => {
     }
 
     // Match `createUsageLimits` (`packages/app/src/usage/model.tsx`, `opencode#66845`): only
-    // OpenCode Console limits models, so load limits automatically once a Console model is active.
+    // Quati Console limits models, so load limits automatically once a Console model is active.
     function ensureLimitsForActiveModel(directory, server) {
         const hasTarget = directory != null && server != null;
         if (!hasTarget && !Server.IsLive()) {

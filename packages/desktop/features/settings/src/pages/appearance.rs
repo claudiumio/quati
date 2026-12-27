@@ -2,13 +2,13 @@
 //! more), the UI, Code and Terminal fonts as 220 pt fields in their own faces, Zoom, Reduce
 //! motion, Smooth timeline, Text rendering, and Renderer.
 
-use opencode_i18n::{key, t};
-use opencode_ui::palette::Pal;
-use opencode_ui::popup::PopupHost;
-use opencode_ui::terminal_font::{
+use quati_i18n::{key, t};
+use quati_ui::palette::Pal;
+use quati_ui::popup::PopupHost;
+use quati_ui::terminal_font::{
     ResolveMode, TERMINAL_FALLBACK, is_live_resolvable, resolve_custom,
 };
-use rune::{El, Family, Link, LinkPaint, Span, TextEdit, TextStyle, Tx, col, el, text};
+use rune::{El, Family, Link, LinkPaint, Span, TextEdit, TextStyle, Tx, col, el, row, text};
 
 use super::{BODY, header, page, select, select_some, text_field, text_field_with_commit};
 use crate::host::SettingsHost;
@@ -277,6 +277,8 @@ trait AppearanceOps {
     fn wire_theme_link(&self, node: El) -> El;
     fn pref_row(&self, p: &Pal, row: &PreferenceRow) -> (&'static str, El);
     fn theme_trigger(&self, p: &Pal, current_id: &str, current_name: &str) -> El;
+    fn modos(&self, p: &Pal, tema: &str) -> El;
+    fn temas(&self, p: &Pal, tema: &str) -> El;
     fn font_field(&self, p: &Pal, spec: FontFieldSpec<'_>) -> El;
     fn select_row(&self, p: &Pal, args: SelectArgs<'_, (String, String)>) -> El;
     fn select_some_row(&self, p: &Pal, args: SelectArgs<'_, (String, String, bool)>) -> El;
@@ -294,6 +296,14 @@ impl<H: SettingsHost + PopupHost + 'static> AppearanceOps for H {
 
     fn theme_trigger(&self, p: &Pal, current_id: &str, current_name: &str) -> El {
         super::theme_picker::trigger(self, p, current_id, current_name)
+    }
+
+    fn modos(&self, p: &Pal, tema: &str) -> El {
+        crate::quati::modos(self, p, tema)
+    }
+
+    fn temas(&self, p: &Pal, tema: &str) -> El {
+        crate::quati::temas(self, p, tema)
     }
 
     fn font_field(&self, p: &Pal, spec: FontFieldSpec<'_>) -> El {
@@ -324,7 +334,7 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
 fn view_inner(s: &dyn SettingsHost, ops: &dyn AppearanceOps, p: &Pal) -> El {
     let st = s.settings();
     let f = &s.settings_pages().fonts;
-    let themes = opencode_ui::themes::all();
+    let themes = quati_ui::themes::all();
     let desc = t!("settings.general.row.theme.description");
     let more = t!("common.learnMore");
     let theme_text = format!("{desc} {more}");
@@ -336,39 +346,31 @@ fn view_inner(s: &dyn SettingsHost, ops: &dyn AppearanceOps, p: &Pal) -> El {
             .color(p.muted)
             .wrap()
             .spans(vec![Span::new(more_start, more_start + more.len()).color(p.accent)])
-            .link(Link::new(more_start..more_start + more.len(), "https://opencode.ai/docs/themes").role("link").label(more).hover(LinkPaint::new().color(p.accent_hover))),
+            .link(Link::new(more_start..more_start + more.len(), "https://github.com/claudiumio/quati#readme").role("link").label(more).hover(LinkPaint::new().color(p.accent_hover))),
     );
     let current_zoom = s.zoom_level();
     let zoom_pct = st.zoom_percent(current_zoom);
     let mut levels: Vec<(String, String)> = ZOOM_LEVELS
         .iter()
-        .map(|l| (format!("{}", (l * 100.0).round() as i32), opencode_i18n::percent(f64::from(*l))))
+        .map(|l| (format!("{}", (l * 100.0).round() as i32), quati_i18n::percent(f64::from(*l))))
         .collect();
     if !levels.iter().any(|(id, _)| *id == zoom_pct) {
-        levels.push((zoom_pct.clone(), opencode_i18n::percent(f64::from(current_zoom))));
+        levels.push((zoom_pct.clone(), quati_i18n::percent(f64::from(current_zoom))));
         levels.sort_by_key(|(id, _)| id.parse::<i32>().unwrap_or(0));
     }
     let (current_theme, current_theme_name) = themes
-        .get(opencode_ui::themes::index(&st.theme))
-        .map_or((opencode_ui::themes::DEFAULT, "OpenCode"), |t| (t.id.as_str(), t.name.as_str()));
+        .get(quati_ui::themes::index(&st.theme))
+        .map_or((quati_ui::themes::DEFAULT, "Quati"), |t| (t.id.as_str(), t.name.as_str()));
     let face = |family: Family| {
         let mut t = TextStyle::new(13.0, 440.0).lh(16.0).tracking(-0.04);
         t.family = family;
         t
     };
-    let rows = vec![
-        ops.pref_row(p, &COLOR_SCHEME),
-        (
-            "settings-theme",
-            setting_with(
-                p,
-                "settings-theme",
-                t!("settings.general.row.theme.title"),
-                theme_about,
-                ops.theme_trigger(p, current_theme, current_theme_name),
-                true,
-            ),
-        ),
+    let modo = super::revealable(s, p, "settings-color-scheme", 12.0, col().key("setting-settings-color-scheme").w_full().py(12.0).child(ops.modos(p, current_theme)));
+    let tema = super::revealable(s, p, "settings-theme", 12.0, col().key("setting-settings-theme").w_full().py(12.0).gap(20.0)
+        .child(row().w_full().gap(16.0).center_y().child(el().grow(1.0).shrink().min_w(0.0).child(theme_about)).child(ops.theme_trigger(p, current_theme, current_theme_name)))
+        .child(ops.temas(p, current_theme)));
+    let letras = vec![
         (
             "settings-ui-font",
             setting(
@@ -442,9 +444,13 @@ fn view_inner(s: &dyn SettingsHost, ops: &dyn AppearanceOps, p: &Pal) -> El {
                 }),
             ),
         ),
+    ];
+    let movimento = vec![
         ops.pref_row(p, &REDUCE_MOTION),
         ops.pref_row(p, &SCREEN_READER),
         ops.pref_row(p, &SMOOTH_TIMELINE),
+    ];
+    let desenho = vec![
         (
             "settings-text-renderer",
             setting(
@@ -485,8 +491,15 @@ fn view_inner(s: &dyn SettingsHost, ops: &dyn AppearanceOps, p: &Pal) -> El {
             ),
         ),
     ];
-    let card = list(p, "appearance-list", super::rows(s, p, 20.0, rows));
-    page(p, "settings-appearance-page", header(p, t!("settings.general.section.appearance"), t!("settings.appearance.description")), card)
+    let [t_letras, t_movimento, t_desenho] = crate::quati::partes();
+    let parte = |key: &'static str, titulo: &str, linhas| super::section(p, key, Some(titulo), list(p, key, super::rows(s, p, 12.0, linhas)));
+    let body = col().w_full().gap(40.0)
+        .child(super::section(p, "quati-modo", Some(t!("settings.general.row.colorScheme.title")), modo))
+        .child(super::section(p, "quati-tema", Some(t!("settings.general.row.theme.title")), tema))
+        .child(parte("quati-letras", t_letras, letras))
+        .child(parte("quati-movimento", t_movimento, movimento))
+        .child(parte("quati-desenho", t_desenho, desenho));
+    page(p, "settings-appearance-page", header(p, t!("settings.general.section.appearance"), t!("settings.appearance.description")), body)
 }
 
 /// Text rendering's description, and what the choice falls back to here when it does.
@@ -536,9 +549,9 @@ fn renderer_restart_button<H: SettingsHost + 'static>(s: &H, p: &Pal) -> Option<
         return None;
     }
     Some(
-        opencode_ui::widgets::button(t!("rune.renderer.restart"), rune_kit::ButtonVariant::Neutral)
+        quati_ui::widgets::button(t!("rune.renderer.restart"), rune_kit::ButtonVariant::Neutral)
             .on_press(|s: &mut H, tx: &mut Tx| restart_to_apply(s, tx))
-            .build(&opencode_ui::palette::kit(p))
+            .build(&quati_ui::palette::kit(p))
             .key("settings-renderer-restart"),
     )
 }

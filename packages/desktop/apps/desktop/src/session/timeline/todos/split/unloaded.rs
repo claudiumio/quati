@@ -7,9 +7,9 @@
 
 #![deny(unsafe_code)]
 
-use opencode_i18n::{plural, t};
-use opencode_kit::model::{Message, Part, SessionInfo, ToolPart, ToolStatus, Transcript};
-use opencode_ui::popover::{self, LIST};
+use quati_i18n::{plural, t};
+use quati_kit::model::{Message, Part, SessionInfo, ToolPart, ToolStatus, Transcript};
+use quati_ui::popover::{self, LIST};
 use rune::lazy::{LazyError, LazyView};
 use rune::split::SplitError;
 use rune::tracked::Paused;

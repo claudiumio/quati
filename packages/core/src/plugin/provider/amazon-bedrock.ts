@@ -1,13 +1,14 @@
+import { Achadas } from "../../achadas.js"
 import { Effect } from "effect"
 import path from "node:path"
-import { define } from "@opencode/plugin/effect/plugin"
-import { FSUtil } from "@opencode/util/fs-util"
-import { Global } from "@opencode/util/global"
+import { define } from "@quati/plugin/effect/plugin"
+import { FSUtil } from "@quati/util/fs-util"
+import { Global } from "@quati/util/global"
 import { Provider } from "../../provider.js"
 import { credentialSettings, metadataSettings } from "./credential-settings.js"
 
 // Ambient inputs the AWS default credential chain can turn into credentials
-// without any key stored in opencode. Mirrors the presence checks the AWS CLI
+// without any key stored in quati. Mirrors the presence checks the AWS CLI
 // and SDK use before consulting shared config.
 const CHAIN_ENV = [
   "AWS_PROFILE",
@@ -17,11 +18,14 @@ const CHAIN_ENV = [
   "AWS_CONTAINER_CREDENTIALS_FULL_URI",
 ]
 
+const ambiente = "aws-ambiente"
+const regiao = () => process.env.AWS_REGION ?? process.env.AWS_DEFAULT_REGION ?? "us-east-1"
+
 const isBedrock = (item: { readonly package: string }) =>
-  item.package.startsWith("@opencode/ai/providers/amazon-bedrock")
+  item.package.startsWith("@quati/ai/providers/amazon-bedrock")
 
 export const AmazonBedrockPlugin = define({
-  id: "opencode.provider.amazon.bedrock",
+  id: "quati.provider.amazon.bedrock",
   effect: Effect.fn(function* (ctx) {
     const fs = yield* FSUtil.Service
     const paths = [
@@ -83,11 +87,21 @@ export const AmazonBedrockPlugin = define({
         },
       })
     })
+    // Credenciais da AWS que já estão no ambiente: aparecem como opção, e só valem depois de escolhidas.
+    if (!Achadas.todas() && CHAIN_ENV.some((name) => process.env[name]))
+      yield* ctx.integration.transform((editor) =>
+        editor.method.update({
+          integrationID: Provider.ID.amazonBedrock,
+          method: { id: ambiente, type: "external", label: "Use the AWS credentials found on this computer" },
+        }),
+      )
     // The AWS profile method stores its form answer as credential metadata.
     const login = yield* credentialSettings(ctx, Provider.ID.amazonBedrock, (value) =>
       value.type === "external" && value.methodID === "aws-profile"
         ? metadataSettings(value.metadata, ["profile"])
-        : {},
+        : value.type === "external" && value.methodID === ambiente
+          ? { region: regiao() }
+          : {},
     )
     yield* ctx.provider.transform((evt) => {
       for (const item of evt.list()) {
@@ -97,13 +111,16 @@ export const AmazonBedrockPlugin = define({
             ...provider.settings,
             ...((provider.integrationID ?? provider.id) === Provider.ID.amazonBedrock ? login.settings : {}),
           }
-          const chain = typeof settings.profile === "string" || CHAIN_ENV.some((name) => process.env[name])
+          const chain = 
+            typeof settings.profile === "string" ||
+            typeof login.settings.region === "string" ||
+            (Achadas.todas() && CHAIN_ENV.some((name) => process.env[name]))
           // SigV4 authenticates through the AWS default chain rather than a key
           // credential, so ambient AWS configuration is what makes Bedrock usable.
           if (chain && provider.activation === "auto") provider.activation = "enabled"
           // Same default the native package uses, made explicit here so catalog
           // `${AWS_REGION}` URLs resolve without any region configured.
-          const region = process.env.AWS_REGION ?? process.env.AWS_DEFAULT_REGION ?? "us-east-1"
+          const region = regiao()
           provider.settings = {
             ...settings,
             ...(typeof settings.region !== "string" ? { region } : {}),

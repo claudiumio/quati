@@ -5,15 +5,15 @@
 use std::hash::{Hash, Hasher};
 use std::ops::Range;
 
-use opencode_kit::client::PathAttachment;
-use opencode_kit::model::{Attachment, PromptComment};
-use opencode_kit::servers::{ServerKey, TabKey};
-use opencode_runtime::composer_mode::Mode;
+use quati_kit::client::PathAttachment;
+use quati_kit::model::{Attachment, PromptComment};
+use quati_kit::servers::{ServerKey, TabKey};
+use quati_runtime::composer_mode::Mode;
 use rustc_hash::{FxHashSet, FxHasher};
 
 use crate::draft_doc::{BlobStub, PartsFiles};
 use crate::state::DraftText;
-use opencode_kit::model::content_hash_bytes;
+use quati_kit::model::content_hash_bytes;
 use crate::{ContextFile, Parked, ParkedFile, RestoreHost, RestoreRoute, draft_doc};
 
 struct HashWriter<'a, H>(&'a mut H);

@@ -1,23 +1,23 @@
-//! Shared OpenCode session composer (`p254`): OpenCode (Rune)'s auto-growing editor (`180pt` cap
+//! Shared Quati session composer (`p254`): Quati (Rune)'s auto-growing editor (`180pt` cap
 //! with internal edge-faded scroll), attachment chips & image paste, prompt history (`history`),
 //! `+` attach button, and instant Send / Stop button with `stop_glyph_swap()`.
 
 pub mod attachments;
 mod field_menu;
 mod view;
-pub use opencode_runtime::composer_mode as mode;
-pub use opencode_ui::prompt_history as history;
-pub use opencode_ui::widgets::{submit_button, submit_ink, submit_surface};
+pub use quati_runtime::composer_mode as mode;
+pub use quati_ui::prompt_history as history;
+pub use quati_ui::widgets::{submit_button, submit_ink, submit_surface};
 pub use view::{composer, composer_in, composer_with_region, request_dock};
 
-use opencode_kit::client::PathAttachment;
-use opencode_kit::model::Attachment;
+use quati_kit::client::PathAttachment;
+use quati_kit::model::Attachment;
 use rune::{
     El, KeyEvent, Spring, SpringPair, TextEdit, TextStyle, Transition, Tx, col, el, icon, spacer,
 };
 use rune_theme_opencode::icons as ic;
 
-use opencode_ui::style::DICTATION_HEARD;
+use quati_ui::style::DICTATION_HEARD;
 
 use crate::TimelineHost;
 use crate::focus::FocusExt;
@@ -50,13 +50,13 @@ pub fn launch_queued(from: &str, target: String, landed: rune::Live<f32>, tx: &m
 fn plain_line(text: &str) -> bool {
     text.len() <= 54 && !text.trim().is_empty() && !text.contains(['\r', '\n'])
         && !crate::user_markdown::scan_str(text).is_active()
-        && opencode_kit::mention::session_tokens(text).is_empty()
-        && opencode_kit::mention::plain_session_ids(text).is_empty()
+        && quati_kit::mention::session_tokens(text).is_empty()
+        && quati_kit::mention::plain_session_ids(text).is_empty()
 }
 
 mod ops {
-    use opencode_kit::client::PathAttachment;
-    use opencode_kit::model::{Attachment, Inbox, Transcript};
+    use quati_kit::client::PathAttachment;
+    use quati_kit::model::{Attachment, Inbox, Transcript};
     use rune::{TextEdit, Tx};
 
     use super::{ComposerHost, attachments};
@@ -196,16 +196,16 @@ mod ops {
 // of any width, so only trust the actual laid-out bubble for rich content.
 #[inline(never)]
 fn prior_width(s: &dyn ops::LandOps, session: &str, local: &str, tx: &mut Tx) -> std::rc::Rc<std::cell::Cell<f32>> {
-    use opencode_kit::model::{Message, NoticeKind};
+    use quati_kit::model::{Message, NoticeKind};
     let widest = std::rc::Rc::new(std::cell::Cell::new(0.0_f32));
     let mut include = |id: &str, text: Option<&str>| {
         if id == local || !widest.get().is_finite() { return; }
-        if crate::timeline::attachments::any(id) || !opencode_kit::model::user_comments(id).is_empty() {
+        if crate::timeline::attachments::any(id) || !quati_kit::model::user_comments(id).is_empty() {
             widest.set(f32::INFINITY);
             return;
         }
         if let Some(text) = text.filter(|v| plain_line(v))
-            && opencode_kit::mention::user_mentions(id).is_empty()
+            && quati_kit::mention::user_mentions(id).is_empty()
         {
             let w = crate::fold::one_line_bubble(text, crate::style::bubble_max() - 24.0);
             widest.set(widest.get().max(w.unwrap_or(f32::INFINITY)));
@@ -256,7 +256,7 @@ fn land_steer_inner(s: &mut dyn ops::LandOps, session: &str, local: &str, text: 
         return land_inner(s, session, local, "prompt", tx);
     }
     tx.animated();
-    tx.motion(opencode_ui::roll::SLIDE);
+    tx.motion(quati_ui::roll::SLIDE);
     tx.follow_edge();
     let scroll = format!("scroll-{session}");
     let prior = prior_width(s, session, local, tx);
@@ -289,7 +289,7 @@ fn land_steer_inner(s: &mut dyn ops::LandOps, session: &str, local: &str, text: 
             .spring(Spring::new(0.225, 0.0)).pre_jump(false));
         let Some(x) = left.get() else { return };
         // The launch bends toward the right. Keep its initial turn clear of Jump.
-        if opencode_i18n::direction() == opencode_i18n::Direction::Rtl
+        if quati_i18n::direction() == quati_i18n::Direction::Rtl
             || rune::Direction::of(&words) == Some(rune::Direction::Rtl) { return; }
         if let Some(button) = edge.get() {
             if x + w + 8.0 > button { return; }
@@ -333,7 +333,7 @@ fn land_inner(s: &mut dyn ops::LandOps, session: &str, local: &str, from: &str, 
         return;
     }
     tx.animated();
-    tx.motion(opencode_ui::roll::SLIDE);
+    tx.motion(quati_ui::roll::SLIDE);
     tx.follow_edge();
     if at_end && s.ends().can_launch_prompt(session) {
         tx.unclipped_flights();
@@ -360,7 +360,7 @@ fn land_in_place_inner(s: &mut dyn ops::LandOps, session: &str, local: &str, fro
         land_inner(s, session, local, from, tx);
     } else if s.smooth_timeline() && !s.reduced_motion() {
         tx.animated();
-        tx.motion(opencode_ui::roll::SLIDE);
+        tx.motion(quati_ui::roll::SLIDE);
     } else {
         tx.instant();
     }
@@ -368,7 +368,7 @@ fn land_in_place_inner(s: &mut dyn ops::LandOps, session: &str, local: &str, fro
 
 /// The composer box's corner radius: Desktop's form is `rounded-xl`, 10 px (`editor.tsx:254`).
 /// The new-session Easter egg's paddle grows out of the composer from this radius.
-pub use opencode_ui::style::COMPOSER_RADIUS as RADIUS;
+pub use quati_ui::style::COMPOSER_RADIUS as RADIUS;
 
 /// Renders the shared composer in its bottom dock (`12pt` side and bottom inset, matching
 /// `jump-lane` so the timeline runs right down to its top edge).
@@ -382,7 +382,7 @@ pub fn dock<S: ComposerHost>(s: &S, p: &Pal) -> El {
         .child(composer(s, p))
 }
 
-pub use opencode_ui::style::composer_fill;
+pub use quati_ui::style::composer_fill;
 
 /// The two glyphs of the submit button changing places: the leaving one shrinks away as the
 /// arriving one grows in, quickly and without bounce.
@@ -406,8 +406,8 @@ pub fn attach_button<S: ComposerHost>(p: &Pal) -> El {
     el()
         .key("add")
         .role("button")
-        .label_static(opencode_i18n::t!("ui.promptInput.add"))
-        .help(opencode_i18n::t!("ui.promptInput.add"))
+        .label_static(quati_i18n::t!("ui.promptInput.add"))
+        .help(quati_i18n::t!("ui.promptInput.add"))
         .help_keys(crate::keymap::Bind::Attach.keycaps())
         .size(28.0, 28.0)
         .mr(2.0)
@@ -464,7 +464,7 @@ impl ComposerState {
 
 /// Host hooks for the shared session composer. Defaults give a minimal host auto-grow,
 /// attachment chips, image paste, `+` attach button, and Send / Stop with ~20 lines of glue,
-/// while letting OpenCode (Rune) plug in its pickers, slash/mention menus, queue face, and dictation.
+/// while letting Quati (Rune) plug in its pickers, slash/mention menus, queue face, and dictation.
 pub trait ComposerHost: TimelineHost {
     fn composer_edit(&self) -> &TextEdit;
     fn composer_edit_mut(&mut self) -> &mut TextEdit;
@@ -530,7 +530,7 @@ pub trait ComposerHost: TimelineHost {
         None
     }
     fn composer_placeholder(&self) -> String {
-        opencode_i18n::t!("ui.promptInput.placeholder.normal", slash = "/", at = "@")
+        quati_i18n::t!("ui.promptInput.placeholder.normal", slash = "/", at = "@")
     }
     /// Optional inline plugin ghost text `(text, kind)` (`"suggestion" | "hint" | "status"`),
     /// hidden while IME composing and rendered without shifting composer layout height.

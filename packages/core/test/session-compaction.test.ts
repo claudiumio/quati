@@ -1,47 +1,47 @@
-import { TestAI } from "@opencode/ai/testing"
+import { TestAI } from "@quati/ai/testing"
 import { expect, test } from "bun:test"
-import { AIError, StreamEvent, Message, ToolDefinition, type LLMRequest } from "@opencode/ai/effect"
-import { ChatCompletions } from "@opencode/ai/apis"
-import { Google } from "@opencode/ai/providers/google"
-import { Database } from "@opencode/core/database/database"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { aiClient } from "@opencode/core/effect/app-node-platform"
-import { LayerNode } from "@opencode/util/effect/layer-node"
-import { Bus } from "@opencode/core/bus"
-import { EventTable } from "@opencode/core/event/sql"
-import { Instructions } from "@opencode/core/instructions/index"
-import { Flag } from "@opencode/core/flag"
-import { Job } from "@opencode/core/job"
-import { SessionCompaction } from "@opencode/core/session/compaction"
-import { SessionCompactionBackground } from "@opencode/core/session/compaction-background"
-import { CodeModeAgents } from "@opencode/core/codemode/agents"
-import { SessionCompactionSubagents } from "@opencode/core/session/compaction-subagents"
-import type { SessionContext } from "@opencode/core/session/context"
-import { MessageDecodeError } from "@opencode/core/session/error"
-import { SessionEvent } from "@opencode/core/session/event"
-import { SessionHistory } from "@opencode/core/session/history"
-import { SessionMessage } from "@opencode/core/session/message"
-import { SessionModelRequest } from "@opencode/core/session/model-request"
-import { PluginHooks } from "@opencode/core/plugin/hooks"
-import { Token } from "@opencode/core/util/token"
-import { SessionProjector } from "@opencode/core/session/projector"
-import { SessionRecentText } from "@opencode/core/session/recent-text"
-import { SessionRunnerModel } from "@opencode/core/session/runner/model"
-import { toLLMMessages } from "@opencode/core/session/runner/to-llm-message"
-import { SessionMessageTable, SessionTable } from "@opencode/core/session/sql"
-import { SessionStore } from "@opencode/core/session/store"
-import { Session } from "@opencode/core/session"
-import { Location } from "@opencode/core/location"
-import { Project } from "@opencode/core/project"
-import { ProjectTable } from "@opencode/core/project/sql"
-import { App } from "@opencode/core/app"
-import { Agent } from "@opencode/core/agent"
-import { Model } from "@opencode/core/model"
-import { Provider } from "@opencode/core/provider"
-import { AbsolutePath } from "@opencode/core/schema"
-import { Money } from "@opencode/schema/money"
-import { Skill } from "@opencode/schema/skill"
-import { Shell } from "@opencode/schema/shell"
+import { AIError, StreamEvent, Message, ToolDefinition, type LLMRequest } from "@quati/ai/effect"
+import { ChatCompletions } from "@quati/ai/apis"
+import { Google } from "@quati/ai/providers/google"
+import { Database } from "@quati/core/database/database"
+import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
+import { aiClient } from "@quati/core/effect/app-node-platform"
+import { LayerNode } from "@quati/util/effect/layer-node"
+import { Bus } from "@quati/core/bus"
+import { EventTable } from "@quati/core/event/sql"
+import { Instructions } from "@quati/core/instructions/index"
+import { Flag } from "@quati/core/flag"
+import { Job } from "@quati/core/job"
+import { SessionCompaction } from "@quati/core/session/compaction"
+import { SessionCompactionBackground } from "@quati/core/session/compaction-background"
+import { CodeModeAgents } from "@quati/core/codemode/agents"
+import { SessionCompactionSubagents } from "@quati/core/session/compaction-subagents"
+import type { SessionContext } from "@quati/core/session/context"
+import { MessageDecodeError } from "@quati/core/session/error"
+import { SessionEvent } from "@quati/core/session/event"
+import { SessionHistory } from "@quati/core/session/history"
+import { SessionMessage } from "@quati/core/session/message"
+import { SessionModelRequest } from "@quati/core/session/model-request"
+import { PluginHooks } from "@quati/core/plugin/hooks"
+import { Token } from "@quati/core/util/token"
+import { SessionProjector } from "@quati/core/session/projector"
+import { SessionRecentText } from "@quati/core/session/recent-text"
+import { SessionRunnerModel } from "@quati/core/session/runner/model"
+import { toLLMMessages } from "@quati/core/session/runner/to-llm-message"
+import { SessionMessageTable, SessionTable } from "@quati/core/session/sql"
+import { SessionStore } from "@quati/core/session/store"
+import { Session } from "@quati/core/session"
+import { Location } from "@quati/core/location"
+import { Project } from "@quati/core/project"
+import { ProjectTable } from "@quati/core/project/sql"
+import { App } from "@quati/core/app"
+import { Agent } from "@quati/core/agent"
+import { Model } from "@quati/core/model"
+import { Provider } from "@quati/core/provider"
+import { AbsolutePath } from "@quati/core/schema"
+import { Money } from "@quati/schema/money"
+import { Skill } from "@quati/schema/skill"
+import { Shell } from "@quati/schema/shell"
 import { DateTime, Deferred, Effect, Fiber, Layer, Schema, Stream, Tracer } from "effect"
 import { TestClock } from "effect/testing"
 import { asc, eq, inArray, sql } from "drizzle-orm"
@@ -729,15 +729,15 @@ it.effect("manual compaction summarizes short context instead of no-op", () =>
     expect(requests).toHaveLength(1)
     expect(requests[0]?.affinity).toBe(parentID)
     expect(requests[0]?.http?.headers).toEqual({
-      "x-opencode-session-id": session.id,
-      "x-opencode-parent-session-id": parentID,
+      "x-quati-session-id": session.id,
+      "x-quati-parent-session-id": parentID,
       "x-session-affinity": parentID,
       "X-Session-Id": parentID,
       "x-parent-session-id": parentID,
       "User-Agent": App.useragent(App.make()),
-      "x-opencode-project": Project.ID.global,
-      "x-opencode-session": parentID,
-      "x-opencode-client": "opencode",
+      "x-quati-project": Project.ID.global,
+      "x-quati-session": parentID,
+      "x-quati-client": "quati",
     })
     expect(requests[0]?.maxTokens).toBe(30_000)
     expect(JSON.stringify(requests[0]?.messages)).toContain("Manual compaction should include this short conversation.")

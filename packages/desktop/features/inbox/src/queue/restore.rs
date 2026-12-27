@@ -3,10 +3,10 @@
 
 use std::sync::{Arc, OnceLock};
 
-use opencode_kit::client::rewrite::Progress;
-use opencode_kit::client::{Prompt, Server, message_id};
-use opencode_kit::model::{self, Attachment, Delivery, InboxItem, InboxRead};
-use opencode_kit::wire_error::WireError;
+use quati_kit::client::rewrite::Progress;
+use quati_kit::client::{Prompt, Server, message_id};
+use quati_kit::model::{self, Attachment, Delivery, InboxItem, InboxRead};
+use quati_kit::wire_error::WireError;
 use serde_json::Value;
 
 use super::QueueHost;
@@ -83,7 +83,7 @@ pub fn unwithdraw(host: &mut dyn QueueHost, session: &str, removed: Removed) {
 #[inline(never)]
 pub(super) fn unwithdraw_impl(host: &mut dyn QueueHost, session: &str, removed: Removed) {
     if !host.queue_can_wait(session) {
-        return to_composer(host, session, removed, opencode_i18n::t!("rune.queue.restoredToComposer"), "");
+        return to_composer(host, session, removed, quati_i18n::t!("rune.queue.restoredToComposer"), "");
     }
     let id = message_id();
     let item = InboxItem { id: id.clone(), text: removed.text.clone(), delivery: removed.delivery, files: removed.files.clone() };
@@ -118,9 +118,9 @@ pub(super) fn unwithdraw_impl(host: &mut dyn QueueHost, session: &str, removed: 
 pub async fn execute_restore(srv: &Server, task: RestoreTask) -> QueueReply {
     let RestoreTask { session, id, removed, read, mut guard } = task;
     let body = match &removed.payload {
-        Some(payload) => opencode_kit::client::rewrite::readmission(&session, payload, removed.delivery.as_str()),
+        Some(payload) => quati_kit::client::rewrite::readmission(&session, payload, removed.delivery.as_str()),
         None => {
-            let prompt = Prompt { text: removed.text.clone(), files: opencode_kit::prompt::attachment_inputs(&removed.files), ..Default::default() };
+            let prompt = Prompt { text: removed.text.clone(), files: quati_kit::prompt::attachment_inputs(&removed.files), ..Default::default() };
             let mut body = prompt.body();
             body["delivery"] = removed.delivery.as_str().into();
             if removed.delivery == Delivery::Queue {
@@ -153,13 +153,13 @@ pub(super) fn apply_restored(
     }
     model::set_user_files(id, Vec::new());
     host.on_peer_touch();
-    let title = opencode_i18n::t!("rune.queue.restoreFailed");
+    let title = quati_i18n::t!("rune.queue.restoreFailed");
     match why {
         Some(e) => {
             to_composer(host, session, removed, "", "");
             host.toast_failed_wire(title, &e);
         }
-        None => to_composer(host, session, removed, title, opencode_i18n::t!("rune.send.disconnected")),
+        None => to_composer(host, session, removed, title, quati_i18n::t!("rune.send.disconnected")),
     }
 }
 

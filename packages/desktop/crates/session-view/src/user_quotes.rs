@@ -8,9 +8,9 @@
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 
-use opencode_kit::model::{FileComment, NoteComment, PromptComment, Quote};
-use opencode_ui::metrics_cache::StampCache;
-use opencode_ui::virtual_key::with_prefixed_key;
+use quati_kit::model::{FileComment, NoteComment, PromptComment, Quote};
+use quati_ui::metrics_cache::StampCache;
+use quati_ui::virtual_key::with_prefixed_key;
 use rune::{Color, El, Span, col, el, icon, rich, row, text};
 
 use crate::TimelineHost;
@@ -146,7 +146,7 @@ fn quote_tier(ctx: &QuoteCtx<'_>, quoted: &str, icon: bool, font: rune::TextStyl
     let def = crate::fold::default_viewport();
     let (geom, geom_ok) = quote_geom();
     let (epoch, sys_fonts) = (rune::text::font_epoch(), rune::text::system_fonts_enabled());
-    let key = (text_digest(quoted, font), icon, geom, opencode_ui::readability::stamp(), epoch, sys_fonts);
+    let key = (text_digest(quoted, font), icon, geom, quati_ui::readability::stamp(), epoch, sys_fonts);
     let compute = || {
         let (l_def, mut ok) = laid_out_lines(quoted, quote_w(def), icon, font);
         let t_def = line_tier(l_def);
@@ -201,12 +201,12 @@ fn quotes_version(s: &dyn ops::QuotesOps, p: &Pal, ctx: &QuoteCtx<'_>, stamp: (u
     let mut h = DefaultHasher::new();
     let (geom, _) = quote_geom();
     (s.host_type(), ctx.frame, ctx.session, ctx.id, ctx.pending, s.quotes_disclosure_stamp(ctx.id)).hash(&mut h);
-    (p.theme, p.generation, p.dark, p.forced, p.readable, opencode_ui::readability::stamp(), bubble_font(p.dark), crate::themes::raised_contrast(), rune::theme::blends_srgb()).hash(&mut h);
+    (p.theme, p.generation, p.dark, p.forced, p.readable, quati_ui::readability::stamp(), bubble_font(p.dark), crate::themes::raised_contrast(), rune::theme::blends_srgb()).hash(&mut h);
     [p.text, p.muted, p.faint, p.accent, p.icon_muted, p.border, p.q.border_strong, p.timeline_selection].map(color_bits).hash(&mut h);
     (
         stamp, rune::text::font_epoch(), rune::text::system_fonts_enabled(), geom,
         f32_bits(crate::scroller::device_scale()), crate::style::settled_software(), s.is_settled_software(),
-        opencode_i18n::locale().id(), opencode_i18n::I18N.locale_revision(), opencode_i18n::direction() as u8,
+        quati_i18n::locale().id(), quati_i18n::I18N.locale_revision(), quati_i18n::direction() as u8,
         rune_theme_opencode::file_icons::has_registered_pack(),
     ).hash(&mut h);
     hash_comments(comments, &mut h);
@@ -229,7 +229,7 @@ fn build_quotes(s: &dyn ops::QuotesOps, p: &Pal, ctx: &QuoteCtx<'_>, comments: &
 
 #[inline(never)]
 fn view_inner(s: &dyn ops::QuotesOps, p: &Pal, session: &str, id: &str, pending: bool) -> Option<El> {
-    let comments = opencode_kit::model::user_comments(id);
+    let comments = quati_kit::model::user_comments(id);
     if comments.is_empty() {
         return None;
     }

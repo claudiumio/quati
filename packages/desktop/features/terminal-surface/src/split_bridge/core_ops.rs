@@ -11,7 +11,7 @@
 use std::any::Any;
 use std::cell::Cell;
 
-use opencode_ui::palette::Pal;
+use quati_ui::palette::Pal;
 use rune::{El, Tx, el};
 use terminal::KeyInput;
 

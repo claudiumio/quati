@@ -2,15 +2,15 @@
 //! `pinned-area.tsx`, #64668).
 //!
 //! Groups exist only among pins (Arc's folders): grouping a session pins it, and unpinning removes
-//! it from its group (pruning empty groups). Persisted globally in `opencode.global.dat` under
+//! it from its group (pruning empty groups). Persisted globally in `quati.global.dat` under
 //! `"navigation.pins"` in Desktop's exact JSON shape.
 
 use std::collections::{HashMap, HashSet};
 
-use opencode_i18n::t;
-use opencode_kernel::Slot;
-use opencode_kit::servers::ServerKey;
-pub use opencode_runtime::pins::{AUTO_COLORS, PinColor, PinGroup, PinItem, PinRef, PinsDoc};
+use quati_i18n::t;
+use quati_kernel::Slot;
+use quati_kit::servers::ServerKey;
+pub use quati_runtime::pins::{AUTO_COLORS, PinColor, PinGroup, PinItem, PinRef, PinsDoc};
 use rune::Tx;
 
 use crate::App;
@@ -21,7 +21,7 @@ use crate::tabs::Tab;
 
 pub static PINS: Slot<PinsState> = Slot::new();
 
-const GLOBAL: &str = "opencode.global.dat";
+const GLOBAL: &str = "quati.global.dat";
 const KEY: &str = "navigation.pins";
 
 #[derive(Default)]
@@ -66,7 +66,7 @@ pub fn is_current(s: &App, r: &PinRef) -> bool {
 
 /// Zero-allocation equivalent of `r.uid() == uid`.
 ///
-/// `PinRef` lives in `opencode-runtime`, so this stays a free helper rather than an inherent method.
+/// `PinRef` lives in `quati-runtime`, so this stays a free helper rather than an inherent method.
 #[inline]
 pub(crate) fn uid_eq(r: &PinRef, uid: &str) -> bool {
     crate::tabs::session_uid_eq(&r.server, &r.session_id, uid)

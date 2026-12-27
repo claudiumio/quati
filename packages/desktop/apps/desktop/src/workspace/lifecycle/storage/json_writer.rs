@@ -15,7 +15,7 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::Duration;
 
-use opencode_storage::FlushReason;
+use quati_storage::FlushReason;
 use serde_json::Value;
 
 type StateKey = (String, String);
@@ -143,12 +143,12 @@ fn lock_pending() -> MutexGuard<'static, PendingState> {
 fn spawn_worker() -> Option<Sender<Job>> {
     let (tx, rx) = mpsc::channel();
     match std::thread::Builder::new()
-        .name("opencode-storage-json".into())
+        .name("quati-storage-json".into())
         .spawn(move || run_worker(rx))
     {
         Ok(_) => Some(tx),
         Err(e) => {
-            eprintln!("opencode-storage: couldn't start json serializer thread: {e}");
+            eprintln!("quati-storage: couldn't start json serializer thread: {e}");
             None
         }
     }

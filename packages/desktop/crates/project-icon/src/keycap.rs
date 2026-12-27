@@ -64,8 +64,20 @@ fn dome_layer(size: f32, radius: f32, peak: Color) -> El {
         )
 }
 
+/// Quati: a peça de um projeto sem ícone nem cor escolhida, na forma do "q" do logo.
+fn quati(pal: &Palette, l: &str, size: f32) -> El {
+    let r = size * 0.42;
+    el().size(size, size).center().a11y_hidden().corners([r, r, 0.0, r]).fill(pal.ink.alpha(0.14))
+        .child(text(l).key("avatar-initial").font(TextStyle::new(size * 0.64, 650.0).lh(size)).color(pal.ink))
+}
+
 /// A resting project tile (`Body::Letter`, `Body::Full`, or `Body::Mark`).
 pub(crate) fn tile(pal: &Palette, body: Body<'_>, size: f32) -> El {
+    if let Body::Letter(l, None) = body
+        && !pal.forced
+    {
+        return quati(pal, l, size);
+    }
     let radius = size * RADIUS;
     if pal.forced {
         let (fill, border, content) = match body {
@@ -476,12 +488,12 @@ mod glyph_pack {
         buf
     };
 
-    opencode_kit::pack_raw_deflate!(packed, &super::POOL);
+    quati_kit::pack_raw_deflate!(packed, &super::POOL);
 
     #[cold]
     #[inline(never)]
     fn inflate() -> Option<Box<str>> {
-        opencode_kit::json::decompress_raw_utf8_exact(&packed::DATA, packed::RAW_LEN)
+        quati_kit::json::decompress_raw_utf8_exact(&packed::DATA, packed::RAW_LEN)
             .map(String::into_boxed_str)
     }
 

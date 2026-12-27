@@ -5,9 +5,9 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use opencode_kit::client::{AutomationEndpoint, Server};
-use opencode_kit::model::AutomationInfo;
-use opencode_kit::servers::ServerKey;
+use quati_kit::client::{AutomationEndpoint, Server};
+use quati_kit::model::AutomationInfo;
+use quati_kit::servers::ServerKey;
 use rune::{Tx, WakeKey};
 
 mod entries;
@@ -99,9 +99,9 @@ pub(super) fn spawn_bg(
     results: Arc<Mutex<Vec<BgResult>>>,
     has_results: Arc<AtomicBool>,
     waker: Option<rune::Waker>,
-    run: opencode_kit::async_task::BoxFuture<'static, BgResult>,
+    run: quati_kit::async_task::BoxFuture<'static, BgResult>,
 ) -> bool {
-    opencode_kit::async_task::spawn_async(name, async move {
+    quati_kit::async_task::spawn_async(name, async move {
         let msg = run.await;
         if let Ok(mut q) = results.lock() { q.push(msg); }
         has_results.store(true, Ordering::Release);
@@ -295,7 +295,7 @@ pub fn poll(s: &mut dyn AutomationsHost, now: f64, tx: &mut Tx) -> bool {
         open,
         active,
         inputs: s.poll_inputs(open),
-        locale: opencode_i18n::I18N.locale_untracked(),
+        locale: quati_i18n::I18N.locale_untracked(),
     };
     let stamp = stamp_now(s);
     let (refresh_selection, check_sessions, fixture_mode, revalidate, check_unseen_server) = {

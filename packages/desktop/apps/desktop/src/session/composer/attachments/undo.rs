@@ -2,10 +2,10 @@
 
 use std::sync::Weak;
 
-use opencode_kernel::Slot;
-use opencode_kit::client::PathAttachment;
-use opencode_kit::model::Attachment;
-use opencode_kit::prompt::{inline_attachment_key, path_attachment_key};
+use quati_kernel::Slot;
+use quati_kit::client::PathAttachment;
+use quati_kit::model::Attachment;
+use quati_kit::prompt::{inline_attachment_key, path_attachment_key};
 use rune::{InputCause, Mark};
 
 use crate::App;

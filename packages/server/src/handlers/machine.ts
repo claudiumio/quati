@@ -1,23 +1,23 @@
 import { NodeHttpServerRequest } from "@effect/platform-node"
 import { type WebSocket, WebSocketServer } from "@effect/platform-node-shared/NodeWS"
-import { App } from "@opencode/core/app"
-import { Config } from "@opencode/core/config"
-import { Environment } from "@opencode/core/environment/index"
-import { EnvironmentPath } from "@opencode/core/environment/path"
-import { Environments } from "@opencode/core/environments"
-import { Flag } from "@opencode/core/flag"
-import { Location } from "@opencode/core/location"
-import { LocationServiceMap } from "@opencode/core/location-service-map"
-import { describeRefusal, NotSent } from "@opencode/core/machine/driver"
-import { Frames } from "@opencode/core/machine/frames"
-import { Identity } from "@opencode/core/machine/identity"
-import { Iroh } from "@opencode/core/machine/iroh"
-import { Join } from "@opencode/core/machine/join"
-import { Link } from "@opencode/core/machine/link"
-import { Machines } from "@opencode/core/machine/machines"
-import { AbsolutePath } from "@opencode/core/schema"
-import { Workspace } from "@opencode/core/workspace"
-import { WorkspaceDriver } from "@opencode/core/workspace/driver"
+import { App } from "@quati/core/app"
+import { Config } from "@quati/core/config"
+import { Environment } from "@quati/core/environment/index"
+import { EnvironmentPath } from "@quati/core/environment/path"
+import { Environments } from "@quati/core/environments"
+import { Flag } from "@quati/core/flag"
+import { Location } from "@quati/core/location"
+import { LocationServiceMap } from "@quati/core/location-service-map"
+import { describeRefusal, NotSent } from "@quati/core/machine/driver"
+import { Frames } from "@quati/core/machine/frames"
+import { Identity } from "@quati/core/machine/identity"
+import { Iroh } from "@quati/core/machine/iroh"
+import { Join } from "@quati/core/machine/join"
+import { Link } from "@quati/core/machine/link"
+import { Machines } from "@quati/core/machine/machines"
+import { AbsolutePath } from "@quati/core/schema"
+import { Workspace } from "@quati/core/workspace"
+import { WorkspaceDriver } from "@quati/core/workspace/driver"
 import {
   ConflictError,
   FileNotFoundError,
@@ -26,16 +26,16 @@ import {
   MachineNotFoundError,
   ServiceUnavailableError,
   UnauthorizedError,
-} from "@opencode/protocol/errors"
+} from "@quati/protocol/errors"
 import {
   isWebSocketUpgrade,
   MACHINE_FILE_READ_PATH,
   MACHINE_FILE_TICKET_QUERY,
-} from "@opencode/protocol/groups/machine"
-import type { Machine } from "@opencode/schema/machine"
-import { makeGlobalNode } from "@opencode/util/effect/app-node"
-import { FSUtil } from "@opencode/util/fs-util"
-import { Global } from "@opencode/util/global"
+} from "@quati/protocol/groups/machine"
+import type { Machine } from "@quati/schema/machine"
+import { makeGlobalNode } from "@quati/util/effect/app-node"
+import { FSUtil } from "@quati/util/fs-util"
+import { Global } from "@quati/util/global"
 import { Clock, Context, Effect, Latch, Layer, Option, Schedule, Schema, Scope, Semaphore, Stream } from "effect"
 import { HttpMiddleware, type HttpServerRequest, HttpServerResponse } from "effect/http"
 import { HttpApiSchema } from "effect/http-api"
@@ -82,7 +82,7 @@ export const CLOSE = 1008
  * Only for tests, as `Link.Fixed` is: called with the endpoint's `ws` server when it is made, so a test can count its
  * clients and watch a socket from the home's side. Production never sets it.
  */
-export const Watch = Context.Reference<(sockets: WebSocketServer) => void>("@opencode/MachineLink/Watch", {
+export const Watch = Context.Reference<(sockets: WebSocketServer) => void>("@quati/MachineLink/Watch", {
   defaultValue: () => () => {},
 })
 
@@ -127,7 +127,7 @@ export namespace MachinesFlag {
     readonly relays?: Effect.Effect<ReadonlyArray<string> | false | undefined>
   }
 
-  export class Service extends Context.Service<Service, Interface>()("@opencode/MachineLink/MachinesFlag") {}
+  export class Service extends Context.Service<Service, Interface>()("@quati/MachineLink/MachinesFlag") {}
 
   export const node = makeGlobalNode({
     service: Service,
@@ -680,7 +680,7 @@ export const makeMachine = Effect.gen(function* () {
       }
       yield* ensureJoinFits(payload.reach)
       // Explicit URLs come first (direct LAN/tunnel/wss) with Iroh appended; roaming laptops don't hang on stale LAN
-      // URLs because opencode-worker's dial() opens all candidates concurrently in FuturesUnordered.
+      // URLs because quati-worker's dial() opens all candidates concurrently in FuturesUnordered.
       const bound = yield* iroh
       const reach = Option.isSome(bound)
         ? [...payload.reach, { type: "iroh" as const, ...(bound.value.relays ? { relays: bound.value.relays } : {}) }]

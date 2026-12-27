@@ -1,6 +1,6 @@
 // A single view of the current server/session. Resource owns the JSON; every loaded page stays
 // read by the panel, so scrolling back never refetches.
-const plugin = require("@opencode/plugin");
+const plugin = require("@quati/plugin");
 
 module.exports = plugin.defineWindow((ctx) => {
     const I18n = ctx.GetService("I18n");
@@ -139,7 +139,7 @@ module.exports = plugin.defineWindow((ctx) => {
         Images: ctx.GetService("Images"),
     };
 
-    const link = "opencode-media:";
+    const link = "quati-media:";
     ctx.AddLinkHandler({
         id: "turn",
         match: (target) => target.href.startsWith(link) && enabled(),

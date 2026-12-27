@@ -1,4 +1,4 @@
-//! Each session's line comments, kept in the app's database (`opencode.comments`, one row per
+//! Each session's line comments, kept in the app's database (`quati.comments`, one row per
 //! session, Desktop's `CommentStore` shape: `{ comments: Record<file, LineComment[]> }`), so the
 //! comments under a file's lines come back after a restart with their cards in the composer
 //! (`restore::draft_doc`). Written behind when a session's list changes, never per keystroke in a
@@ -9,18 +9,18 @@ use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
-use opencode_kit::json::lenient::{
+use quati_kit::json::lenient::{
     KeyStr, SeqItem, StrictIgnored, StrictLenientI64, StrictLenientStr, StrictLenientU64,
     StrictSeq, strict_map,
 };
-use opencode_kit::servers::ServerKey;
-use opencode_kit::servers::key::SCOPE_SEPARATOR;
+use quati_kit::servers::ServerKey;
+use quati_kit::servers::key::SCOPE_SEPARATOR;
 use rune_kit::diff::Side;
 use serde_json::{Value, json};
 
 use super::{LineComment, LineCommentsHost, Range, resolve_bucket};
 
-pub const NAMESPACE: &str = "opencode.comments";
+pub const NAMESPACE: &str = "quati.comments";
 pub const KEY_PREFIX: &str = "comments:";
 const INDEX_THRESHOLD: usize = 16;
 
@@ -430,7 +430,7 @@ strict_map!('de, WireRoot, WireRoot(Vec::new()), |map| {
 
 // Reserved sentinel honored by `serde_json::Value` when the workspace's `raw_value` feature is
 // enabled (at any nesting depth, including ignored/unknown objects; mirrors
-// `opencode-storage/src/native/search/index.rs`). Every byte of the token is printable ASCII with
+// `quati-storage/src/native/search/index.rs`). Every byte of the token is printable ASCII with
 // no short JSON escape, so any key spelling it either contains the literal token or a `\u00XX`
 // escape; fall back to `Value` so those rare rows keep exact parity without changing shared
 // `StrictIgnored`.
@@ -442,7 +442,7 @@ fn decode_str_value_cold(raw: &str) -> Option<Vec<LineComment>> {
     serde_json::from_str::<Value>(raw).ok().map(|v| decode(&v))
 }
 
-/// Streams a persisted `opencode.comments` JSON string directly into sorted [`LineComment`]s
+/// Streams a persisted `quati.comments` JSON string directly into sorted [`LineComment`]s
 /// without allocating a `serde_json::Value` DOM, preserving `serde_json::from_str::<Value>` +
 /// [`decode`] semantics (strict RFC 8259 whitespace and trailing-token checks, lone-surrogate and
 /// number-overflow rejection via `StrictIgnored`, wrong-type skipping, `preserve_order`

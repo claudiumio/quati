@@ -37,7 +37,7 @@ describe("ElevenLabs Speech recorded", () => {
   recorded.effect("streams speech with timestamps", () =>
     Effect.gen(function* () {
       const { events, finish } = yield* collectSpeech(
-        Speech.stream({ model, text: TEXT, voice, format: "pcm", timestamps: true }),
+        Speech.stream({ model, text: "Hello from OpenCode.", voice, format: "pcm", timestamps: true }),
       )
       const timestamps = events.filter((event) => event.type === "timestamps").flatMap((event) => event.items)
 
@@ -48,7 +48,7 @@ describe("ElevenLabs Speech recorded", () => {
           .map((item) => item.text)
           .join("")
           .trim(),
-      ).toBe(TEXT)
+      ).toBe("Hello from OpenCode.")
       expect(timestamps.every((item) => item.endSeconds >= item.startSeconds)).toBe(true)
     }),
   )

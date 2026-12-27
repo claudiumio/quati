@@ -1,11 +1,11 @@
 //! Inline row action buttons and session context menu for New navigation rows
 //! (`packages/app/src/shell/navigation/row-actions.tsx`, `opencode#67793`).
 
-use opencode_feature_settings::new_navigation::{HideAction, RowAction};
-use opencode_i18n::t;
-use opencode_ui::focus::FocusExt;
-use opencode_ui::palette::Pal;
-use opencode_ui::popup::{self, Item, Menu};
+use quati_feature_settings::new_navigation::{HideAction, RowAction};
+use quati_i18n::t;
+use quati_ui::focus::FocusExt;
+use quati_ui::palette::Pal;
+use quati_ui::popup::{self, Item, Menu};
 use rune::{El, Tx, el, icon, row};
 use rune_theme_opencode::icons as ic;
 
@@ -43,7 +43,7 @@ impl ArchiveAction {
 
 /// The session an action button acts on: a Recent row's, or a side tab's in the Sidebar sorted by Manual.
 pub(crate) struct ActionRow<'a> {
-    pub server: &'a opencode_kit::servers::ServerKey,
+    pub server: &'a quati_kit::servers::ServerKey,
     pub id: &'a str,
     pub uid: &'a str,
     pub activity: i64,
@@ -89,27 +89,27 @@ pub(crate) fn actions_clear(count: usize) -> f32 {
 pub(crate) static PIN: rune::Icon = rune::Icon {
     name: "pin",
     view: 16.0,
-    body: r#"<path d="M9.5 2.5L13.5 6.5M10.5 3.5L7.5 6.5H5.5L9.5 10.5V8.5L12.5 5.5M7.5 8.5L2.5 13.5" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/>"#,
+    body: r#"<path d="M5 1.75H11M6 1.75V6.5L3.75 9.25H12.25L10 6.5V1.75M8 9.25V12.25M8 13.25V14.75" stroke="currentColor" stroke-width="1.5"/>"#,
 };
 
 /// Hide-until-reply glyph (eye with diagonal slash, matching `packages/ui/src/icons/catalog.ts` eye).
 pub(crate) static EYE_OFF: rune::Icon = rune::Icon {
     name: "eye-off",
     view: 16.0,
-    body: r#"<path d="M2.5 2.5L13.5 13.5M6.3 6.3A2 2 0 0 0 9.7 9.7M4.2 5.4C2.9 6.2 2 7.1 1.5 8C2.5 9.5 4.5 12 8 12C9.2 12 10.3 11.7 11.2 11.1M7 4.1C7.3 4 7.7 4 8 4C11.5 4 13.5 6.5 14.5 8C14.1 8.6 13.5 9.3 12.8 10" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/>"#,
+    body: r#"<path d="M1.5 6C3 8.4 5.2 9.75 8 9.75S13 8.4 14.5 6M8 9.75V12.75M3.9 8.5L2.5 11M12.1 8.5L13.5 11" stroke="currentColor" stroke-width="1.5"/>"#,
 };
 
 /// Shows a hidden session again (`packages/ui/src/icons/catalog.ts` eye).
 pub(crate) static EYE: rune::Icon = rune::Icon {
     name: "eye",
     view: 16.0,
-    body: r#"<path d="M1.5 8C2.5 6.5 4.5 4 8 4C11.5 4 13.5 6.5 14.5 8C13.5 9.5 11.5 12 8 12C4.5 12 2.5 9.5 1.5 8ZM10 8A2 2 0 1 1 6 8A2 2 0 0 1 10 8Z" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/>"#,
+    body: r#"<path d="M1.5 8C3 5.2 5.2 3.75 8 3.75S13 5.2 14.5 8C13 10.8 10.8 12.25 8 12.25S3 10.8 1.5 8Z" stroke="currentColor" stroke-width="1.5"/><path d="M6 8A2 2 0 1 1 10 8A2 2 0 1 1 6 8Z" fill="currentColor"/>"#,
 };
 
 /// Resolves the live `recent_page` activity time (derived from `time.idle`) for `(server, id)` at
 /// click time so cached sidebar rows never write a stale build-time `hidden_at` timestamp into
 /// "Hide until reply".
-pub(super) fn live_activity(s: &mut App, server: &opencode_kit::servers::ServerKey, id: &str, fallback: i64) -> i64 {
+pub(super) fn live_activity(s: &mut App, server: &quati_kit::servers::ServerKey, id: &str, fallback: i64) -> i64 {
     crate::servers::runtime::with_server(s, server, |s| {
         s.session_untracked(id)
             .or_else(|| s.inbox_archived().iter().find(|a| a.id == id))
@@ -149,7 +149,7 @@ pub(crate) fn hide_menu(title: &str, verb: bool) -> Menu {
 }
 
 /// Applies a `hide:<choice>` pick to `(server, id)`; `false` when `picked` isn't one.
-pub(crate) fn apply_hide(s: &mut App, server: &opencode_kit::servers::ServerKey, id: &str, activity: i64, picked: &str, tx: &mut Tx) -> bool {
+pub(crate) fn apply_hide(s: &mut App, server: &quati_kit::servers::ServerKey, id: &str, activity: i64, picked: &str, tx: &mut Tx) -> bool {
     let Some(choice) = picked.strip_prefix("hide:") else { return false };
     super::archive::select_next_if_current(s, &crate::tabs::session_uid(server, id), tx);
     match choice {
@@ -250,7 +250,7 @@ pub(crate) fn action_bar(p: &Pal, target: &ActionRow<'_>, actions: &[RowAction])
 #[allow(clippy::too_many_arguments)]
 pub(super) fn open_session_menu(
     s: &mut App,
-    server: &opencode_kit::servers::ServerKey,
+    server: &quati_kit::servers::ServerKey,
     id: &str,
     uid: &str,
     activity: i64,

@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use opencode_kit::model::Transcript;
+use quati_kit::model::Transcript;
 use rune::El;
 
 use super::super::super::group_hash::{extra_after_for, steps_from_locs};
@@ -51,7 +51,7 @@ mod ops {
     use std::ops::Range;
     use std::rc::Rc;
 
-    use opencode_kit::model::{ToolPayload, ToolStatus};
+    use quati_kit::model::{ToolPayload, ToolStatus};
     use rune::El;
 
     use super::super::super::super::GroupLocs;
@@ -97,10 +97,10 @@ mod ops {
             group_hash::plan::resolve(self, c.t, &c.spec.key, c.span.start, group, live, after, mounted).map(|p| p.plan)
         }
         fn build_planned(&self, c: &UnmemoCall<'_>, p: &Pal, plan: &Rc<GroupPlan>, range: Range<usize>, live: bool) -> El {
-            c.spec.wrap(self, turns::planned_group(self, p, &c.t.session, &c.spec.key, plan, &c.t.messages, range, live, c.fade).pt(c.span.pt))
+            c.spec.wrap(self, quati_ui::visual::chamada(p, turns::planned_group(self, p, &c.t.session, &c.spec.key, plan, &c.t.messages, range, live, c.fade).pt(c.span.pt), c.span.pt))
         }
         fn build_group(&self, c: &UnmemoCall<'_>, p: &Pal, steps: &[Step<'_>], group: &Rc<GroupLocs>, range: Range<usize>, (extra_after, live): (&HashSet<&str>, bool)) -> El {
-            c.spec.wrap(self, turns::group(self, p, &c.t.session, &c.spec.key, steps, group, range, live, c.fade, extra_after).pt(c.span.pt))
+            c.spec.wrap(self, quati_ui::visual::chamada(p, turns::group(self, p, &c.t.session, &c.spec.key, steps, group, range, live, c.fade, extra_after).pt(c.span.pt), c.span.pt))
         }
         fn build_events(&self, c: &UnmemoCall<'_>, p: &Pal, steps: &[Step<'_>]) -> El {
             c.spec.wrap(self, turns::events_row(self, p, &c.t.session, &c.spec.key, steps).pt(c.span.pt))
@@ -123,7 +123,7 @@ mod ops {
         fn build_calls(&self, c: &UnmemoCall<'_>, p: &Pal, steps: &[Step<'_>], (ckind, live, after): (turns::Calls, bool, bool), out_after: &ScriptOutputs<'_>) -> El {
             c.spec.wrap_calls(
                 self, &c.t.session, ckind, steps, live, after,
-                turns::calls_row(self, p, &c.t.session, ckind, steps, live, after, out_after, c.span.pt),
+                quati_ui::visual::chamada(p, turns::calls_row(self, p, &c.t.session, ckind, steps, live, after, out_after, c.span.pt), c.span.pt),
             )
         }
         fn session_revert(&self, session: &str) -> Option<&str> { <S as TimelineHost>::session_revert(self, session) }

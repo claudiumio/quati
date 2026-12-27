@@ -1,13 +1,13 @@
 import { describe, expect } from "bun:test"
 import { Effect } from "effect"
-import { App } from "@opencode/core/app"
-import { Credential } from "@opencode/core/credential"
-import { Integration } from "@opencode/core/integration"
-import { Plugin } from "@opencode/core/plugin"
-import { PluginHost } from "@opencode/core/plugin/host"
-import { revoke, XAIPlugin } from "@opencode/core/plugin/provider/xai"
-import { Model } from "@opencode/core/model"
-import { Provider } from "@opencode/core/provider"
+import { App } from "@quati/core/app"
+import { Credential } from "@quati/core/credential"
+import { Integration } from "@quati/core/integration"
+import { Plugin } from "@quati/core/plugin"
+import { PluginHost } from "@quati/core/plugin/host"
+import { revoke, XAIPlugin } from "@quati/core/plugin/provider/xai"
+import { Model } from "@quati/core/model"
+import { Provider } from "@quati/core/provider"
 import { testEffect } from "../lib/effect"
 import { PluginTestLayer } from "./fixture"
 
@@ -122,7 +122,7 @@ describe("XAIPlugin", () => {
       const providerID = Provider.ID.make("xai")
       yield* providers.transform((editor) => {
         editor.update(providerID, (provider) => {
-          provider.package = "@opencode/ai/providers/xai"
+          provider.package = "@quati/ai/providers/xai"
           provider.activation = "enabled"
         })
         editor.models.update(providerID, Model.ID.make("grok-4.6"), () => {})

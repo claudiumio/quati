@@ -1,8 +1,8 @@
 //! Lazy WebAssembly code-splitting boundary (`#[rune::split("workspace_markdown")]`) for
-//! `opencode-feature-files`' rendered Markdown viewer, block virtualizer, table planner,
+//! `quati-feature-files`' rendered Markdown viewer, block virtualizer, table planner,
 //! virtual cache, heading/find actions, and YAML frontmatter.
 //!
-//! `opencode-feature-files` has no `build.rs` check-cfg for `rune_wasm_split`, so its
+//! `quati-feature-files` has no `build.rs` check-cfg for `rune_wasm_split`, so its
 //! `markdown::split_bridge` compiles under `target_arch = "wasm32"`. Unsplit `wasm32` builds
 //! install `MarkdownCoreOps` and hooks synchronously via [`install_eager`] before Frame 0; split
 //! `wasm32` builds fetch `MarkdownCoreOps` from `workspace_code` before resolving
@@ -16,8 +16,8 @@
 #[cfg(all(target_arch = "wasm32", not(rune_wasm_split)))]
 #[inline]
 pub(super) fn install_eager() {
-    opencode_feature_files::markdown::split_bridge::install_core_for::<crate::App>();
-    opencode_feature_files::markdown::split_bridge::install_for::<crate::App>();
+    quati_feature_files::markdown::split_bridge::install_core_for::<crate::App>();
+    quati_feature_files::markdown::split_bridge::install_for::<crate::App>();
 }
 
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
@@ -25,8 +25,8 @@ pub(super) use imp::{on_close, setup_waker};
 
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
 mod imp {
-    use opencode_feature_files::markdown::split_bridge::{self, LoadState};
-    use opencode_kernel::Slot;
+    use quati_feature_files::markdown::split_bridge::{self, LoadState};
+    use quati_kernel::Slot;
     use rune::{Tx, WakeKey, Waker};
 
     use crate::App;
@@ -91,7 +91,7 @@ mod imp {
 
     #[allow(unused_braces)]
     mod loader {
-        use opencode_feature_files::markdown::split_bridge::{self, MarkdownCoreOps};
+        use quati_feature_files::markdown::split_bridge::{self, MarkdownCoreOps};
 
         use super::install_hooks;
         use crate::App;

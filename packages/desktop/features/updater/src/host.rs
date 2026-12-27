@@ -181,7 +181,7 @@ pub fn handoff_quit() -> bool {
 /// Arms passive install-on-quit relaunch coordination when a verified update is staged to apply
 /// on exit, so `App/Restart` lets the updater install and relaunch instead of racing it.
 pub fn arm_relaunch_on_quit() -> bool {
-    if rune::session_ending() || opencode_storage::holds_profile() == Some(false) {
+    if rune::session_ending() || quati_storage::holds_profile() == Some(false) {
         RELAUNCH_ON_QUIT.store(false, Ordering::Release);
         return false;
     }
@@ -259,7 +259,7 @@ impl HostGate {
 }
 
 fn eval_host_gate(decision: Decision) -> HostGate {
-    // Quati: o atualizador herdado baixaria o opencode por cima do Quati. Fica desligado até termos
+    // Quati: o atualizador herdado baixaria o quati por cima do Quati. Fica desligado até termos
     // o nosso; só um feed de teste explícito (`OptedIn`) passa.
     if decision != Decision::OptedIn && decision.allowed() {
         return HostGate::PackageManaged;
@@ -361,17 +361,17 @@ fn log_suppressed_once(gate: HostGate) {
     static LOGGED: AtomicBool = AtomicBool::new(false);
     let reason = match gate {
         HostGate::Policy(Decision::HarnessWindowSuppressed) => {
-            "harness window (--harness-writes + RUNE_DIRS_ROOT); set OPENCODE_RUNE_ALLOW_HARNESS_UPDATES=1 or debug OPENCODE_RUNE_UPDATE_FEED to opt in"
+            "harness window (--harness-writes + RUNE_DIRS_ROOT); set QUATI_RUNE_ALLOW_HARNESS_UPDATES=1 or debug QUATI_RUNE_UPDATE_FEED to opt in"
         }
         HostGate::Policy(Decision::ScratchRootSuppressed) => {
-            "scratch root (RUNE_DIRS_ROOT); set OPENCODE_RUNE_ALLOW_HARNESS_UPDATES=1 or debug OPENCODE_RUNE_UPDATE_FEED to opt in"
+            "scratch root (RUNE_DIRS_ROOT); set QUATI_RUNE_ALLOW_HARNESS_UPDATES=1 or debug QUATI_RUNE_UPDATE_FEED to opt in"
         }
         HostGate::PackageManaged => "package-managed install (Nix)",
-        HostGate::EnvDisabled => "disabled via OPENCODE_DISABLE_AUTOUPDATE",
+        HostGate::EnvDisabled => "disabled via QUATI_DISABLE_AUTOUPDATE",
         HostGate::Policy(_) => return,
     };
     if !LOGGED.swap(true, Ordering::Relaxed) {
-        opencode_kernel::diag_eprintln!("updater: off ({reason})");
+        quati_kernel::diag_eprintln!("updater: off ({reason})");
     }
 }
 
@@ -379,7 +379,7 @@ pub fn poll_owed(s: &mut dyn UpdaterHost) {
     if !matches!(s.updater().state, Lifecycle::WaitingProfile) {
         return;
     }
-    let Some(holds_profile) = opencode_storage::holds_profile() else {
+    let Some(holds_profile) = quati_storage::holds_profile() else {
         return;
     };
     let allowed = host_gate().allowed();
@@ -407,7 +407,7 @@ pub fn start_if_packaged(s: &mut dyn UpdaterHost) {
     if matches!(s.updater().state, Lifecycle::Running { .. }) {
         return;
     }
-    let holds_profile = opencode_storage::holds_profile();
+    let holds_profile = quati_storage::holds_profile();
     if holds_profile == Some(false) && matches!(s.updater().state, Lifecycle::Idle) {
         return;
     }
@@ -470,8 +470,8 @@ fn attach_service(s: &mut dyn UpdaterHost) {
             let svc = UpdaterService::start(
                 &cfg,
                 Box::new(config_os::make_platform),
-                Some(Arc::new(store::OpenCodeUpdateStore)),
-                Some(Arc::new(config::OpenCodeUpdateHooks)),
+                Some(Arc::new(store::QuatiUpdateStore)),
+                Some(Arc::new(config::QuatiUpdateHooks)),
                 make_quit_requester(),
                 waker,
             );
@@ -556,7 +556,7 @@ pub fn poll(s: &mut dyn UpdaterHost, tx: &mut Tx) -> Polled {
     }
     answer_waiting(&service);
     if let Some(err) = service.borrow_mut().take_apply_error() {
-        s.toast_fail(opencode_i18n::t!("common.requestFailed").into(), err);
+        s.toast_fail(quati_i18n::t!("common.requestFailed").into(), err);
     }
     if quit {
         set_handoff_consent(HandoffConsent::Idle);

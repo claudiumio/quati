@@ -1,11 +1,11 @@
 import { isDeepStrictEqual } from "node:util"
 import type { McpServer, SessionConfigOption } from "@agentclientprotocol/sdk"
-import type { OpenCodeClient, OpenCodeEvent } from "@opencode/client/effect"
-import { Goal } from "@opencode/schema/goal"
-import { Mcp } from "@opencode/schema/mcp"
-import type { Model } from "@opencode/schema/model"
-import type { Session } from "@opencode/schema/session"
-import { FSUtil } from "@opencode/util/fs-util"
+import type { QuatiClient, QuatiEvent } from "@quati/client/effect"
+import { Goal } from "@quati/schema/goal"
+import { Mcp } from "@quati/schema/mcp"
+import type { Model } from "@quati/schema/model"
+import type { Session } from "@quati/schema/session"
+import { FSUtil } from "@quati/util/fs-util"
 import { Cause, Deferred, Effect, Exit, Queue, Ref, Scope, Stream } from "effect"
 import type { ACPCatalog, Catalog } from "./catalog"
 import { ACPClient } from "./client"
@@ -51,13 +51,13 @@ type McpState = {
   readonly registered: Map<string, Mcp.ServerConfig>
 }
 
-const GoalMeta = "opencode/goal"
+const GoalMeta = "quati/goal"
 
-type SelectedEvent = Extract<OpenCodeEvent, { type: "session.model.selected" | "session.agent.selected" }>
-type ForwardedEvent = Extract<OpenCodeEvent, { type: "session.renamed" | "location.shutdown" }> | SelectedEvent
+type SelectedEvent = Extract<QuatiEvent, { type: "session.model.selected" | "session.agent.selected" }>
+type ForwardedEvent = Extract<QuatiEvent, { type: "session.renamed" | "location.shutdown" }> | SelectedEvent
 
 export const make = Effect.fnUntraced(function* (input: {
-  readonly client: OpenCodeClient
+  readonly client: QuatiClient
   readonly connection: ACPConnection.Interface
   readonly catalog: ACPCatalog.Interface
 }) {

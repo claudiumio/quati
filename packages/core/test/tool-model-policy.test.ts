@@ -1,31 +1,31 @@
 import { describe, expect, test } from "bun:test"
-import { Agent } from "@opencode/core/agent"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { FileMutation } from "@opencode/core/file-mutation"
-import { FileWrite } from "@opencode/core/file-write"
-import { Flag } from "@opencode/core/flag"
-import { Formatter } from "@opencode/core/formatter"
-import { InstructionBuiltIns } from "@opencode/core/instructions/builtins"
-import { InstructionDiscovery } from "@opencode/core/instruction-discovery"
-import { Instructions } from "@opencode/core/instructions/index"
-import { Location } from "@opencode/core/location"
-import { Mcp } from "@opencode/core/mcp/index"
-import { Model } from "@opencode/core/model"
-import { AgentPlugin } from "@opencode/core/plugin/agent"
-import { Provider } from "@opencode/core/provider"
-import { ReferenceInstructions } from "@opencode/core/reference/instructions"
-import { AbsolutePath } from "@opencode/core/schema"
-import { Session } from "@opencode/core/session"
-import { SessionContext } from "@opencode/core/session/context"
-import { SessionRunnerModel } from "@opencode/core/session/runner/model"
-import { SkillInstructions } from "@opencode/core/skill/instructions"
-import { Tool } from "@opencode/core/tool"
-import { modelTools } from "@opencode/core/tool/model-policy"
-import { EditTool } from "@opencode/core/tool/plugin/edit"
-import { PatchTool } from "@opencode/core/tool/plugin/patch"
-import { WriteTool } from "@opencode/core/tool/plugin/write"
-import { WebSearch } from "@opencode/core/websearch"
-import { LayerNode } from "@opencode/util/effect/layer-node"
+import { Agent } from "@quati/core/agent"
+import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
+import { FileMutation } from "@quati/core/file-mutation"
+import { FileWrite } from "@quati/core/file-write"
+import { Flag } from "@quati/core/flag"
+import { Formatter } from "@quati/core/formatter"
+import { InstructionBuiltIns } from "@quati/core/instructions/builtins"
+import { InstructionDiscovery } from "@quati/core/instruction-discovery"
+import { Instructions } from "@quati/core/instructions/index"
+import { Location } from "@quati/core/location"
+import { Mcp } from "@quati/core/mcp/index"
+import { Model } from "@quati/core/model"
+import { AgentPlugin } from "@quati/core/plugin/agent"
+import { Provider } from "@quati/core/provider"
+import { ReferenceInstructions } from "@quati/core/reference/instructions"
+import { AbsolutePath } from "@quati/core/schema"
+import { Session } from "@quati/core/session"
+import { SessionContext } from "@quati/core/session/context"
+import { SessionRunnerModel } from "@quati/core/session/runner/model"
+import { SkillInstructions } from "@quati/core/skill/instructions"
+import { Tool } from "@quati/core/tool"
+import { modelTools } from "@quati/core/tool/model-policy"
+import { EditTool } from "@quati/core/tool/plugin/edit"
+import { PatchTool } from "@quati/core/tool/plugin/patch"
+import { WriteTool } from "@quati/core/tool/plugin/write"
+import { WebSearch } from "@quati/core/websearch"
+import { LayerNode } from "@quati/util/effect/layer-node"
 import { Effect, Layer, Schema } from "effect"
 import { testEffect } from "./lib/effect"
 import { readInitial } from "./lib/instructions"
@@ -194,7 +194,7 @@ const setupContext = Effect.gen(function* () {
       description: "Move session",
       input: Schema.Struct({}),
       output: Schema.String,
-      options: { namespace: "opencode", codemode: { pinned: true } },
+      options: { namespace: "quati", codemode: { pinned: true } },
       execute: () => Effect.succeed({ output: "moved" }),
     })
   })
@@ -259,7 +259,7 @@ describe("SessionContext.select model tool policy", () => {
         const gptListings = codeModeListings(gpt.tools.codeModeCatalog!)
         expect(gptListings.map((entry) => entry.path)).toEqual([
           "alpha.search",
-          "opencode.session_move",
+          "quati.session_move",
           "patch",
           "read",
           "shell",
@@ -284,11 +284,11 @@ describe("SessionContext.select model tool policy", () => {
 
         const claude = yield* select("anthropic", "claude-sonnet-4-5")
         expect(names(claude)).toEqual(["execute"])
-        expect(paths(claude).join(",")).toBe("alpha.search,edit,opencode.session_move,read,shell,websearch,write")
+        expect(paths(claude).join(",")).toBe("alpha.search,edit,quati.session_move,read,shell,websearch,write")
 
         const deepseek = yield* select("deepseek", "deepseek-reasoner")
         expect(names(deepseek)).toEqual(["execute"])
-        expect(paths(deepseek).join(",")).toBe("alpha.search,edit,opencode.session_move,read,shell,websearch,write")
+        expect(paths(deepseek).join(",")).toBe("alpha.search,edit,quati.session_move,read,shell,websearch,write")
 
         yield* websearch.select(false)
         expect(paths(yield* select("openai", "gpt-5"))).not.toContain("websearch")

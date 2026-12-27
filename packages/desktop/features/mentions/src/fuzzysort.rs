@@ -1,3 +1,3 @@
-//! Re-export of `opencode_search::fuzzysort`.
+//! Re-export of `quati_search::fuzzysort`.
 
-pub use opencode_search::fuzzysort::*;
+pub use quati_search::fuzzysort::*;

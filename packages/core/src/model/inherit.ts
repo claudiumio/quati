@@ -5,7 +5,7 @@ import { ProviderPackages } from "../provider-packages.js"
 // models.dev and Console name a transcription model's wire protocol instead of a provider package. The generic entrypoint
 // serves that protocol on any host at the model's base URL.
 export const transcriptionEntrypoints: ReadonlyMap<string, string> = new Map([
-  ["@opencode/ai/protocols/openai-transcription", "@opencode/ai/providers/openai-compatible/transcriptions"],
+  ["@quati/ai/protocols/openai-transcription", "@quati/ai/providers/openai-compatible/transcriptions"],
 ])
 
 // Include legacy AWS settings when an alias switches packages before Bedrock can translate them.

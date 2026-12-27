@@ -428,9 +428,9 @@ pub fn step_catalog(seq: &mut Seq, state: &mut Catalog, event: CatalogEvent<'_>)
 #[cfg(target_arch = "wasm32")]
 pub fn needs_empty_discovery(
     mentions: &crate::Mentions,
-    server: &opencode_kit::servers::ServerKey,
+    server: &quati_kit::servers::ServerKey,
     directory: &str,
-    same_peer: impl Fn(&opencode_kit::servers::ServerKey, &opencode_kit::servers::ServerKey) -> bool,
+    same_peer: impl Fn(&quati_kit::servers::ServerKey, &quati_kit::servers::ServerKey) -> bool,
 ) -> bool {
     let catalog_cached = mentions.by_server.iter().any(|(k, entry)| {
         same_peer(k, server)

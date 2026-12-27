@@ -1,3 +1,3 @@
-//! Shared file-panel chrome re-exported from [`opencode_ui::panel_chrome`].
+//! Shared file-panel chrome re-exported from [`quati_ui::panel_chrome`].
 
-pub use opencode_ui::panel_chrome::*;
+pub use quati_ui::panel_chrome::*;

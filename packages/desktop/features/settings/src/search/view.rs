@@ -1,8 +1,8 @@
 //! Rail search input and result list views for Settings search (`settings/search.tsx`, `search.css`).
 
-use opencode_i18n::t;
-use opencode_ui::focus::FocusExt;
-use opencode_ui::palette::Pal;
+use quati_i18n::t;
+use quati_ui::focus::FocusExt;
+use quati_ui::palette::Pal;
 use rune::{El, Key, TextStyle, Tx, col, el, icon, row, text};
 use rune_theme_opencode::icons as ic;
 
@@ -14,6 +14,9 @@ use crate::pages;
 const ROW: TextStyle = TextStyle::new(13.0, 440.0).lh(16.0).tracking(-0.04);
 /// The field's text below 800 pt: 16 on `line-height-compact`'s 16.
 const NARROW_INPUT: TextStyle = TextStyle::new(16.0, 440.0).lh(16.0).tracking(-0.04);
+
+/// Quati: o texto da busca no topo das configurações.
+const LARGO: TextStyle = TextStyle::new(15.0, 440.0).lh(20.0);
 
 fn clear_and_focus(s: &mut dyn SettingsHost, tx: &mut Tx) {
     tx.instant();
@@ -45,7 +48,7 @@ fn hover_result(s: &mut dyn SettingsHost, id: &str, inside: bool, tx: &mut Tx) {
 }
 
 fn handle_input_key(s: &mut dyn SettingsHost, ev: &rune::KeyEvent, tx: &mut Tx) -> bool {
-    (ev.key == Key::Escape || opencode_ui::popover::nav_step_tx(ev, false, tx).is_some())
+    (ev.key == Key::Escape || quati_ui::popover::nav_step_tx(ev, false, tx).is_some())
         && crate::settings_key(s, ev, tx)
 }
 
@@ -111,15 +114,15 @@ fn field_inner(s: &dyn SettingsHost, p: &Pal, narrow: bool, ops: &dyn field_ops:
     let field = row()
         .key("settings-search")
         .w_full()
-        .h(28.0)
-        .pr(8.0)
+        .h(if narrow { 28.0 } else { 44.0 })
+        .pr(if narrow { 8.0 } else { 14.0 })
         .gap(6.0)
         .center_y()
-        .radius(6.0)
-        .fill(if lit { p.hover } else { rune::Color::TRANSPARENT })
+        .radius(if narrow { 6.0 } else { 10.0 })
+        .fill(if narrow && !lit { rune::Color::TRANSPARENT } else { p.text.alpha(0.05) })
         .hover(p.hover);
-    let field = if q.focused { field.border(1.0, p.v2.border_focus) } else { field };
-    let input = opencode_ui::style::field(q, if narrow { NARROW_INPUT } else { ROW })
+    let field = if q.focused { field.border(if narrow { 1.0 } else { 2.0 }, p.v2.border_focus) } else { field };
+    let input = quati_ui::style::field(q, if narrow { NARROW_INPUT } else { LARGO })
         .key("settings-search-input")
         .single_line()
         .grow(1.0)
@@ -127,7 +130,7 @@ fn field_inner(s: &dyn SettingsHost, p: &Pal, narrow: bool, ops: &dyn field_ops:
         .min_w(0.0)
         .color(p.text)
         .placeholder(t!("settings.search.placeholder"), p.faint)
-        .placeholder_font(if narrow && !opencode_ui::style::touch_controls() { NARROW_INPUT } else { ROW })
+        .placeholder_font(if narrow && !quati_ui::style::touch_controls() { NARROW_INPUT } else if narrow { ROW } else { LARGO })
         .caret(p.text, p.selection)
         .selection_style(p.field_selection)
         .label_static(t!("settings.search.placeholder"));
@@ -139,12 +142,12 @@ fn field_inner(s: &dyn SettingsHost, p: &Pal, narrow: bool, ops: &dyn field_ops:
         })
         .flatten();
     let empty = searching && active_id.is_none();
-    let input = opencode_ui::dialog::combobox_field(input, active_id);
+    let input = quati_ui::dialog::combobox_field(input, active_id);
     let input = if empty { input.described_by("settings-search-empty") } else { input };
     field
         // `search.css`: the page rows below inset their icons 6; the other 2 goes after the icon,
         // so the text still starts where it did.
-        .child(el().pl(6.0).pr(2.0).child(icon(&ic::MAGNIFYING_GLASS, 16.0).color(p.icon_muted)))
+        .child(el().pl(if narrow { 6.0 } else { 14.0 }).pr(if narrow { 2.0 } else { 4.0 }).child(icon(&ic::MAGNIFYING_GLASS, if narrow { 16.0 } else { 18.0 }).color(p.icon_muted)))
         .child(ops.wire_input(input))
         .children(clear_button)
 }
@@ -167,8 +170,8 @@ pub(crate) fn results_with<H: SettingsHost + 'static>(s: &H, p: &Pal, snap: &Sna
             .on_press(move |s: &mut H, tx: &mut Tx| open(s, &entry, tx))
     };
     let wrap_scroll = |viewport: El, body: El| {
-        opencode_ui::scroller::scroller("settings-results-scroll")
-            .bar(opencode_ui::scroller::Bar::MenuScroll)
+        quati_ui::scroller::scroller("settings-results-scroll")
+            .bar(quati_ui::scroller::Bar::MenuScroll)
             .build::<H>(p, viewport, body)
     };
     results_with_inner(s, p, snap, &wire_row, &wrap_scroll)
@@ -194,7 +197,7 @@ fn results_with_inner(
     }
     let active = active_index(&list, s.settings_pages().find.highlighted.as_deref());
     let active_fill = if p.dark { rune::Color::WHITE.alpha(0.10) } else { p.hover };
-    let fold = rune_kit::search::Fold::for_language(opencode_i18n::locale().tag());
+    let fold = rune_kit::search::Fold::for_language(quati_i18n::locale().tag());
     let mut body = col().key("settings-results-list").role("listbox").label_static(t!("settings.search.placeholder")).w_full().pt(6.0).px(6.0).pb(8.0);
     let mut at = 0;
     let groups: Vec<&'static str> = list.iter().map(category).fold(Vec::new(), |mut v, c| {

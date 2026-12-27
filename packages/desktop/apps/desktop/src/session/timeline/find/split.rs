@@ -1,4 +1,4 @@
-//! Lazy WebAssembly code-splitting boundary (`#[rune::split("find")]`) for `opencode-feature-find`.
+//! Lazy WebAssembly code-splitting boundary (`#[rune::split("find")]`) for `quati-feature-find`.
 //!
 //! `FIND: Slot<Find>` remains eagerly registered in `main.wasm` at `State::Closed` so existing
 //! direct `StateSlots` readers and per-row highlight accessors stay untouched and `O(1)` while
@@ -10,14 +10,14 @@
 #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
 use std::sync::OnceLock;
 
-use opencode_feature_find::Find;
+use quati_feature_find::Find;
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-use opencode_i18n::t;
-use opencode_kernel::Slot;
+use quati_i18n::t;
+use quati_kernel::Slot;
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-use opencode_ui::focus::FocusExt;
+use quati_ui::focus::FocusExt;
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-use opencode_ui::style::UI_SMALL;
+use quati_ui::style::UI_SMALL;
 use rune::split::{SplitSlot, slot};
 use rune::{Cx, El, KeyEvent, Tx, Waker};
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
@@ -122,20 +122,20 @@ pub(crate) async fn load_find_module() -> FindModule {
 fn build_module() -> FindModule {
     FindModule {
         init_state: init_state_impl,
-        is_focused: |s| opencode_feature_find::is_focused(s),
+        is_focused: |s| quati_feature_find::is_focused(s),
         is_open: |s| s.kernel.slots.get(&FIND).is_open(),
-        open: |s, tx| opencode_feature_find::open(s, tx),
-        open_at: |s, query, message, tx| opencode_feature_find::open_at(s, query, message, tx),
-        open_from_menu: |s, tx| opencode_feature_find::open_from_menu(s, tx),
-        close: |s, tx| opencode_feature_find::close(s, tx),
-        step: |s, delta, tx| opencode_feature_find::step(s, delta, tx),
-        poll: |s, tx| opencode_feature_find::poll(s, tx),
-        shortcut: |s, ev, tx| opencode_feature_find::shortcut(s, ev, tx),
+        open: |s, tx| quati_feature_find::open(s, tx),
+        open_at: |s, query, message, tx| quati_feature_find::open_at(s, query, message, tx),
+        open_from_menu: |s, tx| quati_feature_find::open_from_menu(s, tx),
+        close: |s, tx| quati_feature_find::close(s, tx),
+        step: |s, delta, tx| quati_feature_find::step(s, delta, tx),
+        poll: |s, tx| quati_feature_find::poll(s, tx),
+        shortcut: |s, ev, tx| quati_feature_find::shortcut(s, ev, tx),
         dismiss_key: |s, ev, tx| {
-            opencode_feature_find::dismiss_key(s, ev, tx);
+            quati_feature_find::dismiss_key(s, ev, tx);
         },
-        bar: opencode_feature_find::bar::<App>,
-        preview_overlay: opencode_feature_find::preview_overlay::<App>,
+        bar: quati_feature_find::bar::<App>,
+        preview_overlay: quati_feature_find::preview_overlay::<App>,
     }
 }
 
@@ -144,7 +144,7 @@ fn init_state_impl(s: &mut App, waker: Option<Waker>) {
         s.kernel.slots.insert(&FIND, Find::default());
     }
     if let Some(w) = waker {
-        opencode_feature_find::setup(s, w);
+        quati_feature_find::setup(s, w);
     }
 }
 

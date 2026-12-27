@@ -15,8 +15,8 @@
 //! The open pill's insets are optical: the arrow's ink and the label's sit about as far from
 //! their ends, with a ~6 pt gap between them, so the glyph's cell is trimmed on its inner side.
 
-use opencode_ui::focus::FocusExt;
-use opencode_ui::virtual_key::with_prefixed_key;
+use quati_ui::focus::FocusExt;
+use quati_ui::virtual_key::with_prefixed_key;
 use rune::{Curve, Easing, El, MotionIntent, Spring, Tx, el, row, text};
 
 #[path = "titlebar_pill_attention.rs"]
@@ -31,7 +31,7 @@ use crate::palette::Pal;
 use crate::plugin_host::{Overlay, PluginHost};
 
 /// Desktop's default titlebar item icon: a download arrow (`titlebar-items.tsx`).
-pub static DOWNLOAD: rune::Icon = rune::Icon { name: "titlebar-download", view: 14.0, body: r#"<path d="M7 11V3M3.5 7.63128L7 11L10.5 7.63128" stroke="currentColor" fill="none"/>"# };
+pub static DOWNLOAD: rune::Icon = rune::Icon { name: "titlebar-download", view: 14.0, body: r#"<g transform="scale(0.875)"><path d="M8 1.75V3.25M8 4.75V9.5M4.75 6.5L8 9.75L11.25 6.5M2.25 9.75V10.75A3 3 0 0 0 5.25 13.75H13.75V9.75" stroke="currentColor" stroke-width="1.5"/></g>"# };
 
 /// Spring seconds to grow out.
 pub const OPEN: f32 = 0.3;
@@ -167,7 +167,7 @@ fn build_button(app: &App, p: &Pal, vertical: bool, pill: Pill) -> (El, PillWrap
     let rest_fill = mix_srgb(tint, p.bg_deep, if p.dark { 0.20 } else { 0.10 });
     let hover_fill = mix_srgb(tint, p.bg_deep, if p.dark { 0.25 } else { 0.14 });
     // `El::offset` and `El::ride_trailing` are physical (not mirrored by `Flow::Rtl`).
-    let rtl = opencode_i18n::direction() == opencode_i18n::Direction::Rtl;
+    let rtl = quati_i18n::direction() == quati_i18n::Direction::Rtl;
     let ride_trailing = !vertical && !rtl;
     let closed_x = if vertical == rtl { 4.0 } else { -4.0 };
     let key = pill.key;

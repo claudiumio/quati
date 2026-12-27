@@ -1,7 +1,7 @@
 //! Prefetch retention for browser GET requests started ahead of task work.
 //!
 //! Tracks GETs begun by [`start_get`] and pre-module page prefetches adopted from
-//! `window.opencodeStarted`, expiring and aborting unconsumed entries after `STARTED_KEEP` so slow
+//! `window.quatiStarted`, expiring and aborting unconsumed entries after `STARTED_KEEP` so slow
 //! cold boots avoid eviction cascades while abandoned reads never leak sockets.
 
 use std::cell::{Cell, RefCell};
@@ -91,7 +91,7 @@ fn arm_sweep_after(window: &web_sys::Window, delay: Duration) {
 /// the page does other work, and the next GET of `url` from task work takes its answer instead of
 /// asking again (several started at once are answered at once). Not again while one for `url`
 /// waits to be taken up. The first call also takes over what the page asked before the module
-/// loaded (`window.opencodeStarted`, a `Map` of URL to `{ auth, controller, promise, done }`).
+/// loaded (`window.quatiStarted`, a `Map` of URL to `{ auth, controller, promise, done }`).
 pub fn start_get(url: &str, headers: &[(&str, &str)]) {
     let Some(window) = web_sys::window() else { return };
     let auth = authorization(headers).to_owned();
@@ -123,7 +123,7 @@ pub fn start_get(url: &str, headers: &[(&str, &str)]) {
 /// What the page started before the module loaded, taken out of the page with a fresh retention
 /// clock (`at = Instant::now()`) and each entry's per-request `AbortController`.
 fn page_started(window: &web_sys::Window) -> Vec<Started> {
-    let name = JsValue::from_str("opencodeStarted");
+    let name = JsValue::from_str("quatiStarted");
     let Some(map) = js_sys::Reflect::get(window, &name).ok().and_then(|m| m.dyn_into::<js_sys::Map>().ok()) else { return Vec::new() };
     js_sys::Reflect::delete_property(window, &name).ok();
     let now = Instant::now();

@@ -32,7 +32,7 @@ mod imp {
     use std::sync::{Arc, Mutex, PoisonError};
     use std::time::Duration;
 
-    use opencode_plugin_runtime::sources::Tier;
+    use quati_plugin_runtime::sources::Tier;
     use rune::Tx;
     use rune::time::Instant;
     #[cfg(feature = "perf-monitor")]
@@ -134,7 +134,7 @@ mod imp {
             Origin::Dir { files, .. } => {
                 let mut total = 0usize;
                 for (path, body) in files.iter() {
-                    let mult = if opencode_plugin_runtime::sources::is_script(path) {
+                    let mult = if quati_plugin_runtime::sources::is_script(path) {
                         3
                     } else if let Some(rel) = path.strip_prefix("locales/").and_then(|s| s.strip_suffix(".json")) {
                         let base = rel.strip_prefix("fill/").unwrap_or(rel);
@@ -350,13 +350,13 @@ mod imp {
         should_remove
     }
 
-    fn is_eligible_deferred(plugins: &crate::plugin_host::PluginHost, id: &str, f: &opencode_plugin_runtime::sources::Found) -> bool {
+    fn is_eligible_deferred(plugins: &crate::plugin_host::PluginHost, id: &str, f: &quati_plugin_runtime::sources::Found) -> bool {
         f.manifest.id == id
             && f.tier == Tier::Bundled
             && f.error.is_none()
             && plugins.records_known()
             && !plugins.is_disabled(id)
-            && opencode_plugin_runtime::boot::runs_here(&f.manifest, services::app::channel())
+            && quati_plugin_runtime::boot::runs_here(&f.manifest, services::app::channel())
     }
 
     fn start_inner(app: &App, id: &str, now: Instant, mode: StartMode) {
@@ -403,7 +403,7 @@ mod imp {
         };
 
         let folder = lifecycle::plugin_folder(&origin, id);
-        let locale = opencode_i18n::locale().id().to_owned();
+        let locale = quati_i18n::locale().id().to_owned();
         let id_owned = id.to_owned();
         let deliver = app.deliverer();
         let write_slot = Arc::clone(&slot);
@@ -502,7 +502,7 @@ mod imp {
 mod imp {
     use std::time::Duration;
 
-    use opencode_plugin_runtime::dormant::Wait;
+    use quati_plugin_runtime::dormant::Wait;
     use rune::time::Instant;
 
     use super::Prepared;
@@ -736,10 +736,10 @@ pub(crate) fn evict_unused_ready(app: &App, full_rest: bool) -> usize {
             .dormant
             .asleep
             .get(id)
-            .is_some_and(|a| a.wait == opencode_plugin_runtime::dormant::Wait::Next);
+            .is_some_and(|a| a.wait == quati_plugin_runtime::dormant::Wait::Next);
         let asked_next = asked.as_ref().is_some_and(|q| {
             q.iter()
-                .any(|(aid, wait)| aid == id && *wait == opencode_plugin_runtime::dormant::Wait::Next)
+                .any(|(aid, wait)| aid == id && *wait == quati_plugin_runtime::dormant::Wait::Next)
         });
         wait_next || asked_next
     })

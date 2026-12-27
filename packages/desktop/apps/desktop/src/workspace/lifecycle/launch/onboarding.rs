@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 #[cfg(not(target_arch = "wasm32"))]
-use opencode_kernel::Slot;
+use quati_kernel::Slot;
 use rune::Tx;
 #[cfg(not(target_arch = "wasm32"))]
 use rune::WakeKey;
@@ -51,7 +51,7 @@ pub(super) fn poll(_s: &mut App, _tx: &mut Tx) -> bool { false }
 pub(crate) fn first_launch(_s: &mut App, _tx: &mut Tx) {}
 
 #[cfg(not(target_arch = "wasm32"))]
-const SETTINGS_NS: &str = "opencode.settings";
+const SETTINGS_NS: &str = "quati.settings";
 #[cfg(not(target_arch = "wasm32"))]
 const COMPLETE_KEY: &str = "firstLaunchOnboardingComplete";
 /// Bounded cap for waiting on deferred/pending plugin server discovery so onboarding never stalls.
@@ -243,7 +243,7 @@ fn stored_complete() -> Option<bool> {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn read_stored_from(st: &opencode_storage::Storage) -> Option<bool> {
+fn read_stored_from(st: &quati_storage::Storage) -> Option<bool> {
     st.state().json::<bool>(SETTINGS_NS, COMPLETE_KEY)
 }
 
@@ -253,7 +253,7 @@ fn persist_complete() {
     crate::storage::set_json(SETTINGS_NS, COMPLETE_KEY, &serde_json::Value::Bool(true));
 }
 
-/// Initializes the process-wide onboarding machine at launch from `opencode.settings` before
+/// Initializes the process-wide onboarding machine at launch from `quati.settings` before
 /// `windowIds` is written (`packages/desktop/src/main/lifecycle/onboarding.ts:24-48`).
 ///
 /// Persists `firstLaunchOnboardingComplete = false` on a truly fresh profile once Stage B confirms
@@ -455,7 +455,7 @@ pub(crate) fn first_launch(s: &mut App, tx: &mut Tx) {
     cancel_sources_wake(s, tx);
     let should_trigger = on_empty_home && only_sidecar;
     let directory = if should_trigger {
-        let Some(dir) = documents_dir().map(|d| d.join(opencode_i18n::t!("desktop.onboarding.defaultProject"))) else {
+        let Some(dir) = documents_dir().map(|d| d.join(quati_i18n::t!("desktop.onboarding.defaultProject"))) else {
             crate::view::splash::reveal_now(s, tx);
             return;
         };
@@ -495,7 +495,7 @@ pub(crate) fn first_launch(s: &mut App, tx: &mut Tx) {
                     for _ in dispatch(Event::FinishFailed { attempt }) {}
                     crate::status_toast::fail(
                         s,
-                        opencode_i18n::t!("common.requestFailed"),
+                        quati_i18n::t!("common.requestFailed"),
                         err.to_string(),
                     );
                     crate::view::splash::reveal_now(s, tx);

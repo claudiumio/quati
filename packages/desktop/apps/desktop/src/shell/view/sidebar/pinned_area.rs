@@ -41,7 +41,7 @@ macro_rules! split_call {
 pub(crate) static SESSIONS_STACK: Icon = Icon {
     name: "sessions-stack",
     view: 16.0,
-    body: r#"<path d="M3.5 3.5H12.5M1.5 5.5V12.5H14.5V5.5H12.5H3.5H1.5Z" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/>"#,
+    body: r#"<path d="M4.75 5.75H11.25A3.0 3.0 0 0 1 14.25 8.75V13.25H4.75A3.0 3.0 0 0 1 1.75 10.25V8.75A3.0 3.0 0 0 1 4.75 5.75ZM3.5 3H12.5" stroke="currentColor" stroke-width="1.5"/>"#,
 };
 
 /// Maximum number of keyboard-shortcut badges (`⌘1–9`) resolved for pinned sessions.
@@ -129,9 +129,9 @@ pub(crate) fn on_close(s: &mut App) {
 mod lazy {
     use std::cell::Cell;
 
-    use opencode_i18n::t;
-    use opencode_kernel::Slot;
-    use opencode_ui::focus::FocusExt as _;
+    use quati_i18n::t;
+    use quati_kernel::Slot;
+    use quati_ui::focus::FocusExt as _;
     use rune::{El, Tx, WakeKey, Waker, col, el, row, spacer, text};
     use session_view::style::UI;
 

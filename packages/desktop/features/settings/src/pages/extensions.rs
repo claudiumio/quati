@@ -1,5 +1,5 @@
 //! Settings › Extensions (`packages/app/src/settings/providers/extensions.tsx`): the server's
-//! MCPs (with OpenCode Console manage/connect links, override badges, status dots, and switches),
+//! MCPs (with Quati Console manage/connect links, override badges, status dots, and switches),
 //! package/local plugins (with explicit Check for updates / per-plugin Update controls that hide
 //! quietly on older servers), and skills (with Console links for virtual `skill://` skills),
 //! under pill tabs (`anomalyco/opencode#63125`, `#64511`, `#64525`, `#64527`).
@@ -13,15 +13,15 @@ use std::collections::HashSet;
 #[cfg(target_arch = "wasm32")]
 use std::marker::PhantomData;
 
-use opencode_i18n::t;
-use opencode_kit::integration::McpServer;
-use opencode_kit::model::{PluginInfo, SkillInfo};
-use opencode_kit::servers::ServerKey;
-use opencode_ui::focus::FocusExt;
-use opencode_ui::palette::{Pal, kit};
-use opencode_ui::popup::PopupHost;
-use opencode_ui::virtual_key::with_prefixed_key;
-use opencode_ui::widgets;
+use quati_i18n::t;
+use quati_kit::integration::McpServer;
+use quati_kit::model::{PluginInfo, SkillInfo};
+use quati_kit::servers::ServerKey;
+use quati_ui::focus::FocusExt;
+use quati_ui::palette::{Pal, kit};
+use quati_ui::popup::PopupHost;
+use quati_ui::virtual_key::with_prefixed_key;
+use quati_ui::widgets;
 use rune::{El, TextStyle, Tx, col, icon, row, rule, text};
 use rune_kit::{Button, ButtonVariant, ControlSize};
 use rune_theme_opencode::icons as ic;

@@ -4,8 +4,8 @@
 //!
 //! Invariants:
 //! - Every remote tunnel binds strictly to IP literal `127.0.0.1` (never a hostname) with fresh
-//!   384-bit OS-CSPRNG Basic credentials (`realm = "OpenCode Browser Proxy"`).
-//! - When `attached` advertises `tunnel.ws.v1` (and `OPENCODE_BROWSER_TUNNEL_TRANSPORT != legacy`),
+//!   384-bit OS-CSPRNG Basic credentials (`realm = "Quati Browser Proxy"`).
+//! - When `attached` advertises `tunnel.ws.v1` (and `QUATI_BROWSER_TUNNEL_TRANSPORT != legacy`),
 //!   `TunnelProxy::activate` prewarms one authenticated binary WebSocket [`ClientMux`] and signals
 //!   `WorkerMsg::StreamActivated` / `WorkerMsg::StreamEnded` so the WS owns attachment liveness.
 //! - On rotation, the new proxy binds while the prior listener is still open (so the OS cannot
@@ -20,9 +20,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
 use browser_pane::RemoteProxyConfig;
-use opencode_kit::browser_rpc::{AttachState, LocationRef, PROXY_REALM, TunnelProxy, TunnelTarget};
-use opencode_kit::client::Server;
-use opencode_kit::servers::ServerKey;
+use quati_kit::browser_rpc::{AttachState, LocationRef, PROXY_REALM, TunnelProxy, TunnelTarget};
+use quati_kit::client::Server;
+use quati_kit::servers::ServerKey;
 use rune::time::Instant;
 
 use super::WorkerMsg;
@@ -363,7 +363,7 @@ pub(super) fn sync_remote_tunnels(app: &mut dyn BrowserRpcHost) {
                     key.as_str(),
                     serde_json::json!({
                         "port": proxy.port,
-                        "streamCapable": want.capabilities.iter().any(|c| c == opencode_kit::browser_rpc::STREAM_CAPABILITY),
+                        "streamCapable": want.capabilities.iter().any(|c| c == quati_kit::browser_rpc::STREAM_CAPABILITY),
                     }),
                 );
                 let tx_ready = worker_tx.clone();
@@ -427,7 +427,7 @@ pub(super) fn sync_remote_tunnels(app: &mut dyn BrowserRpcHost) {
                     "error",
                     "tunnel proxy start failed",
                     key.as_str(),
-                    serde_json::json!({ "error": opencode_kit::browser_rpc::sanitize_token(&e, 160) }),
+                    serde_json::json!({ "error": quati_kit::browser_rpc::sanitize_token(&e, 160) }),
                 );
                 app.browser_mut().host.set_partition_proxy(key.as_str(), None);
                 if let Some(mut prev) = mgr.tunnels.remove(&key) {

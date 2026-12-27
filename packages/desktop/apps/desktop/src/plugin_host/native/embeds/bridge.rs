@@ -10,9 +10,9 @@ use std::time::Duration;
 #[cfg(not(target_arch = "wasm32"))]
 use base64::Engine as _;
 #[cfg(not(target_arch = "wasm32"))]
-use opencode_plugin_runtime::js::json_to_data;
-use opencode_plugin_runtime::js::{Completer, Data, HostCtx, JsResult, Val};
-use opencode_plugin_spec::ColorSpec;
+use quati_plugin_runtime::js::json_to_data;
+use quati_plugin_runtime::js::{Completer, Data, HostCtx, JsResult, Val};
+use quati_plugin_spec::ColorSpec;
 #[cfg(not(target_arch = "wasm32"))]
 use rune::time::Instant;
 
@@ -60,10 +60,10 @@ const DRAIN_SAFETY_TIMEOUT: Duration = Duration::from_secs(60);
 pub(super) fn resolve_bg_color(spec: ColorSpec, dark: bool) -> rune::Color {
     match spec {
         ColorSpec::Token(tok) => {
-            opencode_plugin_runtime::theme::palette(tok.as_str(), dark)
-                .unwrap_or_else(|| opencode_ui::palette::pal(dark).bg_base)
+            quati_plugin_runtime::theme::palette(tok.as_str(), dark)
+                .unwrap_or_else(|| quati_ui::palette::pal(dark).bg_base)
         }
-        ColorSpec::Rgba(rgba) => opencode_plugin_runtime::theme::srgb_rgba8(rgba),
+        ColorSpec::Rgba(rgba) => quati_plugin_runtime::theme::srgb_rgba8(rgba),
     }
 }
 
@@ -78,12 +78,12 @@ fn eval_fire_and_forget(host: &mut dyn EmbedsHost, tab_id: u64, expr: String) {
     }
 }
 
-/// Injects or updates a scoped `<style data-opencode-embed-css="...">` tag inside embed tab `tab_id`.
+/// Injects or updates a scoped `<style data-quati-embed-css="...">` tag inside embed tab `tab_id`.
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn dispatch_insert_css(host: &mut dyn EmbedsHost, tab_id: u64, css_key: &str, css: &str) {
     const PREFIX: &[u8] = b"(() => {            const k = ";
     const MID: &[u8] = b";            const css = ";
-    const SUFFIX: &[u8] = b";            let el = null;            for (const n of document.querySelectorAll('style[data-opencode-embed-css]')) {                if (n.getAttribute('data-opencode-embed-css') === k) { el = n; break; }            }            if (!el) {                el = document.createElement('style');                el.setAttribute('data-opencode-embed-css', k);                (document.head || document.documentElement).appendChild(el);            }            el.textContent = css;            return true;        })()";
+    const SUFFIX: &[u8] = b";            let el = null;            for (const n of document.querySelectorAll('style[data-quati-embed-css]')) {                if (n.getAttribute('data-quati-embed-css') === k) { el = n; break; }            }            if (!el) {                el = document.createElement('style');                el.setAttribute('data-quati-embed-css', k);                (document.head || document.documentElement).appendChild(el);            }            el.textContent = css;            return true;        })()";
     let mut buf = Vec::with_capacity(
         PREFIX.len() + MID.len() + SUFFIX.len() + css_key.len() + css.len() + 16,
     );
@@ -100,11 +100,11 @@ pub(super) fn dispatch_insert_css(host: &mut dyn EmbedsHost, tab_id: u64, css_ke
     eval_fire_and_forget(host, tab_id, expr);
 }
 
-/// Removes a previously injected `<style data-opencode-embed-css="...">` tag from embed tab `tab_id`.
+/// Removes a previously injected `<style data-quati-embed-css="...">` tag from embed tab `tab_id`.
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn dispatch_remove_css(host: &mut dyn EmbedsHost, tab_id: u64, css_key: &str) {
     const PREFIX: &[u8] = b"(() => {            const k = ";
-    const SUFFIX: &[u8] = b";            for (const n of document.querySelectorAll('style[data-opencode-embed-css]')) {                if (n.getAttribute('data-opencode-embed-css') === k) n.remove();            }            return true;        })()";
+    const SUFFIX: &[u8] = b";            for (const n of document.querySelectorAll('style[data-quati-embed-css]')) {                if (n.getAttribute('data-quati-embed-css') === k) n.remove();            }            return true;        })()";
     let mut buf = Vec::with_capacity(PREFIX.len() + SUFFIX.len() + css_key.len() + 8);
     buf.extend_from_slice(PREFIX);
     if serde_json::to_writer(&mut buf, css_key).is_err() {
@@ -132,11 +132,11 @@ pub(super) fn dispatch_background_color(host: &mut dyn EmbedsHost, tab_id: u64, 
     eval_fire_and_forget(host, tab_id, expr);
 }
 
-/// Dispatches an `opencode:message` CustomEvent with JSON `detail` into embed tab `tab_id`.
+/// Dispatches an `quati:message` CustomEvent with JSON `detail` into embed tab `tab_id`.
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn dispatch_post_message(host: &mut dyn EmbedsHost, tab_id: u64, payload_json: &str) {
     let expr = format!(
-        "(() => {{            const detail = {payload_json};            window.dispatchEvent(new CustomEvent('opencode:message', {{ detail }}));            return true;        }})()"
+        "(() => {{            const detail = {payload_json};            window.dispatchEvent(new CustomEvent('quati:message', {{ detail }}));            return true;        }})()"
     );
     eval_fire_and_forget(host, tab_id, expr);
 }
@@ -178,13 +178,13 @@ pub(super) fn sync_ready_embed(host: &mut dyn EmbedsHost, embed_id: &str) {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-const BRIDGE_INSTALL_JS: &str = "(() => {    if (!window.__opencodeBridge) {        const q = [];        let bytes = 0;        const MAX_TOTAL = 1048576;        let bridge;        const drain = () => {            const out = q.splice(0, 64);            bytes = 0;            for (const s of q) bytes += s.length;            return out;        };        const post = (p) => {            try {                const s = JSON.stringify(p);                if (typeof s !== 'string' || s.length > MAX_TOTAL) return;                while ((q.length >= 64 || bytes + s.length > MAX_TOTAL) && q.length > 0) {                    bytes -= q.shift().length;                }                q.push(s);                bytes += s.length;                if (bridge.waiter) {                    const w = bridge.waiter;                    bridge.waiter = null;                    if (typeof w === 'function') w(drain());                }            } catch (_) {}        };        const wait = () => {            if (bridge.waiter) {                const w = bridge.waiter;                bridge.waiter = null;                if (typeof w === 'function') w([]);            }            if (q.length > 0) return drain();            return new Promise((resolve) => { bridge.waiter = resolve; });        };        bridge = { q, post, drain, wait, waiter: null };        window.__opencodeBridge = bridge;        window.opencode = Object.assign(window.opencode || {}, { postMessage: post });        window.addEventListener('opencode:send', (e) => post(e.detail));    }    return true;})()";
+const BRIDGE_INSTALL_JS: &str = "(() => {    if (!window.__quatiBridge) {        const q = [];        let bytes = 0;        const MAX_TOTAL = 1048576;        let bridge;        const drain = () => {            const out = q.splice(0, 64);            bytes = 0;            for (const s of q) bytes += s.length;            return out;        };        const post = (p) => {            try {                const s = JSON.stringify(p);                if (typeof s !== 'string' || s.length > MAX_TOTAL) return;                while ((q.length >= 64 || bytes + s.length > MAX_TOTAL) && q.length > 0) {                    bytes -= q.shift().length;                }                q.push(s);                bytes += s.length;                if (bridge.waiter) {                    const w = bridge.waiter;                    bridge.waiter = null;                    if (typeof w === 'function') w(drain());                }            } catch (_) {}        };        const wait = () => {            if (bridge.waiter) {                const w = bridge.waiter;                bridge.waiter = null;                if (typeof w === 'function') w([]);            }            if (q.length > 0) return drain();            return new Promise((resolve) => { bridge.waiter = resolve; });        };        bridge = { q, post, drain, wait, waiter: null };        window.__quatiBridge = bridge;        window.quati = Object.assign(window.quati || {}, { postMessage: post });        window.addEventListener('quati:send', (e) => post(e.detail));    }    return true;})()";
 
 #[cfg(not(target_arch = "wasm32"))]
-const BRIDGE_WAIT_JS: &str = "(() => {    const b = window.__opencodeBridge;    return (b && typeof b.wait === 'function') ? b.wait() : null;})()";
+const BRIDGE_WAIT_JS: &str = "(() => {    const b = window.__quatiBridge;    return (b && typeof b.wait === 'function') ? b.wait() : null;})()";
 
 #[cfg(not(target_arch = "wasm32"))]
-const BRIDGE_CANCEL_JS: &str = "(() => {    const b = window.__opencodeBridge;    if (b && b.waiter) {        const w = b.waiter;        b.waiter = null;        if (typeof w === 'function') w([]);    }    return true;})()";
+const BRIDGE_CANCEL_JS: &str = "(() => {    const b = window.__quatiBridge;    if (b && b.waiter) {        const w = b.waiter;        b.waiter = null;        if (typeof w === 'function') w([]);    }    return true;})()";
 
 /// Flushes buffered inbound messages once subscribed, cancels in-flight waits on mounted
 /// unsubscribed embeds (clearing `bridge.waiter` so subsequent posts remain queued in JS), and
@@ -343,7 +343,7 @@ pub(super) enum BridgeReply {
     /// a wait; unexpected while `Awaiting`), `had_raw == true` when a non-empty JSON array had
     /// every item dropped by decoding or the UTF-8 byte budget.
     Empty { had_raw: bool },
-    /// `window.__opencodeBridge.wait` was absent (`null` sentinel).
+    /// `window.__quatiBridge.wait` was absent (`null` sentinel).
     Missing,
     /// CDP/JS error (e.g. execution context destroyed on navigation) or non-array result.
     Error,
@@ -515,7 +515,7 @@ pub(super) fn wrap_message_signal(
     raw_msg_sig: Val,
     on_msg_delta: Val,
 ) -> JsResult<Val> {
-    opencode_plugin_runtime::chunk::eval_call(
+    quati_plugin_runtime::chunk::eval_call(
         ctx,
         "=Embeds.Message",
         EMBED_MESSAGE_PROXY_JS,
@@ -669,7 +669,7 @@ pub(super) fn finish_capture(
     let plugin_id = plugin_id.to_string();
     let deliver = host.deliverer();
     let mut done = CaptureCompleter(Some(done));
-    opencode_plugin_runtime::tasks::run(move || {
+    quati_plugin_runtime::tasks::run(move || {
         let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(b64.as_bytes()) else {
             return;
         };

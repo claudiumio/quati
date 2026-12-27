@@ -1,4 +1,4 @@
-//! OpenCode Desktop in Rune: OpenCode's home and session pages in Rune, live against the local OpenCode server or
+//! Quati Desktop in Rune: Quati's home and session pages in Rune, live against the local Quati server or
 //! from a synthetic fixture. Live, it sends prompts, answers permission requests and questions,
 //! stops runs and starts sessions (`--read-only` turns all of that off).
 
@@ -42,13 +42,13 @@ fn commit_pages_on_demand() {
 fn commit_pages_on_demand() {}
 
 /// Per-thread idle cleanup registered with both `rune::task::on_idle` and
-/// `opencode_plugin_runtime::tasks::configure_on_idle` on all native targets: drops idle
-/// thread-local libzstd contexts (`~670 KiB+` C `malloc` per thread) across `opencode-fetch`,
+/// `quati_plugin_runtime::tasks::configure_on_idle` on all native targets: drops idle
+/// thread-local libzstd contexts (`~670 KiB+` C `malloc` per thread) across `quati-fetch`,
 /// plugin/restore task-pool workers, and `rune::task::idle()` loops, then collects mimalloc heaps
 /// on Linux.
 #[cfg(not(target_arch = "wasm32"))]
 fn on_worker_idle() {
-    opencode_kit::model::release_tls_zstd_contexts();
+    quati_kit::model::release_tls_zstd_contexts();
     collect_thread_heap();
 }
 
@@ -236,7 +236,7 @@ mod turn_errors { pub use session_view::turn_errors::*; }
 mod working { pub use session_view::working::*; }
 
 #[allow(unused_imports)]
-pub(crate) use opencode_platform::{askpass, telemetry, wall, wall_ms, web_fetch};
+pub(crate) use quati_platform::{askpass, telemetry, wall, wall_ms, web_fetch};
 
 #[path = "workspace/lifecycle/launch/boot/stdio.rs"]
 #[macro_use]
@@ -276,13 +276,13 @@ pub use workspace::lifecycle::launch::last_exit::{OomGuard, alloc_failed};
 pub(crate) fn init_features() {
     static INIT: std::sync::Once = std::sync::Once::new();
     INIT.call_once(|| {
-        fn doc_lookup(key: &str) -> opencode_platform::DocLookup {
+        fn doc_lookup(key: &str) -> quati_platform::DocLookup {
             match storage::doc(key) {
-                opencode_storage::Lookup::Ready(v) => opencode_platform::DocLookup::Ready(v),
-                opencode_storage::Lookup::Pending => opencode_platform::DocLookup::Pending,
+                quati_storage::Lookup::Ready(v) => quati_platform::DocLookup::Ready(v),
+                quati_storage::Lookup::Pending => quati_platform::DocLookup::Pending,
             }
         }
-        opencode_platform::storage::configure(opencode_platform::StoragePort {
+        quati_platform::storage::configure(quati_platform::StoragePort {
             is_ready: storage::is_ready,
             attended,
             read_json: storage::json,
@@ -293,7 +293,7 @@ pub(crate) fn init_features() {
             set_doc: storage::set_doc,
             hand_off_doc: storage::hand_off_doc,
         });
-        opencode_storage::configure_runner(|op| storage::with_storage(op));
+        quati_storage::configure_runner(|op| storage::with_storage(op));
         keymap::init();
         rune_mcp::init();
         updater::init();
@@ -348,7 +348,8 @@ macro_rules! define_fonts {
     };
 }
 define_fonts!(
-    eager: ["InterVariable.ttf", "OpenMono-Regular.ttf", "OpenMono-Bold.ttf"],
+    // Quati: as nossas duas famílias vêm antes. shortcut: no navegador ainda abre em Inter, trocar quando houver WOFF2 delas.
+    eager: ["InstrumentSans.ttf", "SplineSansMono.ttf", "SplineSansMono-Italic.ttf", "InterVariable.ttf", "OpenMono-Regular.ttf", "OpenMono-Bold.ttf"],
     eager_web: ["InterVariable.woff2", "OpenMono-Regular.woff2", "OpenMono-Bold.woff2"],
     italic: ["OpenMono-Italic.ttf"],
     italic_web: ["OpenMono-Italic.woff2"],
@@ -511,6 +512,7 @@ pub(crate) fn rune_app(spec: AppSpec<App>) -> rune::App<App> {
 /// Runs the native desktop application entrypoint.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn run_native() {
+    let _ = quati_kit::model::NOME_DO_NIVEL.set(quati_ui::quati::nome_do_nivel);
     // Short-lived Windows self-trampoline for detached server spawning: exits before any runtime init.
     #[cfg(windows)]
     servers::sidecar::trampoline::run_if_asked();
@@ -535,15 +537,15 @@ pub fn run_native() {
     // long-lived background threads start so `diagnostics.allocator.tags` reports signed net bytes
     // per thread tag (cross-thread frees can produce negative balances, not strict live ownership).
     procwatch::alloc::tag_thread("desktop.ui");
-    opencode_storage::native::configure_thread_tag(procwatch::alloc::tag_thread);
-    opencode_kit::configure_thread_tag(procwatch::alloc::tag_thread);
+    quati_storage::native::configure_thread_tag(procwatch::alloc::tag_thread);
+    quati_kit::configure_thread_tag(procwatch::alloc::tag_thread);
     browser_pane::configure_thread_tag(procwatch::alloc::tag_thread);
-    opencode_plugin_runtime::tasks::configure_thread_tag(procwatch::alloc::tag_thread);
+    quati_plugin_runtime::tasks::configure_thread_tag(procwatch::alloc::tag_thread);
     // Release idle TLS libzstd contexts on all native platforms (and collect Linux mimalloc heaps)
-    // before shared task-pool workers (`opencode-fetch`, `opencode-write`, `bg-drop`, plugin/restore
+    // before shared task-pool workers (`quati-fetch`, `quati-write`, `bg-drop`, plugin/restore
     // workers, retiring burst workers) and `rune::task::idle()` loops park idle.
     rune::task::on_idle(on_worker_idle);
-    opencode_plugin_runtime::tasks::configure_on_idle(on_worker_idle);
+    quati_plugin_runtime::tasks::configure_on_idle(on_worker_idle);
     // The setup's run of a new install: the GPU's cache is made and nothing else starts.
     #[cfg(windows)]
     launch::warm_gpu_if_asked();
@@ -568,15 +570,15 @@ pub fn run_native() {
     launch::print_version_if_asked();
     #[cfg(target_os = "macos")]
     rune::handoff::stage_warm_macos_if_asked(Some(&format!(
-        "opencode-rune {} ({})",
+        "quati-rune {} ({})",
         updater::build_version(),
         updater::build_channel(),
     )));
     // SAFETY: called once on the main thread at startup before any worker thread is spawned;
-    // scrubs `RUNE_READY_DIR`, `RUNE_UPDATE_*`, and `OPENCODE_UPDATE_*` so child PTYs never inherit them.
+    // scrubs `RUNE_READY_DIR`, `RUNE_UPDATE_*`, and `QUATI_UPDATE_*` so child PTYs never inherit them.
     #[allow(unsafe_code)]
     unsafe {
-        rune::handoff::enter_main(Some("OPENCODE_UPDATE"));
+        rune::handoff::enter_main(Some("QUATI_UPDATE"));
     }
     #[cfg(target_os = "macos")]
     rune::promote_launch_qos();
@@ -593,7 +595,7 @@ pub fn run_native() {
     let drive = launch::drive::requested();
     // Prefault launch image pages unless headless/Drive/`--profile-tabs` (explicit env still wins).
     #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
-    if std::env::var_os("RUNE_IMAGE_PAGES").or_else(|| std::env::var_os("OPENCODE_RUNE_IMAGE_PAGES")).is_some()
+    if std::env::var_os("RUNE_IMAGE_PAGES").or_else(|| std::env::var_os("QUATI_RUNE_IMAGE_PAGES")).is_some()
         || (!headless() && !drive && !(cfg!(feature = "frame-profile") && flag("--profile-tabs")))
     {
         rune::handoff::ask_image_pages(dirs::cache().as_deref());
@@ -613,7 +615,7 @@ pub fn run_native() {
         tab_profile::run();
         return;
     }
-    // Start/discover the local OpenCode background service (`servers::sidecar`, official
+    // Start/discover the local Quati background service (`servers::sidecar`, official
     // `BackgroundService`) and ask for the first reads now (`launch::head_start`), unless the
     // local server is disabled via CLI/env override or the synchronized boot marker. Runs before
     // `effective_launch_renderer()` so sidecar startup never waits on `Opening::boot()`.
@@ -630,7 +632,7 @@ pub fn run_native() {
     launch::last_exit::init_hooks();
     let _unwind_guard = launch::last_exit::MainUnwindGuard::arm();
     notifications::take_activation(rune::extra_args());
-    // A jump list from before the swap from OpenCode Desktop's Electron app starts the app with a task flag.
+    // A jump list from before the swap from Quati Desktop's Electron app starts the app with a task flag.
     #[cfg(windows)]
     deep_links::take_startup(rune::extra_args());
     glyph_masks::start();
@@ -638,7 +640,7 @@ pub fn run_native() {
     if !drive && !headless() {
         appearance::spawn_or_warm_launch_theme();
     }
-    opencode_kit::client::set_download_dir(dirs::downloads());
+    quati_kit::client::set_download_dir(dirs::downloads());
     // With `HARNESS_OPEN_EXTERNAL_LOG` set, a debug build or a headless run records every external
     // open instead of making it; a window does so only in a harness run rooted in its own folders,
     // to a log inside that root.
@@ -771,7 +773,7 @@ pub fn run_native() {
             plugin_host::on_app_before_quit(Some(s));
             s.workspace_panes.browser.host.shutdown_sidecar();
             plugin_host::native::browser::history::flush_on_quit(s);
-            plugin_host::dispose_window(s, opencode_plugin_spec::DisposeReason::Quit);
+            plugin_host::dispose_window(s, quati_plugin_spec::DisposeReason::Quit);
             plugin_host::aux_windows::close_all(s);
             plugin_host::native::embeds::close_all(s);
             let scheduler = s.kernel.scheduler.clone();

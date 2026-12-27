@@ -7,13 +7,13 @@ use std::sync::Arc;
 
 use rune::{Cx, El, Image, Spring, SpringPair, Transition, Tx, el};
 
-use opencode_kit::model::Attachment;
+use quati_kit::model::Attachment;
 
 use super::Dragged;
 use crate::TimelineHost;
 use crate::palette::Pal;
 
-// The viewer: Desktop's image preview (`@opencode/ui` `image-preview.tsx`). A click on any
+// The viewer: Desktop's image preview (`@quati/ui` `image-preview.tsx`). A click on any
 // timeline image (an attachment, a tool's picture, a reply's markdown image) grows it out of its
 // place into the image, fitted to the window over a scrim with the zoom bar under it
 // (rune-kit's `Preview`: zoom, pan, keys); Escape, the close button or a click on the backdrop
@@ -317,7 +317,7 @@ fn push_media_images(
         {
             out.push(GalleryItem::Markdown {
                 id: crate::media::gallery::tile_id(gkey, path),
-                name: opencode_kit::path::basename(path).to_owned(),
+                name: quati_kit::path::basename(path).to_owned(),
                 directory: directory.map(str::to_owned),
                 src: resolved_src,
             });
@@ -350,17 +350,17 @@ fn push_attachments<'a>(
 }
 
 fn find_tool_files<'a>(
-    messages: &'a [opencode_kit::model::Message],
+    messages: &'a [quati_kit::model::Message],
     tool_id: &str,
 ) -> Option<&'a [Attachment]> {
     messages.iter().find_map(|m| {
         let step = match m {
-            opencode_kit::model::Message::Assistant(a) => Some(a),
-            opencode_kit::model::Message::Note { step, .. } => Some(&**step),
+            quati_kit::model::Message::Assistant(a) => Some(a),
+            quati_kit::model::Message::Note { step, .. } => Some(&**step),
             _ => None,
         };
         step?.parts.iter().find_map(|part| match part {
-            opencode_kit::model::Part::Tool(t) if &*t.id == tool_id => Some(t.files()),
+            quati_kit::model::Part::Tool(t) if &*t.id == tool_id => Some(t.files()),
             _ => None,
         })
     })
@@ -394,7 +394,7 @@ fn markdown_images(scope: &str, directory: Option<&str>, body: &str, out: &mut V
                     };
                     let id = format!("md-image:{place}:{nth}");
                     let name = if alt.is_empty() {
-                        opencode_i18n::t!("ui.imagePreview.alt").to_owned()
+                        quati_i18n::t!("ui.imagePreview.alt").to_owned()
                     } else {
                         alt
                     };
@@ -542,7 +542,7 @@ mod view_ops {
                 .label(a.name)
                 .icons(&rune_theme_opencode::icons::MINUS, &rune_theme_opencode::icons::PLUS)
                 .labels(zoom_out, fit, zoom_in, close)
-                .format_level(|n| opencode_i18n::percent(f64::from(n) / 100.0))
+                .format_level(|n| quati_i18n::percent(f64::from(n) / 100.0))
                 .controls_transition(Transition::opacity().springs(a.fade))
                 // A zoomed image keeps the arrow: official's grab and grabbing there
                 // (`packages/ui/src/components/image-preview.css:134,139`) are reset to the default
@@ -624,10 +624,10 @@ fn viewer_inner(
         .child(picture);
     let landing = ops::landing(s, &v.id, window_layout);
     let labels = [
-        opencode_i18n::t!("ui.imagePreview.zoomOut"),
-        opencode_i18n::t!("ui.imagePreview.zoomToFit"),
-        opencode_i18n::t!("ui.imagePreview.zoomIn"),
-        opencode_i18n::t!("ui.common.close"),
+        quati_i18n::t!("ui.imagePreview.zoomOut"),
+        quati_i18n::t!("ui.imagePreview.zoomToFit"),
+        quati_i18n::t!("ui.imagePreview.zoomIn"),
+        quati_i18n::t!("ui.common.close"),
     ];
     let preview = vops.build_preview(
         p,
@@ -674,7 +674,7 @@ pub use split_bridge::{finish_pending_open, install_split_hooks};
 mod split_bridge {
     use std::any::Any;
     use std::cell::Cell;
-    use opencode_kit::model::Attachment;
+    use quati_kit::model::Attachment;
     use rune::{Cx, El, Image, Tx};
     use super::{GalleryStrip, Strip, Viewing, build_attachment_viewing, open, ops, reply_strip, viewer_inner};
     use crate::TimelineHost;

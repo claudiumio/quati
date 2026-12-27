@@ -1,4 +1,4 @@
-//! Desktop host adapter for `opencode-feature-history::fork` (`features/history`).
+//! Desktop host adapter for `quati-feature-history::fork` (`features/history`).
 //!
 //! Lightweight metadata (`FORK_OVERLAY_ID`, `ForkState`) and the `FORK` slot stay in `main.wasm`
 //! because unmodified callers read `FORK` via `StateSlots::get` / `untracked`; modal rendering,
@@ -10,13 +10,13 @@
 
 pub(crate) mod split;
 
-pub use opencode_feature_history::fork::{FORK_OVERLAY_ID, ForkState};
+pub use quati_feature_history::fork::{FORK_OVERLAY_ID, ForkState};
 
-use opencode_feature_history::fork::ForkHost;
-use opencode_feature_history::rewind::SavedDraft;
-use opencode_kit::client::Write;
-use opencode_kit::model::{SessionInfo, Transcript};
-use opencode_kit::wire_error::WireError;
+use quati_feature_history::fork::ForkHost;
+use quati_feature_history::rewind::SavedDraft;
+use quati_kit::client::Write;
+use quati_kit::model::{SessionInfo, Transcript};
+use quati_kit::wire_error::WireError;
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
 use rune::Key;
 use rune::{KeyEvent, Tx};
@@ -26,7 +26,7 @@ use split::{HistoryOverlay, PendingAction};
 use crate::pickers::PickerHost as _;
 use crate::{App, Route, Source};
 
-pub(crate) static FORK: opencode_kernel::Slot<ForkState> = opencode_kernel::Slot::new();
+pub(crate) static FORK: quati_kernel::Slot<ForkState> = quati_kernel::Slot::new();
 
 pub(crate) fn before_fork_open_app(s: &mut App) -> bool {
     // Replacing an open or dispatching palette inherits its focus-return origin

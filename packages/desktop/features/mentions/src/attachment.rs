@@ -6,7 +6,7 @@
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
-use opencode_ui::palette::Pal;
+use quati_ui::palette::Pal;
 use rune::{El, SurfaceFit, TextEdit, el, icon};
 
 /// One prompt attachment surfaced by the host for `@` mention suggestions (`opencode#68157`).
@@ -156,7 +156,7 @@ pub fn remove_attachment_pills(edit: &mut TextEdit, attachment_id: &str) -> bool
 static OUTLINE_PHOTO: rune::Icon = rune::Icon {
     name: "outline-photo",
     view: 14.0,
-    body: r#"<path d="M11.6666 11.6666L8.16663 8.16663L6.99997 9.33332L4.66663 6.99998L2.1583 9.50832M2.04163 2.04165H11.9583V11.9583H2.04163V2.04165ZM9.33332 5.24998C9.33332 5.81377 8.87629 6.27081 8.31244 6.27081C7.74866 6.27081 7.29163 5.81377 7.29163 5.24998C7.29163 4.68619 7.74866 4.22915 8.31244 4.22915C8.87629 4.22915 9.33332 4.68619 9.33332 5.24998Z" stroke="currentColor" stroke-linecap="square"/>"#,
+    body: r#"<g transform="scale(0.875)"><path d="M4.75 2.25H11.25A3.0 3.0 0 0 1 14.25 5.25V13.75H4.75A3.0 3.0 0 0 1 1.75 10.75V5.25A3.0 3.0 0 0 1 4.75 2.25ZM2.25 11.75L5.75 8.25L10.75 13.25M9 11.25L10.75 9.5L14 12.75" stroke="currentColor" stroke-width="1.5"/><path d="M9.5 5.75A1.25 1.25 0 1 1 12.0 5.75A1.25 1.25 0 1 1 9.5 5.75Z" fill="currentColor"/></g>"#,
 };
 
 /// Leading 16×16 thumbnail or file/photo icon for an attachment mention row (`editor.tsx:1916-1943`).
@@ -165,7 +165,7 @@ pub(crate) fn row_icon(p: &Pal, att: Option<&AttachedItem>, fallback_label: &str
         if let Some(px) = &att.preview {
             return el().size(16.0, 16.0).radius(3.0).pixels_fit(px, SurfaceFit::Fill);
         }
-        if att.mime == opencode_kit::prompt::DIRECTORY_MIME {
+        if att.mime == quati_kit::prompt::DIRECTORY_MIME {
             return icon(rune_theme_opencode::file_icons::folder(&att.filename, false), 16.0).color(p.text);
         }
         if att.mime.starts_with("image/") {

@@ -8,15 +8,15 @@
 
 use std::collections::VecDeque;
 
-use opencode_feature_settings::{
+use quati_feature_settings::{
     ABOUT_NOTICES_OVERLAY_ID, AboutInfo, OVERLAY_ID, SettingsJob, apply_reply, back_to_app,
     close_settings, execute_request, open_settings_at, open_settings_on_server_tx, page, pages,
     search, settings_key, toggle_settings,
 };
-use opencode_i18n::t;
-use opencode_kernel::{AppOverlays, Slot};
-use opencode_kit::integration::McpServer;
-use opencode_kit::servers::ServerKey;
+use quati_i18n::t;
+use quati_kernel::{AppOverlays, Slot};
+use quati_kit::integration::McpServer;
+use quati_kit::servers::ServerKey;
 use rune::lazy::{LazyError, LazyView};
 use rune::split::{SplitError, SplitSlot, slot};
 use rune::{Cx, El, Key, KeyEvent, Tx, Waker, col, el, row, text};
@@ -24,7 +24,7 @@ use rune_kit::ButtonVariant;
 use session_view::palette::Pal;
 
 use super::{
-    SETTINGS_PAGES, SETTINGS_SCREEN, about_other_contributors, before_settings_open_app,
+    SETTINGS_PAGES, SETTINGS_SCREEN, before_settings_open_app,
     on_toggle_settings_opened_app, restore_focus_after_settings_close_app, trace_about_wordmark,
     updater_fallback,
 };
@@ -265,7 +265,7 @@ fn plugin_sections_for_page_impl(s: &App, p: &Pal, page_id: &str) -> Vec<El> {
 }
 
 fn about_info_impl(s: &App) -> AboutInfo {
-    AboutInfo { version: crate::updater::display_version(s), other_contributors: about_other_contributors(s) }
+    AboutInfo { version: crate::updater::display_version(s) }
 }
 
 fn spawn_job_impl(s: &mut App, job: SettingsJob) {
@@ -440,7 +440,7 @@ pub(crate) fn poll(s: &mut App, tx: &mut Tx) -> bool {
                 page_initialized = true;
             }
             PendingSettingsAction::OpenFromToggle => {
-                (m.open_settings_at)(s, pages::Page::General);
+                (m.open_settings_at)(s, pages::Page::Appearance);
                 on_toggle_settings_opened_app(s, tx);
                 page_initialized = true;
             }
@@ -538,7 +538,7 @@ pub(crate) fn toggle_app(s: &mut App, tx: &mut Tx) {
     if let Some(m) = ready_module(s) { (m.toggle_settings)(s, tx); return; }
     tx.instant();
     if s.settings_open() { back_to_app_app(s, tx); return; }
-    begin_open_deferred(s, pages::Page::General, None, tx.focused().map(str::to_owned));
+    begin_open_deferred(s, pages::Page::Appearance, None, tx.focused().map(str::to_owned));
     enqueue_and_start(s, PendingSettingsAction::OpenFromToggle, Some(tx));
 }
 
@@ -583,7 +583,7 @@ pub(super) fn developer_section(s: &App, p: &Pal) -> Option<El> {
     ready_module(s).and_then(|m| (m.developer_section)(s, p))
 }
 pub(super) fn about_info(s: &App) -> AboutInfo {
-    ready_module(s).map_or_else(|| AboutInfo { version: String::new(), other_contributors: 0 }, |m| (m.about_info)(s))
+    ready_module(s).map_or_else(|| AboutInfo { version: String::new() }, |m| (m.about_info)(s))
 }
 pub(super) fn on_wordmark_tick(s: &App, now: f64, letters: &str) {
     if let Some(m) = ready_module(s) { (m.on_wordmark_tick)(now, letters); }
@@ -697,7 +697,7 @@ fn retry_load(s: &mut App, tx: &mut Tx) {
 #[cfg(target_arch = "wasm32")]
 fn try_apply_web_update(window: &web_sys::Window) -> bool {
     use wasm_bindgen::{JsCast, JsValue};
-    js_sys::Reflect::get(window, &JsValue::from_str("opencodeApplyWebUpdate"))
+    js_sys::Reflect::get(window, &JsValue::from_str("quatiApplyWebUpdate"))
         .ok()
         .and_then(|v| v.dyn_into::<js_sys::Function>().ok())
         .and_then(|f| f.call0(window).ok())

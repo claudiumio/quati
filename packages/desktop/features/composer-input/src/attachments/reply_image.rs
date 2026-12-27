@@ -4,7 +4,7 @@
 #[cfg(not(target_arch = "wasm32"))]
 use std::sync::Arc;
 
-use opencode_kit::model::{
+use quati_kit::model::{
     Assistant, Attachment, Message, Part, ToolPayload, ToolStatus, Transcript,
 };
 use serde_json::json;

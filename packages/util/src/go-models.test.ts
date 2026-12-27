@@ -7,7 +7,7 @@ describe("firstAllowedGoModel", () => {
   test("skips a model that needs Global regions and returns the next Go model", () => {
     const models = [
       { providerID: "opencode-go", modelID: "deepseek-v4-pro" },
-      { providerID: "opencode", modelID: "big-pickle" },
+      { providerID: "quati", modelID: "big-pickle" },
       { providerID: "opencode-go", modelID: "kimi-k3" },
     ]
 
@@ -27,7 +27,7 @@ describe("firstAllowedGoModel", () => {
     const models = [
       { providerID: "opencode-go", modelID: "deepseek-v4-pro" },
       { providerID: "opencode-go", modelID: "deepseek-v4-flash" },
-      { providerID: "opencode", modelID: "big-pickle" },
+      { providerID: "quati", modelID: "big-pickle" },
     ]
 
     expect(firstAllowedGoModel(models, ref)).toBeUndefined()

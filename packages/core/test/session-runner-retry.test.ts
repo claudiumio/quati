@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test"
-import { AIError, HttpContext } from "@opencode/ai/effect"
-import { ModelRetry } from "@opencode/core/model-retry"
-import { Agent } from "@opencode/schema/agent"
-import { Model } from "@opencode/schema/model"
-import { Provider } from "@opencode/core/provider"
-import { SessionSchema } from "@opencode/core/session/schema"
-import { SessionRunnerRetry } from "@opencode/core/session/runner/retry"
-import { toSessionError } from "@opencode/core/session/to-session-error"
+import { AIError, HttpContext } from "@quati/ai/effect"
+import { ModelRetry } from "@quati/core/model-retry"
+import { Agent } from "@quati/schema/agent"
+import { Model } from "@quati/schema/model"
+import { Provider } from "@quati/core/provider"
+import { SessionSchema } from "@quati/core/session/schema"
+import { SessionRunnerRetry } from "@quati/core/session/runner/retry"
+import { toSessionError } from "@quati/core/session/to-session-error"
 import { Clock, Duration, Effect } from "effect"
 import { TestClock } from "effect/testing"
 import { it } from "./lib/effect"
@@ -162,6 +162,6 @@ describe("toSessionError", () => {
   })
 
   test("explains the stale trust store on a certificate failure", () => {
-    expect(toSessionError(certificate).message).toContain("opencode service restart")
+    expect(toSessionError(certificate).message).toContain("quati service restart")
   })
 })

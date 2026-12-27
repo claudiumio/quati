@@ -2,20 +2,20 @@
 //! `anomalyco/opencode#63531`).
 //!
 //! A `provider.free-limit` refusal from any session shows this panel over the composer until the
-//! next send or a paid provider is connected. OpenCode Console jitters a free-tier refusal's
+//! next send or a paid provider is connected. Quati Console jitters a free-tier refusal's
 //! `retry-after` on purpose, so it is no reset time: the panel names none, persists nothing and
 //! never locks the composer.
 
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
 mod split;
 
-use opencode_ui::focus::FocusExt;
+use quati_ui::focus::FocusExt;
 
-use opencode_i18n::t;
-use opencode_kernel::{Feature, KernelBuilder, Slot};
-use opencode_kit::servers::ServerKey;
-use opencode_ui::palette::{Elevate as _, Pal};
-use opencode_ui::style::{UI, UI_MED, dock_w};
+use quati_i18n::t;
+use quati_kernel::{Feature, KernelBuilder, Slot};
+use quati_kit::servers::ServerKey;
+use quati_ui::palette::{Elevate as _, Pal};
+use quati_ui::style::{UI, UI_MED, dock_w};
 use rune::{El, Tx, col, row, text};
 use serde_json::Value;
 use session_view::composer::{RADIUS, composer_fill, submit_surface};
@@ -132,7 +132,7 @@ pub(crate) fn panel_ready(p: &Pal) -> El {
         .focus_inset(p)
         .on_press(|s: &mut App, tx: &mut Tx| {
             crate::open_in::open_external(tx, GO_URL);
-            s.open_connect(Some("opencode"), false, tx);
+            s.open_connect(Some("quati"), false, tx);
         })
         .child(text(subscribe_label).font(UI_MED.features("\"tnum\"")).color(p.text));
 
@@ -198,10 +198,10 @@ impl Feature<App> for FreeLimitFeature {
 rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
     ("free-limit", |s| {
         crate::scenes::open_scene(s);
-        // Keep only a free OpenCode model so `has_paid_provider()` stays false in the scene.
-        s.composer_ext.pickers.catalog.set_provider_order(vec!["opencode".into()]);
+        // Keep only a free Quati model so `has_paid_provider()` stays false in the scene.
+        s.composer_ext.pickers.catalog.set_provider_order(vec!["quati".into()]);
         s.composer_ext.pickers.catalog.set_models(vec![
-            crate::pickers::Model::new("opencode", "big-pickle", "OpenCode", "Big Pickle")
+            crate::pickers::Model::new("quati", "big-pickle", "Quati", "Big Pickle")
                 .with_free(true)
                 .with_tools(true),
         ]);

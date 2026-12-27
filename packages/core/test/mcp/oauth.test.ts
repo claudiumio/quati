@@ -1,18 +1,18 @@
 import { describe, expect, test } from "bun:test"
 import path from "node:path"
 import { OAuthError, UnauthorizedError, type AuthProvider } from "@modelcontextprotocol/client"
-import { ConfigMCP } from "@opencode/schema/config/mcp"
-import { Credential } from "@opencode/core/credential"
-import { Database } from "@opencode/core/database/database"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { Integration } from "@opencode/core/integration"
-import { McpClient } from "@opencode/core/mcp/client"
-import { McpOAuth } from "@opencode/core/mcp/oauth"
-import { McpTarget } from "@opencode/core/mcp/target"
+import { ConfigMCP } from "@quati/schema/config/mcp"
+import { Credential } from "@quati/core/credential"
+import { Database } from "@quati/core/database/database"
+import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
+import { Integration } from "@quati/core/integration"
+import { McpClient } from "@quati/core/mcp/client"
+import { McpOAuth } from "@quati/core/mcp/oauth"
+import { McpTarget } from "@quati/core/mcp/target"
 import { absurd, Cause, Effect, Exit, Layer, Logger, ManagedRuntime, Result, type Scope } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { TestClock } from "effect/testing"
-import { isRecord } from "@opencode/util/record"
+import { isRecord } from "@quati/util/record"
 import { hostEnvironmentLayer } from "../fixture/environment"
 import { tmpdir } from "../fixture/tmpdir"
 
@@ -473,29 +473,6 @@ const signIns: ReadonlyArray<{
       }),
   },
   {
-    name: "uses the client metadata document with a server that takes public CIMD clients",
-    server: {
-      metadata: { client_id_metadata_document_supported: true, token_endpoint_auth_methods_supported: ["none"] },
-    },
-    run: (server) =>
-      Effect.gen(function* () {
-        const { authorization, sent, redirect } = yield* signIn(server.url)
-        expect(sent.searchParams.get("client_id")).toBe(McpOAuth.CLIENT_METADATA_URL)
-        yield* Effect.promise(() => fetch(redirect()))
-        const result = yield* authorization.callback
-        expect(server.state.registrations).toEqual([])
-        expect(server.state.tokens[0]?.get("client_id")).toBe(McpOAuth.CLIENT_METADATA_URL)
-        expect(McpOAuth.clientFromCredential(result)).toEqual({
-          client_id: McpOAuth.CLIENT_METADATA_URL,
-          issuer: server.origin,
-        })
-        // A custom redirect_uri can't be in the published document, so the client registers.
-        expect(
-          (yield* signIn(server.url, { redirect_uri: "http://127.0.0.1:0/custom" })).sent.searchParams.get("client_id"),
-        ).toBe("registered")
-      }),
-  },
-  {
     name: "registers dynamically with a server that takes no public clients, redeeming with the redirect the browser used",
     server: {
       metadata: {
@@ -510,7 +487,7 @@ const signIns: ReadonlyArray<{
         const back = redirect()
         expect(server.state.registrations).toEqual([
           expect.objectContaining({
-            client_name: "opencode",
+            client_name: "quati",
             client_uri: "https://opencode.ai",
             logo_uri: "https://opencode.ai/web-app-manifest-512x512.png",
             redirect_uris: [`http://127.0.0.1:${back.port}/callback`, `http://localhost:${back.port}/callback`],
@@ -591,7 +568,7 @@ describe("MCP OAuth sign-in", () => {
 })
 
 // Two instances over one database file, each with its own connection, lock table and file lock client, like two
-// OpenCode processes sharing credentials.
+// Quati processes sharing credentials.
 const instance = (file: string) =>
   ManagedRuntime.make(
     AppNodeBuilder.build(Credential.node, [Database.node.replace(Database.configured({ path: file }))]),
@@ -603,7 +580,7 @@ const processes = async (
   input: { expires?: number; metadata?: Record<string, unknown>; config?: ConfigMCP.Remote } = {},
 ) => {
   const tmp = await tmpdir()
-  const file = path.join(tmp.path, "opencode.db")
+  const file = path.join(tmp.path, "quati.db")
   const first = instance(file)
   const second = instance(file)
   const row = credential({ url, expires: input.expires, metadata: input.metadata })

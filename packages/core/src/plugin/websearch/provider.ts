@@ -1,9 +1,9 @@
 export * as WebSearchProvider from "./provider.js"
 
-import { define } from "@opencode/plugin/effect/plugin"
-import type { Context } from "@opencode/plugin/effect/plugin"
-import type { Credential } from "@opencode/schema/credential"
-import type { WebSearch } from "@opencode/schema/websearch"
+import { define } from "@quati/plugin/effect/plugin"
+import type { Context } from "@quati/plugin/effect/plugin"
+import type { Credential } from "@quati/schema/credential"
+import type { WebSearch } from "@quati/schema/websearch"
 import { Effect, Scope, Stream } from "effect"
 import { HttpClient } from "effect/http"
 
@@ -85,7 +85,7 @@ export const definePlugin = (provider: {
   ) => Effect.Effect<readonly WebSearch.Result[], unknown>
 }) =>
   define<HttpClient.HttpClient | Scope.Scope>({
-    id: `opencode.websearch.${provider.id}`,
+    id: `quati.websearch.${provider.id}`,
     effect: Effect.fn(`WebSearch.${provider.id}`)(function* (ctx) {
       const http = yield* HttpClient.HttpClient
       yield* register(ctx, {

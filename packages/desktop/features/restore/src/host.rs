@@ -1,4 +1,4 @@
-//! Object-safe host boundary for `opencode-feature-restore`.
+//! Object-safe host boundary for `quati-feature-restore`.
 //!
 //! Every restoration, persistence, draft-swapping, preview, offline-copy, timeline-place, and
 //! draft-undo entrypoint in this crate operates on non-generic `&dyn RestoreHost` /
@@ -8,15 +8,15 @@ use std::cell::Cell;
 use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 
-use opencode_kit::client::PathAttachment;
-use opencode_kit::model::{Attachment, PromptComment, Transcript};
-use opencode_servers::tabs::ClosedTab;
-use opencode_kit::servers::{ServerKey, TabKey};
-use opencode_storage::{FlushReason, Lookup, Storage};
+use quati_kit::client::PathAttachment;
+use quati_kit::model::{Attachment, PromptComment, Transcript};
+use quati_servers::tabs::ClosedTab;
+use quati_kit::servers::{ServerKey, TabKey};
+use quati_storage::{FlushReason, Lookup, Storage};
 use rune::{TextEdit, Tx, WakeKey};
 use serde_json::{Map, Value};
-use opencode_runtime::composer_mode::Mode;
-use opencode_ui::scroller::Place;
+use quati_runtime::composer_mode::Mode;
+use quati_ui::scroller::Place;
 
 use crate::{ContextFile, OrganizeState, Restore, RestoreRoute, RestoreTab, RestoreVersions, StorageNotice, places};
 
@@ -34,7 +34,7 @@ pub fn cancel_place_wait_wake(host: &dyn RestoreHost, tx: &mut Tx) {
 
 /// Object-safe host boundary for window restoration, composer draft parking and blob persistence,
 /// timeline places, boot previews, offline transcript copies, and draft undo history.
-pub trait RestoreHost: opencode_kernel::AppEnv {
+pub trait RestoreHost: quati_kernel::AppEnv {
     // ── Feature state ───────────────────────────────────────────────────────────────────────────
 
     /// Per-window restoration state (tracked read).
@@ -53,7 +53,7 @@ pub trait RestoreHost: opencode_kernel::AppEnv {
         None
     }
 
-    /// Timeline places persistence state (stored in `opencode_kernel::StateSlots` in desktop).
+    /// Timeline places persistence state (stored in `quati_kernel::StateSlots` in desktop).
     fn kept_places(&self) -> &places::Kept;
     /// Mutable timeline places persistence state.
     fn kept_places_mut(&mut self) -> &mut places::Kept;
@@ -69,7 +69,7 @@ pub trait RestoreHost: opencode_kernel::AppEnv {
     /// Runs off-thread background work (such as serializing large undo histories).
     fn run_background(&self, job: Box<dyn FnOnce() + Send>) {
         if let Err(e) = rune::task::spawn_background("restore-worker", job) {
-            opencode_kernel::diag_eprintln!("restore worker dropped: {e}");
+            quati_kernel::diag_eprintln!("restore worker dropped: {e}");
         }
     }
 
@@ -204,7 +204,7 @@ pub trait RestoreHost: opencode_kernel::AppEnv {
     fn active_queue_edit_stash(
         &self,
         _session: &str,
-    ) -> Option<(opencode_runtime::SavedDraft, Vec<ContextFile>, Mode)> {
+    ) -> Option<(quati_runtime::SavedDraft, Vec<ContextFile>, Mode)> {
         None
     }
     /// Whether `session` has an active or parked queued-prompt edit on any server.
@@ -407,7 +407,7 @@ pub trait RestoreHost: opencode_kernel::AppEnv {
     fn storage_delete(&mut self, _namespace: &str, _key: &str) {}
     /// Updates a shared JSON object `(namespace, key)` in place and persists only if changed.
     fn storage_update_json(&mut self, _namespace: &str, _key: &str, _edit: &mut dyn FnMut(&mut Map<String, Value>)) {}
-    /// Returns every row in window `window_id`'s namespace (`opencode.window.<id>.dat`).
+    /// Returns every row in window `window_id`'s namespace (`quati.window.<id>.dat`).
     fn storage_window_rows(&self, _window_id: &str) -> BTreeMap<String, Arc<str>> { BTreeMap::new() }
     /// Looks up a document by key (drafts, undo histories).
     fn storage_doc(&self, _key: &str) -> Lookup { Lookup::Ready(None) }

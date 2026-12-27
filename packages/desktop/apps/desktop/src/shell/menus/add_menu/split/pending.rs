@@ -5,8 +5,8 @@
 
 use std::sync::Weak;
 
-use opencode_kit::client::Prompt;
-use opencode_kit::servers::ServerKey;
+use quati_kit::client::Prompt;
+use quati_kit::servers::ServerKey;
 use rune::tracked::Paused;
 use rune::Tracked;
 

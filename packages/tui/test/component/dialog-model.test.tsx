@@ -13,7 +13,7 @@ test("lists models of a provider declared only in config", async () => {
     models: [
       {
         ...model("free"),
-        providerID: "opencode",
+        providerID: "quati",
         name: "Free Model",
         cost: [freeCost],
       },
@@ -37,10 +37,10 @@ test("lists models of a provider declared only in config", async () => {
           location: { directory },
           data: [
             {
-              id: "opencode",
-              name: "OpenCode",
+              id: "quati",
+              name: "Quati",
               activation: "auto",
-              package: "opencode",
+              package: "quati",
             },
             {
               id: "ollama",
@@ -65,7 +65,7 @@ test("opens the free models list without a connection or a configured provider",
     models: [
       {
         ...model("free"),
-        providerID: "opencode",
+        providerID: "quati",
         name: "Free Model",
         cost: [freeCost],
       },
@@ -76,10 +76,10 @@ test("opens the free models list without a connection or a configured provider",
           location: { directory },
           data: [
             {
-              id: "opencode",
-              name: "OpenCode",
+              id: "quati",
+              name: "Quati",
               activation: "auto",
-              package: "opencode",
+              package: "quati",
             },
           ],
         })
@@ -101,7 +101,7 @@ test("checks the connection in the session location instead of the launch direct
         return json({
           location,
           data: [
-            { ...model("free"), providerID: "opencode", name: "Free Model", cost: [freeCost] },
+            { ...model("free"), providerID: "quati", name: "Free Model", cost: [freeCost] },
             ...(inSession ? [{ ...model("paid"), providerID: "deepseek", name: "Paid Model" }] : []),
           ],
         })
@@ -123,7 +123,7 @@ test("checks the connection in the session location instead of the launch direct
         return json({
           location,
           data: [
-            { id: "opencode", name: "OpenCode", activation: "auto", package: "opencode" },
+            { id: "quati", name: "Quati", activation: "auto", package: "quati" },
             ...(inSession
               ? [
                   {
@@ -152,7 +152,7 @@ test("lists every provider of the integration just connected", async () => {
   await using setup = await renderLocal({
     config: { experimental: { "new-designs": true } },
     models: [
-      { ...model("zen"), providerID: "opencode", name: "Zen Model" },
+      { ...model("zen"), providerID: "quati", name: "Zen Model" },
       { ...model("go"), providerID: "opencode-go", name: "Go Model" },
       { ...model("local"), providerID: "ollama", name: "Local Model" },
     ],
@@ -162,9 +162,9 @@ test("lists every provider of the integration just connected", async () => {
           location: { directory },
           data: [
             {
-              id: "opencode",
-              name: "OpenCode",
-              methods: [{ type: "oauth", label: "OpenCode account" }],
+              id: "quati",
+              name: "Quati",
+              methods: [{ type: "oauth", label: "Quati account" }],
               connections: [{ type: "credential", id: "cred_1", label: "Personal", active: true }],
             },
           ],
@@ -174,25 +174,25 @@ test("lists every provider of the integration just connected", async () => {
           location: { directory },
           data: [
             {
-              id: "opencode",
-              name: "Personal / OpenCode",
-              integrationID: "opencode",
+              id: "quati",
+              name: "Personal / Quati",
+              integrationID: "quati",
               activation: "enabled",
-              package: "opencode",
+              package: "quati",
             },
             {
               id: "opencode-go",
               name: "OpenCode Go",
-              integrationID: "opencode",
+              integrationID: "quati",
               activation: "enabled",
-              package: "opencode",
+              package: "quati",
             },
             { id: "ollama", name: "Ollama", activation: "enabled", package: "openai-compatible" },
           ],
         })
     },
   })
-  setup.dialog.replace(() => <DialogModel integrationID="opencode" />)
+  setup.dialog.replace(() => <DialogModel integrationID="quati" />)
   await setup.renderOnce()
   const frame = setup.captureCharFrame()
   expect(frame).toContain("Zen Model")

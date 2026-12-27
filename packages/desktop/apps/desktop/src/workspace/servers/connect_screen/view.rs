@@ -1,8 +1,8 @@
 //! View rendering for [`super`] (`packages/app/src/servers/connect/screen.tsx`, `screen.css`, and
-//! `scanner.tsx`): 160 pt OpenCode wordmark, pairing link / password form, camera scan button and
-//! availability hints, live QR scanner view, and selectable `opencode pair` footer pill.
+//! `scanner.tsx`): 160 pt Quati wordmark, pairing link / password form, camera scan button and
+//! availability hints, live QR scanner view, and selectable `quati pair` footer pill.
 
-use opencode_i18n::t;
+use quati_i18n::t;
 use rune::{Align, Color, Cx, Direction, El, TextEdit, TextStyle, Tx, col, el, row, text};
 use rune_kit::{ButtonVariant, TextInput};
 
@@ -31,13 +31,9 @@ fn scan_error_words(e: ScanError) -> &'static str {
     }
 }
 
-/// A marca do Quati com 160 pt de largura.
+/// A marca do Quati no alto da tela.
 fn brand_wordmark(p: &Pal) -> El {
-    let w = 160.0_f32;
-    let k = w / 234.0;
-    let stem: Color = p.text.alpha(if p.dark { 0.28 } else { 0.22 });
-    let weak: Color = p.text.alpha(if p.dark { 0.12 } else { 0.08 });
-    let logo = opencode_ui::quati::logo(k, stem, weak).key("server-connect-brand").role("img").label("Quati");
+    let logo = quati_ui::quati::nome(400.0 / quati_ui::quati::NOME.0, p.dark, usize::MAX).key("server-connect-brand").role("img").label("Quati");
     row().w_full().justify_center().mb(16.0).child(logo)
 }
 
@@ -310,7 +306,7 @@ pub fn view(s: &App, p: &Pal, _cx: &Cx<App>) -> El {
                 .border(1.0, p.border)
                 .border_layout()
                 .fill(p.layer1)
-                .child(text("opencode pair").font(TextStyle::new(13.0, 440.0).mono().lh(20.0)).color(p.text).selectable(true));
+                .child(text("quati pair").font(TextStyle::new(13.0, 440.0).mono().lh(20.0)).color(p.text).selectable(true));
             let footer = col()
                 .key("server-connect-footer")
                 .w_full()

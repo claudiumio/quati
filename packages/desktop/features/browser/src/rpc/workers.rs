@@ -43,9 +43,9 @@ pub(super) fn connected_bases_version() -> u64 {
     CONNECTED_BASES_VER.load(Ordering::Relaxed)
 }
 
-use opencode_kit::browser_rpc::{AbortHandle, AttachOutcome, RpcCallError};
-use opencode_kit::client::PluginEndpoint;
-use opencode_kit::model::PluginState;
+use quati_kit::browser_rpc::{AbortHandle, AttachOutcome, RpcCallError};
+use quati_kit::client::PluginEndpoint;
+use quati_kit::model::PluginState;
 use rune::Waker;
 
 use super::WorkerMsg;
@@ -131,7 +131,7 @@ pub(super) fn attach(att: &mut SessionAttachment, attempt: u64, connection_id: S
     }
 }
 
-const BROWSER_PLUGIN_ID: &str = "opencode.browser";
+const BROWSER_PLUGIN_ID: &str = "quati.browser";
 
 /// Asks the session's Location for its plugins and answers the attach machine with
 /// `WorkerMsg::PluginsListed`: a failed request or task spawn lists none.
@@ -145,7 +145,7 @@ pub(super) fn list_plugins(att: &SessionAttachment, attempt: u64, tx: Sender<Wor
     let wake_err = wake.clone();
     if rune::task::spawn("browser-rpc-plugins", move || {
         let (any, browser_active) =
-            match opencode_kit::async_task::block_on_fast(server.list_plugins(Some(&directory))) {
+            match quati_kit::async_task::block_on_fast(server.list_plugins(Some(&directory))) {
                 Ok(PluginEndpoint::Supported(plugins)) => (
                     !plugins.is_empty(),
                     plugins.iter().any(|p| {

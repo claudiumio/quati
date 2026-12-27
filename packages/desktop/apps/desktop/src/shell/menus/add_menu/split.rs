@@ -23,9 +23,9 @@ mod pending;
 use std::sync::OnceLock;
 
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-use opencode_kernel::Slot;
-use opencode_kit::client::Prompt;
-use opencode_kit::wire_error::WireError;
+use quati_kernel::Slot;
+use quati_kit::client::Prompt;
+use quati_kit::wire_error::WireError;
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
 use rune::split::{SplitSlot, slot};
 use rune::{El, KeyEvent, Tx};

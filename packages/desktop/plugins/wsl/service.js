@@ -1,4 +1,4 @@
-// Shared WSL `opencode serve --service` adoption and probing for the WSL plugin's app half
+// Shared WSL `quati serve --service` adoption and probing for the WSL plugin's app half
 // (mirrors `packages/desktop/plugins/ssh/bootstrap.js`). Runs `runtime.serviceSidecarScript`,
 // strips registration sentinel blocks across streaming chunks so passwords never reach logs,
 // probes `/api/info` within `runtime.SERVICE_PROBE_TIMEOUT` with a PID match guard against
@@ -16,7 +16,7 @@ function isPositiveInt(value) {
 service.infoProbeRequest = function infoProbeRequest(url, password, timeout) {
     const req = { url: `${url}/api/info`, timeout };
     if (typeof password === "string" && password.length > 0) {
-        req.basicAuth = { user: "opencode", password };
+        req.basicAuth = { user: "quati", password };
     }
     return req;
 };
@@ -52,7 +52,7 @@ service.pidMatches = function pidMatches(info, expectedPid) {
 };
 
 // True when a response explicitly reports a different positive integer PID (used to fail fast on
-// `503` without waiting out startup retry when another OpenCode process owns the port).
+// `503` without waiting out startup retry when another Quati process owns the port).
 service.hasWrongPid = function hasWrongPid(info, expectedPid) {
     return (
         isPositiveInt(expectedPid) &&

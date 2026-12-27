@@ -8,16 +8,16 @@ use std::collections::HashSet;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
 
-use opencode_i18n::t;
-use opencode_kit::model::{FreeSplit, Model};
-use opencode_ui::focus::FocusExt;
-use opencode_ui::model_paint::Event as PaintEvent;
-use opencode_ui::palette::{Pal, kit};
-use opencode_ui::popup::{Item, Menu};
+use quati_i18n::t;
+use quati_kit::model::{FreeSplit, Model};
+use quati_ui::focus::FocusExt;
+use quati_ui::model_paint::Event as PaintEvent;
+use quati_ui::palette::{Pal, kit};
+use quati_ui::popup::{Item, Menu};
 #[cfg(not(target_arch = "wasm32"))]
-use opencode_ui::popup::{self, PopupHost};
-use opencode_ui::virtual_key::with_prefixed_key;
-use opencode_ui::widgets::{self, badge};
+use quati_ui::popup::{self, PopupHost};
+use quati_ui::virtual_key::with_prefixed_key;
+use quati_ui::widgets::{self, badge};
 use rune::{Align, Color, Drag, DragHandler, El, Phase, PointerButton, TextEdit, Tx, col, el, icon, row, rule, text};
 use rune_kit::Switch;
 use rune_theme_opencode::icons as ic;
@@ -343,7 +343,7 @@ fn view_inner<H: ModelsHost>(s: &H, p: &Pal) -> El {
         return el();
     };
     let searching = !host.settings_pages().search.text.trim().is_empty();
-    let split = opencode_kit::model::split_free_models(groups(host));
+    let split = quati_kit::model::split_free_models(groups(host));
     let managed = console_ids_resolved(host);
     let console_open = retain_mounted_models(host, &split, managed.as_ref(), searching);
     let mut sections = Vec::new();
@@ -384,7 +384,7 @@ fn section_header_trigger_face(p: &Pal, key: &str, icon_el: El, title: &str, bad
         .child(
             el().size(20.0, 20.0).center()
                 // `.settings-models-group-chevron` (`provider-group.tsx:100`): default 16 pt `<Icon name="chevron-down" />`.
-                .child(opencode_ui::style::turn_icon(icon(&ic::CHEVRON_DOWN, 16.0).color(p.icon_muted), if open { 0.0 } else { -std::f32::consts::FRAC_PI_2 }).mirror_in_rtl()),
+                .child(quati_ui::style::turn_icon(icon(&ic::CHEVRON_DOWN, 16.0).color(p.icon_muted), if open { 0.0 } else { -std::f32::consts::FRAC_PI_2 }).mirror_in_rtl()),
         )
         .child(label)
 }
@@ -435,8 +435,8 @@ fn console_section_frame(trigger: El, open: bool, rail_and_cards: Option<(El, Ve
     section
 }
 
-/// OpenCode Console workspace section (`ProviderModelSections` managed branch, `provider-group.tsx:172-218`):
-/// collapsible `OpenCode` + workspace badge over indented provider cards with a clickable collapse rail.
+/// Quati Console workspace section (`ProviderModelSections` managed branch, `provider-group.tsx:172-218`):
+/// collapsible `Quati` + workspace badge over indented provider cards with a clickable collapse rail.
 #[inline(never)]
 #[allow(clippy::too_many_arguments)]
 fn console_section<H: ModelsHost>(
@@ -449,8 +449,8 @@ fn console_section<H: ModelsHost>(
     searching: bool,
 ) -> El {
     let trigger = section_header_trigger::<H>(
-        p, "trigger", CONSOLE_GROUP_KEY.to_owned(), widgets::provider_mark("opencode", p.icon),
-        t!("provider.connect.opencode.name").to_owned(), Some(&cg.workspace), open, searching,
+        p, "trigger", CONSOLE_GROUP_KEY.to_owned(), widgets::provider_mark("quati", p.icon),
+        t!("provider.connect.quati.name").to_owned(), Some(&cg.workspace), open, searching,
     );
     let rail_and_cards = open.then(|| {
         let count = nested.len();
@@ -493,8 +493,8 @@ fn console_provider_card<H: ModelsHost>(
         menu_open,
         rows_hash,
         pages::pal_key(p),
-        opencode_i18n::locale().id(),
-        opencode_ui::style::settled_software(),
+        quati_i18n::locale().id(),
+        quati_ui::style::settled_software(),
     );
     with_prefixed_key(PROVIDER_KEY_PREFIX, provider, |key| {
         rune::memo(key, version, || {
@@ -510,7 +510,7 @@ fn console_provider_trigger_face(p: &Pal, provider: &str, name: &str, open: bool
         .grow(1.0).shrink().min_w(0.0).min_h(48.0).px(16.0).py(12.0).gap(8.0).center_y().radius(8.0).focus_inset(p)
         .child(widgets::provider_mark(provider, p.icon))
         .child(text(name.to_owned()).font(NAME).color(p.text).truncate().shrink().min_w(0.0))
-        .child(opencode_ui::style::turn_icon(icon(&ic::CHEVRON_DOWN, 14.0).color(p.icon_muted), if open { 0.0 } else { -std::f32::consts::FRAC_PI_2 }).mirror_in_rtl())
+        .child(quati_ui::style::turn_icon(icon(&ic::CHEVRON_DOWN, 14.0).color(p.icon_muted), if open { 0.0 } else { -std::f32::consts::FRAC_PI_2 }).mirror_in_rtl())
 }
 
 #[inline(never)]
@@ -602,8 +602,8 @@ fn group<H: ModelsHost>(
         menu_open,
         rows_hash,
         pages::pal_key(p),
-        opencode_i18n::locale().id(),
-        opencode_ui::style::settled_software(),
+        quati_i18n::locale().id(),
+        quati_ui::style::settled_software(),
     );
     with_prefixed_key(PROVIDER_KEY_PREFIX, category, |key| {
         rune::memo(key, version, || {
@@ -615,9 +615,9 @@ fn group<H: ModelsHost>(
 
 #[inline(never)]
 fn group_display_name(category: &str, models: &[&Model], free: bool) -> String {
-    // Free models sit in their own section labeled "OpenCode Free"; paid providers keep their own name (`provider-group.tsx:106-107`).
+    // Free models sit in their own section labeled "Quati Free"; paid providers keep their own name (`provider-group.tsx:106-107`).
     if free {
-        t!("provider.connect.opencode.freeName").to_owned()
+        t!("provider.connect.quati.freeName").to_owned()
     } else {
         models.first().map_or_else(|| category.to_owned(), |m| m.group.to_string())
     }
@@ -649,7 +649,7 @@ fn build_group<H: ModelsHost>(
 #[inline(never)]
 fn model_row<H: ModelsHost>(host: &dyn SettingsHost, p: &Pal, m: &Model) -> El {
     let shown = host.model_visible(m);
-    let version = (&*m.key, &*m.name, shown, pages::pal_key(p), opencode_i18n::locale().id());
+    let version = (&*m.key, &*m.name, shown, pages::pal_key(p), quati_i18n::locale().id());
     with_prefixed_key("settings-model-", &m.key, |key| {
         rune::memo(key, version, || build_model_row::<H>(p, m, shown))
     })

@@ -1,9 +1,9 @@
 export * as ClaudeWebSearch from "./websearch.js"
 
 import type { Client } from "@modelcontextprotocol/client"
-import type { WebSearch } from "@opencode/plugin/effect"
-import { makeGlobalNode } from "@opencode/util/effect/app-node"
-import { Global } from "@opencode/util/global"
+import type { WebSearch } from "@quati/plugin/effect"
+import { makeGlobalNode } from "@quati/util/effect/app-node"
+import { Global } from "@quati/util/global"
 import { type Cause, Context, Effect, Layer, RcMap, Schema } from "effect"
 import { mkdir } from "node:fs/promises"
 import path from "node:path"
@@ -39,7 +39,7 @@ export interface Interface {
   readonly search: (launch: Launch, query: string) => Effect.Effect<WebSearch.Result[], unknown>
 }
 
-export class Service extends Context.Service<Service, Interface>()("@opencode/ClaudeWebSearch") {}
+export class Service extends Context.Service<Service, Interface>()("@quati/ClaudeWebSearch") {}
 
 // Global, so every Location shares one claude. Starting one per search uses far more CPU and memory.
 const layer = Layer.effect(
@@ -48,7 +48,7 @@ const layer = Layer.effect(
     const clients: RcMap.RcMap<Launch, Shared, Error | Cause.UnknownError> = yield* RcMap.make({
       lookup: Effect.fnUntraced(function* (launch: Launch) {
         const { Client } = yield* Effect.promise(() => import("@modelcontextprotocol/client"))
-        const client = new Client({ name: "opencode", version: "1" })
+        const client = new Client({ name: "quati", version: "1" })
         const dropped = { value: false }
         // Runs once while this entry is still live, so a delayed close never drops a replacement
         const drop = Effect.suspend(() => {
@@ -66,7 +66,7 @@ const layer = Layer.effect(
             return Effect.tryPromise(() => client.close()).pipe(Effect.ignore)
           }),
         )
-        // Interruptible so opencode can quit while starting; drop in a detached fiber so invalidation
+        // Interruptible so quati can quit while starting; drop in a detached fiber so invalidation
         // cannot deadlock waiting for this lookup fiber when all waiters have already canceled.
         yield* Effect.tryPromise(async (signal) => {
           const connection = await transport(launch)
@@ -94,7 +94,7 @@ const layer = Layer.effect(
         const reply = yield* Effect.tryPromise((signal) =>
           client.callTool({ name: "WebSearch", arguments: { query } }, { signal }),
         ).pipe(
-          // opencode sets no limit on a search provider, so a stuck claude would hold the tool call forever
+          // quati sets no limit on a search provider, so a stuck claude would hold the tool call forever
           Effect.timeoutOrElse({
             duration: "1 minute",
             orElse: () => Effect.fail(new Error("Claude did not finish the web search within a minute")),
@@ -146,7 +146,7 @@ function results(output: typeof Output.Type): WebSearch.Result[] {
     .join("\n\n")
   const first = found[0]
   if (!summary || !first) return found
-  // opencode lists results without a field for the whole search, so the summary rides on the first one, which says so
+  // quati lists results without a field for the whole search, so the summary rides on the first one, which says so
   found[0] = {
     ...first,
     title: `Summary of all results below, written by Claude (top source: ${first.title})`,

@@ -1,7 +1,7 @@
 // Lazily loaded Pair a device dialog (QR code, countdown, address editor, and retry states).
 // Deferred until the user opens the Pair a device dialog.
 
-const ui = require("@opencode/ui");
+const ui = require("@quati/ui");
 
 // `text-13-regular` as the page's alerts draw it.
 const ALERT = Object.freeze({
@@ -230,7 +230,7 @@ function render(v, ctrl) {
     const url = d.status === "ready" ? d.url : null;
     const copyView = ctrl.copyView(url);
     if (d.status === "ready") {
-        // The QR code carries the pairing address as `opencode pair --remote` / `--url` prints it,
+        // The QR code carries the pairing address as `quati pair --remote` / `--url` prints it,
         // {"code","urls"} JSON, which the app's scanner reads. Scanners expect dark modules on
         // a light quiet zone, so the code keeps black on white in every theme (`page.tsx`).
         const qr = Qr.Encode(JSON.stringify({ code: d.code, urls: [d.address] }));

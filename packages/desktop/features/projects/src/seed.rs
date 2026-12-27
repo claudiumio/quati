@@ -4,13 +4,13 @@
 use std::cmp::Reverse;
 use std::collections::HashSet;
 
-use opencode_kit::model::{Project, SessionInfo};
-use opencode_kit::path;
-use opencode_servers::home::same_directory_key;
+use quati_kit::model::{Project, SessionInfo};
+use quati_kit::path;
+use quati_servers::home::same_directory_key;
 
 use crate::{ProjectsHost, load_closed_projects, project_at, project_for_session, save_used_projects};
 
-/// Saved client-side project membership read from `opencode.global.dat / server` for one server
+/// Saved client-side project membership read from `quati.global.dat / server` for one server
 /// scope (`usedProjectIDs` and migrated V1 `projects[scope][].worktree`).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SavedProjects {
@@ -18,7 +18,7 @@ pub struct SavedProjects {
     /// or unmigrated V1 store), `Some(vec![])` when explicitly saved empty.
     pub used_ids: Option<Vec<String>>,
     /// Migrated V1 `server.projects[scope][].worktree` paths (preserved by
-    /// `opencode_storage::native::seed::server::scrub_server_json`).
+    /// `quati_storage::native::seed::server::scrub_server_json`).
     pub legacy_worktrees: Vec<String>,
 }
 
@@ -28,7 +28,7 @@ pub enum ProjectSeed {
     /// Fixture / offline preview mode (never persists).
     Fixture,
     /// Cached startup list (`rune.launch.list`) shown before the live server answers:
-    /// reconciles in memory without writing to `opencode.global.dat`.
+    /// reconciles in memory without writing to `quati.global.dat`.
     Cached(SavedProjects),
     /// Authoritative live server inventory (`apply_first` / live boot): reconciles and persists
     /// healed `usedProjectIDs` for concrete `LegacyWorktrees` matches when persistence is enabled.
@@ -126,7 +126,7 @@ fn project_for_worktree<'a>(host: &'a dyn ProjectsHost, worktree: &str) -> Optio
         .or_else(|| {
             host.projects().iter().find(|p| {
                 host.has_worktree_at(p, trimmed)
-                    || opencode_kit::project::project_sandboxes(&p.id)
+                    || quati_kit::project::project_sandboxes(&p.id)
                         .iter()
                         .any(|d| same_directory_key(d) == key)
             })

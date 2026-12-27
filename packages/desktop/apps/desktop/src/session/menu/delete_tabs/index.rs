@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use opencode_kit::servers::ServerKey;
+use quati_kit::servers::ServerKey;
 
 use crate::App;
 use crate::tabs::{ClosedGroup, ClosedTab, Tab, TabKind};

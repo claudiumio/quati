@@ -17,10 +17,10 @@ import { DatabricksPlugin } from "./provider/databricks.js"
 import { DigitalOceanPlugin } from "./provider/digitalocean.js"
 import { GithubCopilotPlugin } from "./provider/github-copilot.js"
 import { GitLabPlugin } from "./provider/gitlab.js"
-import { GoogleAIPlanPlugin } from "./provider/google-ai-plan.js"
 import { GoogleVertexPlugin } from "./provider/google-vertex.js"
 import { KongPlugin } from "./provider/kong.js"
 import { LiteLLMPlugin } from "./provider/litellm.js"
+import { LoginsPlugin } from "./provider/logins.js"
 import { LMStudioPlugin } from "./provider/lmstudio.js"
 import { ModalPlugin } from "./provider/modal.js"
 import { NeonPlugin } from "./provider/neon.js"
@@ -30,7 +30,6 @@ import { OpenAIPlugin } from "./provider/openai.js"
 import { OpenAIContextCapsPlugin } from "./provider/openai-context-caps.js"
 import { OpenRouterPlugin } from "./provider/openrouter.js"
 import { SnowflakeCortexPlugin } from "./provider/snowflake-cortex.js"
-import { OpencodePlugin } from "./provider/opencode.js"
 import { PoePlugin } from "./provider/poe.js"
 import { PortkeyPlugin } from "./provider/portkey.js"
 import { PromptCacheKeyPlugin } from "./provider/prompt-cache-key.js"
@@ -51,7 +50,6 @@ export const ProviderPlugins: PluginInternal.InternalPlugin[] = [
   DigitalOceanPlugin,
   GithubCopilotPlugin,
   GitLabPlugin,
-  GoogleAIPlanPlugin,
   GoogleVertexPlugin,
   KiloPlugin,
   KongPlugin,
@@ -62,7 +60,6 @@ export const ProviderPlugins: PluginInternal.InternalPlugin[] = [
   NeonPlugin,
   NvidiaPlugin,
   OllamaPlugin,
-  OpencodePlugin,
   SnowflakeCortexPlugin,
   OpenAIPlugin,
   PersistentPlugin,
@@ -77,4 +74,6 @@ export const ProviderPlugins: PluginInternal.InternalPlugin[] = [
   ZenmuxPlugin,
   ClaudeContextCapsPlugin,
   ClaudeAgentPlugin,
+  // Depois dos provedores, para tirar os logins que eles registram.
+  LoginsPlugin,
 ]

@@ -68,7 +68,7 @@ function makeSheen(pal) {
     return `<svg xmlns="http://www.w3.org/2000/svg" width="4" height="64" viewBox="0 0 4 64"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ffffff" stop-opacity="${topOp}"/><stop offset="55%" stop-color="#ffffff" stop-opacity="0"/></linearGradient></defs><rect width="4" height="64" fill="url(#g)"/></svg>`;
 }
 
-// Single shared transparent vertical top sheen (`opencode-console` inset-stroked bar motif).
+// Single shared transparent vertical top sheen (`quati-console` inset-stroked bar motif).
 // Stretched horizontally via `fit: "fill"` — 1D vertical gradient looks identical at any tile width!
 function sheenState(images, cache, pal) {
     return cachedSvgState(images, cache, `sh:${pal.key}`, () => makeSheen(pal));
@@ -78,7 +78,7 @@ function sheenSvg(images, cache, pal) {
     return sheenState(images, cache, pal).id;
 }
 
-// Single shared transparent 45° 6x6 diagonal hatch (`opencode-console` unattributed residual motif).
+// Single shared transparent 45° 6x6 diagonal hatch (`quati-console` unattributed residual motif).
 // `Images.FromSvg` rasterizes at 2× intrinsic size (`px = 0`), so 300x72 with `viewBox="0 0 600 144"`
 // yields 600x144 (86,400 px <= 262,144 lazy-mip ceiling) while preserving exact 25:6 aspect ratio
 // and 1:1 6x6 pattern density under `fit: "cover"`.
@@ -109,7 +109,7 @@ function dotMatrixSvg(images, cache, pal) {
     return dotMatrixState(images, cache, pal).id;
 }
 
-// Cumulative growth polyline curve (`opencode-console` `activity/chart.tsx` motif).
+// Cumulative growth polyline curve (`quati-console` `activity/chart.tsx` motif).
 // Uses fixed canonical width (480) stretched cleanly with `fit: "fill"` so dragging a resize
 // handle NEVER allocates new VM images! `Images.FromSvg` already rasterizes at 2× intrinsic size
 // (960x88 = 84,480 px <= 262,144 lazy-mip ceiling), so emit 1× `width`/`height` here.

@@ -7,11 +7,11 @@ mod toolbar;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use opencode_code_view::CodeDocState;
-use opencode_code_view::notes::LineNotes;
-use opencode_ui::keymap::Bind;
-use opencode_ui::palette::Pal;
-use opencode_ui::popup::PopupHost;
+use quati_code_view::CodeDocState;
+use quati_code_view::notes::LineNotes;
+use quati_ui::keymap::Bind;
+use quati_ui::palette::Pal;
+use quati_ui::popup::PopupHost;
 use rune::{El, Icon, TextEdit, Tx};
 use rune_theme_opencode::icons as ic;
 
@@ -26,7 +26,7 @@ use toolbar::{open_in_button, tool_shell};
 static WRAP_ICON: Icon = Icon {
     name: "files-wrap-lines",
     view: 16.0,
-    body: r#"<path d="M2.5 4.5H13.5M2.5 8.5H11C12.38 8.5 13.5 9.62 13.5 11C13.5 12.38 12.38 13.5 11 13.5H8.5M10 11.75L8.25 13.5L10 15.25M2.5 12.5H6" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" fill="none"/>"#,
+    body: r#"<path d="M1.75 3.25H14.25M1.75 8H11.5A2.5 2.5 0 0 1 11.5 13H9M10.5 10.5L8 13L10.5 15.5M1.75 13H4.5" stroke="currentColor" stroke-width="1.5"/>"#,
 };
 
 fn session_matches(host: &dyn FilesHost, ws: &SessionFiles, sid: &str) -> bool {
@@ -139,7 +139,7 @@ fn files_main_inner(
 
     let mut actions = Vec::with_capacity(6);
     if s.opens_as_page(path) {
-        let label = opencode_i18n::t!("plugin.file.view.openInBrowser");
+        let label = quati_i18n::t!("plugin.file.view.openInBrowser");
         actions.push((hooks.tool)(
             tool_shell(p, "files-open-browser-btn", &ic::GLOBE, false, label, label),
             MainAction::At(path, open_browser_preview),
@@ -147,9 +147,9 @@ fn files_main_inner(
     }
     if previewable {
         let (glyph, label) = if rendered {
-            (&ic::CODE_LINES, opencode_i18n::t!("plugin.file.view.viewSource"))
+            (&ic::CODE_LINES, quati_i18n::t!("plugin.file.view.viewSource"))
         } else {
-            (&READ_ICON, opencode_i18n::t!("plugin.file.view.viewPreview"))
+            (&READ_ICON, quati_i18n::t!("plugin.file.view.viewPreview"))
         };
         actions.push((hooks.tool)(
             tool_shell(p, "files-render-btn", glyph, false, label, label),
@@ -157,7 +157,7 @@ fn files_main_inner(
         ));
     }
     if widenable(ws, path, rendered) {
-        let lbl = opencode_i18n::t!("rune.files.fullWidth");
+        let lbl = quati_i18n::t!("rune.files.fullWidth");
         actions.push((hooks.tool)(
             tool_shell(
                 p,
@@ -171,7 +171,7 @@ fn files_main_inner(
         ));
     }
     if lines {
-        let lbl = opencode_i18n::t!("rune.files.find");
+        let lbl = quati_i18n::t!("rune.files.find");
         actions.push(
             (hooks.tool)(
                 tool_shell(p, "files-find-btn", &ic::MAGNIFYING_GLASS, find_on, lbl, lbl),
@@ -181,13 +181,13 @@ fn files_main_inner(
         );
     }
     if !rendered && lines {
-        let lbl = opencode_i18n::t!("plugin.review.settings.wrapLines.title");
+        let lbl = quati_i18n::t!("plugin.review.settings.wrapLines.title");
         actions.push((hooks.tool)(
             tool_shell(p, "files-wrap-btn", &WRAP_ICON, wrap_on, lbl, lbl),
             MainAction::At(path, toggle_file_wrap),
         ));
     }
-    let copy_lbl = opencode_i18n::t!("plugin.file.open.copyPath");
+    let copy_lbl = quati_i18n::t!("plugin.file.open.copyPath");
     actions.push((hooks.tool)(
         tool_shell(p, "files-copy-path", &ic::COPY, false, copy_lbl, copy_lbl),
         MainAction::CopyPath(path),
@@ -307,11 +307,11 @@ mod code_area_ops {
     use std::rc::Rc;
     use std::sync::Arc;
 
-    use opencode_code_view::CodeViewer;
-    use opencode_code_view::find_bar::{FindBar, find_bar};
-    use opencode_code_view::notes::LineNotes;
-    use opencode_ui::palette::Pal;
-    use opencode_ui::popup::PopupHost;
+    use quati_code_view::CodeViewer;
+    use quati_code_view::find_bar::{FindBar, find_bar};
+    use quati_code_view::notes::LineNotes;
+    use quati_ui::palette::Pal;
+    use quati_ui::popup::PopupHost;
     use rune::El;
 
     use super::toolbar::artifact_toolbar;

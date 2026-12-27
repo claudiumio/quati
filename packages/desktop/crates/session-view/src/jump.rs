@@ -196,7 +196,7 @@ impl Look {
     }
 }
 
-pub use opencode_ui::scroller::Place;
+pub use quati_ui::scroller::Place;
 
 impl Ends {
     fn sync_far(&self, id: &str, far: bool) -> bool {

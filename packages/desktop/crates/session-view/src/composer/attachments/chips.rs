@@ -1,6 +1,6 @@
 //! Composer attachment chip strip, cards, progress ring, and file type labels.
 
-use opencode_ui::virtual_key::with_prefixed_key;
+use quati_ui::virtual_key::with_prefixed_key;
 use rune::{El, Live, ScrollPos, SurfaceFit, Transition, Tx, col, el, icon, row, text};
 use rune_theme_opencode::icons as ic;
 
@@ -15,14 +15,14 @@ use crate::user_parts::{CARD_SUBTITLE, CARD_TITLE};
 #[doc(hidden)]
 pub mod split_bridge;
 
-/// Image and loading footprint (OpenCode 26f2522e60, `packages/app/src/composer/editor/editor.tsx`).
+/// Image and loading footprint (Quati 26f2522e60, `packages/app/src/composer/editor/editor.tsx`).
 const THUMB: (f32, f32) = (78.0, 52.0);
 
 mod ops {
     use std::sync::Arc;
 
-    use opencode_kit::model::Attachment;
-    use opencode_kit::prompt::PathAttachment;
+    use quati_kit::model::Attachment;
+    use quati_kit::prompt::PathAttachment;
     use rune::{El, Image};
     use rune_knobs::Knobs;
 
@@ -127,7 +127,7 @@ fn chips_inner(s: &dyn ops::ChipsOps, p: &Pal) -> Option<El> {
         Some(key) => card.matched(key),
         None => card,
     };
-    let chip_fade = opencode_ui::popover::motion::slide(s.knobs());
+    let chip_fade = quati_ui::popover::motion::slide(s.knobs());
     let focus_ring = rune::Shadow { spread: 2.0, color: p.v2.border_focus, ..rune::Shadow::default() };
     // Chips come and go as the composer's height is already animating; their own exit must not
     // fade in place for 180 ms under Reduce Motion and overlap the row that takes their place.
@@ -141,7 +141,7 @@ fn chips_inner(s: &dyn ops::ChipsOps, p: &Pal) -> Option<El> {
         .children(quotes);
     for f in files {
         let id = identity(f);
-        let att_key = opencode_kit::prompt::inline_attachment_key(f);
+        let att_key = quati_kit::prompt::inline_attachment_key(f);
         let active = active_att.as_deref() == Some(att_key.as_str());
         let store = s.media_store();
         let (w, body) = match store.image_sized(f, 160.0) {
@@ -170,7 +170,7 @@ fn chips_inner(s: &dyn ops::ChipsOps, p: &Pal) -> Option<El> {
         r = r.child(attachment_chip(format!("chip-{id}"), active, active_att.is_some() && !active, chip_fade, focus_ring, body, remove));
     }
     for f in paths {
-        let att_key = opencode_kit::prompt::path_attachment_key(&f.path);
+        let att_key = quati_kit::prompt::path_attachment_key(&f.path);
         let active = active_att.as_deref() == Some(att_key.as_str());
         let remove = s.remove_btn(p, &f.name, 160.0, ops::RemoveKind::Path(f.path.clone()));
         // Official wraps composer file cards in `<Tooltip value={file.path} placement="top">` (`editor.tsx:848`).
@@ -182,9 +182,9 @@ fn chips_inner(s: &dyn ops::ChipsOps, p: &Pal) -> Option<El> {
         let cancel = s.remove_btn(p, "", 160.0, ops::RemoveKind::Upload(id.clone()));
         let trimmed = name.trim();
         let cancel = if trimmed.is_empty() {
-            cancel.label_static(opencode_i18n::t!("ui.promptInput.cancelUpload"))
+            cancel.label_static(quati_i18n::t!("ui.promptInput.cancelUpload"))
         } else {
-            cancel.label(opencode_i18n::t!("prompt.toast.uploading.cancelFile", filename = trimmed))
+            cancel.label(quati_i18n::t!("prompt.toast.uploading.cancelFile", filename = trimmed))
         };
         r = r.child(with_prefixed_key("uploading-", &id, |k| el().key(k)).hover_group_focus().child(upload_card(p, &name, percent)).child(cancel));
     }
@@ -213,7 +213,7 @@ fn chips_inner(s: &dyn ops::ChipsOps, p: &Pal) -> Option<El> {
     // Let the slot open before the first card becomes legible. The slot's
     // feather ends in the strip's 4 pt bottom padding, clear of the resting card.
     let arrival = if s.smooth_timeline() && !s.reduced_motion() {
-        let mut tr = Transition::opacity().springs(rune::SpringPair::new(opencode_ui::roll::SLIDE, rune::Spring::NONE));
+        let mut tr = Transition::opacity().springs(rune::SpringPair::new(quati_ui::roll::SLIDE, rune::Spring::NONE));
         tr.insertion.opacity_window = (0.35, 1.0);
         tr
     } else {
@@ -245,7 +245,7 @@ pub fn remove_button<S: 'static>(
     w: f32,
     on: impl Fn(&mut S) + 'static,
 ) -> El {
-    let base = opencode_i18n::t!("ui.promptInput.removeAttachment");
+    let base = quati_i18n::t!("ui.promptInput.removeAttachment");
     let trimmed = name.trim();
     let btn = el().key("remove").role("button");
     let btn = if trimmed.is_empty() {
@@ -273,7 +273,7 @@ fn thumb_flight(att_epoch: u64, id: &str) -> El {
         .size(THUMB.0, THUMB.1)
         .radius(6.0)
         .matched(format!("composer-att-{att_epoch}-{id}"))
-        .matched_motion(opencode_ui::roll::SLIDE)
+        .matched_motion(quati_ui::roll::SLIDE)
 }
 
 fn with_alt_mention<S: ComposerHost>(el: El, alt_held: bool, att_key: &str, retain: Option<std::sync::Arc<()>>) -> El {
@@ -332,8 +332,8 @@ fn card_icon_subtitle(p: &Pal, glyph: &'static rune::Icon, label: String) -> El 
 
 /// Card for a path-referenced attachment: directories (`application/x-directory`) render a
 /// folder glyph beside the localized `Folder` subtitle; files use [`card`] with [`type_label`].
-pub fn path_card(p: &Pal, r: &opencode_kit::prompt::PathAttachment) -> El {
-    card_frame(p, p.hover, &r.name, path_subtitle(p, &r.name, r.mime == opencode_kit::prompt::DIRECTORY_MIME))
+pub fn path_card(p: &Pal, r: &quati_kit::prompt::PathAttachment) -> El {
+    card_frame(p, p.hover, &r.name, path_subtitle(p, &r.name, r.mime == quati_kit::prompt::DIRECTORY_MIME))
 }
 
 /// `AttachmentCard` (`attachment-card.css`): 160 wide, 8 in, its title over its subtitle 6
@@ -354,7 +354,7 @@ pub fn file_caption(p: &Pal, name: &str, folder: bool) -> El {
 
 pub(crate) fn path_subtitle(p: &Pal, name: &str, folder: bool) -> El {
     if !folder { return file_subtitle(p, type_label(name)); }
-    card_icon_subtitle(p, &ic::FOLDER, opencode_i18n::t!("deepLink.open.folder").to_owned())
+    card_icon_subtitle(p, &ic::FOLDER, quati_i18n::t!("deepLink.open.folder").to_owned())
 }
 
 /// An upload's card (`editor.tsx:880-890`): its file's name over the progress ring and the
@@ -367,7 +367,7 @@ pub fn upload_card(p: &Pal, title: &str, percent: u32) -> El {
         .gap(4.0)
         .center_y()
         .child(progress_circle(p, percent))
-        .child(text(opencode_i18n::t!("ui.promptInput.uploading", percent = percent)).font(CARD_SUBTITLE).color(p.muted).truncate_fade());
+        .child(text(quati_i18n::t!("ui.promptInput.uploading", percent = percent)).font(CARD_SUBTITLE).color(p.muted).truncate_fade());
     card_frame(p, p.hover, title, subtitle)
 }
 
@@ -422,10 +422,10 @@ pub fn context_card(p: &Pal, title: &str, icon: El, label: String) -> El {
 /// Desktop's `typeLabel` (`message-file.ts`): a source file's language by its extension, any
 /// other extension in capitals, and File without one (a dotfile has none).
 pub fn type_label(name: &str) -> String {
-    let base = opencode_kit::path::basename(name);
+    let base = quati_kit::path::basename(name);
     let ext = match base.rfind('.') {
         Some(i) if i > 0 => &base[i + 1..],
-        _ => return opencode_i18n::t!("ui.common.file").into(),
+        _ => return quati_i18n::t!("ui.common.file").into(),
     };
     if ext.eq_ignore_ascii_case("pdf") {
         return "PDF".into();

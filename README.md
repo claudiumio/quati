@@ -1,4 +1,9 @@
-<h1 align="center">Quati</h1>
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/quati-code-fundo-escuro.svg">
+    <img src=".github/assets/quati-code-fundo-claro.svg" alt="Quati Code" width="320">
+  </picture>
+</h1>
 
 <p align="center">Um coding agent brasileiro e de código aberto.</p>
 
@@ -21,7 +26,8 @@ O app desktop é escrito em Rust com [Rune](https://github.com/anomalyco/rune).
 
 **Funciona**
 
-- O app compila e abre como Quati no Linux, com nome, pasta de dados e endereço `quati://` próprios.
+- O app compila e abre no Linux, com nome, pasta de dados e endereço `quati://` próprios.
+- Uma conversa inteira passou no teste com um modelo simulado: ler, editar, pedir aprovação e rodar os testes.
 - O atualizador do opencode fica desligado, para não instalar o opencode por cima.
 
 **Ainda não**
@@ -36,9 +42,10 @@ A linha de comando, o site e parte dos textos do app ainda são os do opencode e
 
 ## Rodar a partir do código
 
-Precisa do [Rust](https://rustup.rs) e do [opencode](https://opencode.ai) instalado, que o app usa como servidor.
+Precisa do [Rust](https://rustup.rs) e do [Bun](https://bun.sh). O app usa o opencode como servidor, e o Bun o instala:
 
 ```sh
+bun add -g @opencode/cli
 cd packages/desktop
 scripts/dev-fast.sh
 ```

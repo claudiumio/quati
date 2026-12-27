@@ -12,76 +12,76 @@ import {
   ToolFailure,
   type UserMessage,
   TextPart,
-} from "@opencode/ai/effect"
-import { ChatCompletions, Messages } from "@opencode/ai/apis"
-import { openai } from "@opencode/ai/providers/openai"
-import { TestLLM, compileRequest } from "@opencode/ai/testing"
-import type { SessionHooks } from "@opencode/plugin/effect/session"
-import { Database } from "@opencode/core/database/database"
-import { makeLocationNode } from "@opencode/util/effect/app-node"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { LayerNodePlatform } from "@opencode/core/effect/app-node-platform"
-import { LayerNode } from "@opencode/util/effect/layer-node"
-import { Bus } from "@opencode/core/bus"
-import { Event } from "@opencode/schema/event"
-import { App } from "@opencode/core/app"
-import { Permission } from "@opencode/core/permission"
-import { EventTable } from "@opencode/core/event/sql"
-import { Project } from "@opencode/core/project"
-import { ProjectTable } from "@opencode/core/project/sql"
-import { Form } from "@opencode/core/form"
-import { Job } from "@opencode/core/job"
-import { AbsolutePath } from "@opencode/core/schema"
-import { Session } from "@opencode/core/session"
-import { Snapshot } from "@opencode/core/snapshot"
-import { StepFailedError } from "@opencode/core/session/error"
-import { SessionEvent } from "@opencode/core/session/event"
-import { SessionCompaction } from "@opencode/core/session/compaction"
-import { SessionInbox } from "@opencode/core/session/inbox"
-import { SessionMessage } from "@opencode/core/session/message"
-import { SessionModelTransport } from "@opencode/core/session/model-transport"
-import { Money } from "@opencode/schema/money"
-import { SessionProjector } from "@opencode/core/session/projector"
-import { SessionExecution } from "@opencode/core/session/execution"
-import { SessionRunCoordinator } from "@opencode/core/session/run-coordinator"
-import { SessionRunner } from "@opencode/core/session/runner/index"
-import { SessionRunnerLLM } from "@opencode/core/session/runner/llm"
-import { SessionRunnerModel } from "@opencode/core/session/runner/model"
-import { SessionUsage } from "@opencode/core/session/usage"
-import { PluginSupervisor } from "@opencode/core/plugin/supervisor"
-import { Plugin } from "@opencode/core/plugin"
-import { PluginHooks } from "@opencode/core/plugin/hooks"
-import { PluginPromise } from "@opencode/core/plugin/promise"
-import { OptimizePlugin } from "@opencode/core/plugin/optimize"
-import { IdentityPlugin } from "@opencode/core/plugin/identity"
-import { QuestionTool } from "@opencode/core/tool/plugin/question"
-import { Agent } from "@opencode/core/agent"
-import { Config } from "@opencode/core/config"
-import { Document, Info } from "@opencode/schema/config"
-import { ConfigCompaction } from "@opencode/schema/config/compaction"
-import { ConfigExperimental } from "@opencode/schema/config/experimental"
-import { Tool } from "@opencode/core/tool"
-import type { Info as ToolInfo } from "@opencode/schema/tool"
+} from "@quati/ai/effect"
+import { ChatCompletions, Messages } from "@quati/ai/apis"
+import { openai } from "@quati/ai/providers/openai"
+import { TestLLM, compileRequest } from "@quati/ai/testing"
+import type { SessionHooks } from "@quati/plugin/effect/session"
+import { Database } from "@quati/core/database/database"
+import { makeLocationNode } from "@quati/util/effect/app-node"
+import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
+import { LayerNodePlatform } from "@quati/core/effect/app-node-platform"
+import { LayerNode } from "@quati/util/effect/layer-node"
+import { Bus } from "@quati/core/bus"
+import { Event } from "@quati/schema/event"
+import { App } from "@quati/core/app"
+import { Permission } from "@quati/core/permission"
+import { EventTable } from "@quati/core/event/sql"
+import { Project } from "@quati/core/project"
+import { ProjectTable } from "@quati/core/project/sql"
+import { Form } from "@quati/core/form"
+import { Job } from "@quati/core/job"
+import { AbsolutePath } from "@quati/core/schema"
+import { Session } from "@quati/core/session"
+import { Snapshot } from "@quati/core/snapshot"
+import { StepFailedError } from "@quati/core/session/error"
+import { SessionEvent } from "@quati/core/session/event"
+import { SessionCompaction } from "@quati/core/session/compaction"
+import { SessionInbox } from "@quati/core/session/inbox"
+import { SessionMessage } from "@quati/core/session/message"
+import { SessionModelTransport } from "@quati/core/session/model-transport"
+import { Money } from "@quati/schema/money"
+import { SessionProjector } from "@quati/core/session/projector"
+import { SessionExecution } from "@quati/core/session/execution"
+import { SessionRunCoordinator } from "@quati/core/session/run-coordinator"
+import { SessionRunner } from "@quati/core/session/runner/index"
+import { SessionRunnerLLM } from "@quati/core/session/runner/llm"
+import { SessionRunnerModel } from "@quati/core/session/runner/model"
+import { SessionUsage } from "@quati/core/session/usage"
+import { PluginSupervisor } from "@quati/core/plugin/supervisor"
+import { Plugin } from "@quati/core/plugin"
+import { PluginHooks } from "@quati/core/plugin/hooks"
+import { PluginPromise } from "@quati/core/plugin/promise"
+import { OptimizePlugin } from "@quati/core/plugin/optimize"
+import { IdentityPlugin } from "@quati/core/plugin/identity"
+import { QuestionTool } from "@quati/core/tool/plugin/question"
+import { Agent } from "@quati/core/agent"
+import { Config } from "@quati/core/config"
+import { Document, Info } from "@quati/schema/config"
+import { ConfigCompaction } from "@quati/schema/config/compaction"
+import { ConfigExperimental } from "@quati/schema/config/experimental"
+import { Tool } from "@quati/core/tool"
+import type { Info as ToolInfo } from "@quati/schema/tool"
 import {
   InstructionStateTable,
   SessionInboxTable,
   SessionMessageTable,
   SessionPartTable,
   SessionTable,
-} from "@opencode/core/session/sql"
-import { InstructionEntry } from "@opencode/core/session/instruction-entry"
-import { SessionStore } from "@opencode/core/session/store"
-import { Instructions } from "@opencode/core/instructions/index"
-import { InstructionBuiltIns } from "@opencode/core/instructions/builtins"
-import { InstructionDiscovery } from "@opencode/core/instruction-discovery"
-import { SkillInstructions } from "@opencode/core/skill/instructions"
-import { ReferenceInstructions } from "@opencode/core/reference/instructions"
-import { McpInstructions } from "@opencode/core/mcp/instructions"
-import { SessionSystemPrompt } from "@opencode/core/session/system-prompt"
-import { ID, Model } from "@opencode/core/model"
-import { Credential } from "@opencode/schema/credential"
-import { Location } from "@opencode/core/location"
-import { Provider } from "@opencode/core/provider"
+} from "@quati/core/session/sql"
+import { InstructionEntry } from "@quati/core/session/instruction-entry"
+import { SessionStore } from "@quati/core/session/store"
+import { Instructions } from "@quati/core/instructions/index"
+import { InstructionBuiltIns } from "@quati/core/instructions/builtins"
+import { InstructionDiscovery } from "@quati/core/instruction-discovery"
+import { SkillInstructions } from "@quati/core/skill/instructions"
+import { ReferenceInstructions } from "@quati/core/reference/instructions"
+import { McpInstructions } from "@quati/core/mcp/instructions"
+import { SessionSystemPrompt } from "@quati/core/session/system-prompt"
+import { ID, Model } from "@quati/core/model"
+import { Credential } from "@quati/schema/credential"
+import { Location } from "@quati/core/location"
+import { Provider } from "@quati/core/provider"
 import {
   Cause,
   Context,
@@ -103,13 +103,13 @@ import { TestDatabase } from "./lib/database"
 import { testEffect } from "./lib/effect"
 import { promptLocationNode } from "./fixture/prompt-location"
 import { httpFailure } from "./fixture/provider-failure"
-import { LocationServiceMap } from "@opencode/core/location-service-map"
+import { LocationServiceMap } from "@quati/core/location-service-map"
 import { Expected } from "./lib/session-message"
 import { permissionLayer } from "./lib/permission"
 import { agentHost, modelHost, host, noProviders } from "./plugin/host"
-import { CodeModeAgents } from "@opencode/core/codemode/agents"
-import { CodeModeCatalog } from "@opencode/core/codemode/catalog"
-import { CodeModeInstructions } from "@opencode/core/codemode/instructions"
+import { CodeModeAgents } from "@quati/core/codemode/agents"
+import { CodeModeCatalog } from "@quati/core/codemode/catalog"
+import { CodeModeInstructions } from "@quati/core/codemode/instructions"
 import { languageModel } from "../../ai/test/lib/model"
 
 const emptyCodeMode = `${CodeModeInstructions.render(CodeModeCatalog.build({ tools: [] }))}\n\n`
@@ -6038,13 +6038,13 @@ describe("SessionRunnerLLM", () => {
     yield* s.runPrompt("Run correlated request")
 
     expect(s.requests[0]?.http?.headers).toEqual({
-      "x-opencode-session-id": sessionID,
+      "x-quati-session-id": sessionID,
       "x-session-affinity": sessionID,
       "X-Session-Id": sessionID,
       "User-Agent": App.useragent(App.make()),
-      "x-opencode-project": Project.ID.global,
-      "x-opencode-session": sessionID,
-      "x-opencode-client": "opencode",
+      "x-quati-project": Project.ID.global,
+      "x-quati-session": sessionID,
+      "x-quati-client": "quati",
     })
   })
 
@@ -6060,12 +6060,12 @@ describe("SessionRunnerLLM", () => {
     yield* s.runPrompt("Run child request")
 
     expect(s.requests[0]?.http?.headers).toMatchObject({
-      "x-opencode-session-id": sessionID,
-      "x-opencode-parent-session-id": parentID,
+      "x-quati-session-id": sessionID,
+      "x-quati-parent-session-id": parentID,
       "x-session-affinity": parentID,
       "X-Session-Id": parentID,
       "x-parent-session-id": parentID,
-      "x-opencode-session": parentID,
+      "x-quati-session": parentID,
     })
     expect(s.requests[0]?.affinity).toBe(parentID)
   })
@@ -7411,7 +7411,7 @@ describe("SessionRunnerLLM", () => {
           .filter((span) => span.name === "SessionStep.attempt")
           .map((span) => ({
             error: span.attributes.get("error.type"),
-            attempt: span.attributes.get("opencode.retry.attempt"),
+            attempt: span.attributes.get("quati.retry.attempt"),
           })),
       ).toEqual([
         { error: "Transport", attempt: undefined },
@@ -8057,7 +8057,7 @@ describe("SessionRunnerLLM", () => {
     expect(yield* recordedEventTypes(sessionID)).not.toContain("session.retry.scheduled.1")
   })
 
-  scenario("records OpenCode Console's Go usage limit 429 as a typed step failure without retrying", function* (s) {
+  scenario("records Quati Console's Go usage limit 429 as a typed step failure without retrying", function* (s) {
     // The exact refusal Console sends a Go subscriber at a limit.
     const body = JSON.stringify({
       type: "error",
@@ -8084,7 +8084,7 @@ describe("SessionRunnerLLM", () => {
           error: {
             type: "provider.go-limit",
             message:
-              "OpenCode Go 5 hour usage limit reached. Switch to a free model, or turn on Extra Usage on the Go page in OpenCode Console to keep going.",
+              "OpenCode Go 5 hour usage limit reached. Switch to a free model, or turn on Extra Usage on the Go page in Quati Console to keep going.",
             status: 429,
             response: { body },
             retryAfterMs: 3_600_000,

@@ -1,4 +1,4 @@
-//! Desktop host adapter for `opencode-feature-timeline-extras::todos`
+//! Desktop host adapter for `quati-feature-timeline-extras::todos`
 //! (`features/timeline-extras`) and kernel registration for `TimelineExtrasFeature`.
 //!
 //! `TODO_TICKS`, `Status`, `Todo`, `current`, and the empty-todos `O(1)` fast path stay eager in
@@ -31,10 +31,10 @@ mod question_row_split;
 mod working_split;
 pub(crate) mod split;
 
-use opencode_feature_timeline_extras::todos::TodosHost;
-pub use opencode_feature_timeline_extras::todos::{Status, Ticks, Todo, current};
-use opencode_kernel::{CommandEntry, CommandTitle, EscapeLayer, Feature, KernelBuilder, OverlayRegistration, Slot};
-use opencode_kit::model::Transcript;
+use quati_feature_timeline_extras::todos::TodosHost;
+pub use quati_feature_timeline_extras::todos::{Status, Ticks, Todo, current};
+use quati_kernel::{CommandEntry, CommandTitle, EscapeLayer, Feature, KernelBuilder, OverlayRegistration, Slot};
+use quati_kit::model::Transcript;
 use rune::{El, Tx};
 use rune_knobs::Knobs;
 use session_view::palette::Pal;
@@ -79,7 +79,7 @@ impl TodosHost for App {
     }
 
     fn session_revert(&self, id: &str) -> Option<&str> {
-        self.session_untracked(id).and_then(opencode_kit::model::SessionInfo::revert)
+        self.session_untracked(id).and_then(quati_kit::model::SessionInfo::revert)
     }
 
     fn knobs(&self) -> &Knobs {
@@ -152,7 +152,7 @@ impl Feature<App> for TimelineExtrasFeature {
         builder.add_command(
             CommandEntry::<App>::from_key(
                 "auto-accept",
-                opencode_i18n::key!("command.permissions.autoaccept.enable"),
+                quati_i18n::key!("command.permissions.autoaccept.enable"),
                 crate::commands::order::AUTO_ACCEPT,
                 |s, tx| s.toggle_auto_accept(tx),
             )
@@ -164,9 +164,9 @@ impl Feature<App> for TimelineExtrasFeature {
                             .and_then(|id| s.session(id).and_then(|i| s.project_for_session(i)))
                             .is_some(),
                 ) {
-                    (true, _) => opencode_i18n::key!("command.permissions.autoaccept.disable"),
-                    (false, true) => opencode_i18n::key!("command.permissions.autoaccept.project"),
-                    (false, false) => opencode_i18n::key!("command.permissions.autoaccept.enable"),
+                    (true, _) => quati_i18n::key!("command.permissions.autoaccept.disable"),
+                    (false, true) => quati_i18n::key!("command.permissions.autoaccept.project"),
+                    (false, false) => quati_i18n::key!("command.permissions.autoaccept.enable"),
                 })
             })
             .bind_id(Bind::AutoAccept.id())
@@ -198,7 +198,7 @@ impl Feature<App> for TimelineExtrasFeature {
             .after("escape.activity"),
         );
         // Intentional UX improvement over official Desktop's `SessionPermissionDock` (which leaves
-        // Escape unbound while OpenCode TUI binds Escape to reject): Escape denies the waiting
+        // Escape unbound while Quati TUI binds Escape to reject): Escape denies the waiting
         // permission request cleanly once higher overlays and page popovers are closed, instead of
         // falling through to session interrupt or leaving the prompt stuck.
         builder.register_escape_layer(
@@ -276,7 +276,7 @@ impl Feature<App> for TimelineExtrasFeature {
 
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
 mod approval_dock_split {
-    use opencode_kernel::Slot;
+    use quati_kernel::Slot;
     use rune::{Tx, WakeKey, Waker};
     use session_view::dock::{DockLoadState, has_deferred, has_request, install_split_hooks, register_host, reset_on_close, set_load_state, take_deferred, take_requests};
     use crate::App;

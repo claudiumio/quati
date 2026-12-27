@@ -1,7 +1,7 @@
 import { readdir, readFile, realpath, stat } from "node:fs/promises"
 import path from "node:path"
-import { Plugin } from "@opencode/schema/plugin"
-import { FSUtil } from "@opencode/util/fs-util"
+import { Plugin } from "@quati/schema/plugin"
+import { FSUtil } from "@quati/util/fs-util"
 
 const MAX_GUI_WALK_DEPTH = 16
 const MAX_GUI_FILES = 512
@@ -9,7 +9,7 @@ const MAX_GUI_FILE_BYTES = 2 * 1024 * 1024
 const MAX_GUI_TOTAL_BYTES = 16 * 1024 * 1024
 const utf8Decoder = new TextDecoder("utf-8", { fatal: true })
 
-// Mirrors `opencode_plugin_runtime::sources::kept` so web/remote clients receive the exact file set
+// Mirrors `quati_plugin_runtime::sources::kept` so web/remote clients receive the exact file set
 // native desktop reads from disk.
 function isKeptGuiFile(rel: string): boolean {
   const parts = rel.split("/")

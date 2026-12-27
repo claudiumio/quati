@@ -1,5 +1,5 @@
-//! Desktop `Secrets` service adapter over `opencode_plugin_runtime::secrets`
-//! (OS-backed per-plugin keyring, strictly namespaced to `opencode.plugin.<id>/<key>`,
+//! Desktop `Secrets` service adapter over `quati_plugin_runtime::secrets`
+//! (OS-backed per-plugin keyring, strictly namespaced to `quati.plugin.<id>/<key>`,
 //! fail-closed; isolated in-memory store in headless runs).
 //! Runs persistent OS keyring calls on a dedicated short-lived thread so a locked macOS/Linux
 //! keychain prompt never stalls the shared 4-thread `plugin_host::tasks` worker pool.
@@ -9,11 +9,11 @@
 use std::rc::Rc;
 
 #[cfg(not(target_arch = "wasm32"))]
-use opencode_plugin_runtime::bindings::EncodeData;
-use opencode_plugin_runtime::bindings::{TypedCompleter, services};
+use quati_plugin_runtime::bindings::EncodeData;
+use quati_plugin_runtime::bindings::{TypedCompleter, services};
 #[cfg(not(target_arch = "wasm32"))]
-use opencode_plugin_runtime::secrets;
-use opencode_plugin_runtime::secrets::SecretValue;
+use quati_plugin_runtime::secrets;
+use quati_plugin_runtime::secrets::SecretValue;
 
 use super::{HostCtx, JsResult, Val, spec_half};
 use crate::plugin_host::vm::Vmx;
@@ -195,7 +195,7 @@ impl services::secrets::Service for SecretsHost {
 pub fn build(ctx: &mut HostCtx<'_>, vmx: &Rc<Vmx>, obj: Val) -> JsResult<()> {
     #[cfg(not(target_arch = "wasm32"))]
     let host = SecretsHost {
-        plugin: opencode_plugin_runtime::sources::secret_owner(
+        plugin: quati_plugin_runtime::sources::secret_owner(
             &vmx.half.id,
             vmx.half.server.as_deref(),
         )

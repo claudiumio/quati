@@ -7,8 +7,8 @@
 
 use std::collections::HashMap;
 
-use opencode_kit::model::{Project, SessionInfo};
-use opencode_kit::servers::ServerKey;
+use quati_kit::model::{Project, SessionInfo};
+use quati_kit::servers::ServerKey;
 use rune::Tx;
 
 use crate::{App, Route};
@@ -462,6 +462,6 @@ pub fn poll_branches(s: &mut App, now: f64, tx: &mut Tx) -> bool {
 }
 
 fn is_worktree(project: Option<&Project>, dir: &str) -> bool {
-    project.is_some_and(|p| !opencode_kit::path::same(opencode_kit::path::trim(&p.directory), opencode_kit::path::trim(dir)))
+    project.is_some_and(|p| !quati_kit::path::same(quati_kit::path::trim(&p.directory), quati_kit::path::trim(dir)))
 }
 

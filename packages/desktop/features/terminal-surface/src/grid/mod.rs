@@ -13,8 +13,8 @@ mod shell;
 
 use std::sync::Arc;
 
-use opencode_ui::palette::Pal;
-use opencode_ui::virtual_key::{with_prefixed_key, with_u64_key};
+use quati_ui::palette::Pal;
+use quati_ui::virtual_key::{with_prefixed_key, with_u64_key};
 use rune::{Cursor, Cx, El, PointerButton, RetainedRegion, el, row};
 use terminal::{ScrollbarSnapshot, TerminalSnapshot};
 
@@ -57,7 +57,7 @@ pub(super) const SCROLLBAR_W: f32 = 8.0;
 pub static TERMINAL_ICON: rune::Icon = rune::Icon {
     name: "terminal-tab",
     view: 16.0,
-    body: r#"<path d="M4.5 11.5L7.5 8.5L4.5 5.5M11.5 11.5H8.5" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor" fill="none"/><path d="M1.5 14.25V1.75C1.5 1.61193 1.61193 1.5 1.75 1.5H14.25C14.3881 1.5 14.5 1.61193 14.5 1.75V14.25C14.5 14.3881 14.3881 14.5 14.25 14.5H1.75C1.61193 14.5 1.5 14.3881 1.5 14.25Z" stroke-linecap="round" stroke="currentColor" fill="none"/>"#,
+    body: r#"<path d="M4.75 2.25H11.25A3.0 3.0 0 0 1 14.25 5.25V13.75H4.75A3.0 3.0 0 0 1 1.75 10.75V5.25A3.0 3.0 0 0 1 4.75 2.25ZM4.5 5.75L7 8.25L4.5 10.75M8.5 10.75H11.5" stroke="currentColor" stroke-width="1.5"/>"#,
 };
 
 /// A terminal's view in its pane (Desktop's `TerminalPanel`): the selected terminal `tab_id` (the
@@ -114,12 +114,12 @@ fn render_terminal_pane_inner<H: TerminalSurfaceHost + 'static>(
         PaneState::Missing => empty_terminal_el(p, "terminal-empty", true),
         PaneState::Failed(err) => {
             let wk = ws_key.to_owned();
-            let retry = opencode_ui::widgets::button(
-                opencode_i18n::t!("rune.home.noServer.retryShort"),
+            let retry = quati_ui::widgets::button(
+                quati_i18n::t!("rune.home.noServer.retryShort"),
                 rune_kit::ButtonVariant::Neutral,
             )
             .on_press(move |s: &mut H, tx: &mut rune::Tx| crate::calls::retry(s, &wk, tx))
-            .build(&opencode_ui::palette::kit(p))
+            .build(&quati_ui::palette::kit(p))
             .key("terminal-retry");
             failed_terminal_el(p, err, retry)
         }

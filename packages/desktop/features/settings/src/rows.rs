@@ -1,11 +1,11 @@
 //! Shared Settings page row, section, card, switch, link, and lift builders.
 
-use opencode_i18n::t;
-use opencode_ui::focus::FocusExt;
-use opencode_ui::palette::{Pal, kit};
-use opencode_ui::popup::PopupHost;
-use opencode_ui::virtual_key::{with_prefixed_key, with_stack_key_parts};
-use opencode_ui::widgets;
+use quati_i18n::t;
+use quati_ui::focus::FocusExt;
+use quati_ui::palette::{Pal, kit};
+use quati_ui::popup::PopupHost;
+use quati_ui::virtual_key::{with_prefixed_key, with_stack_key_parts};
+use quati_ui::widgets;
 use rune::{Color, Direction, El, Shadow, TextStyle, Tx, col, el, icon, row, rule, text};
 use rune_kit::Switch;
 use rune_theme_opencode::icons as ic;
@@ -13,11 +13,11 @@ use rune_theme_opencode::icons as ic;
 use crate::host::SettingsHost;
 use crate::shell;
 /// `.settings-section-title`: 13 on 16 at 530.
-const SECTION: TextStyle = opencode_ui::style::UI_MED;
+const SECTION: TextStyle = crate::pages::SECAO;
 /// `settings-row-description`: 13 on 18 at 440 so multi-line descriptions wrap cleanly without negative margin pull.
 const BODY: TextStyle = TextStyle::new(13.0, 440.0).lh(18.0).tracking(-0.04);
 /// `settings-row-title`: 13 on 16 at 530, -0.04 tracking.
-const ROW_TITLE: TextStyle = opencode_ui::style::UI_MED;
+const ROW_TITLE: TextStyle = TextStyle::new(14.0, 530.0).lh(18.0).tracking(-0.04);
 
 /// The Settings screen in a panel `size` points large (0 when not measured yet).
 pub fn page<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, size: (f32, f32)) -> El {
@@ -26,21 +26,22 @@ pub fn page<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, size: (f32, f
 
 /// `.settings-section`: its title, 16 above its list.
 pub fn section(p: &Pal, title: &str, list: El) -> El {
-    col().w_full().gap(16.0).child(text(title.to_owned()).font(SECTION).color(p.text)).child(list)
+    col().w_full().gap(8.0).child(text(title.to_owned()).font(SECTION).color(p.text)).child(list)
 }
 
 pub fn settings_card<'a, K: AsRef<str>, D: AsRef<str>>(p: &Pal, key: &str, items: impl IntoIterator<Item = (K, &'a str, D, El)>) -> El {
     list(p, key, items.into_iter().map(|(k, title, description, control)| setting(p, k.as_ref(), title, description.as_ref(), control)).collect())
 }
 
-/// `[data-component="settings-list"]`: a `layer-01` card with 8 pt corners, 20 pt in from each
+/// Quati: preferências correm soltas na página, separadas por uma linha. Caixa é só para coleções
+/// (provedores, modelos, servidores). O original: a `layer-01` card with 8 pt corners, 20 pt in from each
 /// side and a 0.5 pt `border-muted` ring inside; its rows split by `settings-row`'s 0.5 px
 /// `border-base` bottom border, which takes a device pixel.
 #[inline(never)]
 pub fn list(p: &Pal, key: &str, rows: Vec<El>) -> El {
     let n = rows.len();
     rows.into_iter().enumerate().fold(
-        col().key(key).w_full().px(20.0).radius(8.0).fill(p.layer1).box_shadow(Pal::ring_in(p.border_muted)),
+        col().key(key).w_full(),
         |l, (i, r)| l.child(r).children((i + 1 < n).then(|| rule(0.5, p.border))),
     )
 }
@@ -109,9 +110,9 @@ fn setting_row(p: &Pal, key: &str, title: &str, about: Option<El>, control: El, 
     let copy = col().grow(1.0).shrink().min_w(0.0).gap(4.0).child(heading).children(about.map(|a| a.key("about")));
     if ROWS_WRAP.get() {
         let control = row().key("control").w_full().justify_end().child(control);
-        return with_prefixed_key("setting-", key, |k| col().key(k)).w_full().gap(16.0).py(20.0).child(copy.w_full()).child(control);
+        return with_prefixed_key("setting-", key, |k| col().key(k)).w_full().gap(16.0).py(16.0).child(copy.w_full()).child(control);
     }
-    let r = with_prefixed_key("setting-", key, |k| row().key(k)).w_full().gap(16.0).py(20.0);
+    let r = with_prefixed_key("setting-", key, |k| row().key(k)).w_full().gap(16.0).py(16.0);
     // `data-align="start"` is `align-items: flex-start` (`settings.css:819`): the control keeps
     // its own height beside a taller description rather than stretching to it.
     let r = if centred { r.center_y() } else { r.items_start() };
@@ -170,9 +171,9 @@ pub(crate) fn input_lift(p: &Pal) -> [Shadow; 4] {
 }
 
 pub(crate) fn ui_direction() -> Direction {
-    match opencode_i18n::direction() {
-        opencode_i18n::Direction::Ltr => Direction::Ltr,
-        opencode_i18n::Direction::Rtl => Direction::Rtl,
+    match quati_i18n::direction() {
+        quati_i18n::Direction::Ltr => Direction::Ltr,
+        quati_i18n::Direction::Rtl => Direction::Rtl,
     }
 }
 
@@ -201,7 +202,7 @@ pub(crate) fn dialog_close_button<H: SettingsHost + 'static>(p: &Pal, key: &'sta
 fn count_fold_trigger_face(p: &Pal, key: &'static str, title: &'static str, count: usize, open: bool) -> El {
     const COUNT: TextStyle = TextStyle::new(11.0, 530.0).lh(16.0);
     let turn = if open { 0.0 } else { -std::f32::consts::FRAC_PI_2 };
-    let triangle = el().size(20.0, 20.0).center().child(opencode_ui::style::turn_icon(icon(&ic::FILL_TRIANGLE_DOWN, 16.0).color(p.icon_muted), turn).mirror_in_rtl());
+    let triangle = el().size(20.0, 20.0).center().child(quati_ui::style::turn_icon(icon(&ic::FILL_TRIANGLE_DOWN, 16.0).color(p.icon_muted), turn).mirror_in_rtl());
     let pill = row().h(16.0).min_w(16.0).px(4.0).center().radius(3.0).fill(p.layer2).child(text(count.to_string()).font(COUNT).color(p.muted));
     let name = row().gap(6.0).center_y().child(text(title).font(crate::pages::NAME).color(p.text)).child(pill);
     row()

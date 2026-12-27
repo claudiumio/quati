@@ -1,32 +1,32 @@
-import { TestAI } from "@opencode/ai/testing"
+import { TestAI } from "@quati/ai/testing"
 import { beforeEach, expect } from "bun:test"
-import { ai, AI, AIError, StreamEvent, Message, SystemPart, type LLMRequest } from "@opencode/ai/effect"
-import { ChatCompletions } from "@opencode/ai/apis"
-import { openai } from "@opencode/ai/providers/openai"
-import { Agent } from "@opencode/core/agent"
-import { Database } from "@opencode/core/database/database"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { aiClient } from "@opencode/core/effect/app-node-platform"
-import { LayerNode } from "@opencode/util/effect/layer-node"
-import { Bus } from "@opencode/core/bus"
-import { SessionEvent } from "@opencode/core/session/event"
-import { SessionMessage } from "@opencode/core/session/message"
-import { SessionProjector } from "@opencode/core/session/projector"
-import { SessionRunnerModel } from "@opencode/core/session/runner/model"
-import { SessionTable } from "@opencode/core/session/sql"
-import { SessionStore } from "@opencode/core/session/store"
-import { SessionTitle } from "@opencode/core/session/title"
-import { PluginHooks } from "@opencode/core/plugin/hooks"
-import { PluginSupervisor } from "@opencode/core/plugin/supervisor"
-import { Location } from "@opencode/core/location"
-import { Session } from "@opencode/core/session"
-import { Project } from "@opencode/core/project"
-import { ProjectTable } from "@opencode/core/project/sql"
-import { App } from "@opencode/core/app"
-import { Model } from "@opencode/core/model"
-import { Provider } from "@opencode/core/provider"
-import { AbsolutePath } from "@opencode/core/schema"
-import { Money } from "@opencode/schema/money"
+import { ai, AI, AIError, StreamEvent, Message, SystemPart, type LLMRequest } from "@quati/ai/effect"
+import { ChatCompletions } from "@quati/ai/apis"
+import { openai } from "@quati/ai/providers/openai"
+import { Agent } from "@quati/core/agent"
+import { Database } from "@quati/core/database/database"
+import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
+import { aiClient } from "@quati/core/effect/app-node-platform"
+import { LayerNode } from "@quati/util/effect/layer-node"
+import { Bus } from "@quati/core/bus"
+import { SessionEvent } from "@quati/core/session/event"
+import { SessionMessage } from "@quati/core/session/message"
+import { SessionProjector } from "@quati/core/session/projector"
+import { SessionRunnerModel } from "@quati/core/session/runner/model"
+import { SessionTable } from "@quati/core/session/sql"
+import { SessionStore } from "@quati/core/session/store"
+import { SessionTitle } from "@quati/core/session/title"
+import { PluginHooks } from "@quati/core/plugin/hooks"
+import { PluginSupervisor } from "@quati/core/plugin/supervisor"
+import { Location } from "@quati/core/location"
+import { Session } from "@quati/core/session"
+import { Project } from "@quati/core/project"
+import { ProjectTable } from "@quati/core/project/sql"
+import { App } from "@quati/core/app"
+import { Model } from "@quati/core/model"
+import { Provider } from "@quati/core/provider"
+import { AbsolutePath } from "@quati/core/schema"
+import { Money } from "@quati/schema/money"
 import { Deferred, Effect, Fiber, Layer, Stream } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { testEffect } from "./lib/effect"
@@ -208,13 +208,13 @@ it.effect("generates a title from the sole user message and renames the session"
 
     expect(requests).toHaveLength(1)
     expect(requests[0]?.http?.headers).toEqual({
-      "x-opencode-session-id": sessionID,
+      "x-quati-session-id": sessionID,
       "x-session-affinity": sessionID,
       "X-Session-Id": sessionID,
       "User-Agent": App.useragent(App.make()),
-      "x-opencode-project": Project.ID.global,
-      "x-opencode-session": sessionID,
-      "x-opencode-client": "opencode",
+      "x-quati-project": Project.ID.global,
+      "x-quati-session": sessionID,
+      "x-quati-client": "quati",
     })
     expect(requests[0]?.affinity).toBe(sessionID)
     expect(requests[0]?.tools).toEqual([])

@@ -1,8 +1,8 @@
 import { Effect, Layer, Stream } from "effect"
-import { Config } from "@opencode/core/config"
-import { Location } from "@opencode/core/location"
-import { Mcp } from "@opencode/core/mcp/index"
-import { AbsolutePath } from "@opencode/core/schema"
+import { Config } from "@quati/core/config"
+import { Location } from "@quati/core/location"
+import { Mcp } from "@quati/core/mcp/index"
+import { AbsolutePath } from "@quati/core/schema"
 import { location } from "./location"
 
 // Plugins may register MCP transforms at startup; with no servers there is nothing to rebuild.

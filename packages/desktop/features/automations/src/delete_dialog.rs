@@ -3,11 +3,11 @@
 #[cfg(target_arch = "wasm32")]
 use std::any::Any;
 
-use opencode_i18n::t;
-use opencode_kit::servers::ServerKey;
-use opencode_ui::dialog::TITLE;
-use opencode_ui::palette::{Pal, kit};
-use opencode_ui::widgets::{
+use quati_i18n::t;
+use quati_kit::servers::ServerKey;
+use quati_ui::dialog::TITLE;
+use quati_ui::palette::{Pal, kit};
+use quati_ui::widgets::{
     BODY, DialogKind, DialogSize, Fit, button, danger_surface, dialog_card, dialog_window,
     sized_modal,
 };

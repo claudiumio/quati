@@ -1,6 +1,6 @@
-import { fingerprint } from "@opencode/core/plugin/provider/gateway"
-import { SharedCache } from "@opencode/core/shared-cache"
-import { gatewayURL } from "@opencode/core/util/gateway-url"
+import { fingerprint } from "@quati/core/plugin/provider/gateway"
+import { SharedCache } from "@quati/core/shared-cache"
+import { gatewayURL } from "@quati/core/util/gateway-url"
 import { describe, expect, test } from "bun:test"
 
 describe("gatewayURL", () => {

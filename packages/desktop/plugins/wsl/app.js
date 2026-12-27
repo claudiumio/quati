@@ -5,7 +5,7 @@
 // `wsl` contract. A window asks with `request`, which returns a call id; the call's outcome
 // shows in the contract's `results` once it settles.
 
-const plugin = require("@opencode/plugin");
+const plugin = require("@quati/plugin");
 const machine = require("./machine");
 const runtime = require("./runtime");
 const service = require("./service");
@@ -247,7 +247,7 @@ module.exports = plugin.defineApp((ctx) => {
         return { name, canExecute: true, hasBash: await has("bash"), hasCurl: await has("curl") };
     }
 
-    // Where the distro's OpenCode is and what version it runs. Any version that runs will do.
+    // Where the distro's Quati is and what version it runs. Any version that runs will do.
     async function inspectCli(distro) {
         const [out, err] = await wsl(runtime.sh(runtime.DISCOVER_SCRIPT, distro), runtime.TIMEOUT);
         if (!out) {
@@ -258,12 +258,12 @@ module.exports = plugin.defineApp((ctx) => {
         }
         const path = runtime.firstLine(out.stdout);
         if (!path) {
-            return [{ distro, error: I18n.T("error.opencodeMissing") }, null];
+            return [{ distro, error: I18n.T("error.quatiMissing") }, null];
         }
         const [v] = await wsl(runtime.sh(runtime.versionScript(runtime.quote(path)), distro), runtime.TIMEOUT);
         const version = v && v.ok ? runtime.parseVersion(v.stdout) : null;
         if (!version) {
-            return [{ distro, resolvedPath: path, error: I18n.T("error.opencodeCannotRun") }, null];
+            return [{ distro, resolvedPath: path, error: I18n.T("error.quatiCannotRun") }, null];
         }
         return [{ distro, resolvedPath: path, version }, null];
     }
@@ -327,7 +327,7 @@ module.exports = plugin.defineApp((ctx) => {
     async function installCli(distro, attempt) {
         const script = runtime.installScript(Server.Version() || "");
         if (!script) {
-            dispatch({ type: "job.failed", distro, attempt, message: I18n.T("error.installOpencode") });
+            dispatch({ type: "job.failed", distro, attempt, message: I18n.T("error.installQuati") });
             return;
         }
         // Stop any running shared WSL service before replacing the binary so `cli.installed`
@@ -338,7 +338,7 @@ module.exports = plugin.defineApp((ctx) => {
             await wsl(runtime.sh(runtime.stopServiceScript(existing), distro), runtime.TIMEOUT);
         }
         const [out, err] = await wsl(runtime.inDistro(["bash", "-lc", script], distro), runtime.INSTALL_TIMEOUT);
-        const failed = out ? runtime.failed(out, I18n.T("error.installOpencode")) : err;
+        const failed = out ? runtime.failed(out, I18n.T("error.installQuati")) : err;
         if (failed) {
             dispatch({ type: "job.failed", distro, attempt, message: failed });
             return;
@@ -502,8 +502,8 @@ module.exports = plugin.defineApp((ctx) => {
         wait: (seconds) => task.wait(seconds),
     });
 
-    // A distro's OpenCode server: find its CLI, prefer adopting/starting WSL's shared
-    // `opencode serve --service`, and fall back to a standalone `opencode serve` when disabled
+    // A distro's Quati server: find its CLI, prefer adopting/starting WSL's shared
+    // `quati serve --service`, and fall back to a standalone `quati serve` when disabled
     // or unreachable from Windows.
     async function spawnSidecar(distro, attempt) {
         if (shuttingDown) return;
@@ -542,7 +542,7 @@ module.exports = plugin.defineApp((ctx) => {
             }
             const path = runtime.firstLine(out.stdout);
             if (!path) {
-                failStart(attempt, I18n.T("error.opencodeNotInstalled", { distro }));
+                failStart(attempt, I18n.T("error.quatiNotInstalled", { distro }));
                 return;
             }
             const marker = System.RandomId();
@@ -744,7 +744,7 @@ module.exports = plugin.defineApp((ctx) => {
             }
             return call(events);
         }
-        if (kind === "installOpencode") {
+        if (kind === "installQuati") {
             return call([(a) => ({ type: "update", distro: arg, attempt: a })]);
         }
         if (kind === "addServer") {

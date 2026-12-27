@@ -1,6 +1,7 @@
-import type { ProviderEditor } from "@opencode/plugin/effect/provider"
-import { define } from "@opencode/plugin/effect/plugin"
-import { Form } from "@opencode/schema/form"
+import { Achadas } from "../../achadas.js"
+import type { ProviderEditor } from "@quati/plugin/effect/provider"
+import { define } from "@quati/plugin/effect/plugin"
+import { Form } from "@quati/schema/form"
 import { Effect, Option, Result, Schema, Stream } from "effect"
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
 import { App } from "../../app.js"
@@ -22,7 +23,7 @@ import { ProviderRefresh } from "./refresh.js"
 
 const providerID = Provider.ID.make("kong")
 const integrationID = Integration.ID.make("kong")
-const modelPackage = "@opencode/ai/providers/openai-compatible"
+const modelPackage = "@quati/ai/providers/openai-compatible"
 const keyEnv = ["KONG_API_KEY"]
 const baseURLEnv = "KONG_BASE_URL"
 // Kong's key-auth plugin reads the key from an `apikey` header unless the route's `key_names` name another, which goes
@@ -87,7 +88,7 @@ const baseURLField = Form.StringField.make({
 })
 
 export const KongPlugin = define({
-  id: "opencode.provider.kong",
+  id: "quati.provider.kong",
   effect: Effect.fn(function* (ctx) {
     const config = yield* Effect.serviceOption(Config.Service)
     const bus = yield* Bus.Service
@@ -121,7 +122,7 @@ export const KongPlugin = define({
         identity: provider?.experimental?.identity ?? configured.identity,
         headers: provider?.headers ?? configured.headers ?? {},
         apiKey:
-          configured.env.map((name) => process.env[name]).find(Boolean) ??
+          configured.env.map(Achadas.ler).find(Boolean) ??
           configuredAPIKey(provider?.settings) ??
           configuredAPIKey(configured.settings),
       }
@@ -332,7 +333,7 @@ export const KongPlugin = define({
     })
 
     // The OpenAI-compatible package sends the key as `Authorization: Bearer`; key-auth reads it from `apikey`. Only a key
-    // OpenCode knows is moved, so an identity's token or one set in the provider's headers is left as it is. Saved keys
+    // Quati knows is moved, so an identity's token or one set in the provider's headers is left as it is. Saved keys
     // other than the active one count too: a session resolved before a switch still sends the key it resolved. A
     // provider that sets its own package was written by hand for a route that takes a bearer token, as every
     // `providers.kong` was before Kong was built in, so its key stays a bearer token, in discovery too.

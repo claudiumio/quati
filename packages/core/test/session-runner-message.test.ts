@@ -1,16 +1,16 @@
 import { describe, expect, test } from "bun:test"
-import { Message, Media, TextPart } from "@opencode/ai/effect"
-import { Model } from "@opencode/core/model"
-import { Provider } from "@opencode/core/provider"
-import { SessionMessage } from "@opencode/core/session/message"
-import { Credential } from "@opencode/schema/credential"
-import { AgentAttachment, Base64, FileAttachment, SkillAttachment } from "@opencode/schema/prompt"
-import { Skill } from "@opencode/schema/skill"
-import { HOSTED_JSON_RESULT_KEY, toLLMMessages } from "@opencode/core/session/runner/to-llm-message"
-import { Agent } from "@opencode/core/agent"
-import { Shell } from "@opencode/schema/shell"
-import { Location } from "@opencode/schema/location"
-import { AbsolutePath } from "@opencode/schema/schema"
+import { Message, Media, TextPart } from "@quati/ai/effect"
+import { Model } from "@quati/core/model"
+import { Provider } from "@quati/core/provider"
+import { SessionMessage } from "@quati/core/session/message"
+import { Credential } from "@quati/schema/credential"
+import { AgentAttachment, Base64, FileAttachment, SkillAttachment } from "@quati/schema/prompt"
+import { Skill } from "@quati/schema/skill"
+import { HOSTED_JSON_RESULT_KEY, toLLMMessages } from "@quati/core/session/runner/to-llm-message"
+import { Agent } from "@quati/core/agent"
+import { Shell } from "@quati/schema/shell"
+import { Location } from "@quati/schema/location"
+import { AbsolutePath } from "@quati/schema/schema"
 import { DateTime } from "effect"
 import path from "path"
 import { pathToFileURL } from "url"
@@ -1065,15 +1065,15 @@ Earlier work
     ])
   })
 
-  test("replays flat state under an OpenCode hosted model's route key", () => {
-    const opencode = Model.Ref.make({ id: Model.ID.make("claude-fable-5"), providerID: Provider.ID.opencode })
+  test("replays flat state under an Quati hosted model's route key", () => {
+    const quati = Model.Ref.make({ id: Model.ID.make("claude-fable-5"), providerID: Provider.ID.make("quati") })
     const messages = toLLMMessages(
       [
         SessionMessage.Assistant.make({
-          id: id("assistant-opencode-reasoning"),
+          id: id("assistant-quati-reasoning"),
           type: "assistant",
           agent: build,
-          model: opencode,
+          model: quati,
           content: [
             SessionMessage.AssistantReasoning.make({
               type: "reasoning",
@@ -1085,7 +1085,7 @@ Earlier work
           time: { created, completed: created },
         }),
       ],
-      opencode,
+      quati,
       "anthropic",
     )
 
@@ -1907,7 +1907,7 @@ Earlier work
     ])
   })
 
-  test.each([Provider.ID.openai, Provider.ID.opencode])(
+  test.each([Provider.ID.openai, Provider.ID.make("quati")])(
     "maps %s persistent variant switches to disabled effort updates",
     (providerID) => {
       const highRef = Model.Ref.make({

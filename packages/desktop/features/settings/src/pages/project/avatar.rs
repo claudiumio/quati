@@ -1,11 +1,11 @@
 //! Project avatars, color swatches, and custom icon selection.
 
-use opencode_i18n::t;
-use opencode_kit::model::Project;
-use opencode_kit::servers::ServerKey;
-use opencode_ui::focus::FocusExt;
-use opencode_ui::palette::Pal;
-use opencode_ui::virtual_key::with_prefixed_key;
+use quati_i18n::t;
+use quati_kit::model::Project;
+use quati_kit::servers::ServerKey;
+use quati_ui::focus::FocusExt;
+use quati_ui::palette::Pal;
+use quati_ui::virtual_key::with_prefixed_key;
 use rune::{Color, El, TextStyle, Tx, col, el, icon, row, text};
 use rune_theme_opencode::icons as ic;
 use serde_json::{Value, json};
@@ -108,7 +108,7 @@ pub(super) fn icon_button<H: SettingsHost + 'static>(s: &H, p: &Pal, x: &Project
         .radius(6.0)
         .focus_default(p)
         .hover_group_focus()
-        .hover_motion(opencode_ui::style::HOVER_FADE, opencode_ui::style::HOVER_FADE)
+        .hover_motion(quati_ui::style::HOVER_FADE, quati_ui::style::HOVER_FADE)
         .on_press(move |s: &mut H, tx: &mut Tx| {
             tx.instant();
             let server = s.active_server_key();
@@ -156,7 +156,7 @@ pub(super) fn colors<H: SettingsHost + 'static>(p: &Pal, x: &Project) -> El {
                 el().key("hover-ring").pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).radius(6.0).group_opacity(0.0, 1.0),
                 El::box_shadow,
             );
-            swatch.hover_group().hover_motion(opencode_ui::style::HOVER_FADE, opencode_ui::style::HOVER_FADE).child(hover_ring)
+            swatch.hover_group().hover_motion(quati_ui::style::HOVER_FADE, quati_ui::style::HOVER_FADE).child(hover_ring)
         };
         let swatch = swatch
             .child(tile(p, "", i, 20.0, 11.0))

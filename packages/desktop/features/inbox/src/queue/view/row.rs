@@ -6,7 +6,7 @@ use std::cell::RefCell;
 use std::marker::PhantomData;
 use std::rc::Rc;
 
-use opencode_ui::palette::Pal;
+use quati_ui::palette::Pal;
 use rune::{El, Icon, KeyEvent, Tx, row};
 
 use self::parts::{
@@ -23,12 +23,12 @@ use super::{QueueRow, launch_row_steer, on_edit_press, on_handle_drag, on_handle
 const UNDO: Icon = Icon {
     name: "outline-undo",
     view: 16.0,
-    body: r#"<path d="M2 10L4.25193 7.76999C7.29213 4.7594 12.4119 5.77372 14.0747 9.71606" stroke="currentColor"/><path d="M2 6V10H6" stroke="currentColor" stroke-linecap="square"/>"#,
+    body: r#"<path d="M13.25 2.75V6.25A3 3 0 0 1 10.25 9.25H3M6.25 5.75L2.75 9.25L6.25 12.75" stroke="currentColor" stroke-width="1.5"/>"#,
 };
 const XMARK: Icon = Icon {
     name: "outline-xmark",
     view: 16.0,
-    body: r#"<path fill-rule="evenodd" clip-rule="evenodd" d="M4.99487 5.70186L7.29297 7.99995L4.99487 10.2981L5.70198 11.0052L8.00008 8.70706L10.2982 11.0052L11.0053 10.2981L8.70718 7.99995L11.0053 5.70186L10.2982 4.99475L8.00008 7.29285L5.70198 4.99475L4.99487 5.70186Z" fill="currentColor"/>"#,
+    body: r#"<path d="M4.5 4.5L11.5 11.5M11.5 4.5L4.5 11.5" stroke="currentColor" stroke-width="1.5"/>"#,
 };
 
 pub(super) struct RowState {
@@ -264,7 +264,7 @@ fn queue_row_inner(
                 icon_button_face(
                     p,
                     "undo",
-                    opencode_i18n::t!("session.queue.undo"),
+                    quati_i18n::t!("session.queue.undo"),
                     &UNDO,
                     24.0,
                     16.0,
@@ -280,7 +280,7 @@ fn queue_row_inner(
                 icon_button_face(
                     p,
                     "remove",
-                    opencode_i18n::t!("session.queue.remove"),
+                    quati_i18n::t!("session.queue.remove"),
                     &XMARK,
                     24.0,
                     16.0,

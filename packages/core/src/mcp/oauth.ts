@@ -34,9 +34,6 @@ import type { Integration } from "../integration.js"
 import { ErrorSummary } from "../util/error-summary.js"
 import { McpTarget } from "./target.js"
 
-/** Client ID Metadata Document: servers that support CIMD accept this URL as the client_id without registration. */
-export const CLIENT_METADATA_URL = "https://opencode.ai/oauth/opencode/client.json"
-
 // The authorization server refused the refresh token or the client: only a new login helps.
 class RefreshRejected extends Data.TaggedError("McpOAuth.RefreshRejected")<{ readonly message: string }> {}
 
@@ -219,7 +216,6 @@ interface Options {
     readonly state: string
     readonly open: (url: URL) => void | Promise<void>
   }
-  readonly clientMetadataUrl?: string
   readonly discovery: OAuthDiscoveryState
 }
 
@@ -237,13 +233,11 @@ const provider = (options: Options): OAuthClientProvider => {
       discovery = state
     },
     validateResourceURL: async (_serverUrl, resource) => selectResource(options.target, resource),
-    ...(options.clientMetadataUrl ? { clientMetadataUrl: options.clientMetadataUrl } : {}),
     state: () => redirect.state,
     clientMetadata: {
       redirect_uris: redirect.registered,
-      client_name: "opencode",
-      client_uri: "https://opencode.ai",
-      logo_uri: "https://opencode.ai/web-app-manifest-512x512.png",
+      client_name: "Quati Code",
+      client_uri: "https://github.com/claudiumio/quati",
       grant_types: ["authorization_code", "refresh_token"],
       response_types: ["code"],
       token_endpoint_auth_method: client?.client_secret ? "client_secret_post" : "none",
@@ -700,7 +694,7 @@ export const authorize = (input: {
           jsonrpc: "2.0",
           id: 0,
           method: "initialize",
-          params: { protocolVersion: LATEST_PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: "opencode" } },
+          params: { protocolVersion: LATEST_PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: "quati" } },
         }),
         signal,
       }),
@@ -710,22 +704,15 @@ export const authorize = (input: {
       Effect.orElseSucceed(() => ({ resourceMetadataUrl: undefined, scope: undefined })),
     )
     const resourceMetadataUrl = challenge.resourceMetadataUrl
-    // CIMD needs the server to advertise it and accept public clients, and our published document only
-    // lists the loopback redirect; a configured client_id always wins.
     const discovery = yield* Effect.tryPromise({
       try: async () =>
         (await configuredDiscovery({ target: input.target, fetchFn })) ??
         discover(input.target.url, { resourceMetadataUrl, fetchFn }),
       catch: (error) => (error instanceof Error ? error : new Error(String(error))),
     })
-    const cimd =
-      !oauth?.client_id &&
-      !oauth?.redirect_uri &&
-      discovery.authorizationServerMetadata?.client_id_metadata_document_supported === true &&
-      (discovery.authorizationServerMetadata.token_endpoint_auth_methods_supported?.includes("none") ?? false)
     yield* Effect.logInfo("mcp oauth client registration selected", {
       ...fields,
-      registration: oauth?.client_id ? "static" : cimd ? "cimd" : "dcr",
+      registration: oauth?.client_id ? "static" : "dcr",
     })
 
     // Some authorization servers (Clerk) rewrite a 127.0.0.1 redirect to localhost before sending the browser back,
@@ -741,7 +728,6 @@ export const authorize = (input: {
     const oauthProvider = provider({
       target: input.target,
       store,
-      clientMetadataUrl: cimd ? CLIENT_METADATA_URL : undefined,
       discovery: { ...discovery, resourceMetadataUrl: resourceMetadataUrl?.toString() },
       redirect: {
         url: () => oauth?.redirect_uri ?? loopback(reached),

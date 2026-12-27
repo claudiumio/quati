@@ -1,5 +1,5 @@
 //! Plain-function-pointer vtable and `#[rune::split("annotations")]` boundary payload for
-//! `opencode-feature-annotations::line_comments`, plus the split-`wasm32` shadowing `Notes`
+//! `quati-feature-annotations::line_comments`, plus the split-`wasm32` shadowing `Notes`
 //! wrapper that keeps `impl LineNotes<App>` for upstream `host::Notes` out of `workspace_code`
 //! and `main.wasm`. Text-selection quote adapters live in `#[rune::split("composer_quote")]`.
 
@@ -11,13 +11,13 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
 
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-use opencode_code_view::notes::{Handoff, LineNotes};
+use quati_code_view::notes::{Handoff, LineNotes};
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-use opencode_feature_annotations::line_comments::{HostCast, LineCommentsHost, Surface};
-use opencode_feature_annotations::line_comments::{self, Discarded, Range, Spot, machine, selection};
-use opencode_feature_annotations::quote::comment::{Config, FieldEvent};
-use opencode_kit::model::CommentOrigin;
-use opencode_kit::servers::ServerKey;
+use quati_feature_annotations::line_comments::{HostCast, LineCommentsHost, Surface};
+use quati_feature_annotations::line_comments::{self, Discarded, Range, Spot, machine, selection};
+use quati_feature_annotations::quote::comment::{Config, FieldEvent};
+use quati_kit::model::CommentOrigin;
+use quati_kit::servers::ServerKey;
 use rune::{Cx, El, Mods, Tx, Waker};
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
 use rune_kit::diff::Side;
@@ -242,7 +242,7 @@ pub(super) fn build_module() -> AnnotationsModule {
         lc_config: |s, spot| match ui_split::ready_module(s) {
             Some(um) => (um.line_comment_config)(s, spot),
             None => Config {
-                alternate: Some(!opencode_feature_annotations::quote::QuoteHost::can_send_comment(s)),
+                alternate: Some(!quati_feature_annotations::quote::QuoteHost::can_send_comment(s)),
                 submitting: false,
                 allow_empty: false,
                 blank: true,
@@ -338,7 +338,7 @@ impl LineNotes<App> for Notes {
             lc.file_version_matching(&self.inner.server, &self.inner.session, self.inner.surface, path, crate::servers::runtime::same_peer_key)
         };
         let mut h = DefaultHasher::new();
-        (s.kernel.slots.version(&ANNOTATIONS_SPLIT), fver, opencode_kernel::AppEnv::spellcheck(s)).hash(&mut h);
+        (s.kernel.slots.version(&ANNOTATIONS_SPLIT), fver, quati_kernel::AppEnv::spellcheck(s)).hash(&mut h);
         h.finish()
     }
 

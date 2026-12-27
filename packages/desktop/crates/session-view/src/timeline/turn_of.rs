@@ -10,7 +10,7 @@
 use std::cell::RefCell;
 use std::collections::{HashSet, VecDeque};
 
-use opencode_kit::model::{Message, Transcript};
+use quati_kit::model::{Message, Transcript};
 
 use super::lru::sync_opt_str;
 

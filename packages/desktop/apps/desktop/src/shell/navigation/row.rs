@@ -1,11 +1,11 @@
 //! Session and draft row views, inline row actions, and session context menu for New navigation
 //! (`packages/app/src/shell/navigation/{row,row-actions}.tsx`, `opencode#67793`).
 
-use opencode_feature_settings::new_navigation::RowAction;
-use opencode_i18n::t;
-use opencode_ui::focus::FocusExt;
-use opencode_ui::palette::Pal;
-use opencode_ui::virtual_key::{format_u64, with_prefixed_key, with_stack_key_parts};
+use quati_feature_settings::new_navigation::RowAction;
+use quati_i18n::t;
+use quati_ui::focus::FocusExt;
+use quati_ui::palette::Pal;
+use quati_ui::virtual_key::{format_u64, with_prefixed_key, with_stack_key_parts};
 use rune::{Color, El, GrowthSpec, TextStyle, Tx, col, el, icon, row, text};
 use rune_theme_opencode::icons as ic;
 
@@ -129,8 +129,8 @@ fn render_draft_row_inner(p: &Pal, uid: &str, id: &str, title: String, selected:
         use std::hash::{Hash, Hasher};
         let mut h = std::hash::DefaultHasher::new();
         (
-            (p.theme, p.generation, p.dark, p.forced, p.readable, opencode_ui::readability::stamp()),
-            opencode_i18n::locale().id(),
+            (p.theme, p.generation, p.dark, p.forced, p.readable, quati_ui::readability::stamp()),
+            quati_i18n::locale().id(),
             session_view::scroller::device_scale().to_bits(),
             (uid, id, title.as_str(), selected, pos, size),
         )
@@ -201,8 +201,8 @@ fn render_subagent_more(p: &Pal, nesting: Nesting, more: &SubagentMore, next_dep
         use std::hash::{DefaultHasher, Hash, Hasher};
         let mut h = DefaultHasher::new();
         (
-            (p.theme, p.generation, p.dark, p.forced, p.readable, opencode_ui::readability::stamp()),
-            opencode_i18n::locale().id(),
+            (p.theme, p.generation, p.dark, p.forced, p.readable, quati_ui::readability::stamp()),
+            quati_i18n::locale().id(),
             session_view::scroller::device_scale().to_bits(),
             (nesting as u8, more.parent_key.as_str(), more.parent_uid.as_str(), more.count, more.depth, more.expanded, next_depth),
         )
@@ -280,8 +280,8 @@ fn render_session_row(
         use std::hash::{Hash, Hasher};
         let mut h = std::hash::DefaultHasher::new();
         (
-            (p.theme, p.generation, p.dark, p.forced, p.readable, opencode_ui::readability::stamp()),
-            opencode_i18n::locale().id(),
+            (p.theme, p.generation, p.dark, p.forced, p.readable, quati_ui::readability::stamp()),
+            quati_i18n::locale().id(),
             session_view::scroller::device_scale().to_bits(),
             hover_none,
             (rune::Tracked::id(&s.appearance_state.icons), rune::Tracked::version(&s.appearance_state.icons)),

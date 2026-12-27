@@ -1,3 +1,3 @@
-//! Desktop re-export of `opencode_ui::widgets` (`crates/opencode-ui`).
+//! Desktop re-export of `quati_ui::widgets` (`crates/quati-ui`).
 
-pub use opencode_ui::widgets::*;
+pub use quati_ui::widgets::*;

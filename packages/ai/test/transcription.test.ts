@@ -8,7 +8,6 @@ import { Deepgram } from "../src/providers/deepgram.js"
 import { ElevenLabs } from "../src/providers/elevenlabs.js"
 import { Google } from "../src/providers/google.js"
 import { OpenAI } from "../src/providers/openai.js"
-import { OpenCode } from "../src/providers/opencode.js"
 import { it } from "./lib/effect.js"
 import { dynamicResponse, json, observe, type Call } from "./lib/http.js"
 import { sseEvents } from "./lib/sse.js"
@@ -62,7 +61,7 @@ describe("Transcription", () => {
           Transcription.generate({ model: openaiTranscription("gpt-4o-mini-transcribe"), audio, diarize: true }),
           Transcription.generate({ model: openaiTranscription("gpt-4o-mini-transcribe"), audio, timestamps: "word" }),
           Transcription.generate({ model: openaiTranscription("gpt-4o-transcribe-diarize"), audio, prompt: "Names" }),
-          Transcription.generate({ model: deepgram, audio, prompt: "OpenCode" }),
+          Transcription.generate({ model: deepgram, audio, prompt: "Quati" }),
           Transcription.generate({ model: google, audio, speakers: 2 }),
           Transcription.start({ model: deepgram, audio }),
           Transcription.generate({ model: deepgram, audio, http: { body: { callback: "https://hook.test" } } }),
@@ -213,53 +212,6 @@ describe("Transcription", () => {
     }),
   )
 
-  it.effect("requests OpenCode's jeff-asr word timestamps as verbose_json", () =>
-    Effect.gen(function* () {
-      const calls: Array<Call> = []
-      const response = yield* Transcription.generate({
-        model: OpenCode.opencode({ apiKey: "test" }).transcription("jeff-asr"),
-        audio,
-        timestamps: "word",
-      }).pipe(
-        Effect.provide(
-          layer((input) =>
-            observe(calls, input).pipe(
-              Effect.as(
-                json(input, {
-                  task: "transcribe",
-                  text: "Hello world",
-                  language: "en",
-                  duration: 1.25,
-                  words: [
-                    { word: "Hello", start: 0.0, end: 0.44 },
-                    { word: "world", start: 0.48, end: 0.92 },
-                  ],
-                  segments: [{ id: 0, seek: 0, text: " Hello world", start: 0.0, end: 0.92 }],
-                }),
-              ),
-            ),
-          ),
-        ),
-      )
-
-      expect(calls[0].url).toBe("https://opencode.ai/inference/openai/v1/audio/transcriptions")
-      expect(yield* formFields(calls[0])).toMatchObject({
-        model: ["jeff-asr"],
-        response_format: ["verbose_json"],
-        "timestamp_granularities[]": ["word"],
-      })
-      expect(response).toMatchObject({
-        text: "Hello world",
-        words: [
-          { text: "Hello", startSeconds: 0.0, endSeconds: 0.44 },
-          { text: "world", startSeconds: 0.48, endSeconds: 0.92 },
-        ],
-        segments: [{ text: "Hello world", startSeconds: 0.0, endSeconds: 0.92 }],
-        durationSeconds: 1.25,
-      })
-    }),
-  )
-
   it.effect("requests whisper-1 segment timestamps as verbose_json", () =>
     Effect.gen(function* () {
       const calls: Array<Call> = []
@@ -368,7 +320,7 @@ describe("Transcription", () => {
         model: deepgram,
         audio: Media.url("https://a.test/call.mp3", { mediaType: "audio/mpeg" }),
         language: "en",
-        native: { keyterm: ["OpenCode", "Effect"] },
+        native: { keyterm: ["Quati", "Effect"] },
       }).pipe(
         Effect.provide(
           layer((input) =>
@@ -391,7 +343,7 @@ describe("Transcription", () => {
         ["model", "nova-3"],
         ["smart_format", "true"],
         ["language", "en"],
-        ["keyterm", "OpenCode"],
+        ["keyterm", "Quati"],
         ["keyterm", "Effect"],
       ])
       expect(calls[0].headers.get("content-type")).toBe("application/json")
@@ -557,7 +509,7 @@ describe("Transcription", () => {
     Effect.gen(function* () {
       const errors = yield* Effect.all(
         [
-          Transcription.generate({ model: elevenlabs, audio, prompt: "OpenCode" }),
+          Transcription.generate({ model: elevenlabs, audio, prompt: "Quati" }),
           Transcription.generate({ model: elevenlabs, audio, native: { webhook: true } }),
           Transcription.generate({ model: elevenlabs, audio, http: { body: { use_multi_channel: true } } }),
           Transcription.generate({
@@ -600,7 +552,7 @@ describe("Transcription", () => {
         audio: Media.url("https://a.test/call.mp3"),
         language: "en",
         speakers: 2,
-        native: { keyterms: ["OpenCode", "Scribe"], tag_audio_events: true, diarize: false },
+        native: { keyterms: ["Quati", "Scribe"], tag_audio_events: true, diarize: false },
       }).pipe(
         Effect.provide(
           layer((input) =>
@@ -642,7 +594,7 @@ describe("Transcription", () => {
         ["language_code", "en"],
         ["diarize", "true"],
         ["num_speakers", "2"],
-        ["keyterms", "OpenCode"],
+        ["keyterms", "Quati"],
         ["keyterms", "Scribe"],
         ["tag_audio_events", "true"],
       ])

@@ -3,9 +3,9 @@
 //! view, `pages::console_link` UI helpers, and `pages::plugin_update` transitions / `package_flags`
 //! / `dispatch_update`).
 //!
-//! Compiled strictly under `target_arch = "wasm32"` because `opencode-feature-settings` has no
+//! Compiled strictly under `target_arch = "wasm32"` because `quati-feature-settings` has no
 //! `build.rs` check-cfg for split web builds. Native builds bypass this module completely.
-//! `opencode-desktop` calls [`install_for`] synchronously before Frame 0 on unsplit web builds and
+//! `quati-desktop` calls [`install_for`] synchronously before Frame 0 on unsplit web builds and
 //! exclusively from its `settings_extensions` split loader on split builds.
 
 #![forbid(unsafe_code)]
@@ -15,12 +15,12 @@ use std::cell::Cell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use opencode_i18n::t;
-use opencode_kit::model::{PluginInfo, Project};
-use opencode_kit::servers::ServerKey;
-use opencode_ui::palette::{Pal, kit};
-use opencode_ui::popup::PopupHost;
-use opencode_ui::widgets::{BODY, button};
+use quati_i18n::t;
+use quati_kit::model::{PluginInfo, Project};
+use quati_kit::servers::ServerKey;
+use quati_ui::palette::{Pal, kit};
+use quati_ui::popup::PopupHost;
+use quati_ui::widgets::{BODY, button};
 use rune::{El, Tracked, Tx, col, el, row, text};
 use rune_kit::{ButtonVariant, Loader};
 
@@ -30,7 +30,7 @@ use crate::pages::plugin_update::{
 };
 use crate::pages::{header_with, page, servers};
 
-/// Load lifecycle mirrored from `opencode-desktop`'s `settings_extensions` split driver.
+/// Load lifecycle mirrored from `quati-desktop`'s `settings_extensions` split driver.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum LoadState {
     #[default]
@@ -482,8 +482,8 @@ fn fallback_view<H: SettingsHost + 'static>(
 mod core_ops {
     use std::any::Any;
 
-    use opencode_ui::palette::Pal;
-    use opencode_ui::popup::PopupHost;
+    use quati_ui::palette::Pal;
+    use quati_ui::popup::PopupHost;
     use rune::El;
 
     use super::ExtensionsCoreOps;

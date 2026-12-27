@@ -1,6 +1,6 @@
 {
   "$schema": "https://json.schemastore.org/package.json",
-  "name": "@opencode/plugin",
+  "name": "@quati/plugin",
   "version": "2.6.7",
   "type": "module",
   "license": "MIT",
@@ -19,7 +19,7 @@
     "./tui": "./src/tui/index.ts",
     "./gui-experimental/tsconfig.json": "./gui-experimental/tsconfig.json",
     "./gui-experimental/plugin.schema.json": "./gui-experimental/plugin.schema.json",
-    "./gui-experimental/opencode.d.ts": "./gui-experimental/opencode.d.ts",
+    "./gui-experimental/quati.d.ts": "./gui-experimental/quati.d.ts",
     "./gui-experimental/types/*": "./gui-experimental/types/*",
     "./*": "./src/*.ts"
   },
@@ -36,21 +36,21 @@
   ],
   "dependencies": {
     "@ai-sdk/provider": "3.0.19",
-    "@opencode/ai": "workspace:*",
-    "@opencode/client": "workspace:*",
-    "@opencode/protocol": "workspace:*",
-    "@opencode/schema": "workspace:*",
-    "@opencode/util": "workspace:*",
+    "@quati/ai": "workspace:*",
+    "@quati/client": "workspace:*",
+    "@quati/protocol": "workspace:*",
+    "@quati/schema": "workspace:*",
+    "@quati/util": "workspace:*",
     "effect": "catalog:"
   },
   "peerDependencies": {
-    "@opencode/theme": "workspace:*",
+    "@quati/theme": "workspace:*",
     "@opentui/core": ">=0.8.0",
     "@opentui/solid": ">=0.8.0",
     "solid-js": ">=1.9.0"
   },
   "peerDependenciesMeta": {
-    "@opencode/theme": {
+    "@quati/theme": {
       "optional": true
     },
     "@opentui/core": {
@@ -64,7 +64,7 @@
     }
   },
   "devDependencies": {
-    "@opencode/theme": "workspace:*",
+    "@quati/theme": "workspace:*",
     "@opentui/core": "catalog:",
     "@opentui/solid": "catalog:",
     "@tsconfig/bun": "catalog:",

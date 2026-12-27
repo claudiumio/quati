@@ -1,11 +1,11 @@
-//! Thin adapter binding `opencode_runtime::machines::fork` to [`crate::rewind::SavedDraft`].
+//! Thin adapter binding `quati_runtime::machines::fork` to [`crate::rewind::SavedDraft`].
 
 use crate::rewind::SavedDraft;
 
-pub use opencode_runtime::machines::fork::{Surface, TIMEOUT_SECS, Target};
+pub use quati_runtime::machines::fork::{Surface, TIMEOUT_SECS, Target};
 
-pub type Boundary = opencode_runtime::machines::fork::Boundary<SavedDraft>;
-pub type State = opencode_runtime::machines::fork::State<SavedDraft>;
-pub type Fork = opencode_runtime::machines::fork::Fork<SavedDraft>;
-pub type Event = opencode_runtime::machines::fork::Event<SavedDraft>;
-pub type Effect = opencode_runtime::machines::fork::Effect<SavedDraft>;
+pub type Boundary = quati_runtime::machines::fork::Boundary<SavedDraft>;
+pub type State = quati_runtime::machines::fork::State<SavedDraft>;
+pub type Fork = quati_runtime::machines::fork::Fork<SavedDraft>;
+pub type Event = quati_runtime::machines::fork::Event<SavedDraft>;
+pub type Effect = quati_runtime::machines::fork::Effect<SavedDraft>;

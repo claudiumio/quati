@@ -225,7 +225,7 @@ fn chunk_version(
         p.dark,
         p.forced,
         p.readable,
-        opencode_ui::readability::stamp(),
+        quati_ui::readability::stamp(),
         pending,
         find_ver,
     )
@@ -264,7 +264,7 @@ pub(super) fn view<S: TimelineHost>(
         .virtual_rows_key_with(
             count,
             line_h * CHUNK_MAX_LINES as f32,
-            |_: &S, i, emit| opencode_ui::virtual_key::emit_index_key("", i, emit),
+            |_: &S, i, emit| quati_ui::virtual_key::emit_index_key("", i, emit),
             move |_: &S, i| {
                 let (abs_start, slice) = chunks.shown_slice(i).unwrap_or((0, ""));
                 let mut row_el = crate::tools::plain::linked::<S>(&pal, slice, font, ink);

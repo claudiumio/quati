@@ -1,8 +1,8 @@
 //! Lazy WebAssembly code-splitting boundary (`#[rune::split("automations_inspector")]`) for
-//! `opencode-feature-automations`' selected-entry inspector (`detail`), delete confirmation modal
+//! `quati-feature-automations`' selected-entry inspector (`detail`), delete confirmation modal
 //! (`delete_dialog`), and server mutations (`source::mutate`).
 //!
-//! `opencode-feature-automations` has no `build.rs` check-cfg for `rune_wasm_split`, so its
+//! `quati-feature-automations` has no `build.rs` check-cfg for `rune_wasm_split`, so its
 //! `inspector_bridge` compiles strictly under `target_arch = "wasm32"`. Unsplit `wasm32` builds
 //! install both `InspectorCoreOps` and live hooks synchronously via [`install_eager`] before
 //! Frame 0 (called from `split::init_eager`); split `wasm32` builds install `InspectorCoreOps`
@@ -18,7 +18,7 @@
 #[cfg(all(target_arch = "wasm32", not(rune_wasm_split)))]
 #[inline]
 pub(super) fn install_eager() {
-    use opencode_feature_automations::inspector_bridge;
+    use quati_feature_automations::inspector_bridge;
 
     inspector_bridge::install_core_ops(inspector_bridge::build_core_ops::<crate::App>());
     inspector_bridge::install_for::<crate::App>();
@@ -34,10 +34,10 @@ mod imp {
     use std::any::Any;
     use std::cell::{Cell, RefCell};
 
-    use opencode_feature_automations::inspector_bridge::{self, LoadState};
-    use opencode_kernel::Slot;
-    use opencode_kit::async_task::try_block_on_ready;
-    use opencode_kit::servers::ServerKey;
+    use quati_feature_automations::inspector_bridge::{self, LoadState};
+    use quati_kernel::Slot;
+    use quati_kit::async_task::try_block_on_ready;
+    use quati_kit::servers::ServerKey;
     use rune::tracked::Paused;
     use rune::{Tx, WakeKey, Waker};
 
@@ -65,7 +65,7 @@ mod imp {
 
     #[allow(unused_braces)]
     mod core_loader {
-        use opencode_feature_automations::inspector_bridge::{self, InspectorCoreOps};
+        use quati_feature_automations::inspector_bridge::{self, InspectorCoreOps};
 
         use crate::App;
 
