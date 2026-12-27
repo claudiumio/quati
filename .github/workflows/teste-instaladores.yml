@@ -8,24 +8,15 @@ jobs:
       - uses: actions/checkout@v4
         with: { sparse-checkout: packages/desktop/apps/desktop }
       - run: |
-          cd packages/desktop/apps/desktop; mkdir -p telas x; cp assets/icon-prod/icon.icns x/a.icns
-          hdiutil create -size 20m -fs HFS+ -volname "Teste E" -type UDIF -ov e.dmg >/dev/null
-          v=$(hdiutil attach e.dmg | sed -n 's,.*\(/Volumes/.*\),\1,p'); mkdir "$v/.background"; cp instalador/fundo.png "$v/.background/f.png"; cp x/a.icns "$v/"
-          osascript <<'A' || echo "applescript falhou"
-          tell application "Finder"
-            tell disk "Teste E"
-              open
-              set current view of container window to icon view
-              set the bounds of container window to {200, 160, 840, 560}
-              set o to the icon view options of container window
-              set arrangement of o to not arranged
-              set icon size of o to 96
-              set background picture of o to file ".background:f.png"
-              update without registering applications
-              delay 5
-            end tell
-          end tell
-          A
-          sleep 5; screencapture -x telas/E.png
-          osascript -e 'tell application "Finder" to close every window'; sleep 2; open "$v"; sleep 6; screencapture -x telas/E2.png
-          for t in telas/*.png; do sips -Z 900 "$t" >/dev/null; echo "TELA $t"; base64 < "$t" | tr -d '\n'; echo; done
+          cd packages/desktop/apps/desktop; A="Quati Code.app"; mkdir -p "$A/Contents/Resources" "$A/Contents/MacOS" telas; cp assets/icon-prod/icon.icns "$A/Contents/Resources/"
+          faz() { sed "$2" instalador/dmg.py > instalador/$1.py; pipx run --spec dmgbuild==1.6.5 dmgbuild -s instalador/$1.py -D app="$A" -D aqui=instalador "Quati $1" $1.dmg >/dev/null
+            v=$(hdiutil attach $1.dmg | sed -n 's,.*\(/Volumes/.*\),\1,p'); open "$v"; sleep 5; screencapture -x telas/$1-1.png; osascript -e 'tell application "Finder" to close every window'; sleep 2; open "$v"; sleep 5; screencapture -x telas/$1-2.png;  osascript -e 'tell application "Finder" to close every window'
+            pipx run --spec ds_store python - "$v" <<'P' || true
+          import sys
+          from ds_store import DSStore
+          with DSStore.open(sys.argv[1]+'/.DS_Store','r') as d:
+            for e in d: print(e.filename,e.code,str(e.value)[:300])
+          P
+          }
+          faz A ""; faz B 's/^format.*/format = "UDZO"\nfilesystem = "HFS+"/'
+          for t in telas/*.png; do sips -Z 700 "$t" >/dev/null; echo "TELA $t"; base64 < "$t" | tr -d '\n'; echo; done
