@@ -172,6 +172,8 @@ jobs:
         timeout-minutes: 60
         run: |
           curl -fsSL https://ollama.com/install.sh | sh
+          # O teste de desinstalar tirou o Quati da máquina.
+          sudo apt-get install -y -q "$(realpath pronto/*.deb)" > /dev/null
           script/conferir-modelo.sh modelo
       - name: Telas do modelo no registro
         if: always() && runner.os == 'Linux'
