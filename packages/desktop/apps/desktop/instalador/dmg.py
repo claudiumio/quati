@@ -1,6 +1,11 @@
 # Aparência do .dmg, lida pelo dmgbuild em empacotar-mac.sh.
 import os.path
 
+import dmgbuild.core
+
+# O Finder do macOS 15 não acha a imagem de fundo pelo marcador que o dmgbuild 1.6.5 grava. Sem ele, usa o alias e acha.
+dmgbuild.core.Bookmark.for_file = lambda _: None
+
 app = defines["app"]  # noqa: F821
 aqui = defines["aqui"]  # noqa: F821
 
