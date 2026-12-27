@@ -95,6 +95,7 @@ Pelo terminal, o comando é `quati`.
 - Conversar, ler, editar, rodar comandos, pedir permissão, ver e revisar o diff.
 - Pull requests do projeto separados em prontos, bloqueados, esperando e mergeados, com conversa, mudanças e checks. Dá
   para comentar e fazer merge. Usa o [`gh`](https://cli.github.com) que você já tem, e só depois que você liga.
+- Gráficos de linha e de barra na conversa, quando o modelo tem números para mostrar.
 - Conectar provedores por chave de API e modelos locais.
 - Várias sessões por projeto, em seções suas, cada uma no seu worktree se você quiser (**Preferências > Worktree**).
 - Projetos, terminais, skills, servidores MCP, plugins em JavaScript e modo de código.
@@ -110,7 +111,7 @@ Pelo terminal, o comando é `quati`.
 **A seguir**
 
 - [ ] Vários agentes no mesmo trabalho, sem um pisar no arquivo do outro.
-- [ ] Gráficos e outros visuais na conversa.
+- [ ] Outros visuais na conversa, como diagramas e páginas.
 
 ## O que ele pergunta antes
 

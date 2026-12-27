@@ -34,6 +34,23 @@ const it = testEffect(
 )
 
 describe("InstructionBuiltIns", () => {
+  it.effect("explains chart blocks only when the desktop app started the server", () =>
+    Effect.gen(function* () {
+      const context = yield* InstructionBuiltIns.Service
+      const before = process.env.QUATI_CLIENT
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          if (before === undefined) delete process.env.QUATI_CLIENT
+          else process.env.QUATI_CLIENT = before
+        }),
+      )
+      delete process.env.QUATI_CLIENT
+      expect((yield* readInitial(yield* context.load())).text).not.toContain("`chart`")
+      process.env.QUATI_CLIENT = "desktop"
+      expect((yield* readInitial(yield* context.load())).text).toContain("`chart`")
+    }),
+  )
+
   it.effect("loads location-scoped environment and host-local date instructions", () =>
     Effect.gen(function* () {
       yield* TestClock.setTime(timestamp)
