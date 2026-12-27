@@ -468,73 +468,8 @@ command.parseCli = function parseCli(output) {
     return cli;
 };
 
-command.validVersion = function validVersion(version) {
-    return version === "local" || (/^\d/.test(version) && /^[A-Za-z0-9.+-]+$/.test(version));
-};
-
-command.binaryPath = function binaryPath(version) {
-    return `$HOME/.quati/desktop-ssh/${version}/quati`;
-};
-
 command.startCliScript = function startCliScript(cliPath) {
     return `set -eu\ncli=${command.quote(cliPath)}\n"$cli" service start\n` + REGISTRATION;
-};
-
-command.startScript = function startScript(version) {
-    return `set -eu\ncli="${command.binaryPath(version)}"\n"$cli" service start\n` + REGISTRATION;
-};
-
-command.versionScript = function versionScript(cmd) {
-    return `if [ -x ${cmd} ]; then ${cmd} --version 2>/dev/null || true; fi\n`;
-};
-
-command.PROBE_SCRIPT =
-    'set -eu\nos=$(uname -s | tr \'[:upper:]\' \'[:lower:]\')\narch=$(uname -m)\ncase "$os" in linux|darwin) ;; *) exit 2 ;; esac\ncase "$arch" in x86_64|amd64) arch=x64 ;; aarch64|arm64) arch=arm64 ;; *) exit 2 ;; esac\ntarget="$os-$arch"\nif [ "$arch" = x64 ]; then target="$target-baseline"; fi\nif [ "$os" = linux ]; then\n  if [ -f /etc/alpine-release ] || (ldd --version 2>&1 | grep -qi musl); then target="$target-musl"; fi\nfi\nprintf \'QUATI_REMOTE_TARGET=%s\\n\' "$target"\n';
-
-const ARCHIVES = Object.freeze({
-    "linux-x64-baseline": true,
-    "linux-arm64": true,
-    "darwin-x64-baseline": true,
-    "darwin-arm64": true,
-    "linux-x64-baseline-musl": true,
-    "linux-arm64-musl": true,
-});
-
-command.archiveUrl = function archiveUrl(target, version) {
-    if (!hasOwn(ARCHIVES, target)) {
-        return null;
-    }
-    return `https://registry.npmjs.org/@quati/cli-${target}/-/cli-${target}-${version}.tgz`;
-};
-
-command.latestMetadataUrl = function latestMetadataUrl(target) {
-    if (!hasOwn(ARCHIVES, target)) {
-        return null;
-    }
-    return `https://registry.npmjs.org/@quati/cli-${target}/latest`;
-};
-
-// Installs the CLI from `url` into this app's own folder on the host, checking that it runs.
-command.installScript = function installScript(version, url) {
-    const destination = command.quote(`.quati/desktop-ssh/${version}/quati`);
-    return (
-        'set -eu\numask 077\ndestination="$HOME"/' +
-        destination +
-        '\nmkdir -p "$(dirname "$destination")"\nstage=$(mktemp -d "$(dirname "$destination")/.install-XXXXXX")\ntrap \'rm -rf "$stage"\' EXIT\nurl=' +
-        command.quote(url) +
-        '\nif command -v curl >/dev/null 2>&1; then\n  curl -fsSL --connect-timeout 15 --max-time 180 "$url" -o "$stage/archive.tgz"\nelse\n  wget -T 180 -O "$stage/archive.tgz" "$url"\nfi\ntar -xzf "$stage/archive.tgz" -C "$stage"\nchmod 755 "$stage/package/bin/quati"\n"$stage/package/bin/quati" --version >/dev/null\nmv "$stage/package/bin/quati" "$destination"\n'
-    );
-};
-
-command.parseVersion = function parseVersion(output) {
-    for (const line of output.split(/[\r\n]+/)) {
-        const t = trim(line);
-        if (t.length > 0) {
-            const at = t.lastIndexOf(" v");
-            return at !== -1 ? t.slice(at + 2) : t;
-        }
-    }
-    return null;
 };
 
 function sameRemoteUrl(a, b) {

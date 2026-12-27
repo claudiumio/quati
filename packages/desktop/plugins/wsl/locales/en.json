@@ -35,7 +35,7 @@
   "error.executeDistro": "Cannot execute commands in distro",
   "error.installWsl": "WSL installation failed",
   "error.installDistro": "Failed to install distro: {{distro}}",
-  "error.installQuati": "Quati installation failed",
+  "error.installQuati": "Quati can’t install itself in WSL yet. Install the Linux version in this distro, then try again.",
   "error.alreadyAdded": "{{distro}} is already added",
   "error.busy": "{{distro}} is busy with another task. Try again when it finishes.",
   "error.quatiMissing": "quati is not installed in this distro",

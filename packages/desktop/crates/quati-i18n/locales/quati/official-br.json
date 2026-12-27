@@ -59,5 +59,7 @@
   "usage.signedOut.title": "Sem login no opencode Console",
   "usage.signedOut.body": "Só quem assina o OpenCode Go usa isto.",
   "settings.extensions.console.replaced": "Substitui o opencode Console",
-  "provider.connect.console.serviceKeyDescription": "Conecte usando uma chave de API de conta de serviço do opencode Console."
+  "provider.connect.console.serviceKeyDescription": "Conecte usando uma chave de API de conta de serviço do opencode Console.",
+  "dialog.server.add.placeholder": "http://localhost:31429",
+  "server.connect.link.placeholder": "http://192.168.1.2:31429/auth/connect/…"
 }

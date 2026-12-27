@@ -185,19 +185,6 @@ function validVersion(version) {
     return version === "local" || (/^\d/.test(version) && /^[A-Za-z0-9.+-]+$/.test(version));
 }
 
-// The managed CLI installer, which also puts it on the shell's PATH, then a check that what it
-// installed runs.
-runtime.installScript = function installScript(version) {
-    if (!validVersion(version)) {
-        return null;
-    }
-    return (
-        "set -eu\ncurl -fsSL https://raw.githubusercontent.com/anomalyco/opencode/v2/install | bash -s -- --version " +
-        runtime.quote(version) +
-        '\n"$HOME/.quati/bin/quati" --version >/dev/null\n'
-    );
-};
-
 // Shared bash environment prelude: bounded login-shell PATH probe (merged ahead of inherited
 // PATH and deduplicated), standard user bin dirs, Windows `/mnt/*` stripped, saved
 // `quati service set env` applied before loopback `NO_PROXY`/`no_proxy` merge and
@@ -334,13 +321,6 @@ runtime.sidecarScript = function sidecarScript(quati, password, port, packaged, 
         `exec ${runtime.quote(quati)} --log-level ${packaged ? "warn" : "info"} serve --hostname 0.0.0.0 --port ${port}`,
         "",
     ].join("\n");
-};
-
-// Best-effort stop of the shared WSL background service (used only before replacing the CLI
-// binary in `installCli`, never on app quit).
-runtime.stopServiceScript = function stopServiceScript(quati) {
-    const bin = runtime.quote(quati);
-    return `if [ -x ${bin} ]; then ${bin} service stop </dev/null >/dev/null 2>&1 || true; fi\n`;
 };
 
 // Depth-tracking POSIX awk scanner (mawk/gawk compatible): reads a full JSON object across

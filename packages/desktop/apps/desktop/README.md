@@ -1,6 +1,6 @@
 # Quati (Rune) (`apps/desktop`)
 
-- `cargo run -p quati-desktop -- --live` runs against a local Quati server (`http://127.0.0.1:4096` or `~/.config/quati/service.json`; override with `--server URL` or `QUATI_SERVER_URL`).
+- `cargo run -p quati-desktop -- --live` runs against a local Quati server (`http://127.0.0.1:31429` or `~/.config/quati/service.json`; override with `--server URL` or `QUATI_SERVER_URL`).
 - For fast local iteration (`scripts/dev-fast.sh` / `pwsh scripts/dev-fast.ps1` with Psychoscript JS `--plugin-hot`), see [`docs/fast-builds.md`](../../docs/fast-builds.md).
 - `apps/desktop/scripts/dev.sh` builds (dev profile with optimized dependencies; `--release` for release), installs `~/Applications/Quati (Rune).app`, and relaunches it with `--live` when the binary changes.
 - `cargo run -p quati-desktop -- --fixture apps/desktop/assets/fixture.json --scene session` runs offline against the bundled fixture.

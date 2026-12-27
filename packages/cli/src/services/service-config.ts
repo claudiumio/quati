@@ -54,20 +54,19 @@ export const storageKey = Effect.fn("ServiceConfig.storageKey")(function* (serve
   return Hash.sha256(address)
 })
 
-export function defaultPort(channel = QUATI_CHANNEL, platform = process.platform) {
-  const port = channelPort(channel)
-  // Windows hands out 0xC000-0xFFFF for outgoing connections, Hyper-V and WinNAT reserve blocks of that range at boot,
-  // and WSL mirrored networking reserves a 4096-port block that usually covers 44620-48715. A reserved port fails as in
-  // use while nothing listens on it. Moving into the 0x7000 block, below 32768, avoids all of them and keeps the low
-  // 12 bits: 0xC0DE becomes 0x70DE.
-  if (platform === "win32" && port >= 0x8000) return 0x7000 | (port & 0xfff)
-  return port
+// Below 32768 on every platform: Linux hands out 32768-60999 and macOS and Windows 49152-65535 for outgoing connections,
+// and Hyper-V, WinNAT and WSL reserve blocks above 44620. The value and the hash prefix are Quati's own, so another app
+// built from the same code base never defaults to the same port.
+export function defaultPort(channel = QUATI_CHANNEL) {
+  if (channel === "latest" || channel === "dev" || channel === "beta" || channel === "next") return 31_429
+  if (channel === "local") return 31_439
+  return 10_000 + (Number.parseInt(Hash.fast(`quati:${channel}`).slice(0, 8), 16) % 20_000)
 }
 
-function channelPort(channel: string) {
-  if (channel === "latest" || channel === "dev" || channel === "beta" || channel === "next") return 0xc0de
-  if (channel === "local") return 0xc0df
-  return 10_000 + (Number.parseInt(Hash.fast(channel).slice(0, 8), 16) % 50_000)
+// The default port, then the ones to try when another program holds it. The order is fixed, not random, so contenders
+// starting together still collide on the same port and only one of them becomes the server.
+export function defaultPorts(channel = QUATI_CHANNEL) {
+  return Array.from({ length: 5 }, (_, index) => defaultPort(channel) + index)
 }
 
 export function legacyFilename(channel = QUATI_CHANNEL) {
@@ -149,6 +148,13 @@ export const registrationFile = Effect.fnUntraced(function* () {
   return file
 })
 
+export const registeredPort = Effect.fnUntraced(function* (file: string) {
+  const fs = yield* FileSystem.FileSystem
+  const registration = yield* fs.readFileString(file).pipe(Effect.flatMap(decodeRegistration), Effect.option)
+  if (Option.isNone(registration)) return undefined
+  return Number(URL.parse(registration.value.url)?.port) || undefined
+})
+
 export const options = Effect.fnUntraced(function* (input: { readonly checkVersion?: boolean } = {}) {
   return {
     file: yield* registrationFile(),
@@ -225,8 +231,7 @@ export const get = Effect.fn("cli.service-config.get")(function* (key?: string, 
 
 export const set = Effect.fn("cli.service-config.set")(function* (key: string, value: string, nestedValue?: string) {
   const selected = configKey(key)
-  if (selected !== "env" && nestedValue !== undefined)
-    throw new Error(`Usage: quati service set ${selected} <value>`)
+  if (selected !== "env" && nestedValue !== undefined) throw new Error(`Usage: quati service set ${selected} <value>`)
   switch (selected) {
     case "disabled": {
       if (value !== "true" && value !== "false") throw new Error("Disabled must be true or false")

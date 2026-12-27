@@ -27,7 +27,7 @@ fn server_from_local(svc: quati_kit::local_service::LocalService) -> ClientServe
     }
 }
 
-/// Resolves the managed local sidecar target without adopting an outdated daemon or dead `:4096`.
+/// Resolves the managed local sidecar target without adopting an outdated daemon or dead default port.
 fn managed_sidecar_candidate(sidecar_gen: u64, skip_unreachable: bool) -> Option<ClientServer> {
     if sidecar_gen > 0
         && let Some(published) = sidecar::current()

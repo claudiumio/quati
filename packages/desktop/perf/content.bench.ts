@@ -10,7 +10,7 @@
 //
 // The server is not started here: it is the one a person has. Name it in the environment:
 //
-//   QUATI_BENCH_SERVER    its address (http://127.0.0.1:<port>); never 4096, the app's own default
+//   QUATI_BENCH_SERVER    its address (http://127.0.0.1:<port>); never 31429, the app's own default
 //   QUATI_BENCH_PASSWORD  its password
 //   QUATI_BENCH_SESSION   the session the window had open (its id)
 //
@@ -67,12 +67,12 @@ const listening = (port: number) =>
 
 /** The server's `/api/info`, or why the bench can't run against it. */
 async function info() {
-  if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(SERVER) || SERVER.endsWith(":4096")) throw new Error("set QUATI_BENCH_SERVER to a server of the bench's own, http://127.0.0.1:<port> (not 4096)")
+  if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(SERVER) || SERVER.endsWith(":31429")) throw new Error("set QUATI_BENCH_SERVER to a server of the bench's own, http://127.0.0.1:<port> (not 31429)")
   const r = await fetch(`${SERVER}/api/info`, { headers: { authorization: "Basic " + Buffer.from(`quati:${PASSWORD}`).toString("base64") }, signal: AbortSignal.timeout(3000) }).catch(() => undefined)
   if (!r?.ok) throw new Error(`${SERVER} did not answer /api/info (${r?.status ?? "no connection"})`)
   // With the bench's server down the app would try its default address next: whatever listens
   // there is the person's own.
-  if (await listening(4096)) throw new Error("something listens on 127.0.0.1:4096, the app's default address: a launch whose server went away would reach it")
+  if (await listening(31429)) throw new Error("something listens on 127.0.0.1:31429, the app's default address: a launch whose server went away would reach it")
   return (await r.json()) as { version: string; pid: number }
 }
 

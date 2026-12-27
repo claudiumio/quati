@@ -26,7 +26,7 @@ use crate::registry::same_loopback_endpoint;
 /// What maps an old file's server addresses to keys.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Context {
-    /// The app's own local service's addresses (the default `http://127.0.0.1:4096`, the port
+    /// The app's own local service's addresses (the default `http://127.0.0.1:31429`, the port
     /// `service.json` registered): any of them, or a loopback alias of one, is `"sidecar"`.
     pub sidecar: Vec<String>,
     /// Contributed servers' last known endpoints, each with its key (`wsl:Ubuntu`).
