@@ -340,5 +340,5 @@ pwsh scripts/guardrails.ps1   # Windows PowerShell
 - **Non-generic (`dyn`) crate boundaries:** keep `features/*` entrypoints concrete or `&dyn *Host` / `&mut dyn *Host` (limiting generic `H: *Host + 'static` wrappers to `rune::El` / `Tx` callback edges) so `apps/desktop` does not re-monomorphize leaf feature codegen on every edit (see [`docs/fast-builds.md`](docs/fast-builds.md)).
 - **Semantic crate scoping:** keep `session-view` free of `quati-desktop`-only window/tab/sidebar assumptions and `quati-kit` free of app-specific concepts.
 - **Explicit state machines & official parity:** model modal/phased behaviour with an explicit `enum State` and `step(&mut State, Event) -> Effects`, and match official Quati desktop behaviour with source-file citations (see `AGENTS.md`).
-- **Rune `dev` branch policy:** pin `anomalyco/rune` only to revs on Rune's `dev` branch and land upstream fixes there first (rev equality across `Cargo.toml` is enforced by Rule 11).
+- **Rune:** vem de uma cópia fixa na branch `terceiros` deste repositório. A revisão é a mesma em todos os `Cargo.toml`.
 - **Non-Rust test artefacts & sensitive data:** keep mocks, fuzzers, golden/snapshot files, motion audits, test benchmarks, CI test steps, personal paths, tailnet hostnames, real session IDs, and credentials out of the repository.
