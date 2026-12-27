@@ -1,3 +1,7 @@
+> [!NOTE]
+> Este é o README original do app desktop do opencode, base do Quati. Os downloads e links abaixo são do
+> opencode, não do Quati. Para o Quati, veja o [README do repositório](../../README.md).
+
 <p align="center">
   <a href="https://opencode.ai">
     <picture>
