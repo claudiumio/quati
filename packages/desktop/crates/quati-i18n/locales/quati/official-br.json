@@ -41,5 +41,6 @@
   "ui.timeline.activity.stoppedShells.other": "parei {{count}} shells",
   "ui.timeline.activity.startedSubagents.other": "chamei {{count}} ajudantes",
   "ui.timeline.activity.finishedSubagents.other": "terminei com {{count}} ajudantes",
-  "ui.timeline.activity.stoppedSubagents.other": "parei {{count}} ajudantes"
+  "ui.timeline.activity.stoppedSubagents.other": "parei {{count}} ajudantes",
+  "ui.permission.allowAlways": "Sempre permitir"
 }

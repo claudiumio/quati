@@ -122,6 +122,9 @@ pub struct Dock {
     pub(super) permission_sync: RefCell<Option<super::permission::SettledSync>>,
     pub(super) confirm: confirm::ConfirmState,
     arrival_guard: RefCell<ArrivalGuard>,
+    permission_guard: RefCell<ArrivalGuard>,
+    /// The delete request whose first press is waiting for the second.
+    pub(super) confirming: Option<String>,
     rendered: RefCell<Option<RenderedDock>>,
     rendered_region: Cell<Option<u64>>,
     rendered_epoch: Cell<u64>,
@@ -199,6 +202,14 @@ impl Dock {
 
     pub(super) fn allow_submit_key(&self, form: &str, now: f64) -> bool {
         self.arrival_guard.borrow_mut().step(ArrivalEvent::SubmitKey { form, now })
+    }
+
+    /// A permission that just took the composer's place ignores Enter for a moment: the person was typing.
+    pub(super) fn permission_shown(&self, id: &str, now: f64) {
+        self.permission_guard.borrow_mut().step(ArrivalEvent::Shown { form: id, now });
+    }
+    pub(super) fn allow_permission_enter(&self, id: &str, now: f64) -> bool {
+        self.permission_guard.borrow_mut().step(ArrivalEvent::SubmitKey { form: id, now })
     }
 
     pub fn forget(&mut self, form: &str) {

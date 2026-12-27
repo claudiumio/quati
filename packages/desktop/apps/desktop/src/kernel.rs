@@ -484,6 +484,8 @@ fn register_core_systems(b: &mut KernelBuilder<App>) {
 
     b.schedule(stage::DERIVE_TIMELINE, "turn_errors.poll", |s, _, tx| crate::turn_errors::poll(s, tx));
     b.register_slot(&crate::session::media::INDEX);
+    b.register_slot(&crate::session::status::RELOGIO);
+    b.schedule(stage::DERIVE_TIMELINE, "quati_status.poll", |s, _, tx| crate::session::status::poll(s, tx));
     b.schedule(stage::DERIVE_TIMELINE, "session_media.poll", |s, _, _| crate::session::media::poll(s));
     b.schedule(stage::INGEST_SESSION_PRE, "flags.poll", |s, _, tx| crate::session::meta::flags::poll(s, tx));
 
@@ -727,11 +729,6 @@ fn poll_dock_morph(s: &mut App, tx: &mut rune::Tx) -> bool {
         }
     }
     session_view::dock::permission::sync(s);
-    if let Some(id) = s.popup.tag_str().and_then(|tag| tag.strip_prefix(crate::permission::MENU_TAG))
-        && s.dock_face_str() != Some(id)
-    {
-        crate::popup::dismiss(s, tx);
-    }
     if s.dock_face_changed_since_stream() {
         s.morph(tx);
     }

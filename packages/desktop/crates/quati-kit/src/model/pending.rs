@@ -27,7 +27,7 @@ pub enum PermissionInput {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Pending {
     /// A tool wants to run: `action` on `resources`, with optional input from the request metadata.
-    /// `can_save` reflects a non-empty `save` list (`session-permission-dock.tsx:55`), and
+    /// `save` is what "always" would keep allowing, and
     /// `required` reflects `metadata.required === true` (`opencode#67687`).
     Permission {
         id: String,
@@ -36,7 +36,7 @@ pub enum Pending {
         resources: Vec<String>,
         message: String,
         input: Option<Arc<PermissionInput>>,
-        can_save: bool,
+        save: Vec<String>,
         automation: Option<Arc<PermissionAutomation>>,
         required: bool,
     },

@@ -412,7 +412,7 @@ rune_register::register!(SCENE_LIST: Scene = [
         let _ = s.add_pending(quati_kit::model::Pending::Permission {
             id: "per_quati".into(), session: crate::stories::sid(s), action: "bash".into(),
             resources: vec!["bun test src/carrinho --coverage".into(), "git push origin frete-no-carrinho".into()],
-            message: String::new(), input: None, can_save: true, automation: None, required: false,
+            message: String::new(), input: None, save: vec!["*".to_owned()], automation: None, required: false,
         });
     }),
     ("quati-projetos", |s| { side_tabs(s); s.open_draft_tab(); quati_branches(s); s.open_project_switcher(); }),

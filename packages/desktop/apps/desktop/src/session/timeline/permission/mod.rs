@@ -112,53 +112,6 @@ impl ServerSent {
 
 pub(crate) static PERMISSION_SENT: quati_kernel::Slot<ServerSent> = quati_kernel::Slot::new();
 
-const MENU_KEY: &str = "perm-options";
-pub(crate) const MENU_TAG: &str = "permission\0";
-
-pub(crate) fn menu_button(s: &App, id: &str, trigger: rune::El) -> rune::El {
-    use crate::popup::MenuButton;
-    let id = id.to_owned();
-    let server = s.checkout.active_untracked().clone();
-    let session = match rune::Tracked::untracked(&s.route) {
-        Route::Session { id, .. } => Some(id.clone()),
-        _ => None,
-    };
-    trigger
-        .key(MENU_KEY)
-        .expanded(s.popup.open_at(MENU_KEY))
-        .menu_button(MENU_KEY, move |s: &mut App, tx| open_menu(s, &id, &server, session.as_deref(), tx))
-}
-
-fn matches_dock(s: &App, id: &str, server: &ServerKey, session: Option<&str>) -> bool {
-    let active = match rune::Tracked::untracked(&s.route) {
-        Route::Session { id, .. } => Some(id.as_str()),
-        _ => None,
-    };
-    s.checkout.active_untracked() == server
-        && active.is_some_and(|a| Some(a) == session)
-        && s.dock_face_str() == Some(id)
-}
-
-fn open_menu(s: &mut App, id: &str, server: &ServerKey, session: Option<&str>, tx: &mut rune::Tx) {
-    if !matches_dock(s, id, server, session) {
-        return;
-    }
-    use crate::popup::{Align, Item, Menu};
-    use quati_i18n::t;
-    let menu = Menu::new(t!("rune.permission.options"))
-        .item(Item::new("once", t!("ui.permission.allowOnce")))
-        .above()
-        .align(Align::End)
-        .gap(6.0)
-        .tag(format!("{MENU_TAG}{id}"));
-    let (id, server, session) = (id.to_owned(), server.clone(), session.map(str::to_owned));
-    crate::popup::open_drawn(s, menu, MENU_KEY, tx, move |s, picked, tx| {
-        if let Some(decision) = picked && matches_dock(s, &id, &server, session.as_deref()) {
-            session_view::dock::permission::decide(s, &id, decision, tx);
-        }
-    });
-}
-
 impl PermissionHost for App {
     fn permission_sent(&self) -> &Sent {
         self.kernel.slots.get(&PERMISSION_SENT).for_server(self.checkout.active_untracked())

@@ -341,7 +341,7 @@ pub(super) fn activity_words<S: TimelineHost>(
     key: &str,
     a: &activity::Activity,
     live: bool,
-    failed: bool,
+    failed: usize,
 ) -> El {
     let mut activity_hash = None;
     let LabelMotion {
@@ -359,7 +359,7 @@ pub(super) fn activity_words<S: TimelineHost>(
     // `text::measure` only when near/over the edge) instead of per-row `layout_size_in` reads,
     // which started at `None` on every newly mounted row and forced `settle_layout_reads` to
     // discard Pass 1 and run a full second view/commit/text pass on every tab switch and scroll.
-    let label = failed.then(|| crate::activity::script_notice::outcome_label(quati_kit::model::Outcome::Error));
+    let label = (failed > 0).then(|| quati_i18n::plural!("rune.quati.acoes.falhas", failed));
     let reserved = label.as_deref().map_or(0.0, |t| crate::activity::tag_width(t) + 6.0);
     let fit = fit_track(s, session, a, reserved, activity_hash);
     let words = build_activity_words(p, key, a, &fit, animate, seen_before);

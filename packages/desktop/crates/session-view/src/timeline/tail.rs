@@ -298,6 +298,7 @@ mod ops {
         fn software_decorative_reduced(&self) -> bool;
         fn smooth_timeline(&self) -> bool;
         fn turn_tail_extra(&self, p: &Pal, session: &str, turn: &str) -> Option<El>;
+        fn status_line_shown(&self, session: &str) -> bool;
         fn status_row(&self, p: &Pal, args: StatusRowArgs<'_>) -> El;
         fn sources_of(&self, t: &Transcript, index: usize) -> Option<Chip>;
         fn settled_footer(&self, p: &Pal, t: &Transcript, args: FooterArgs<'_>) -> El;
@@ -329,6 +330,7 @@ mod ops {
         fn reduced_motion(&self) -> bool { <S as TimelineHost>::reduced_motion(self) }
         fn software_decorative_reduced(&self) -> bool { <S as TimelineHost>::software_decorative_reduced(self) }
         fn smooth_timeline(&self) -> bool { <S as TimelineHost>::smooth_timeline(self) }
+        fn status_line_shown(&self, session: &str) -> bool { <S as TimelineHost>::status_line_shown(self, session) }
         fn turn_tail_extra(&self, p: &Pal, session: &str, turn: &str) -> Option<El> {
             <S as TimelineHost>::turn_tail_extra(self, p, session, turn)
         }
@@ -370,7 +372,9 @@ fn lane_state_inner(
         && run != crate::run_state::SessionRunState::Stopping;
     let thought_row = s.thought_row(t, detail.busy, state.status());
     let compacting = state.status() == Some(LiveActivity::Working) && live_compaction(t, s.session_revert(session));
-    let working = state.status().is_some() && !thought_row && !compacting;
+    // A linha fixa em cima da caixa de mensagem já diz o que ele faz; aqui só fica a contagem de uma nova tentativa.
+    let working = state.status().is_some() && !thought_row && !compacting
+        && (state.status() == Some(LiveActivity::Retrying) || !s.status_line_shown(session));
     let heading = (working && state.status() == Some(LiveActivity::Thinking))
         .then(|| s.working_state().steady.borrow().heading(session, LiveActivity::Thinking).map(str::to_owned))
         .flatten();

@@ -85,7 +85,7 @@ fn pending_requests_stamp(s: &App) -> u64 {
                 resources,
                 message,
                 input,
-                can_save,
+                save,
                 required,
                 ..
             } => {
@@ -95,7 +95,7 @@ fn pending_requests_stamp(s: &App) -> u64 {
                     resources.as_slice(),
                     message.as_str(),
                     input,
-                    *can_save,
+                    save.as_slice(),
                     *required,
                 )
                     .hash(&mut h);
@@ -714,6 +714,7 @@ pub(in crate::shell::view) fn composer_dock_with(
             col().w_full().max_w(session_view::style::dock_w()).mb(8.0).gap(6.0).children(before)
         })
     });
+    let quati = (!missing).then(|| crate::session::status::regiao(s, p)).flatten();
     let body = if missing {
         if let Some(d) = s.kernel.slots.try_untracked(&crate::question::QUESTION) { d.clear_rendered(); }
         with_prefixed_key("composer-missing-", target, |miss_key| {
@@ -746,7 +747,7 @@ pub(in crate::shell::view) fn composer_dock_with(
             Some(dh) => { let mut hex = [0u8; 16]; with_prefixed_key("composer-body-dock-", hex_u64(dh, &mut hex), build_body) }
         }
     };
-    dock.children(queue).children(above).children(plugin_before).child(body)
+    dock.children(queue).children(above).children(plugin_before).children(quati).child(body)
 }
 
 /// Retained palette guard paired with [`super::AttachQueueUntrackedGuard`] so deferred retained

@@ -28,7 +28,7 @@ fn open(s: &mut App, _: &mut Play<App>) {
         resources: vec!["bun run test".into()],
         message: String::new(),
         input: None,
-        can_save: true,
+        save: vec!["*".to_owned()],
         automation: None,
         required: false,
     });

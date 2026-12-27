@@ -530,6 +530,10 @@ pub trait TimelineHost: Sized + 'static {
     }
     /// What sits beside the status line in a turn's lane, 8 after its words and centred on it
     /// (Quati (Rune)'s "Move to background" hint).
+    /// Whether a fixed status line outside the timeline already says what `session` is doing.
+    fn status_line_shown(&self, _session: &str) -> bool {
+        false
+    }
     fn turn_tail_extra(&self, _p: &palette::Pal, _session: &str, _turn: &str) -> Option<El> {
         None
     }

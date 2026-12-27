@@ -9,7 +9,7 @@ use std::cell::Cell;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use quati_i18n::t;
-use rune::{Cursor, El, Icon, Link, LinkPaint, TextStyle, Tx, WakeKey, col, el, icon, row, text};
+use rune::{Cursor, El, Link, LinkPaint, TextStyle, Tx, WakeKey, col, el, row, text};
 use quati_ui::focus::FocusExt;
 use quati_ui::palette::Pal;
 use quati_ui::quati;

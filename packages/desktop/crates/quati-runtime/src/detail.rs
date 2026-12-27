@@ -93,7 +93,7 @@ use Placement::{Grouped as G, Hidden as H, Separate as S};
 pub const PRESETS: [(&str, quati_i18n::Key, Detail); 5] = [
     ("everything", quati_i18n::key!("settings.timeline.preset.everything"), Detail([a(S, true), a(S, true), a(S, true), a(S, false), a(S, false), a(S, false), a(S, false)])),
     ("detailed", quati_i18n::key!("settings.timeline.preset.detailed"), Detail([a(S, true), a(S, true), a(G, false), a(S, false), a(G, false), a(G, false), a(S, false)])),
-    ("compact", quati_i18n::key!("settings.timeline.preset.compact"), Detail([a(G, false), a(G, false), a(G, false), a(S, false), a(G, false), a(G, false), a(S, false)])),
+    ("compact", quati_i18n::key!("settings.timeline.preset.compact"), Detail([a(G, false), a(S, false), a(G, false), a(S, false), a(G, false), a(G, false), a(S, false)])),
     ("quiet", quati_i18n::key!("settings.timeline.preset.quiet"), Detail([a(H, false), a(G, false), a(H, false), a(S, false), a(H, false), a(H, false), a(S, false)])),
     ("text-only", quati_i18n::key!("settings.timeline.preset.text-only"), Detail([a(H, false), a(H, false), a(H, false), a(H, false), a(H, false), a(H, false), a(S, false)])),
 ];
@@ -111,7 +111,7 @@ pub fn preset_description(id: &str) -> &'static str {
 }
 
 impl Default for Detail {
-    /// Desktop's default, Compact.
+    /// Compacto: cada arquivo editado num cartão, o resto junto.
     fn default() -> Self {
         PRESETS[2].2
     }
@@ -197,6 +197,8 @@ pub fn notice_placement(n: &quati_kit::model::Notice, d: &Detail) -> Placement {
         // Failed background job notices (including failed Code Mode scripts) remain visible even
         // when Notices are hidden (`timelineNoticeRequired` in `session-ui/src/timeline/detail.ts`).
         (NoticeKind::Job { required: true, .. }, Placement::Hidden) => Placement::Separate,
+        // O agente e o modelo com que a conversa começa não são uma troca.
+        (NoticeKind::Agent { previous: None, .. } | NoticeKind::Model { previous: None, .. }, _) => Placement::Hidden,
         // What changed the session always stands on its own, whatever the setting
         // (`timeline-next/rules.ts`'s `sessionEvent`).
         (NoticeKind::Agent { .. } | NoticeKind::Model { .. } | NoticeKind::Moved { .. }, _) => Placement::Separate,

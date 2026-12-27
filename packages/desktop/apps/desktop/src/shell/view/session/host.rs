@@ -714,6 +714,9 @@ impl session_view::TimelineHost for App {
     fn pending_steer_label(&self, item: &quati_kit::model::InboxItem) -> String {
         queue::pending_label(item)
     }
+    fn status_line_shown(&self, session: &str) -> bool {
+        self.session_untracked(session).is_none_or(|i| i.parent.is_none())
+    }
     fn turn_tail_extra(&self, p: &palette::Pal, session: &str, turn: &str) -> Option<rune::El> {
         let _paused = rune::tracked::Paused::new();
         background::hint(self, p, session, turn)

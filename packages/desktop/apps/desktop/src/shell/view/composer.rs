@@ -251,9 +251,6 @@ impl session_view::dock::DockHost for App {
     fn dock_auto_accept(&self, session: &str) -> bool {
         self.auto_accepts(session)
     }
-    fn dock_permission_menu(&self, id: &str, trigger: El) -> El {
-        crate::permission::menu_button(self, id, trigger)
-    }
     fn dock_automation_schedule(&self, trigger: &quati_kit::model::AutomationTrigger) -> String {
         crate::automations::format::pending_trigger_label(trigger)
     }

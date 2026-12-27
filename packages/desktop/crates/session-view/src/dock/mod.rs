@@ -14,6 +14,7 @@ use crate::palette::{Elevate as _, Pal};
 
 pub mod knobs;
 mod ops;
+mod pedido;
 pub mod permission;
 pub mod question;
 
@@ -81,7 +82,6 @@ pub trait DockHost: ComposerHost {
         false
     }
     /// Anchor the host's approval menu to the split button for this request.
-    fn dock_permission_menu(&self, id: &str, trigger: El) -> El;
     fn dock_automation_schedule(&self, trigger: &quati_kit::model::AutomationTrigger) -> String;
     /// Answers permission `id` with `decision` (`once`, `always`, `reject`).
     fn dock_reply_permission(&mut self, id: &str, decision: &str);

@@ -411,3 +411,23 @@ fn running(p: &Part) -> Option<Call> {
         _ => Call::Other,
     })
 }
+
+/// "42 s", "1 min 04 s", "1 h 02 min".
+pub fn duracao(segundos: i64) -> String {
+    let s = segundos.max(0);
+    match s {
+        0..60 => format!("{s} s"),
+        60..3600 => format!("{} min {:02} s", s / 60, s % 60),
+        _ => format!("{} h {:02} min", s / 3600, s % 3600 / 60),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::duracao;
+
+    #[test]
+    fn tempo_em_segundos_inteiros() {
+        assert_eq!([0, 59, 64, 3720].map(duracao), ["0 s", "59 s", "1 min 04 s", "1 h 02 min"]);
+    }
+}

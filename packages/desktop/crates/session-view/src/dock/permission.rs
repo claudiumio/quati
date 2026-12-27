@@ -9,20 +9,17 @@
 
 use quati_i18n::t;
 use quati_kit::model::{Pending, PermissionAutomation, PermissionInput, capitalize};
-use quati_ui::focus::split_half;
 use rune::{Direction, El, TextStyle, Tx, col, el, icon, row, text};
 use rune_theme_opencode::icons as ic;
 
-use super::{DockHost, Variant, button, face_transition, ops};
+use super::pedido::{self, Cartao, Peso, botao};
+use super::{DockHost, face_transition, ops};
 use crate::focus::FocusExt;
-use crate::palette::{Elevate as _, Pal};
+use crate::palette::Pal;
 
-const HINT: TextStyle = TextStyle::new(13.0, 440.0).lh(20.0).tracking(-0.04);
-/// Queue position (`1 of 3`): muted tabular digits so width stays steady as the queue drains.
-const COUNTER: TextStyle = TextStyle::new(12.0, 440.0).lh(20.0).features("\"tnum\"");
+const HINT: TextStyle = TextStyle::new(14.0, 400.0).lh(21.0);
 /// Shell commands and automation scripts.
-const CODE: TextStyle = TextStyle::new(13.0, 440.0).mono().lh(20.0).tracking(-0.04);
-const ICON_W: f32 = 20.0;
+const CODE: TextStyle = TextStyle::new(14.0, 440.0).mono().lh(21.0);
 /// Scroll longer requests without moving the decisions off screen.
 const PATTERNS_MAX_H: f32 = 240.0;
 
@@ -247,31 +244,6 @@ pub fn decide<S: DockHost>(s: &mut S, id: &str, decision: &str, tx: &mut Tx) {
 }
 
 #[inline(never)]
-fn permission_split_arrow(p: &Pal, live: bool) -> El {
-    let arrow = el()
-        .size(28.0, 28.0)
-        .center()
-        .role("button")
-        .label_static(t!("rune.permission.options"))
-        .fill(p.q.submit)
-        .child(icon(&ic::CHEVRON_DOWN, 14.0).color(p.q.submit_text));
-    if live {
-        arrow.hover(p.v2.contrast_hover).press(p.v2.contrast_pressed)
-    } else {
-        arrow.disabled(true).focusable(false).opacity(0.4)
-    }
-}
-
-#[inline(never)]
-fn permission_split_row(p: &Pal, main: El, arrow: El) -> El {
-    row()
-        .key("permission-split")
-        .child(split_half(main, p, 6.0, false))
-        .child(el().size(1.0, 28.0).fill(p.q.submit_text.alpha(0.22)))
-        .child(split_half(arrow, p, 6.0, true))
-}
-
-#[inline(never)]
 fn permission_patterns_list(p: &Pal, action: &str, lines: Vec<(String, Detail)>, limit: f32) -> (El, El) {
     let list = col()
         .key("permission-pattern-list")
@@ -279,94 +251,6 @@ fn permission_patterns_list(p: &Pal, action: &str, lines: Vec<(String, Detail)>,
         .gap(6.0)
         .children(lines.into_iter().enumerate().map(|(i, (line, kind))| detail_row(p, action, i, line, kind)));
     (col().w_full().max_h(limit).scroll_edge_fade(12.0), list)
-}
-
-#[inline(never)]
-fn permission_card_frame(
-    p: &Pal,
-    title: El,
-    total: usize,
-    said: String,
-    mut details: Option<El>,
-    script: Option<El>,
-    source: Option<El>,
-    (deny, approve): (El, El),
-    fade: rune::Transition,
-) -> El {
-    let queue_counter = (total > 1)
-        .then(|| quati_i18n::t!("rune.permission.queue", current = 1, total = total));
-    let heading = title.key("permission-title").shrink().min_w(0.0).wrap_anywhere();
-    let mut prompt = row()
-        .key("permission-prompt")
-        .grow(1.0)
-        .min_w(156.0)
-        .gap(8.0)
-        .center_y()
-        .child(
-            el().key("permission-icon")
-                .size(ICON_W, 20.0)
-                .center()
-                .child(icon(&ic::WARNING, 16.0).color(p.warning)),
-        )
-        .child(if source.is_some() {
-            heading.font(TextStyle::new(13.0, 560.0).lh(20.0)).color(p.text)
-        } else {
-            heading.font(HINT).color(p.muted)
-        });
-    if let Some(count) = queue_counter {
-        prompt = prompt.child(
-            text(count)
-                .key("permission-queue-count")
-                .font(COUNTER)
-                .color(p.muted),
-        );
-    }
-    let footer = row().key("permission-footer").w_full().flex_wrap().justify_end().gap(8.0).center_y();
-    let mut header = None;
-    let mut footer = if let Some(source) = source {
-        let heading = row().center_y().gap(8.0).child(prompt).child(source);
-        if let Some(script) = script {
-            header = Some(heading.w_full());
-            let body = col().grow(1.0).min_w(0.0).gap(10.0).children(details).child(script);
-            details = Some(row().w_full().child(el().w(ICON_W + 8.0)).child(body));
-            footer
-        } else if let Some(details) = details.take() {
-            header = Some(heading.w_full());
-            footer.child(row().grow(1.0).min_w(200.0).child(el().w(ICON_W + 8.0)).child(details.grow(1.0).min_w(0.0).shrink()))
-        } else {
-            footer.child(heading.grow(1.0).min_w(250.0))
-        }
-    } else {
-        footer.child(prompt)
-    };
-    footer = footer.child(
-        row()
-            .key("permission-actions")
-            .gap(8.0)
-            .flex_wrap()
-            .justify_end()
-            .child(deny)
-            .child(approve),
-    );
-    col()
-        .key(PERMISSION_FOCUS)
-        .role("region")
-        .labelled_by("permission-title")
-        .description(said)
-        .focusable(true)
-        .tab_index(-1)
-        .landmark_entry()
-        .w_full()
-        .padding(12.0)
-        .gap(10.0)
-        .radius(crate::composer::RADIUS)
-        .fill(crate::composer::composer_fill(p))
-        .box_shadow(Pal::ring_out(p.bg_base))
-        .elevate(p.raised)
-        .transition(fade)
-        .children(header)
-        .children(details)
-        .child(footer)
 }
 
 /// The approval covers future runs of the named automation rather than a single invocation.
@@ -419,8 +303,7 @@ fn detail_row(p: &Pal, action: &str, index: usize, line: String, kind: Detail) -
         Detail::Summary => words.color(p.muted).dir(Direction::Auto),
         Detail::Text => words.dir(Direction::Auto),
         Detail::Argument => words.dir(Direction::Ltr),
-        Detail::Code => col().w_full().px(10.0).py(6.0).radius(6.0).fill(p.bg_base)
-            .box_shadow(Pal::ring_in(p.border))
+        Detail::Code => col().w_full().px(12.0).py(11.0).radius(8.0).fill(p.layer2)
             .child(words.font(CODE).dir(Direction::Ltr)),
         Detail::Target => {
             let glyph = match action {
@@ -567,6 +450,9 @@ fn build_permission_details(
     (title, lines, said)
 }
 
+/// Apagar pede um segundo clique no mesmo botão.
+const APAGAR: &str = "apagar";
+
 mod face_ops {
     use std::rc::Rc;
 
@@ -574,7 +460,7 @@ mod face_ops {
     use rune::{El, Tx};
     use rune_knobs::Knobs;
 
-    use super::decide;
+    use super::{APAGAR, decide};
     use crate::TimelineHost;
     use crate::dock::{BoundRequest, Dock, DockHost, ops};
     use crate::palette::Pal;
@@ -591,7 +477,9 @@ mod face_ops {
         fn dock(&self) -> &Dock;
         fn wire_answer(&self, b: El, bound: Rc<BoundRequest>, decision: &'static str) -> El;
         fn wire_details(&self, b: El, bound: Rc<BoundRequest>) -> El;
-        fn permission_menu(&self, id: &str, arrow: El) -> El;
+        fn pasta(&self, session: &str) -> Option<String>;
+        fn chegou(&self, id: &str);
+        fn wire_enter(&self, card: El, bound: Rc<BoundRequest>) -> El;
     }
 
     const _: Option<&dyn PermFaceOps> = None;
@@ -614,8 +502,17 @@ mod face_ops {
         fn dock(&self) -> &Dock { <S as DockHost>::dock(self) }
         fn wire_answer(&self, b: El, bound: Rc<BoundRequest>, decision: &'static str) -> El {
             b.on_press(move |s: &mut S, tx: &mut Tx| {
-                if ops::perm_matches_bound(s, &bound) {
+                if !ops::perm_matches_bound(s, &bound) {
+                    return;
+                }
+                if decision != APAGAR {
                     decide(s, &bound.id, decision, tx);
+                } else if s.dock().confirming.as_deref() == Some(bound.id.as_str()) {
+                    s.dock_mut().confirming = None;
+                    decide(s, &bound.id, "once", tx);
+                } else {
+                    s.dock_mut().confirming = Some(bound.id.clone());
+                    tx.instant();
                 }
             })
         }
@@ -627,8 +524,24 @@ mod face_ops {
                 }
             })
         }
-        fn permission_menu(&self, id: &str, arrow: El) -> El {
-            <S as DockHost>::dock_permission_menu(self, id, arrow)
+        fn pasta(&self, session: &str) -> Option<String> {
+            let pasta = <S as TimelineHost>::session_directory(self, session).filter(|d| !d.is_empty())?;
+            let casa = std::env::var("HOME").or_else(|_| std::env::var("USERPROFILE")).unwrap_or_default();
+            Some(quati_kit::path::tilde(pasta, &casa))
+        }
+        fn chegou(&self, id: &str) { <S as DockHost>::dock(self).permission_shown(id, <S as TimelineHost>::clock(self)); }
+        fn wire_enter(&self, card: El, bound: Rc<BoundRequest>) -> El {
+            card.on_key(move |s: &mut S, ev: &rune::KeyEvent, tx: &mut Tx| {
+                let puro = !(ev.mods.shift || ev.mods.ctrl || ev.mods.cmd || ev.mods.alt);
+                if ev.key != rune::Key::Enter || !puro || tx.key_repeat() || tx.focused() != Some(super::PERMISSION_FOCUS) || !ops::perm_matches_bound(s, &bound) {
+                    return false;
+                }
+                let agora = <S as TimelineHost>::clock(s);
+                if s.dock().allow_permission_enter(&bound.id, agora) {
+                    decide(s, &bound.id, "once", tx);
+                }
+                true
+            })
         }
     }
 }
@@ -643,7 +556,7 @@ fn face_inner(s: &dyn face_ops::PermFaceOps, p: &Pal) -> Option<Vec<El>> {
             resources,
             message,
             input,
-            can_save,
+            save,
             automation,
             ..
         },
@@ -666,6 +579,9 @@ fn face_inner(s: &dyn face_ops::PermFaceOps, p: &Pal) -> Option<Vec<El>> {
         None => None,
     };
     let expanded = source.is_some() && s.dock().permission.expanded();
+    let comando = automation.is_none() && matches!(action.as_str(), "shell" | "bash");
+    let efeito = comando.then(|| pedido::efeito(&resources));
+    let apaga = efeito.as_ref().is_some_and(|e| e.apaga);
     let (title, lines, mut said) = build_permission_details(
         &action, who, message, input.as_deref(), expanded, resources, automation.as_deref(), schedule,
     );
@@ -689,21 +605,41 @@ fn face_inner(s: &dyn face_ops::PermFaceOps, p: &Pal) -> Option<Vec<El>> {
         kind: super::DockKind::Permission,
         bound: std::rc::Rc::clone(&bound),
     }));
-    let answer = |key: &str, label: &str, variant: Variant, decision: &'static str| {
-        let b = button(p, key, label, variant, None, live);
+    let answer = |key: &str, label: &str, codigo: Option<&str>, tecla: Option<&str>, peso: Peso, decision: &'static str| {
+        let b = botao(p, key, label, codigo, tecla, peso, live);
         if live { s.wire_answer(b, std::rc::Rc::clone(&bound), decision) } else { b }
     };
-    let deny = answer("perm-deny", t!("ui.permission.deny"), Variant::Neutral, "reject");
-    let approve = if !can_save {
-        let label = if automation.is_some() { t!("rune.permission.allowAutomation") } else { t!("ui.permission.allowOnce") };
-        answer("perm-once", label, Variant::Submit, "once")
+    let negar = t!("ui.permission.deny");
+    let botoes = if apaga {
+        let certeza = s.dock().confirming.as_deref() == Some(id.as_str());
+        let rotulo = if certeza { t!("rune.quati.permissao.confirmar") } else { t!("rune.quati.permissao.permitirApagar") };
+        vec![
+            answer("perm-deny", negar, None, Some("Esc"), Peso::Comum, "reject"),
+            answer("perm-once", rotulo, None, None, Peso::Ruim, APAGAR),
+        ]
     } else {
-        let main = answer("perm-always", t!("ui.permission.allowAlways"), Variant::Submit, "always");
-        let mut arrow = permission_split_arrow(p, live);
-        if live {
-            arrow = s.permission_menu(&id, arrow);
+        let uma = if automation.is_some() { t!("rune.permission.allowAutomation") } else { t!("ui.permission.allowOnce") };
+        let mut b = vec![answer("perm-once", uma, None, Some("↵"), Peso::Principal, "once")];
+        // Fora do projeto ele pergunta sempre.
+        if !save.is_empty() && action != "external_directory" {
+            let codigo = match action.as_str() {
+                "shell" | "bash" | "webfetch" => pedido::prefixo(&save),
+                "edit" | "read" | "glob" | "grep" | "websearch" => None,
+                _ => Some(action.clone()),
+            };
+            let rotulo = match action.as_str() {
+                "edit" => t!("rune.quati.permissao.sempreEditar"),
+                "read" => t!("rune.quati.permissao.sempreLer"),
+                "glob" | "grep" => t!("rune.quati.permissao.sempreBuscar"),
+                "websearch" => t!("rune.quati.permissao.sempreWeb"),
+                _ => t!("ui.permission.allowAlways"),
+            };
+            if codigo.is_some() || !matches!(action.as_str(), "shell" | "bash" | "webfetch") {
+                b.push(answer("perm-always", rotulo, codigo.as_deref(), None, Peso::Comum, "always"));
+            }
         }
-        permission_split_row(p, main, arrow)
+        b.push(answer("perm-deny", negar, None, Some("Esc"), Peso::Leve, "reject"));
+        b
     };
     let source = source.map(|label| {
         let button = row().key("perm-details").role("button")
@@ -715,30 +651,52 @@ fn face_inner(s: &dyn face_ops::PermFaceOps, p: &Pal) -> Option<Vec<El>> {
         if !live {
             return button.disabled(true).focusable(false);
         }
-        s.wire_details(button.focus_default(p).hover(p.hover).press(p.pressed), bound)
+        s.wire_details(button.focus_default(p).hover(p.hover).press(p.pressed), std::rc::Rc::clone(&bound))
     });
     // Keep the entire permission identifier visible, even in a narrow pane.
     let heading = match input.as_deref() {
         Some(PermissionInput::Publish { .. }) => text(title).max_lines(3),
         _ => text(title),
     };
-    let card = permission_card_frame(
-        p,
-        heading,
-        total,
-        said,
-        details,
-        script,
-        source,
-        (deny, approve),
-        face_transition(s.knobs()),
-    );
+    let mut corpo: Vec<El> = details.into_iter().chain(script).collect();
+    if let Some(e) = efeito {
+        let mut fatos = Vec::new();
+        if let Some(pasta) = s.pasta(&session) {
+            fatos.push((t!("rune.quati.permissao.pasta"), pasta));
+        }
+        fatos.push((if apaga { t!("rune.quati.permissao.oQueMuda") } else { t!("rune.quati.permissao.oQueFaz") }, e.frases.join(" ")));
+        for (nome, valor) in &fatos {
+            said.push_str(&format!(". {nome}: {valor}"));
+        }
+        corpo.push(col().key("permission-facts").w_full().gap(4.0)
+            .children(fatos.into_iter().enumerate().map(|(i, (nome, valor))| pedido::fato(p, i, nome, valor))));
+    }
+    s.chegou(&id);
+    let icone = match action.as_str() {
+        _ if apaga => &ic::WARNING,
+        "shell" | "bash" => &ic::TERMINAL,
+        "read" | "edit" => &ic::FILE_DOCUMENT,
+        "external_directory" | "list" => &ic::FOLDER,
+        "webfetch" => &ic::GLOBE,
+        "websearch" | "glob" | "grep" => &ic::MAGNIFYING_GLASS,
+        _ => &ic::WARNING,
+    };
+    let heading = if apaga { text(t!("rune.quati.permissao.possoApagar")) } else { heading };
+    let card = pedido::cartao(p, Cartao {
+        titulo: heading,
+        icone,
+        apaga,
+        conta: (total > 1).then(|| t!("rune.permission.queue", current = 1, total = total)),
+        detalhe: source,
+        corpo,
+        botoes,
+        dito: said,
+    }, face_transition(s.knobs()));
+    let card = if live && !apaga { s.wire_enter(card, bound) } else { card };
     Some(vec![card])
 }
 
-/// A nonempty `save` list in `packages/schema/src/permission.ts` offers a persistent choice.
-/// Rune groups the approvals into a split button under the scrolling details so a long script
-/// never pushes the controls away from the composer's bottom edge.
+/// A nonempty `save` list in `packages/schema/src/permission.ts` offers a persistent choice, on a button of its own.
 #[inline]
 pub fn face<S: DockHost>(s: &S, p: &Pal) -> Option<Vec<El>> {
     face_inner(s, p)

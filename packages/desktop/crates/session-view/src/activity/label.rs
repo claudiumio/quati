@@ -6,6 +6,8 @@
 
 use std::collections::{HashMap, HashSet};
 
+use quati_kit::model::ToolStatus;
+
 use super::events::{self, Event, Kind, Verb};
 use super::rules::{self, Layout, Mode};
 use crate::turns::Step;
@@ -475,7 +477,13 @@ pub fn activity_with_work<'s>(steps: &[Step<'s>], work: &[Event], script_steps: 
     // untouched when Ran or Edited promotes in front — zero renames, zero verb swaps!
     let mut cars: Vec<Car> = Vec::new();
     if !files.is_empty() {
-        cars.push(car("edit", mode_verb(Mode::Edit), Vec::new(), edit_clauses()));
+        // Nenhuma edição deu certo: ele não diz que editou.
+        let editou = steps.iter().any(|st| match st {
+            Step::Change { .. } => true,
+            _ => st.tool_ref().is_some_and(|t| *t.status != ToolStatus::Error && rules::rule_summary(t.name, t.summary()).mode == Mode::Edit),
+        });
+        let verbo = if editou { mode_verb(Mode::Edit) } else { t!("rune.quati.acoes.naoEditei") };
+        cars.push(car("edit", verbo, Vec::new(), edit_clauses()));
     }
     if !commands.is_empty() {
         cars.push(car("run", mode_verb(Mode::Run), Vec::new(), commands.clone()));

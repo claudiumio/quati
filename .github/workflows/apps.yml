@@ -122,9 +122,31 @@ jobs:
           name: quati-code-${{ matrix.nome }}
           path: pronto
           if-no-files-found: error
+      # As telas também vão para o registro, em base64, para quem não consegue baixar os arquivos.
+      - name: Telas no registro
+        if: always()
+        run: for t in telas/*.png; do [ -f "$t" ] && { echo "TELA $t"; base64 < "$t" | tr -d '\n'; echo; }; done; true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: telas-${{ matrix.nome }}
           path: telas
+          if-no-files-found: ignore
+
+      # O modelo é pequeno e nem sempre acerta, então um erro dele não derruba a versão. O resultado fica em "modelo-linux".
+      - name: Conversar com um modelo de verdade (Ollama)
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        timeout-minutes: 60
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          script/conferir-modelo.sh modelo
+      - name: Telas do modelo no registro
+        if: always() && runner.os == 'Linux'
+        run: for t in modelo/*.png; do [ -f "$t" ] && { echo "TELA $t"; base64 < "$t" | tr -d '\n'; echo; }; done; true
+      - uses: actions/upload-artifact@v4
+        if: always() && runner.os == 'Linux'
+        with:
+          name: modelo-linux
+          path: modelo
           if-no-files-found: ignore
