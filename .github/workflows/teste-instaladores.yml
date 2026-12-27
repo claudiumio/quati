@@ -1,50 +1,20 @@
-name: Teste dos instaladores
-on: { push: { branches: [teste-instaladores] } }
-permissions: { contents: read, actions: read }
-env: { GH_TOKEN: "${{ github.token }}", VERSAO: 0.1.0 }
+name: Teste do dmg
+on: { push: { branches: [teste-dmg] } }
+permissions: { contents: read }
 jobs:
   mac:
-    runs-on: macos-15
+    strategy: { fail-fast: false, matrix: { maquina: [macos-15, macos-26] } }
+    runs-on: ${{ matrix.maquina }}
     steps:
       - uses: actions/checkout@v4
+        with: { sparse-checkout: packages/desktop/apps/desktop }
       - run: |
-          gh run download 52104813832 -n quati-code-mac-arm64 -D baixado
-          mkdir saida && ditto -x -k baixado/*.zip saida
-          packages/desktop/apps/desktop/scripts/empacotar-mac.sh "saida/Quati Code.app" pronto quati-code-$VERSAO-mac-arm64
-      - run: script/conferir-mac.sh pronto/*.dmg telas
-      - if: always()
-        run: shopt -s nullglob; for t in telas/*.png; do sips -Z 1400 "$t" >/dev/null; echo "TELA $t"; base64 < "$t" | tr -d '\n'; echo; done
-  linux:
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@v4
-      - run: |
-          gh run download 52104813832 -n quati-code-linux-x64 -D baixado
-          sudo apt-get install -y -q desktop-file-utils >/dev/null
-          mkdir x && tar -C x --strip-components=1 -xzf baixado/*.tar.gz
-          packages/desktop/apps/desktop/scripts/empacotar-linux.sh x/bin/quati-desktop x/share/quati/quati-cli pronto $VERSAO
-      - run: script/conferir-linux.sh pronto telas
-      - if: always()
-        run: shopt -s nullglob; for t in telas/*.png; do echo "TELA $t"; base64 < "$t" | tr -d '\n'; echo; done
-  windows:
-    runs-on: windows-2022
-    strategy: { fail-fast: false, matrix: { assinado: [nao, sim] } }
-    steps:
-      - uses: actions/checkout@v4
-      - shell: bash
-        run: gh run download 52104813832 -n quati-code-windows-x64 -D saida
-      - shell: pwsh
-        run: |
-          if ("${{ matrix.assinado }}" -eq "sim") {
-            $c = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=Teste do Quati" -CertStoreLocation Cert:\CurrentUser\My
-            Export-PfxCertificate $c -FilePath t.pfx -Password (ConvertTo-SecureString "teste" -AsPlainText -Force) | Out-Null
-            Remove-Item "Cert:\CurrentUser\My\$($c.Thumbprint)"
-            $env:WINDOWS_CERTIFICADO = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\t.pfx")); $env:WINDOWS_CERTIFICADO_SENHA = "teste"
-          }
-          packages/desktop/apps/desktop/scripts/empacotar-windows.ps1 "saida\Quati Code" pronto "quati-code-$env:VERSAO-windows-x64" $env:VERSAO
-          Get-AuthenticodeSignature (Get-Item pronto\*.exe), "saida\Quati Code\Quati Code.exe" | Format-List Path, Status, SignerCertificate, TimeStamperCertificate
-      - shell: pwsh
-        run: script/conferir-windows.ps1 (Get-Item pronto\*.exe).FullName telas
-      - if: always()
-        shell: bash
-        run: shopt -s nullglob; for t in telas/*.png; do echo "TELA $t"; base64 < "$t" | tr -d '\n'; echo; done
+          cd packages/desktop/apps/desktop; A="Quati Code.app"; mkdir -p "$A/Contents/Resources" "$A/Contents/MacOS" telas
+          cp assets/icon-prod/icon.icns "$A/Contents/Resources/"; cp /bin/echo "$A/Contents/MacOS/x"
+          faz() { sed "$2" instalador/dmg.py > instalador/$1.py; pipx run --spec dmgbuild==1.6.5 dmgbuild $3 -s instalador/$1.py -D app="$A" -D aqui=instalador "Quati $1" $1.dmg >/dev/null
+            v=$(hdiutil attach $4 $1.dmg | sed -n 's,.*\(/Volumes/.*\),\1,p'); open "$v"; sleep 12; screencapture -x telas/$1.png; osascript -e 'tell application "Finder" to close every window' || true; hdiutil detach "$v" -force -quiet || true; }
+          faz A "" "" ""
+          faz B "" "--no-hidpi" ""
+          faz C 's/^background = .*/background = "builtin-arrow"/' "" ""
+          faz D 's/^window_rect.*/&\nfilesystem = "HFS+"/' "" "-nobrowse"
+          for t in telas/*.png; do sips -Z 700 "$t" >/dev/null; echo "TELA $t"; base64 < "$t" | tr -d '\n'; echo; done
