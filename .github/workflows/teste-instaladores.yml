@@ -3,18 +3,30 @@ on: { push: { branches: [teste-dmg] } }
 permissions: { contents: read }
 jobs:
   mac:
-    strategy: { fail-fast: false, matrix: { maquina: [macos-15, macos-26] } }
-    runs-on: ${{ matrix.maquina }}
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
         with: { sparse-checkout: packages/desktop/apps/desktop }
       - run: |
-          cd packages/desktop/apps/desktop; A="Quati Code.app"; mkdir -p "$A/Contents/Resources" "$A/Contents/MacOS" telas
-          cp assets/icon-prod/icon.icns "$A/Contents/Resources/"; cp /bin/echo "$A/Contents/MacOS/x"
-          faz() { sed "$2" instalador/dmg.py > instalador/$1.py; pipx run --spec dmgbuild==1.6.5 dmgbuild $3 -s instalador/$1.py -D app="$A" -D aqui=instalador "Quati $1" $1.dmg >/dev/null
-            v=$(hdiutil attach $4 $1.dmg | sed -n 's,.*\(/Volumes/.*\),\1,p'); open "$v"; sleep 12; screencapture -x telas/$1.png; osascript -e 'tell application "Finder" to close every window' || true; hdiutil detach "$v" -force -quiet || true; }
-          faz A "" "" ""
-          faz B "" "--no-hidpi" ""
-          faz C 's/^background = .*/background = "builtin-arrow"/' "" ""
-          faz D 's/^window_rect.*/&\nfilesystem = "HFS+"/' "" "-nobrowse"
-          for t in telas/*.png; do sips -Z 700 "$t" >/dev/null; echo "TELA $t"; base64 < "$t" | tr -d '\n'; echo; done
+          cd packages/desktop/apps/desktop; mkdir -p telas x; cp assets/icon-prod/icon.icns x/a.icns
+          defaults read com.apple.finder 2>/dev/null | head -40; defaults read com.apple.universalaccess 2>/dev/null | head -20
+          hdiutil create -size 20m -fs HFS+ -volname "Teste E" -type UDRW -ov e.dmg >/dev/null
+          v=$(hdiutil attach e.dmg | sed -n 's,.*\(/Volumes/.*\),\1,p'); mkdir "$v/.background"; cp instalador/fundo.png "$v/.background/f.png"; cp x/a.icns "$v/"
+          osascript <<'A' || echo "applescript falhou"
+          tell application "Finder"
+            tell disk "Teste E"
+              open
+              set current view of container window to icon view
+              set the bounds of container window to {200, 160, 840, 560}
+              set o to the icon view options of container window
+              set arrangement of o to not arranged
+              set icon size of o to 96
+              set background picture of o to file ".background:f.png"
+              update without registering applications
+              delay 5
+            end tell
+          end tell
+          A
+          sleep 5; screencapture -x telas/E.png
+          osascript -e 'tell application "Finder" to close every window'; sleep 2; open "$v"; sleep 6; screencapture -x telas/E2.png
+          for t in telas/*.png; do sips -Z 900 "$t" >/dev/null; echo "TELA $t"; base64 < "$t" | tr -d '\n'; echo; done
