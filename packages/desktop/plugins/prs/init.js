@@ -56,9 +56,11 @@ module.exports = plugin.defineWindow((ctx) => {
 
     async function detalha(a) {
         const { pasta, pr } = a;
+        const vez = (a.vez = (a.vez ?? 0) + 1);
+        // Outro PR aberto, ou uma leitura mais nova deste: um diff antigo não pode parar ao lado de um commit novo.
+        const velha = () => a !== aberto || vez !== a.vez;
         const detalhe = await gh(pasta, ["pr", "view", String(pr.number), "--json", dados.DETALHE]);
-        // A pessoa já abriu outro PR.
-        if (a !== aberto) return;
+        if (velha()) return;
         a.falha = detalhe.ok ? null : dito(detalhe);
         if (detalhe.ok) a.pr = JSON.parse(detalhe.stdout);
         a.completo = detalhe.ok;
@@ -68,7 +70,7 @@ module.exports = plugin.defineWindow((ctx) => {
         changed.Fire();
         // Depois dos detalhes: se entrar um commit no meio, o diff já mostra o novo e o GitHub recusa o merge do antigo.
         const patch = await gh(pasta, ["pr", "diff", String(pr.number)]);
-        if (a !== aberto) return;
+        if (velha()) return;
         a.semDiff = dito(patch);
         if (patch.ok) {
             a.diff?.Close();
