@@ -184,9 +184,9 @@ permissions: [{ action: edit, resource: "*", effect: deny }]`,
         resource: "C:\\Users\\test\\p\\**",
         effect: "allow",
       })
-      expect(
-        Permission.evaluate("external_directory", "C:\\Users\\test\\p\\quati\\src\\*", permissions).effect,
-      ).toBe("allow")
+      expect(Permission.evaluate("external_directory", "C:\\Users\\test\\p\\quati\\src\\*", permissions).effect).toBe(
+        "allow",
+      )
       expect(Permission.evaluate("external_directory", "C:\\Users\\test\\cache\\files\\*", permissions).effect).toBe(
         "deny",
       )
@@ -256,6 +256,7 @@ permissions: [{ action: edit, resource: "*", effect: deny }]`,
       const mcpAuth = path.join(global.home, ".local", "share", "quati", "mcp-auth.json")
       expect(build.permissions).toEqual([
         ...defaultPermissions,
+        ...Agent.pastasDoQuati(yield* Global.Service),
         { action: "question", resource: "*", effect: "allow" },
         { action: "shell", resource: "*", effect: "ask" },
         { action: "edit", resource: "*", effect: "ask" },
@@ -357,6 +358,7 @@ permissions: [{ action: edit, resource: "*", effect: deny }]`,
       })
       expect(reviewer.permissions).toEqual([
         ...defaultPermissions,
+        ...Agent.pastasDoQuati(yield* Global.Service),
         { action: "bash", resource: "*", effect: "ask" },
         { action: "read", resource: "*", effect: "allow" },
         { action: "edit", resource: "*", effect: "deny" },
@@ -365,6 +367,7 @@ permissions: [{ action: edit, resource: "*", effect: deny }]`,
       expect(Permission.evaluate("read", "README.md", reviewer.permissions).effect).toBe("deny")
       expect((yield* agents.get(Agent.ID.make("late")))?.permissions).toEqual([
         ...defaultPermissions,
+        ...Agent.pastasDoQuati(yield* Global.Service),
         { action: "bash", resource: "*", effect: "ask" },
         { action: "read", resource: "*", effect: "allow" },
         { action: "edit", resource: "*", effect: "allow" },
@@ -487,7 +490,11 @@ permissions: [{ action: edit, resource: "*", effect: deny }]`,
         model: { providerID: "console", id: "chat" },
       })
       expect(reviewer.request.headers).toEqual({})
-      expect(reviewer.permissions).not.toContainEqual({ action: "edit", resource: "*", effect: "allow" })
+      expect(reviewer.permissions.slice(defaultPermissions.length)).not.toContainEqual({
+        action: "edit",
+        resource: "*",
+        effect: "allow",
+      })
       expect(Permission.evaluate("shell", "ls", reviewer.permissions).effect).toBe("deny")
       expect(Permission.evaluate("webfetch", "*", reviewer.permissions).effect).toBe("ask")
     }),
@@ -580,13 +587,21 @@ Use native v2 fields.`,
             system: "Review carefully.",
             description: "Markdown description",
             request: { body: { temperature: 0.5 } },
-            permissions: [...defaultPermissions, { action: "edit", resource: "*", effect: "deny" }],
+            permissions: [
+              ...defaultPermissions,
+              ...Agent.pastasDoQuati(yield* Global.Service),
+              { action: "edit", resource: "*", effect: "deny" },
+            ],
           })
           expect(yield* agents.get(Agent.ID.make("team/helper"))).toMatchObject({ system: "Help the team." })
           expect(yield* agents.get(Agent.ID.make("native"))).toMatchObject({
             system: "Use native v2 fields.",
             request: { headers: { "x-agent": "native" }, body: { effort: "high" } },
-            permissions: [...defaultPermissions, { action: "edit", resource: "*", effect: "deny" }],
+            permissions: [
+              ...defaultPermissions,
+              ...Agent.pastasDoQuati(yield* Global.Service),
+              { action: "edit", resource: "*", effect: "deny" },
+            ],
           })
           const themed = yield* agents.get(Agent.ID.make("themed"))
           expect(themed).toMatchObject({ system: "Use a theme color.", description: "Themed" })
@@ -640,12 +655,20 @@ Mixed fields.`,
           const named = yield* agents.get(Agent.ID.make("named"))
           expect(named).toMatchObject({
             description: "Named reviewer",
-            permissions: [...defaultPermissions, { action: "edit", resource: "*", effect: "deny" }],
+            permissions: [
+              ...defaultPermissions,
+              ...Agent.pastasDoQuati(yield* Global.Service),
+              { action: "edit", resource: "*", effect: "deny" },
+            ],
           })
           expect(named?.request.body).toEqual({})
           const mixed = yield* agents.get(Agent.ID.make("mixed"))
           expect(mixed).toMatchObject({
-            permissions: [...defaultPermissions, { action: "edit", resource: "*", effect: "deny" }],
+            permissions: [
+              ...defaultPermissions,
+              ...Agent.pastasDoQuati(yield* Global.Service),
+              { action: "edit", resource: "*", effect: "deny" },
+            ],
           })
           expect(mixed?.request.body).toEqual({})
         }),

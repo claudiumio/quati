@@ -273,11 +273,12 @@ worktreeIt.live("creates, lists, and removes worktrees for the plugin's project"
     expect(yield* Effect.promise(() => Bun.file(path.join(directory, ".git")).exists())).toBe(false)
     // Permission resources always use forward slashes, including on Windows.
     const resource = directory.replaceAll("\\", "/")
-    expect(approvals.assertions).toMatchObject([
-      { action: "edit", resources: [resource], save: ["*"], sessionID: session.id },
-      { action: "edit", resources: [resource], save: ["*"], sessionID: session.id },
-      { action: "edit", resources: [resource], save: ["*"], sessionID: session.id },
-    ])
+    expect(approvals.assertions).toMatchObject(
+      Array.from({ length: 3 }, () => [
+        { action: "external_directory", resources: [`${resource}/*`], sessionID: session.id },
+        { action: "edit", resources: [resource], save: ["*"], sessionID: session.id },
+      ]).flat(),
+    )
     expect((yield* run("worktree_list", {})).worktrees).not.toContainEqual({ directory, strategy: "git" })
 
     // External git worktree changes are reconciled on list in both directions.

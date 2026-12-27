@@ -14,7 +14,7 @@
 </p>
 
 Open a project, say what you want, and Quati reads the code, edits the files and runs the commands. It speaks
-Portuguese and English, and asks before doing anything you have not allowed. Bring your own API key, or use a model on
+Portuguese and English, and asks before running a command, going online or leaving the project folder. Bring your own API key, or use a model on
 your own computer through [Ollama](https://ollama.com) or LM Studio. There is no Quati account and no server of ours in
 the middle.
 
@@ -51,6 +51,25 @@ pairing, and Portuguese in the terminal version.
 
 **Next:** several agents on one job, charts in the
 chat.
+
+## What it asks first
+
+| Without asking | Asks first |
+| --- | --- |
+| Read, search and edit files in the project | Run any command, even one that only reads |
+| Use your skills and call other agents, which follow these same rules | Open a page or search the web |
+| Create a worktree for a new session | Touch anything outside the project folder, except temporary folders and its own |
+| | Read a `.env` file |
+| | Use a tool from an MCP server |
+| | Edit what changes these rules: `quati.json`, `.quati/`, `.agents/`, `.claude/` and `.git/` |
+
+**Allow once** covers that one request. **Always allow** saves the rule for the project. **Settings** can accept
+everything automatically; it is off by default. In the terminal, `quati run` has nobody to ask, so it refuses whatever
+would need an answer unless you pass `--auto`.
+
+> [!IMPORTANT]
+> Only open projects you trust. A `quati.json` inside a project can loosen these rules, and its MCP servers start when you
+> open the folder, without asking.
 
 ## Privacy
 

@@ -14,7 +14,7 @@
 </p>
 
 Você abre um projeto, diz o que quer, e o Quati lê o código, edita os arquivos e roda os comandos. Ele fala
-português, em primeira pessoa, e pergunta antes de fazer o que você não liberou.
+português, em primeira pessoa, e pergunta antes de rodar um comando, abrir a internet ou sair da pasta do projeto.
 
 - **Seu modelo, sua chave.** Dezenas de provedores, ou um modelo que roda no seu computador com
   [Ollama](https://ollama.com) ou LM Studio. Não há conta do Quati nem servidor nosso no meio.
@@ -111,6 +111,25 @@ Pelo terminal, o comando é `quati`.
 
 - [ ] Vários agentes no mesmo trabalho, sem um pisar no arquivo do outro.
 - [ ] Gráficos e outros visuais na conversa.
+
+## O que ele pergunta antes
+
+| Sem perguntar | Pergunta antes |
+| --- | --- |
+| Ler, procurar e editar arquivos do projeto | Rodar qualquer comando, até os que só leem |
+| Usar as suas skills e chamar outros agentes, que seguem estas mesmas regras | Abrir uma página ou buscar na internet |
+| Criar um worktree para uma sessão nova | Mexer fora da pasta do projeto, menos nas pastas temporárias e nas dele |
+| | Ler um `.env` |
+| | Usar uma ferramenta de um servidor MCP |
+| | Editar o que muda estas regras: `quati.json`, `.quati/`, `.agents/`, `.claude/` e `.git/` |
+
+**Permitir uma vez** vale só para aquele pedido. **Sempre permitir** guarda a regra para o projeto. Em **Preferências**,
+dá para aceitar tudo sozinho; vem desligado. No terminal, `quati run` não tem para quem perguntar: ele recusa o que
+pediria, a não ser com `--auto`.
+
+> [!IMPORTANT]
+> Só abra projetos em que você confia. Um `quati.json` dentro do projeto pode afrouxar estas regras, e os servidores MCP
+> dele começam a rodar quando você abre a pasta, sem pedido.
 
 ## Privacidade
 
