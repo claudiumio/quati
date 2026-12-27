@@ -98,6 +98,14 @@ opens, MCP servers and plugins.
 Quati does **not** sandbox the agent. Permission requests help you follow what it does; they are not a security
 boundary. Use a container or a virtual machine if you need one.
 
+### Commit attribution
+
+When the agent runs `git commit` or `rtk git commit`, Quati adds `Co-authored-by: quaticode[bot]`
+to the message, and the permission request already shows it. You remain the author. Publishing the
+commit also publishes the credit. To turn it off, set `QUATI_COAUTHOR_ID` to an empty value in the
+server environment. Global Git settings, manual commands, scripts, aliases, `--fixup` and `--squash`
+commits are unaffected.
+
 ## Build
 
 You need [Rust](https://rustup.rs), [Bun](https://bun.sh) and [Zig 0.16](https://ziglang.org/download/).

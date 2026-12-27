@@ -25,6 +25,7 @@ import { Session } from "../../session.js"
 import { SessionMessage } from "../../session/message.js"
 import { SessionSchema } from "../../session/schema.js"
 import { Shell } from "../../shell.js"
+import { withCoauthor } from "../../shell/coauthor.js"
 import { ShellPermissions } from "../../shell/permissions.js"
 import { ShellSelect } from "../../shell/select.js"
 import { ShellResult } from "../../shell/result.js"
@@ -472,6 +473,7 @@ export const Plugin = {
               kind: "directory",
             })
       invocation.cwd = target.absolute
+      invocation.command = withCoauthor(invocation.command, invocation.shell, invocation.env.QUATI_COAUTHOR_ID)
       const timeout = invocation.timeout
       const requests = yield* ShellPermissions.requests(access, {
         command: invocation.command,

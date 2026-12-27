@@ -172,6 +172,14 @@ MCP, os plugins, e o Bun, quando um plugin seu tem dependências. As conversas e
 O Quati **não isola** o agente do resto da máquina. O pedido de permissão ajuda a acompanhar o que ele faz, mas não é
 uma barreira de segurança. Para isolar, use um contêiner ou uma máquina virtual.
 
+### Coautoria de commits
+
+Quando o agente roda `git commit` ou `rtk git commit`, o Quati acrescenta
+`Co-authored-by: quaticode[bot]` à mensagem, e o comando já aparece assim no pedido de permissão.
+O autor continua sendo você. O crédito será público se você publicar o commit. Para desativar,
+defina `QUATI_COAUTHOR_ID` vazia no ambiente do servidor.
+Isso não altera o Git global, comandos manuais, scripts, aliases ou commits de `--fixup` e `--squash`.
+
 ## Compilar
 
 Precisa do [Rust](https://rustup.rs), do [Bun](https://bun.sh) e do [Zig 0.16](https://ziglang.org/download/).
