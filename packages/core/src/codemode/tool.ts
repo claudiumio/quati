@@ -238,7 +238,7 @@ const description = (full: boolean, repl: boolean) =>
   [
     full
       ? "Run JavaScript in a confined Code Mode runtime to work with files and data, script tool calls and HTTP requests, and compose results."
-      : "Run JavaScript in a confined Code Mode runtime to script tool calls and HTTP requests and compose their results.",
+      : "Run JavaScript in a confined Code Mode runtime to script tool calls and HTTP requests and compose their results. It can't run terminal commands: use the `shell` tool for those.",
     "Send plain JavaScript exactly as written: no code fence, JSON or other wrapper.",
     "The `sessionID` global is the calling session's ID.",
     repl
