@@ -876,5 +876,9 @@
   "rune.quati.plano.conta": "{{feitos}} de {{total}}",
   "rune.quati.plano.seguindo": "Seguindo o plano",
   "rune.quati.plano.feito": "Fiz tudo do plano",
-  "rune.quati.erro.demora": "O modelo demorou demais para responder."
+  "rune.quati.erro.demora": "O modelo demorou demais para responder.",
+  "rune.quati.diff.iguais.one": "{{count}} linha igual",
+  "rune.quati.diff.iguais.other": "{{count}} linhas iguais",
+  "rune.quati.diff.naoAbriu": "Não consegui abrir este diff",
+  "rune.quati.diff.reabra": "Feche e abra de novo para eu tentar outra vez."
 }

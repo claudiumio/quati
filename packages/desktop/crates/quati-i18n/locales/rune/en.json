@@ -964,5 +964,9 @@
   "rune.quati.plano.conta": "{{feitos}} of {{total}}",
   "rune.quati.plano.seguindo": "Following the plan",
   "rune.quati.plano.feito": "I did the whole plan",
-  "rune.quati.erro.demora": "The model took too long to answer."
+  "rune.quati.erro.demora": "The model took too long to answer.",
+  "rune.quati.diff.iguais.one": "{{count}} unchanged line",
+  "rune.quati.diff.iguais.other": "{{count}} unchanged lines",
+  "rune.quati.diff.naoAbriu": "Couldn't load this diff",
+  "rune.quati.diff.reabra": "Close it and open it again to retry."
 }

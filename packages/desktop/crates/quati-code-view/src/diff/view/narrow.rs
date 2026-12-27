@@ -190,7 +190,7 @@ type WireGap<'a> = &'a dyn Fn(El, El) -> (El, El);
 
 #[inline(never)]
 fn build_narrow_gap(p: &Pal, l: &CodeLook, hidden: u32, expandable: bool, gutter: f32, wire: WireGap<'_>) -> El {
-    let label = if hidden == 1 { "1 unmodified line".to_owned() } else { format!("{hidden} unmodified lines") };
+    let label = quati_i18n::plural!("rune.quati.diff.iguais", hidden);
     let (ty, mut inner) = (UI.lh(GAP_H), row().key("inner").h(GAP_H).center_y().gap(l.adv));
     if hidden > 0 && expandable {
         let btn = row().key("expand").w(gutter).h(GAP_H).center().fill(p.diff.separator).role("button")

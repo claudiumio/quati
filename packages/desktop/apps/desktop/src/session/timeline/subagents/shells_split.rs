@@ -252,7 +252,7 @@ mod imp {
         let failed = matches!(split_bridge::load_state(), LoadState::Failed { .. });
         let glyph = if failed || session_view::TimelineHost::software_decorative_reduced(s) { activity_ring_static(p, 16.0) } else { activity_ring_sized(p, 16.0) };
         Some(super::super::chip(s, p, &format!("activity-chip-{id}"), "Background activity".to_owned(), true)
-            .pl(8.0).gap(6.0).child(glyph).child(text("Background activity").font(UI).color(p.text))
+            .pl(8.0).gap(6.0).child(glyph).child(text(quati_i18n::t!("settings.timeline.row.backgroundActivity.title")).font(UI).color(p.text))
             .on_press(|app: &mut App, tx: &mut Tx| { tx.instant(); let _d = dismiss_pending(app, true, tx); }))
     }
     pub(in super::super) fn on_activity_open_changed(s: &mut App, open: bool) {
