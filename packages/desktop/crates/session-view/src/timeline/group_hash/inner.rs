@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::ops::Range;
 
-use opencode_kit::model::{
+use quati_kit::model::{
     Message, ModelRef, Part, TextPhase, ToolPayload, ToolStatus, Transcript,
 };
 use rune_knobs::Knobs;

@@ -36,11 +36,11 @@ use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
-use opencode_kit::persistent_pty::{PersistentPtyInfo, TerminalCreate};
+use quati_kit::persistent_pty::{PersistentPtyInfo, TerminalCreate};
 use rune::machine::{Attempt, Effects};
 use rune::{TextEdit, TextStyle, Tx};
 use rune_knobs::{Group, Knob};
-use opencode_ui::palette::Pal;
+use quati_ui::palette::Pal;
 use terminal::{StreamHandle, TerminalTheme};
 
 pub use grid::set_custom_font;
@@ -76,7 +76,7 @@ pub const MAX_TERMINAL_WORKSPACES: usize = 20;
 pub const STORY_WORKSPACE_KEY: &str = "story\0/workspace/lumen";
 
 /// Tab title style matching Desktop's tabular panel strip (`tabs.css:313`).
-pub const TAB_UI: TextStyle = opencode_ui::style::UI.features("\"tnum\"");
+pub const TAB_UI: TextStyle = quati_ui::style::UI.features("\"tnum\"");
 
 pub const TERM_FONT: Knob = Knob::choice(
     "Terminal font",
@@ -257,7 +257,7 @@ impl TerminalTab {
         if !self.title.trim().is_empty() {
             self.title.clone()
         } else {
-            opencode_i18n::t!("plugin.terminal.title.numbered", number = self.title_number.max(1))
+            quati_i18n::t!("plugin.terminal.title.numbered", number = self.title_number.max(1))
         }
     }
 
@@ -466,9 +466,9 @@ impl TerminalPane {
 
 pub fn theme_from_pal(p: &Pal) -> TerminalTheme {
     let base = if p.dark {
-        TerminalTheme::opencode_dark()
+        TerminalTheme::quati_dark()
     } else {
-        TerminalTheme::opencode_light()
+        TerminalTheme::quati_light()
     };
     let fg = terminal::Rgb::from_rune(p.term_fg);
     let bg = terminal::Rgb::from_rune(p.bg_base);
@@ -494,5 +494,5 @@ pub fn panel_key(id: &str) -> String {
 
 /// The last path segment of a Windows or POSIX directory.
 pub fn dir_name(directory: &str) -> &str {
-    Some(opencode_kit::path::basename(directory)).filter(|d| !d.is_empty()).unwrap_or("workspace")
+    Some(quati_kit::path::basename(directory)).filter(|d| !d.is_empty()).unwrap_or("workspace")
 }

@@ -3,8 +3,8 @@
 
 #![deny(unsafe_code)]
 
-use opencode_kit::servers::ServerKey;
-use opencode_ui::palette::Pal;
+use quati_kit::servers::ServerKey;
+use quati_ui::palette::Pal;
 use rune::machine::Attempt;
 use rune::{Cx, El, Tx, el};
 

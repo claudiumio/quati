@@ -1,4 +1,4 @@
-import type { Push } from "@opencode/schema/push"
+import type { Push } from "@quati/schema/push"
 import type { Hooks } from "./registration.js"
 
 /**

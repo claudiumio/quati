@@ -1,4 +1,4 @@
-//! Desktop host adapter for `opencode-feature-automations` (`features/automations`).
+//! Desktop host adapter for `quati-feature-automations` (`features/automations`).
 //!
 //! Lightweight constants (`CLOCK`, `DELETE_OVERLAY_ID`) and `format::pending_trigger_label` (used synchronously by the
 //! permission approval dock) stay in `main.wasm`; the screen, dialogs, polling source, and `State`
@@ -20,9 +20,9 @@ use crate::App;
 #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
 pub(crate) use adapter::AUTOMATIONS;
 pub use adapter::AutomationsFeature;
-pub use opencode_feature_automations::{CLOCK, DELETE_OVERLAY_ID};
+pub use quati_feature_automations::{CLOCK, DELETE_OVERLAY_ID};
 #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-use opencode_feature_automations::{ask_delete, detail, edit, fold, parts, samples};
+use quati_feature_automations::{ask_delete, detail, edit, fold, parts, samples};
 
 /// Split-aware Automations screen view facade.
 pub mod view {
@@ -39,17 +39,17 @@ pub mod view {
 
 /// Trigger schedule formatter retained in `main.wasm` for synchronous permission approval docks.
 pub mod format {
-    pub use opencode_feature_automations::format::pending_trigger_label;
+    pub use quati_feature_automations::format::pending_trigger_label;
 }
 
 /// Split-aware Automations data-source hooks (no-ops until the split chunk initializes `AUTOMATIONS`).
 pub mod source {
-    use opencode_kit::servers::ServerKey;
+    use quati_kit::servers::ServerKey;
 
     use crate::App;
 
     #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-    pub(super) use opencode_feature_automations::source::{entries, entry_key, seed_fixture};
+    pub(super) use quati_feature_automations::source::{entries, entry_key, seed_fixture};
 
     /// Drops cached automations and open dialogs for `server` when the Automations chunk is loaded.
     pub fn forget_server(s: &mut App, server: &ServerKey, permanent: bool) {

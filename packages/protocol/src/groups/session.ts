@@ -1,17 +1,17 @@
-import { SessionMessage } from "@opencode/schema/session-message"
-import { SessionInbox } from "@opencode/schema/session-inbox"
-import { PromptInput } from "@opencode/schema/prompt-input"
-import { Session } from "@opencode/schema/session"
-import { SessionAsset } from "@opencode/schema/session-asset"
-import { SessionContextUsage } from "@opencode/schema/session-context-usage"
-import { SessionStats } from "@opencode/schema/session-stats"
-import { TokenUsage } from "@opencode/schema/token-usage"
-import { Money } from "@opencode/schema/money"
-import { InstructionEntry } from "@opencode/schema/instruction-entry"
-import { Project } from "@opencode/schema/project"
-import { DateTimeUtcFromMillis, NonNegativeInt, optional, PositiveInt } from "@opencode/schema/schema"
-import { Event } from "@opencode/schema/event"
-import { SessionLegacy } from "@opencode/schema/session-legacy"
+import { SessionMessage } from "@quati/schema/session-message"
+import { SessionInbox } from "@quati/schema/session-inbox"
+import { PromptInput } from "@quati/schema/prompt-input"
+import { Session } from "@quati/schema/session"
+import { SessionAsset } from "@quati/schema/session-asset"
+import { SessionContextUsage } from "@quati/schema/session-context-usage"
+import { SessionStats } from "@quati/schema/session-stats"
+import { TokenUsage } from "@quati/schema/token-usage"
+import { Money } from "@quati/schema/money"
+import { InstructionEntry } from "@quati/schema/instruction-entry"
+import { Project } from "@quati/schema/project"
+import { DateTimeUtcFromMillis, NonNegativeInt, optional, PositiveInt } from "@quati/schema/schema"
+import { Event } from "@quati/schema/event"
+import { SessionLegacy } from "@quati/schema/session-legacy"
 import { Context, Schema, SchemaGetter, Struct } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware, HttpApiSchema, OpenApi } from "effect/http-api"
 import {
@@ -32,15 +32,15 @@ import {
   SkillNotFoundError,
   UnknownError,
 } from "../errors.js"
-import { Agent } from "@opencode/schema/agent"
-import { Skill } from "@opencode/schema/skill"
-import { Model } from "@opencode/schema/model"
-import { Permission } from "@opencode/schema/permission"
-import { Location } from "@opencode/schema/location"
-import { SessionEvent } from "@opencode/schema/session-event"
-import { EventLog } from "@opencode/schema/event-log"
-import { FileDiff } from "@opencode/schema/file-diff"
-import { Form } from "@opencode/schema/form"
+import { Agent } from "@quati/schema/agent"
+import { Skill } from "@quati/schema/skill"
+import { Model } from "@quati/schema/model"
+import { Permission } from "@quati/schema/permission"
+import { Location } from "@quati/schema/location"
+import { SessionEvent } from "@quati/schema/session-event"
+import { EventLog } from "@quati/schema/event-log"
+import { FileDiff } from "@quati/schema/file-diff"
+import { Form } from "@quati/schema/form"
 import { PublicSessionMessage } from "./message.js"
 
 const SessionActive = Schema.Struct({
@@ -209,7 +209,7 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
             description: "Defaults to the server's working directory. Ignored when parentID is set.",
           }),
           metadata: Session.Metadata.pipe(Schema.optional).annotate({
-            description: "Opaque to OpenCode. Child sessions inherit the parent's metadata unless you pass your own.",
+            description: "Opaque to Quati. Child sessions inherit the parent's metadata unless you pass your own.",
           }),
           permissions: Permission.Ruleset.pipe(Schema.optional).annotate({
             description:
@@ -857,7 +857,7 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
         },
         success: Schema.Struct({
           interrupted: Schema.Boolean.annotate({
-            description: "Whether an active execution owned by this OpenCode process was interrupted.",
+            description: "Whether an active execution owned by this Quati process was interrupted.",
           }),
         }).annotate({ identifier: "SessionInterruptResponse" }),
         error: SessionNotFoundError,

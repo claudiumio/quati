@@ -31,7 +31,7 @@ fn setup(s: &mut App) {
     s.finish_stream();
     let resets_at = session_view::turn_errors::parse_iso("2026-11-01T00:00:00Z").unwrap_or_default();
     let model = |id: &str, name: &str, spent: Option<f64>| {
-        let mut m = json!({ "providerID": "opencode", "modelID": id, "name": name });
+        let mut m = json!({ "providerID": "quati", "modelID": id, "name": name });
         if let Some(spent) = spent {
             m["spent"] = json!(spent);
         }
@@ -55,7 +55,7 @@ fn setup(s: &mut App) {
         }
         obj
     };
-    let current = json!({ "provider": "opencode", "model": "claude-opus-5", "name": "Claude Opus 5" });
+    let current = json!({ "provider": "quati", "model": "claude-opus-5", "name": "Claude Opus 5" });
 
     let variant = *s.fixture_run.variant;
     // A loaded dialog: its budgets (with Go's meters when `go`), the model in use when `model`, and whether credits ran out.

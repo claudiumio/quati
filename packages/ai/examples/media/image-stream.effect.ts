@@ -1,6 +1,6 @@
 import { Effect, Stream } from "effect"
-import { AI, ai } from "@opencode/ai/effect"
-import { openai } from "@opencode/ai/providers"
+import { AI, ai } from "@quati/ai/effect"
+import { openai } from "@quati/ai/providers"
 
 // #region image-stream
 export const program = ai.image

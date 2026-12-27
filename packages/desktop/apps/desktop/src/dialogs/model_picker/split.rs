@@ -1,18 +1,18 @@
 //! Lazy WebAssembly code-splitting boundary (`#[rune::split("pickers_overlay")]`) for
-//! `opencode-pickers` overlay rendering, flyout hover polling, and open-picker entrypoints.
+//! `quati-pickers` overlay rendering, flyout hover polling, and open-picker entrypoints.
 //!
-//! Frame-0 composer toolbar triggers (`opencode_pickers::view::triggers`,
-//! `opencode_pickers::view::model_trigger`, `opencode_pickers::presets::view::trigger`) stay
+//! Frame-0 composer toolbar triggers (`quati_pickers::view::triggers`,
+//! `quati_pickers::view::model_trigger`, `quati_pickers::presets::view::trigger`) stay
 //! synchronous in `main.wasm`. On native desktop and unsplit `-Dev` web builds, `eager_module`
 //! returns the `OnceLock`-cached `Copy` vtable synchronously in zero frames.
 
 #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
 use std::sync::OnceLock;
 
-use opencode_kernel::Slot;
+use quati_kernel::Slot;
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-use opencode_pickers::{Kind, PickerHost, menu};
-use opencode_pickers::{hover, view};
+use quati_pickers::{Kind, PickerHost, menu};
+use quati_pickers::{hover, view};
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
 use rune::KeyEvent;
 use rune::split::{SplitSlot, slot};
@@ -190,11 +190,11 @@ pub(super) fn render_layer(s: &App, cx: &mut Cx<App>) -> Vec<El> {
 
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
 mod lazy {
-    use opencode_i18n::t;
-    use opencode_kernel::{AppEnv, AppOverlays};
-    use opencode_pickers::{Kind, PickerHost, PickersState, hover, menu};
-    use opencode_ui::keymap::base::Bind;
-    use opencode_ui::popover::{self, MENU};
+    use quati_i18n::t;
+    use quati_kernel::{AppEnv, AppOverlays};
+    use quati_pickers::{Kind, PickerHost, PickersState, hover, menu};
+    use quati_ui::keymap::base::Bind;
+    use quati_ui::popover::{self, MENU};
     use rune::lazy::{LazyError, LazyView};
     use rune::split::{SplitError, SplitSlot};
     use rune::{Align, Cx, El, Key, KeyEvent, Side, Tx, col, el, row, text};
@@ -326,7 +326,7 @@ mod lazy {
         AppOverlays::on_overlay_closed(s, OVERLAY_ID);
     }
 
-    /// Applies `effect` directly to `App` focus and scroll state (mirrors `opencode_pickers::host`).
+    /// Applies `effect` directly to `App` focus and scroll state (mirrors `quati_pickers::host`).
     pub(crate) fn apply_menu_effect_now(s: &mut App, effect: menu::Effect, tx: &mut Tx) {
         match effect {
             menu::Effect::None => {}
@@ -365,7 +365,7 @@ mod lazy {
             let was_model = matches!(st.menu, menu::State::Model);
             let mut eff = menu::step(&mut st.menu, menu::Event::Close(reason));
             if was_model && matches!(eff, menu::Effect::FocusComposer) && matches!(reason, menu::CloseReason::Escape | menu::CloseReason::Picked) && tx.system_screen_reader() {
-                eff = menu::Effect::ReturnTrigger { key: opencode_pickers::Kind::Model.key(), ring: tx.focus_visible() };
+                eff = menu::Effect::ReturnTrigger { key: quati_pickers::Kind::Model.key(), ring: tx.focus_visible() };
             }
             st.hover = hover::Hover::fresh();
             st.header_menu.close();

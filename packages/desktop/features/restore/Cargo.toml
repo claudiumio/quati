@@ -1,19 +1,19 @@
 [package]
-name = "opencode-feature-restore"
+name = "quati-feature-restore"
 version = "0.0.1"
-description = "Window state restoration, composer drafts, blob attachments, timeline places, boot previews, offline transcript copies, and draft undo persistence for OpenCode (Rune)"
+description = "Window state restoration, composer drafts, blob attachments, timeline places, boot previews, offline transcript copies, and draft undo persistence for Quati (Rune)"
 edition = "2024"
 license.workspace = true
 publish = false
 
 [dependencies]
-opencode-i18n = { path = "../../crates/opencode-i18n" }
-opencode-kernel = { path = "../../crates/opencode-kernel" }
-opencode-kit = { path = "../../crates/opencode-kit" }
-opencode-runtime = { path = "../../crates/opencode-runtime" }
-opencode-servers = { path = "../../crates/opencode-servers" }
-opencode-storage = { path = "../../crates/opencode-storage" }
-opencode-ui = { path = "../../crates/opencode-ui" }
+quati-i18n = { path = "../../crates/quati-i18n" }
+quati-kernel = { path = "../../crates/quati-kernel" }
+quati-kit = { path = "../../crates/quati-kit" }
+quati-runtime = { path = "../../crates/quati-runtime" }
+quati-servers = { path = "../../crates/quati-servers" }
+quati-storage = { path = "../../crates/quati-storage" }
+quati-ui = { path = "../../crates/quati-ui" }
 rune.workspace = true
 rustc-hash.workspace = true
 serde = { version = "1", features = ["derive"] }

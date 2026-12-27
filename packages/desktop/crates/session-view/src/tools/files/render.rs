@@ -232,9 +232,9 @@ pub(super) fn group_entries_inner<'a>(
     if items.is_empty() {
         // Nothing changed yet: the first tool's title alone, its file count to come.
         let title = match spec.first.name {
-            "edit" | "multiedit" => opencode_i18n::t!("ui.messagePart.title.edit"),
-            "write" => opencode_i18n::t!("ui.messagePart.title.write"),
-            _ => opencode_i18n::t!("ui.tool.patch"),
+            "edit" | "multiedit" => quati_i18n::t!("ui.messagePart.title.edit"),
+            "write" => quati_i18n::t!("ui.messagePart.title.write"),
+            _ => quati_i18n::t!("ui.tool.patch"),
         };
         let pending = spec.calls.iter().find(|c| busy(c.status, cx.live)).unwrap_or(spec.first);
         return s.empty_group_trigger(p, cx, spec.first, pending, title);

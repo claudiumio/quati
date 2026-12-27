@@ -1,0 +1,55 @@
+# Conferências do código: tipos, estilo, testes e as regras do app.
+name: Conferir
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: conferir-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+env:
+  TURBO_TELEMETRY_DISABLED: 1
+
+jobs:
+  tipos:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-bun
+      - run: bun run lint
+      - run: bun run typecheck
+
+  testes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-bun
+      - run: sudo apt-get install -y -q ripgrep
+      - name: Testes do servidor e dos modelos
+        run: |
+          git config --global user.email teste@quati.invalid && git config --global user.name Teste
+          falhou=0
+          for p in core ai schema protocol util plugin codemode; do
+            echo "::group::$p"; bun run --cwd "packages/$p" test || { falhou=1; echo "::error::testes de $p"; }; echo "::endgroup::"
+          done
+          exit $falhou
+
+  app:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-bun
+      # Baixa o Rust da versão do projeto antes, porque duas conferências ao mesmo tempo atropelam o download.
+      - run: cd packages/desktop && rustup toolchain install && cargo --version
+      - run: bash packages/desktop/scripts/guardrails.sh
+      - name: Testes do app
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q pkg-config libasound2-dev libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libx11-xcb-dev libdbus-1-dev
+          cd packages/desktop && cargo test --locked -p session-view --lib

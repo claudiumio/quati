@@ -8,7 +8,7 @@ use super::*;
 use crate::tabs::sections::drag::{DragState, Settling};
 use crate::tabs::sections::model::Item;
 use crate::tabs::sections::{self as sec, model};
-use opencode_ui::virtual_key::with_prefixed_key;
+use quati_ui::virtual_key::with_prefixed_key;
 
 /// Whether the sidebar sections surface is onscreen (story stage, docked open, or hover-peek open).
 /// Closing the sidebar or leaving hover-peek immediately hides the overlay preview and restores
@@ -61,7 +61,7 @@ pub(crate) fn overlay(s: &App, cx: &mut Cx<App>) -> Vec<El> {
     let nav_order = s.nav_order();
     let show_hints = crate::tab_hints::shown(s);
     let mut cards = Vec::new();
-    let rtl = opencode_i18n::direction() == opencode_i18n::Direction::Rtl;
+    let rtl = quati_i18n::direction() == quati_i18n::Direction::Rtl;
     // A tab's card across the list: as wide as its row, indented in a project's group.
     let tab_card = |uid: &str, bare: bool| {
         let indent = if bare { super::super::section_head::GROUP_INDENT } else { 0.0 };

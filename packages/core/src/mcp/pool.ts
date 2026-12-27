@@ -1,10 +1,10 @@
 export * as McpPool from "./pool.js"
 
 import type { AuthProvider } from "@modelcontextprotocol/client"
-import type { Mcp } from "@opencode/schema/mcp"
-import { CrossSpawnSpawner } from "@opencode/util/cross-spawn-spawner"
-import { makeGlobalNode } from "@opencode/util/effect/app-node"
-import { httpFetch } from "@opencode/util/effect/app-node-platform"
+import type { Mcp } from "@quati/schema/mcp"
+import { CrossSpawnSpawner } from "@quati/util/cross-spawn-spawner"
+import { makeGlobalNode } from "@quati/util/effect/app-node"
+import { httpFetch } from "@quati/util/effect/app-node-platform"
 import {
   Cause,
   Context,
@@ -62,7 +62,7 @@ export interface Interface {
   readonly endpointLoads: KeyedMutex.KeyedMutex<string>
 }
 
-export class Service extends Context.Service<Service, Interface>()("@opencode/McpPool") {}
+export class Service extends Context.Service<Service, Interface>()("@quati/McpPool") {}
 
 /**
  * Everything that could make two connections behave differently, so only identical ones are shared.

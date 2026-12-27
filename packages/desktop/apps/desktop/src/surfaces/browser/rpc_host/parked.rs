@@ -2,8 +2,8 @@
 
 use std::collections::{HashMap, HashSet};
 
-use opencode_kit::model::{BrowserGrant, Inbox, Pending, SessionInfo};
-use opencode_kit::servers::ServerKey;
+use quati_kit::model::{BrowserGrant, Inbox, Pending, SessionInfo};
+use quati_kit::servers::ServerKey;
 use rune::Tracked;
 use rustc_hash::FxHashSet;
 

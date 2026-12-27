@@ -21,7 +21,7 @@ pub(crate) use slot::TabBreaks;
 
 use super::*;
 use crate::session_menu::{Spot, Target};
-use opencode_ui::virtual_key::with_prefixed_key;
+use quati_ui::virtual_key::with_prefixed_key;
 
 /// The matched-flight prefix every tab shares across layouts.
 pub(crate) const MATCHED: &str = "shell-tab";
@@ -40,7 +40,7 @@ pub(crate) fn active_flight(id: &str) -> String {
 pub(crate) static DRAFT_PENCIL: Icon = Icon {
     name: "draft-pencil",
     view: 16.0,
-    body: r#"<path d="M9.00002 13.5H14M2.60419 10.9167V13.3958H5.08335L13.3959 5.08333L10.9167 2.60416L2.60419 10.9167Z" stroke="currentColor"/>"#,
+    body: r#"<path d="M10.75 2.25L13.75 5.25L5.75 13.25H2.75V10.25ZM9 13.25H11M12.5 13.25H14.25" stroke="currentColor" stroke-width="1.5"/>"#,
 };
 
 /// What breaks and labels add to a strip (`TabStripSection`,
@@ -88,7 +88,7 @@ pub(super) struct StripCtx<'a> {
     pub renaming_any: bool,
     pub switching: bool,
     pub spring: Option<Spring>,
-    pub routed_session: Option<(&'a opencode_kit::servers::ServerKey, &'a str)>,
+    pub routed_session: Option<(&'a quati_kit::servers::ServerKey, &'a str)>,
     pub show_hints: bool,
     pub sel_on: bool,
     pub sel_mod: bool,
@@ -204,10 +204,10 @@ fn resolve_overlay(
     tabs_ref: &[crate::tabs::Tab],
     indices: &[usize],
     all_in_bounds: bool,
-    here: &opencode_kit::servers::ServerKey,
+    here: &quati_kit::servers::ServerKey,
     active_index: Option<usize>,
     open_session_id: Option<&str>,
-    routed_session: Option<(&opencode_kit::servers::ServerKey, &str)>,
+    routed_session: Option<(&quati_kit::servers::ServerKey, &str)>,
     menu_owner_idx: Option<usize>,
 ) -> cache::StripOverlay {
     let at_fast = |pos: Option<usize>| {
@@ -304,10 +304,10 @@ fn strip(
             && indices.iter().filter_map(|&i| tabs_ref.get(i)).any(|t| t.id == ren.id && t.server == ren.server)
     });
     let can_memo_strip = !dragging_any && sections.breaks.is_empty() && !renaming_any;
-    let pal_key = (p.theme, p.generation, p.dark, p.forced, p.readable, opencode_ui::readability::stamp());
+    let pal_key = (p.theme, p.generation, p.dark, p.forced, p.readable, quati_ui::readability::stamp());
     let icons_ver = cache::cell_ver(&s.appearance_state.icons);
     let scale_bits = session_view::scroller::device_scale().to_bits();
-    let locale_id = opencode_i18n::locale().id();
+    let locale_id = quati_i18n::locale().id();
     let viewport_bits = viewport.map(f32::to_bits);
     let width_lock_bits = tab_drag.width_lock.map(f32::to_bits);
     let switching = s.switching_layout();
@@ -478,7 +478,7 @@ fn strip(
             .close_tab_stop(true)
             .busy_indicator(|k| session_view::style::tab_busy_glyph(k, 14.0))
             .matched_prefix(Some(MATCHED))
-            .label(if vertical { opencode_i18n::t!("settings.general.row.interfaceMode.side") } else { opencode_i18n::t!("titlebar.tabs") })
+            .label(if vertical { quati_i18n::t!("settings.general.row.interfaceMode.side") } else { quati_i18n::t!("titlebar.tabs") })
             .breaks(sections.breaks)
             // A mouse selects a tab as its button goes down, top or side, as Desktop's do
             // (`tab-nav.tsx`'s `onMouseDown`); a finger only on a tap, so a long press opens the
@@ -585,9 +585,9 @@ pub(super) fn classify_tab_title(title: &str) -> (Cow<'_, str>, bool) {
         .iter()
         .any(|p| trimmed.strip_prefix(p).is_some_and(is_iso_stamp));
     if trimmed.is_empty() || fallback {
-        (Cow::Borrowed(opencode_i18n::t!("session.tab.session")), true)
+        (Cow::Borrowed(quati_i18n::t!("session.tab.session")), true)
     } else {
-        (opencode_ui::style::single_line_title(trimmed, opencode_i18n::t!("session.tab.session")), false)
+        (quati_ui::style::single_line_title(trimmed, quati_i18n::t!("session.tab.session")), false)
     }
 }
 
@@ -680,7 +680,7 @@ pub(crate) fn face<'a>(s: &'a App, t: &'a crate::tabs::Tab) -> Face<'a> {
 /// What a reader hears of a tab beyond its title, in the app's language: its close button and
 /// the status its mark shows (the Inbox's words for the same states).
 pub(crate) fn tab_words() -> rune_kit::shell::TabWords {
-    use opencode_i18n::t;
+    use quati_i18n::t;
     rune_kit::shell::TabWords {
         close: t!("common.closeTab"),
         busy: t!("sidebar.inbox.status.working"),
@@ -702,7 +702,7 @@ fn map_tab_status(mark: TabStatus) -> TabItemStatus {
 
 fn status_pair_for_session(
     s: &App,
-    here: &opencode_kit::servers::ServerKey,
+    here: &quati_kit::servers::ServerKey,
     t: &crate::tabs::Tab,
     snap: &crate::session::meta::status::MarksSnapshot<'_>,
 ) -> (Option<TabItemStatus>, Option<TabItemStatus>) {
@@ -721,7 +721,7 @@ fn status_pair_for_session(
 /// route changes without rebuilding `MarksSnapshot`.
 pub(super) fn status_pair_with(
     s: &App,
-    here: &opencode_kit::servers::ServerKey,
+    here: &quati_kit::servers::ServerKey,
     t: &crate::tabs::Tab,
     snap: &crate::session::meta::status::MarksSnapshot<'_>,
 ) -> (Option<TabItemStatus>, Option<TabItemStatus>) {

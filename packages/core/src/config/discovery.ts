@@ -2,22 +2,22 @@ export * as ConfigDiscovery from "./discovery.js"
 
 import path from "path"
 import { Effect } from "effect"
-import { FSUtil } from "@opencode/util/fs-util"
-import { Global } from "@opencode/util/global"
+import { FSUtil } from "@quati/util/fs-util"
+import { Global } from "@quati/util/global"
 import { Location } from "../location.js"
 import { Project } from "../project.js"
 import { AbsolutePath } from "../schema.js"
 import type { Options } from "../config.js"
 import { ConfigHost } from "#config-host"
 
-export const names = ["opencode.json", "opencode.jsonc"]
+export const names = ["quati.json", "quati.jsonc"]
 
 /** Eligible sources in priority order, including paths that may appear later. */
 export interface Sources {
   readonly system?: { readonly path: AbsolutePath; readonly present: boolean }
-  /** macOS MDM managed preferences plist (`ai.opencode.managed`), when one is deployed. */
+  /** macOS MDM managed preferences plist (`ai.quati.managed`), when one is deployed. */
   readonly preferences?: AbsolutePath
-  /** Read the Windows Group Policy registry key (`HKLM\SOFTWARE\Policies\opencode`). */
+  /** Read the Windows Group Policy registry key (`HKLM\SOFTWARE\Policies\quati`). */
   readonly registry?: boolean
   readonly global?: AbsolutePath
   readonly explicit?: AbsolutePath
@@ -27,28 +27,28 @@ export interface Sources {
   readonly agents: readonly AbsolutePath[]
 }
 
-/** Platform system configuration directory (`/Library/Application Support/opencode`, `/etc/opencode`, `C:\ProgramData\opencode`). */
+/** Platform system configuration directory (`/Library/Application Support/quati`, `/etc/quati`, `C:\ProgramData\quati`). */
 export function systemDirectory(
   platform: NodeJS.Platform = process.platform,
   windowsDirectory = ConfigHost.windowsDirectory,
 ) {
-  if (platform === "darwin") return AbsolutePath.make("/Library/Application Support/opencode")
-  // ProgramData on the drive Windows runs from, never `%ProgramData%`: whoever launches OpenCode sets its environment,
+  if (platform === "darwin") return AbsolutePath.make("/Library/Application Support/quati")
+  // ProgramData on the drive Windows runs from, never `%ProgramData%`: whoever launches Quati sets its environment,
   // and managed policy must not follow it.
   if (platform === "win32")
-    return AbsolutePath.make(path.win32.join(path.win32.parse(windowsDirectory()).root, "ProgramData", "opencode"))
-  return AbsolutePath.make("/etc/opencode")
+    return AbsolutePath.make(path.win32.join(path.win32.parse(windowsDirectory()).root, "ProgramData", "quati"))
+  return AbsolutePath.make("/etc/quati")
 }
 
 /** macOS MDM managed preferences plists, most specific first; the first one present wins. */
 export function preferencePaths(user: string) {
-  const machine = AbsolutePath.make("/Library/Managed Preferences/ai.opencode.managed.plist")
+  const machine = AbsolutePath.make("/Library/Managed Preferences/ai.quati.managed.plist")
   // Anything but one path segment could point the per-user plist outside Managed Preferences.
   if (!user || user === "." || user === ".." || /[/\0]/.test(user)) return [machine]
-  return [AbsolutePath.make(path.posix.join("/Library/Managed Preferences", user, "ai.opencode.managed.plist")), machine]
+  return [AbsolutePath.make(path.posix.join("/Library/Managed Preferences", user, "ai.quati.managed.plist")), machine]
 }
 
-// Keys macOS and MDM profiles inject into managed preferences that are not OpenCode config.
+// Keys macOS and MDM profiles inject into managed preferences that are not Quati config.
 const preferenceMetadata = new Set([
   "PayloadDisplayName",
   "PayloadIdentifier",
@@ -66,9 +66,9 @@ export function stripPreferenceMetadata(json: string) {
 }
 
 /** Windows Group Policy key whose `Config` string value holds managed config; only administrators can write HKLM. */
-export const registryKey = "HKLM\\SOFTWARE\\Policies\\opencode"
+export const registryKey = "HKLM\\SOFTWARE\\Policies\\quati"
 
-/** The project's personal config dir under the global config dir, layered above the repo's own `.opencode` dirs. */
+/** The project's personal config dir under the global config dir, layered above the repo's own `.quati` dirs. */
 export const overlay = Effect.fn("ConfigDiscovery.overlay")(function* (options?: Options) {
   const fs = yield* FSUtil.Service
   const global = yield* Global.Service
@@ -105,7 +105,7 @@ export const discover = Effect.fn("ConfigDiscovery.discover")(function* (options
       : globalRoots.slice(0, configDirectories.length).includes(current)
         ? [location.directory]
         : yield* fs.up({ targets: ["."], start: location.directory }).pipe(Effect.orDie)
-  const candidates = [".claude", ".agents", ".opencode", ...names.toReversed()]
+  const candidates = [".claude", ".agents", ".quati", ...names.toReversed()]
   const discovered = yield* Effect.forEach(
     directories,
     (directory) =>
@@ -165,9 +165,9 @@ export const discover = Effect.fn("ConfigDiscovery.discover")(function* (options
     registry: platformManaged && process.platform === "win32",
     global: globalEnabled ? globalDirectory : undefined,
     explicit: options?.file ? AbsolutePath.make(path.resolve(options.file)) : undefined,
-    direct: visible.filter((item) => ![".agents", ".claude", ".opencode"].includes(path.basename(item))).toReversed(),
+    direct: visible.filter((item) => ![".agents", ".claude", ".quati"].includes(path.basename(item))).toReversed(),
     project: yield* Effect.forEach(
-      visibleEntries.filter((entry) => path.basename(entry.item) === ".opencode").toReversed(),
+      visibleEntries.filter((entry) => path.basename(entry.item) === ".quati").toReversed(),
       (entry) =>
         entry.missing
           ? Effect.succeed({ path: entry.item, present: false })

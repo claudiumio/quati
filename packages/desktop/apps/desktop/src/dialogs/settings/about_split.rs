@@ -1,8 +1,8 @@
 //! Lazy WebAssembly code-splitting boundary (`#[rune::split("settings_about")]`) for
-//! `opencode-feature-settings`' About page (`pages::about` view, credits, `legal.svg.body`,
+//! `quati-feature-settings`' About page (`pages::about` view, credits, `legal.svg.body`,
 //! web brush SVG fetch/sanitizer, wordmark scramble poll, and third-party notices dialog).
 //!
-//! `opencode-feature-settings` has no `build.rs` check-cfg for `rune_wasm_split`, so its
+//! `quati-feature-settings` has no `build.rs` check-cfg for `rune_wasm_split`, so its
 //! `pages::about::split_bridge` compiles under `target_arch = "wasm32"`. Unsplit `wasm32`
 //! builds install hooks synchronously via [`install_eager`] before Frame 0; split `wasm32`
 //! builds wire [`setup_waker`] and [`on_close`] through `HookSplitSpec`
@@ -21,7 +21,7 @@ mod providers_split;
 #[cfg(all(target_arch = "wasm32", not(rune_wasm_split)))]
 #[inline]
 pub(super) fn install_eager() {
-    opencode_feature_settings::pages::about::split_bridge::install_for::<crate::App>();
+    quati_feature_settings::pages::about::split_bridge::install_for::<crate::App>();
     providers_split::install_eager();
 }
 
@@ -30,9 +30,9 @@ pub(super) use imp::{on_close, on_settings_closed, poll_if_pending, setup_waker}
 
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
 mod imp {
-    use opencode_feature_settings::pages::Page;
-    use opencode_feature_settings::pages::about::split_bridge::{self, LoadState};
-    use opencode_kernel::{AppEnv, Slot};
+    use quati_feature_settings::pages::Page;
+    use quati_feature_settings::pages::about::split_bridge::{self, LoadState};
+    use quati_kernel::{AppEnv, Slot};
     use rune::tracked::Paused;
     use rune::{Tx, WakeKey, Waker};
 

@@ -8,7 +8,7 @@ use std::sync::OnceLock;
 
 use rune::{FontSmoothing, SmoothingSupport};
 
-pub use opencode_runtime::{DockPlacement, NotifyKind, NotifyKinds, ZOOM_LEVELS, ZOOM_MAX, ZOOM_MIN, step_zoom};
+pub use quati_runtime::{DockPlacement, NotifyKind, NotifyKinds, ZOOM_LEVELS, ZOOM_MAX, ZOOM_MIN, step_zoom};
 
 /// Default, minimum, and maximum UI font size in px (`settings.v3` -> `appearance.fontSize`).
 pub const FONT_SIZE_DEFAULT: u16 = 14;
@@ -82,7 +82,7 @@ named_enum! {
 }
 
 impl ScreenReaderMode {
-    /// Parses an `OPENCODE_ACCESSIBILITY` environment override.
+    /// Parses an `QUATI_ACCESSIBILITY` environment override.
     #[cfg(not(target_arch = "wasm32"))]
     fn from_env(raw: &str) -> Option<Self> {
         let trimmed = raw.trim();
@@ -103,14 +103,14 @@ impl ScreenReaderMode {
         }
     }
 
-    /// Cached `OPENCODE_ACCESSIBILITY` override (native only; `None` on `wasm32`).
+    /// Cached `QUATI_ACCESSIBILITY` override (native only; `None` on `wasm32`).
     #[inline]
     pub fn env_override() -> Option<Self> {
         #[cfg(not(target_arch = "wasm32"))]
         {
             static OVERRIDE: OnceLock<Option<ScreenReaderMode>> = OnceLock::new();
             *OVERRIDE.get_or_init(|| {
-                std::env::var_os("OPENCODE_ACCESSIBILITY")
+                std::env::var_os("QUATI_ACCESSIBILITY")
                     .and_then(|v| v.into_string().ok())
                     .as_deref()
                     .and_then(Self::from_env)
@@ -278,7 +278,7 @@ impl TextRenderer {
     }
 
     pub fn label(self) -> &'static str {
-        use opencode_i18n::t;
+        use quati_i18n::t;
         match self {
             Self::Default if Self::mac_default() => t!("rune.textRendering.default.mac"),
             Self::Default => t!("rune.textRendering.default"),
@@ -325,7 +325,7 @@ impl TextRenderer {
     pub fn support(self) -> SmoothingSupport {
         match self.mode() {
             Some(FontSmoothing::ClearType) if !cfg!(target_os = "windows") => {
-                SmoothingSupport::No(opencode_i18n::t!("rune.textRendering.reason.windowsOnly"))
+                SmoothingSupport::No(quati_i18n::t!("rune.textRendering.reason.windowsOnly"))
             }
             Some(mode) => mode.support(),
             None => SmoothingSupport::No(""),
@@ -357,7 +357,8 @@ const fn font(name: &'static str, family: &'static str) -> Font {
 }
 
 /// The UI font row's choices, Desktop's default (Inter) first.
-pub const UI_FONTS: [Font; 4] = [
+pub const UI_FONTS: [Font; 5] = [
+    font("Instrument Sans", "Instrument Sans, Inter"),
     font("Inter", "Inter"),
     font("SF Pro", "System Font, Inter"),
     font("OpenMono", "OpenMono, Inter"),
@@ -365,7 +366,8 @@ pub const UI_FONTS: [Font; 4] = [
 ];
 
 /// The code font row's choices, Desktop's default (OpenMono, `opencode#64797`) first.
-pub const CODE_FONTS: [Font; 3] = [
+pub const CODE_FONTS: [Font; 4] = [
+    font("Spline Sans Mono", "Spline Sans Mono, OpenMono, OpenMono Icons"),
     font("OpenMono", "OpenMono, OpenMono Icons"),
     font("Commit Mono", "CommitMono, OpenMono, OpenMono Icons"),
     font("SF Mono", "ui-monospace, OpenMono, OpenMono Icons"),

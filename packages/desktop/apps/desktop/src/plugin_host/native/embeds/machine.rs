@@ -11,7 +11,7 @@ use std::rc::Rc;
 
 use rustc_hash::FxHashMap;
 
-use opencode_plugin_spec as spec;
+use quati_plugin_spec as spec;
 use rune::time::Instant;
 use rune_psychoscript::{Completer, Data};
 
@@ -325,7 +325,7 @@ pub struct EmbedEntry {
     pub plugin_id: Rc<str>,
     pub vm_id: Option<u64>,
     pub phase: EmbedPhase,
-    pub background_color: Option<opencode_plugin_spec::ColorSpec>,
+    pub background_color: Option<quati_plugin_spec::ColorSpec>,
     pub injected_css: BTreeMap<String, String>,
     pub pending_messages: VecDeque<String>,
     #[cfg(not(target_arch = "wasm32"))]
@@ -397,7 +397,7 @@ const BRIDGE_WAIT_RETRY_MAX_SECS: u64 = 30;
 #[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum BridgeWait {
-    /// Waiting for `sync_ready_embed` to install `window.__opencodeBridge` before arming.
+    /// Waiting for `sync_ready_embed` to install `window.__quatiBridge` before arming.
     #[default]
     AwaitingSync,
     /// Eligible to arm `BRIDGE_WAIT_JS` immediately when mounted, `Ready`, and subscribed.
@@ -475,7 +475,7 @@ pub struct PendingEmbedCdp {
 #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DrainMode {
-    /// Passively awaiting the next message from `window.__opencodeBridge.wait()` with a quiet
+    /// Passively awaiting the next message from `window.__quatiBridge.wait()` with a quiet
     /// 60 s safety deadline to recover from silent tab hibernation or renderer crashes.
     Awaiting,
     /// `BRIDGE_CANCEL_JS` was sent after unsubscribe or the 60 s safety deadline; draining the
@@ -575,4 +575,4 @@ impl PluginEmbeds {
 }
 
 /// Per-window kernel state slot for plugin-owned embeds.
-pub static EMBEDS: opencode_kernel::Slot<PluginEmbeds> = opencode_kernel::Slot::new();
+pub static EMBEDS: quati_kernel::Slot<PluginEmbeds> = quati_kernel::Slot::new();

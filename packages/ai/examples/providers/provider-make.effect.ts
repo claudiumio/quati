@@ -1,6 +1,6 @@
 import { Effect } from "effect"
-import { AI, ai, Provider } from "@opencode/ai/effect"
-import { ChatCompletions } from "@opencode/ai/apis"
+import { AI, ai, Provider } from "@quati/ai/effect"
+import { ChatCompletions } from "@quati/ai/apis"
 
 // #region provider-make
 const local = Provider.make({

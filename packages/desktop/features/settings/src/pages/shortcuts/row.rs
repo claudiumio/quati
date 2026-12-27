@@ -1,11 +1,11 @@
 //! Single command shortcut row, controls, and inline conflict replacement bar.
 
-use opencode_i18n::t;
-use opencode_ui::focus::FocusExt;
-use opencode_ui::keycap::{self, Size as KeycapSize, Tone as KeycapTone};
-use opencode_ui::keymap::sequence;
-use opencode_ui::palette::Pal;
-use opencode_ui::virtual_key::with_prefixed_key;
+use quati_i18n::t;
+use quati_ui::focus::FocusExt;
+use quati_ui::keycap::{self, Size as KeycapSize, Tone as KeycapTone};
+use quati_ui::keymap::sequence;
+use quati_ui::palette::Pal;
+use quati_ui::virtual_key::with_prefixed_key;
 use rune::{Chord, El, LiveRegion, Tx, col, el, icon, row, text};
 use rune_theme_opencode::icons as ic;
 

@@ -489,7 +489,7 @@ fn render<S: TimelineHost>(
         .virtual_rows_key_with(
             row_count,
             height * 4.0,
-            |_: &S, i, emit| opencode_ui::virtual_key::emit_index_key("", i, emit),
+            |_: &S, i, emit| quati_ui::virtual_key::emit_index_key("", i, emit),
             move |_: &S, i| {
                 let start = if i == 0 { 0 } else { chunks.ends[i - 1] as usize };
                 let end = chunks.ends[i] as usize;

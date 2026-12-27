@@ -14,7 +14,7 @@ use std::sync::{Arc, Condvar, Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 
 use browser_pane::PreviewAlive;
-use opencode_kit::client::PreviewAbort;
+use quati_kit::client::PreviewAbort;
 use rune::time::Instant;
 use rustc_hash::FxHashMap;
 

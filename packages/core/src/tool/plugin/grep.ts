@@ -1,7 +1,7 @@
 export * as GrepTool from "./grep.js"
 
-import type { Context } from "@opencode/plugin/effect/plugin"
-import { ToolFailure } from "@opencode/ai/effect"
+import type { Context } from "@quati/plugin/effect/plugin"
+import { ToolFailure } from "@quati/ai/effect"
 import { Effect, Schema } from "effect"
 import path from "path"
 import { Config } from "../../config.js"
@@ -80,7 +80,7 @@ export const toModelContent = (matches: EncodedOutput, truncated = false) => ren
 
 /** Grep leaf that defaults its filesystem root to the active Location. */
 export const Plugin = {
-  id: "opencode.tool.grep",
+  id: "quati.tool.grep",
   effect: Effect.fn("GrepTool.Plugin")(function* (ctx: Context) {
     const ripgrep = yield* Ripgrep.Service
     const location = yield* Location.Service
@@ -94,7 +94,7 @@ export const Plugin = {
           name,
           options: { codemode: false },
           description:
-            "Search file contents using ripgrep's regular expression syntax or literal text matching. Use it to locate specific code, symbols, or text patterns, and narrow searches with `path` or `include`. Returns matching file paths, line numbers, and line previews.",
+            "Search file contents using ripgrep's regular expression syntax or literal text matching. Use it to locate specific code, symbols, or text patterns, and narrow searches with `path` or `include`. Skips `.env` files unless `path` names one. Returns matching file paths, line numbers, and line previews.",
           input: Input,
           output: Output,
           execute: (input, context) =>
@@ -119,6 +119,14 @@ export const Plugin = {
               const root = target.absolute
               const type = yield* ToolSearch.pathType(target.environment.files, root, input.path ?? ".")
               const cwd = type === "directory" ? root : path.dirname(root)
+              // Matches show the file's text, so naming a file follows the rules for reading it.
+              if (type === "file")
+                yield* permission.assert({
+                  action: "read",
+                  resources: [target.resource],
+                  save: [target.resource],
+                  ...Permission.invocation(context),
+                })
               const result = yield* ToolSearch.bounded(input.limit ?? FileSystem.DEFAULT_SEARCH_LIMIT, (limit) =>
                 ripgrep.grep({
                   environment: target.environment,

@@ -1,5 +1,5 @@
-import { WorkspaceProvider } from "@opencode/core/workspace/provider"
-import { Workspace } from "@opencode/schema/workspace"
+import { WorkspaceProvider } from "@quati/core/workspace/provider"
+import { Workspace } from "@quati/schema/workspace"
 
 export const Binding = Workspace.Binding
 export type Binding = Workspace.Binding

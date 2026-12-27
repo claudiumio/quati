@@ -1,19 +1,19 @@
 //! Provider connect hint at Home's foot (`providers/connect/tip.tsx`, `home/route.tsx`, #64885).
 //!
 //! Shown while no provider is connected and not dismissed within the last 30 days. State lives in
-//! `opencode_kernel::StateSlots` (never a process-wide thread-local) and writes to storage only
+//! `quati_kernel::StateSlots` (never a process-wide thread-local) and writes to storage only
 //! when `s.persists()` is true.
 
 use std::cell::Cell;
 
-use opencode_kernel::Slot;
+use quati_kernel::Slot;
 
 use super::*;
 
 /// `dismissalDuration`: 30 days in ms.
 const DISMISSAL_MS: i64 = 30 * 24 * 60 * 60 * 1000;
 /// `Persist.global("new-session.provider-tip")`.
-const GLOBAL: &str = "opencode.global.dat";
+const GLOBAL: &str = "quati.global.dat";
 const KEY: &str = "new-session.provider-tip";
 
 pub static PROVIDER_TIP: Slot<ProviderTipState> = Slot::new();
@@ -50,7 +50,7 @@ pub fn dismiss(s: &mut App, tx: &mut Tx) {
 /// for Console/Go users while integrations are still loading.
 fn any_connection(s: &App, dir: Option<&str>) -> Option<bool> {
     let models = &s.composer_ext.pickers.catalog.models;
-    let beyond_free = models.iter().any(|m| m.provider() != "opencode" || !m.free());
+    let beyond_free = models.iter().any(|m| m.provider() != "quati" || !m.free());
     if beyond_free {
         return Some(true);
     }
@@ -126,12 +126,24 @@ pub(super) fn tip(s: &App, p: &Pal) -> Vec<El> {
     render(s, p, true, None)
 }
 
-/// The same hint at the new-session page's foot, without the fade (`new-session/view.tsx`'s
-/// `NewSessionTips`): Desktop shows it there as on Home, connecting in-place on the draft without
-/// abandoning it or spawning a second tab.
-pub(crate) fn new_session(s: &App, p: &Pal) -> Option<El> {
+/// O começo de quem ainda não ligou nenhum modelo: fica embaixo da caixa de mensagem e some quando há um.
+pub(crate) fn comeco(s: &App, p: &Pal) -> Option<El> {
     let dir = Some(s.draft_dir()).filter(|d| !d.is_empty());
-    render(s, p, false, dir).pop()
+    if any_connection(s, dir) != Some(false) {
+        return None;
+    }
+    let conectar = t!("rune.quati.comeco.conectar");
+    let nota = |chave: &'static str, dito: &'static str| {
+        text(dito).key(chave).font(TextStyle::new(15.0, 400.0).lh(23.0)).color(p.muted).max_w(520.0).align(rune::Align::Center).wrap()
+    };
+    Some(col().key("quati-comeco").w_full().items_center().mt(40.0).gap(8.0)
+        .child(text(t!("rune.quati.comeco.titulo")).key("titulo").font(TextStyle::new(24.0, 600.0).lh(30.0)).color(p.text).role("heading").level(2))
+        .child(nota("texto", t!("rune.quati.comeco.texto")))
+        .child(row().key("quati-conectar").role("button").label_static(conectar).h(36.0).px(14.0).my(8.0).center_y().radius(9.0).focus_default(p)
+            .fill(p.q.submit).hover(p.v2.contrast_hover).press(p.v2.contrast_pressed)
+            .on_press(move |s: &mut App, tx: &mut Tx| s.open_connect(None, false, tx))
+            .child(text(conectar).font(TextStyle::new(14.0, 600.0).lh(20.0)).color(p.q.submit_text)))
+        .child(nota("local", t!("rune.quati.comeco.local"))))
 }
 
 /// Nothing connected, and not dismissed in the last 30 days.

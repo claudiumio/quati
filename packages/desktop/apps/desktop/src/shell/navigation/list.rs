@@ -8,10 +8,10 @@ mod section;
 use std::rc::Rc;
 use std::time::Duration;
 
-use opencode_feature_settings::new_navigation::RowAction;
-use opencode_i18n::t;
-use opencode_ui::focus::FocusExt;
-use opencode_ui::palette::Pal;
+use quati_feature_settings::new_navigation::RowAction;
+use quati_i18n::t;
+use quati_ui::focus::FocusExt;
+use quati_ui::palette::Pal;
 use rune::{Color, El, Key, KeyEvent, Mods, Tx, col, el, icon, row, text};
 use rune_theme_opencode::icons as ic;
 
@@ -273,8 +273,8 @@ pub fn view(s: &App, p: &Pal) -> El {
     let home_active = s.home_shown();
     let search_label = s.search_label();
     let actions_ver = (
-        (p.theme, p.generation, p.dark, p.forced, p.readable, opencode_ui::readability::stamp()),
-        opencode_i18n::locale().id(),
+        (p.theme, p.generation, p.dark, p.forced, p.readable, quati_ui::readability::stamp()),
+        quati_i18n::locale().id(),
         home_active,
         auto_active,
         search_label,
@@ -571,7 +571,7 @@ pub fn view(s: &App, p: &Pal) -> El {
     // anchoring, as side tabs have none: holding the top row in place scrolled at once under a
     // row leaving above it, cancelling its glide.
     let viewport = col().grow(1.0).shrink().min_h(0.0).ml(-GUTTER);
-    let scroller = opencode_ui::scroller::scroller(SCROLL_KEY).hidden(viewport, col().key(GUTTER_KEY).w_full().pl(GUTTER).child(body));
+    let scroller = quati_ui::scroller::scroller(SCROLL_KEY).hidden(viewport, col().key(GUTTER_KEY).w_full().pl(GUTTER).child(body));
 
     let shelf = shelf_idx.map(|idx| {
         let sec = &list_view.sections[idx];
@@ -590,7 +590,7 @@ pub fn view(s: &App, p: &Pal) -> El {
             .child(render_section_header(s, p, sec, false));
         if !sec.rows.is_empty() {
             let rows = render_section_rows(s, p, sec, input.selected.as_deref(), shown, &input.servers, &settings.row_actions);
-            tray = tray.child(opencode_ui::scroller::scroller(SHELF_SCROLL_KEY).hidden(
+            tray = tray.child(quati_ui::scroller::scroller(SHELF_SCROLL_KEY).hidden(
                 col().w_full().shrink().min_h(0.0).pl(INSET_START).pr(INSET_END + GAP_ROOM),
                 rows,
             ));
@@ -744,7 +744,7 @@ fn user_header(s: &App, p: &Pal, sec: &Section, id: &str, name: &str) -> El {
         HiddenMark::Working => TabItemStatus::Busy,
     });
     let count = sec.hidden_sessions.len() + sec.rows.len();
-    opencode_ui::virtual_key::with_prefixed_key("nav-sec-hdr-", &sec.id, |key| {
+    quati_ui::virtual_key::with_prefixed_key("nav-sec-hdr-", &sec.id, |key| {
         crate::view::sidebar::sections::recent_header(s, p, key, id, name, sec.collapsed, count, status)
     })
 }

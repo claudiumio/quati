@@ -1,20 +1,20 @@
 export * as ConfigFlag from "./flag.js"
 
-/** The `OPENCODE_FLAGS` entry that enables all flags except opt-in-only flags, as in `all,-media_blob`. */
+/** The `QUATI_FLAGS` entry that enables all flags except opt-in-only flags, as in `all,-media_blob`. */
 export const wildcard = "all"
 
 /**
  * Flags default to on in local and dev builds and off in releases, except for `optInOnly` flags, which must be
- * named explicitly in `experimental.<key>` or `OPENCODE_FLAGS`. Read a flag with Core's `Flag.enabled("<key>")`.
+ * named explicitly in `experimental.<key>` or `QUATI_FLAGS`. Read a flag with Core's `Flag.enabled("<key>")`.
  */
 export const registry = {
-  todo: "Enable the experimental todowrite tool. Off by default in every build, including local and dev; opt in with OPENCODE_FLAGS=todo or experimental.todo: true.",
+  todo: "Give the agent a plan it keeps up to date, shown over the message box. On by default in every build; turn it off with QUATI_FLAGS=-todo or experimental.todo: false.",
   media_blob: "Store new session media once in a deduplicated blob table instead of inline in every message row.",
   session_asset:
     "List the images, videos, audio and documents a session shows at GET /api/experimental/session/:sessionID/asset, from a server-side index that session.asset.* events keep current.",
   artifacts: "Enable experimental artifacts backed by pluggable providers.",
   console_watches:
-    "Watch Slack threads, GitHub pull requests, issues, commits and Actions runs, and the workspace's MCP servers' events through OpenCode Console, and wake sessions when they change.",
+    "Watch Slack threads, GitHub pull requests, issues, commits and Actions runs, and the workspace's MCP servers' events through Quati Console, and wake sessions when they change.",
   model_promotions:
     "Send a model's promotion from models.dev with it (free, or a share off its price until a day), for the model picker to show what's on offer.",
   model_speeds:
@@ -32,13 +32,13 @@ export const registry = {
   home_memory:
     "Give sessions a shared global memory/, docs/ and scripts/ workspace the agent can use freely, tidied by a daily maintenance session that reads recent conversations across projects.",
   project_overlay:
-    "Load a personal config dir for each project from ~/.config/opencode/project/<project-id>/, read like an extra .opencode dir that ranks above the repo's own.",
-  opencode_api:
-    'Let Code Mode scripts call the OpenCode HTTP API with fetch("opencode:///api/..."), in-process and already signed in, with calls checked as the equivalent opencode api shell command. On by default in local and dev builds and unavailable in releases.',
+    "Load a personal config dir for each project from ~/.config/quati/project/<project-id>/, read like an extra .quati dir that ranks above the repo's own.",
+  quati_api:
+    'Let Code Mode scripts call the Quati HTTP API with fetch("quati:///api/..."), in-process and already signed in, with calls checked as the equivalent quati api shell command. On by default in local and dev builds and unavailable in releases.',
   compaction_jobs:
     "List a session's subagents, with their session IDs, and its running background jobs in its compaction checkpoints, so the agent can still continue or account for them after compacting.",
   sqlite_fts:
-    "Build an SQLite full-text index of session titles and message text in the background, and enable the opencode.session.search and opencode.session.read tools. The index covers every session in the database and starts while any loaded location enables it; SQLite keeps it current from then on, also after this is turned off.",
+    "Build an SQLite full-text index of session titles and message text in the background, and enable the quati.session.search and quati.session.read tools. The index covers every session in the database and starts while any loaded location enables it; SQLite keeps it current from then on, also after this is turned off.",
   litellm_gateways: "Connect named LiteLLM gateways separately, each with its own browser sign-in and model catalog.",
   portkey:
     "Offer Portkey in /connect and load the models a Portkey API key can use from its Model Catalog, with limits, capabilities and prices from models.dev.",
@@ -59,7 +59,10 @@ export type Key = keyof typeof registry
 /** Flags the server reports to clients at `GET /api/experimental/flag`, so they can adapt their UI. */
 export const ui: readonly Key[] = ["full_codemode", "mcp_apps", "sidebar_multi_select", "no_project"]
 
-export const optInOnly: ReadonlySet<Key> = new Set(["todo", "model_speeds"])
+export const optInOnly: ReadonlySet<Key> = new Set(["model_speeds"])
 
-/** Flags that stay off outside local and dev builds, whatever `OPENCODE_FLAGS` or config say. */
-export const localOnly: ReadonlySet<Key> = new Set(["opencode_api"])
+/** Ligadas em qualquer versão. O plano do agente faz parte da tela da conversa. */
+export const alwaysOn: ReadonlySet<Key> = new Set(["todo"])
+
+/** Flags that stay off outside local and dev builds, whatever `QUATI_FLAGS` or config say. */
+export const localOnly: ReadonlySet<Key> = new Set(["quati_api"])

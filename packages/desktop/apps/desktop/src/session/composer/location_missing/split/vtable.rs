@@ -7,7 +7,7 @@
 
 #![deny(unsafe_code)]
 
-use opencode_ui::palette::Pal;
+use quati_ui::palette::Pal;
 use rune::machine::Attempt;
 use rune::{Cx, El, Tx};
 

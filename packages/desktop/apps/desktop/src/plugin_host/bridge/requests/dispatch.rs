@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 
-use opencode_kernel::AppFeedback;
-use opencode_plugin_runtime::js::{Completer, Data, map};
+use quati_kernel::AppFeedback;
+use quati_plugin_runtime::js::{Completer, Data, map};
 use rune::Tx;
 
 use super::panels::{
@@ -15,7 +15,7 @@ use crate::plugin_host::{OpenDialog, Overlay, project_request, services};
 
 fn open_draft_with_prompt(
     app: &mut App,
-    switch_to: Option<&opencode_kit::servers::ServerKey>,
+    switch_to: Option<&quati_kit::servers::ServerKey>,
     directory: String,
     prompt: String,
     tx: &mut Tx,
@@ -57,7 +57,7 @@ pub(super) fn apply(app: &mut App, plugin: &std::rc::Rc<str>, request: Request, 
             let quiet = background || !is_foreground;
             let target_pane = pane.map(resolved_session_pane);
             let run_open = |app: &mut App| {
-                use opencode_plugin_spec::OpenPanelMode as M;
+                use quati_plugin_spec::OpenPanelMode as M;
                 let open_it = |app: &mut App| match mode.unwrap_or_default() {
                     M::Select => crate::panels::show_side_tab(app, &sid, &key, target_pane),
                     m if background => append_panel_in_background(app, &sid, &key, target_pane, m == M::Preview),
@@ -223,7 +223,7 @@ pub(super) fn apply(app: &mut App, plugin: &std::rc::Rc<str>, request: Request, 
             let is_standard = app.plugins.listed().any(|(_, p)| {
                 p.half.id == *plugin
                     && p.half.contribs.borrow().dialogs.iter().any(|c| {
-                        c.spec.id == id && c.spec.layer == Some(opencode_plugin_spec::DialogLayer::Standard)
+                        c.spec.id == id && c.spec.layer == Some(quati_plugin_spec::DialogLayer::Standard)
                     })
             });
             let (target_overlay, other_overlay) = if is_standard {
@@ -231,9 +231,9 @@ pub(super) fn apply(app: &mut App, plugin: &std::rc::Rc<str>, request: Request, 
             } else {
                 ("plugin.dialog", "plugin.dialog.standard")
             };
-            let _ = app.kernel.step_overlay(opencode_kernel::OverlayEvent::Close(other_overlay));
+            let _ = app.kernel.step_overlay(quati_kernel::OverlayEvent::Close(other_overlay));
             app.plugins.dialog = Some(OpenDialog { plugin: plugin.clone(), id, data });
-            opencode_kernel::AppOverlays::on_overlay_opened(app, target_overlay, return_focus);
+            quati_kernel::AppOverlays::on_overlay_opened(app, target_overlay, return_focus);
         }
         // Only the drawer kind view of this plugin that the More drawer shows opens one.
         Request::DrawerView { title, data } => {
@@ -359,10 +359,10 @@ pub(super) fn apply(app: &mut App, plugin: &std::rc::Rc<str>, request: Request, 
             if !browser_policy::is_safe_os_external_url(trimmed) {
                 if browser_policy::classify_app_link(trimmed, browser_policy::AppSchemeSource::Conversation).is_some() {
                     tx.copy(trimmed.to_owned());
-                    app.toast_say(opencode_i18n::t!("common.copied").to_owned(), String::new());
+                    app.toast_say(quati_i18n::t!("common.copied").to_owned(), String::new());
                 }
             } else if is_http && !app.external_url_allowed_for_session(app.active_session_id(), trimmed) {
-                app.toast_fail(opencode_i18n::t!("rune.browser.menu.pageUnavailable").to_owned(), String::new());
+                app.toast_fail(quati_i18n::t!("rune.browser.menu.pageUnavailable").to_owned(), String::new());
             } else {
                 crate::open_in::open_external(tx, trimmed);
             }
@@ -423,14 +423,14 @@ pub(super) fn apply(app: &mut App, plugin: &std::rc::Rc<str>, request: Request, 
             let server_row_key = match &anchor {
                 crate::popup::PopupAnchor::Key(k) => [("wsl-row-menu-", "wsl"), ("ssh-row-menu-", "ssh")]
                     .into_iter()
-                    .find_map(|(pfx, kind)| k.strip_prefix(pfx).map(|id| opencode_kit::servers::ServerKey::new(format!("{kind}:{id}")))),
+                    .find_map(|(pfx, kind)| k.strip_prefix(pfx).map(|id| quati_kit::servers::ServerKey::new(format!("{kind}:{id}")))),
                 _ => None,
             };
             if let Some(ref key) = server_row_key {
                 if crate::servers::registry::is_hidden(app, key) {
-                    menu = menu.item(crate::popup::Item::new("__host:server.show", opencode_i18n::t!("server.menu.show")));
+                    menu = menu.item(crate::popup::Item::new("__host:server.show", quati_i18n::t!("server.menu.show")));
                 } else if crate::servers::registry::can_hide(app, key) {
-                    menu = menu.item(crate::popup::Item::new("__host:server.hide", opencode_i18n::t!("server.menu.hide")));
+                    menu = menu.item(crate::popup::Item::new("__host:server.hide", quati_i18n::t!("server.menu.hide")));
                 }
             }
             let done = RefCell::new(Some(done));

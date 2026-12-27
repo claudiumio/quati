@@ -6,11 +6,11 @@ use std::collections::VecDeque;
 use std::fmt;
 use std::rc::Rc;
 
-use opencode_kit::json::lenient::{
+use quati_kit::json::lenient::{
     KeyStr, StrictIgnored, StrictLenientStr, lenient_arms, map_visitor, strict_drain_map,
     strict_drain_seq,
 };
-use opencode_kit::model::ToolPayload;
+use quati_kit::model::ToolPayload;
 use serde::de::{self, Deserialize, DeserializeSeed, Deserializer, MapAccess, SeqAccess, Visitor};
 use serde_json::{Number, Value, value::RawValue};
 

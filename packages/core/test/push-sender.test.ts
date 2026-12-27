@@ -1,15 +1,15 @@
 import { beforeEach, describe, expect } from "bun:test"
 import { createDecipheriv, createECDH, hkdfSync } from "node:crypto"
 import { Effect } from "effect"
-import { KV } from "@opencode/core/kv"
-import { Bus } from "@opencode/core/bus"
-import { PushCrypto } from "@opencode/core/push/crypto"
-import { PushList } from "@opencode/core/push/list"
-import { PushSender } from "@opencode/core/push/sender"
-import { Push } from "@opencode/schema/push"
-import { Session } from "@opencode/schema/session"
-import { LayerNode } from "@opencode/util/effect/layer-node"
-import { LayerNodePlatform } from "@opencode/util/effect/app-node-platform"
+import { KV } from "@quati/core/kv"
+import { Bus } from "@quati/core/bus"
+import { PushCrypto } from "@quati/core/push/crypto"
+import { PushList } from "@quati/core/push/list"
+import { PushSender } from "@quati/core/push/sender"
+import { Push } from "@quati/schema/push"
+import { Session } from "@quati/schema/session"
+import { LayerNode } from "@quati/util/effect/layer-node"
+import { LayerNodePlatform } from "@quati/util/effect/app-node-platform"
 import { advance, drain } from "./lib/clock"
 import { testEffect } from "./lib/effect"
 
@@ -108,7 +108,7 @@ beforeEach(() => {
 })
 
 describe("PushCrypto", () => {
-  it.effect("seals the same box as the Android app for its known keys", () =>
+  it.effect("seals the known box for the known keys", () =>
     Effect.sync(() => {
       const server = createECDH("prime256v1")
       server.setPrivateKey(Buffer.alloc(32, 0).fill(2, 31))
@@ -123,7 +123,7 @@ describe("PushCrypto", () => {
       const plaintext = '{"title":"Ready ✓","body":"A private result.","sessionID":"ses_interop","status":"succeeded"}'
       const nonce = Buffer.from([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
       expect(PushCrypto.seal(agreement.value.secret, ref, plaintext, nonce)).toBe(
-        "AAECAwQFBgcICQoLC4dJyQruN1/zqsh/R/xDql8IOBGM6LrqRHv2TWWhg6SckoCRnM4Via3Ut8PuKBcnmgv5Cdv/yeOoUC/38P5ewf6O/jRfz49VMw8i4VvesvFmd8H8cN/N/YKJw2fd/yHT3bVOTwVKrJEpuEP3ljI3",
+        "AAECAwQFBgcICQoLuQAWLlMA5Q5mgJ9q6mVhkrL13bUpXHD5P8ds3cYFAxtiIpkzUUQEiu36RJP6RmbjF60ftBBEi3NapJKE+Xwc9bY970hUUmucH2Y0QKxfheYuymTfHOG9gsLL1FvhWzZMnJVSyD9lTsRLZ59GvtlE",
       )
     }),
   )

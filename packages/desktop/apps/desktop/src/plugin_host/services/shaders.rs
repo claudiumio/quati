@@ -10,11 +10,11 @@ mod parse;
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use opencode_kernel::Slot;
-use opencode_plugin_runtime::bindings::services as svc_bindings;
+use quati_kernel::Slot;
+use quati_plugin_runtime::bindings::services as svc_bindings;
 #[cfg(not(target_arch = "wasm32"))]
-use opencode_plugin_runtime::sources::Origin;
-use opencode_plugin_spec as spec;
+use quati_plugin_runtime::sources::Origin;
+use quati_plugin_spec as spec;
 use rune::{ColorMatrix, El};
 #[cfg(not(target_arch = "wasm32"))]
 use rune::{

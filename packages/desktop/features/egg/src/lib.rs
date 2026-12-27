@@ -6,7 +6,7 @@
 //! board away.
 //!
 //! Nothing of it runs, allocates or draws until the pointer comes near the "e": the page's
-//! wordmark is the plain one (`view::logo_at`), and `Egg::live` is `None`. While it moves, the
+//! wordmark is the plain one (`quati_ui::quati::nome`), and `Egg::live` is `None`. While it moves, the
 //! frames step here (`poll`) and draw in the compositor (`gpu.rs`) without rebuilding the view; at
 //! rest it asks for no frame, and once the lodger is back in the "e" with its eyes closed,
 //! everything is let go.
@@ -39,7 +39,7 @@ use pins::draw::{Colors, Quads, Scratch};
 use wordmark::{Event, State};
 
 /// Host state and callbacks required by the new-session Easter egg.
-pub trait EggHost: opencode_kernel::AppEnv {
+pub trait EggHost: quati_kernel::AppEnv {
     fn egg(&self) -> &Egg;
     fn egg_mut(&mut self) -> &mut Egg;
     fn is_draft_route(&self) -> bool;
@@ -309,7 +309,7 @@ impl Board {
 /// The pin board's theme colours (`readColors`): the panel's `bg-base` and the icon tokens.
 fn colors(dark: bool) -> Colors {
     let t = |name: &str, fallback: [f64; 3]| {
-        opencode_ui::palette::token(dark, name).map_or(fallback, |c| [c.r, c.g, c.b].map(|v| (f64::from(rune::color::srgb_encode(v)) * 255.0).round()))
+        quati_ui::palette::token(dark, name).map_or(fallback, |c| [c.r, c.g, c.b].map(|v| (f64::from(rune::color::srgb_encode(v)) * 255.0).round()))
     };
     Colors::new(
         t("background-bg-base", [22.0; 3]),
@@ -455,7 +455,7 @@ pub(crate) fn mark(what: &str, now: f64) {
         return;
     }
     let (heap, footprint) = memory_stats();
-    opencode_kernel::diag_eprintln!("egg memory {what} t={now:.3} heap={heap} footprint={footprint}");
+    quati_kernel::diag_eprintln!("egg memory {what} t={now:.3} heap={heap} footprint={footprint}");
 }
 
 /// `--egg-trace <file>`: one JSON line per frame of what the egg drew, as the harness reads
@@ -511,7 +511,7 @@ fn with_game<R>(
     if done {
         // The HUD is drawn, not read: the reader hears the score as the game ends.
         if let Some(g) = live.game.as_deref() {
-            tx.announce(opencode_i18n::t!("rune.egg.over", score = g.score), rune::LiveRegion::Polite);
+            tx.announce(quati_i18n::t!("rune.egg.over", score = g.score), rune::LiveRegion::Polite);
         }
         live.with_lodger(now, |_, s| s.send(Event::GameDone));
         live.page.composer_hidden = false;

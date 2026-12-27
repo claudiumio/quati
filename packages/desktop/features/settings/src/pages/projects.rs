@@ -5,18 +5,18 @@
 
 use std::borrow::Cow;
 
-use opencode_i18n::t;
-use opencode_kit::model::Project;
-use opencode_kit::path;
-use opencode_search::case_fold::{contains_fold, lower_query};
-use opencode_ui::focus::FocusExt;
-use opencode_ui::popup::PopupHost;
-use opencode_ui::virtual_key::with_prefixed_key;
-use opencode_ui::widgets;
+use quati_i18n::t;
+use quati_kit::model::Project;
+use quati_kit::path;
+use quati_search::case_fold::{contains_fold, lower_query};
+use quati_ui::focus::FocusExt;
+use quati_ui::popup::PopupHost;
+use quati_ui::virtual_key::with_prefixed_key;
+use quati_ui::widgets;
 use rune::{Align, Color, El, Key, KeyEvent, TextEdit, TextStyle, Tx, col, el, icon, row, text};
 use rune_kit::{Button, ButtonVariant};
 use rune_theme_opencode::icons as ic;
-use opencode_ui::palette::{Pal, kit};
+use quati_ui::palette::{Pal, kit};
 
 use super::{filter_field, ghost_button, header_with, page, tab_no_results};
 use crate::host::SettingsHost;
@@ -248,7 +248,7 @@ fn card(s: &dyn SettingsHost, ops: &dyn ProjectsOps, p: &Pal, x: &Project, _othe
         .hover(p.layer2);
     if renaming {
         let field = ops.wire_rename(
-            opencode_ui::style::field(&st.rename, NAME)
+            quati_ui::style::field(&st.rename, NAME)
                 .key("settings-project-rename")
                 .spellcheck(s.settings().spellcheck)
                 .single_line()

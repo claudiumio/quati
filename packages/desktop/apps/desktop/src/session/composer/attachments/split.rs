@@ -1,5 +1,5 @@
 //! Lazy Wasm split boundary (`#[rune::split("composer_input")]`) for
-//! `opencode-feature-composer-input` slash commands and suggestion/history views. Binary
+//! `quati-feature-composer-input` slash commands and suggestion/history views. Binary
 //! attachments, uploads, file handles, and drag-and-drop overlay rendering live in their own
 //! `#[rune::split("composer_attachments")]` chunk via `attach_split`.
 //!
@@ -25,7 +25,7 @@ mod vtable;
 #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
 use std::sync::OnceLock;
 
-use opencode_kernel::Slot;
+use quati_kernel::Slot;
 use rune::split::{SplitSlot, slot};
 use rune::{Cx, El, Waker};
 

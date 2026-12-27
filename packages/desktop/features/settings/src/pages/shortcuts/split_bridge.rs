@@ -2,10 +2,10 @@
 //! `settings_shortcuts` WebAssembly chunk (`pages::shortcuts` editor view, command rows, terminal
 //! leader card, conflict detection, key-capture dispatch, and binding updates).
 //!
-//! Compiled strictly under `target_arch = "wasm32"` because `opencode-feature-settings` has no
+//! Compiled strictly under `target_arch = "wasm32"` because `quati-feature-settings` has no
 //! `build.rs` check-cfg for split web builds. Native builds bypass this module completely.
 //! `cache::cached_entries` and `run_bound` stay eager so global Settings search and custom command
-//! shortcuts execute without fetching the chunk. `opencode-desktop` calls [`install_for`]
+//! shortcuts execute without fetching the chunk. `quati-desktop` calls [`install_for`]
 //! synchronously before Frame 0 on unsplit web builds and exclusively from its `settings_shortcuts`
 //! split loader on split builds.
 
@@ -16,10 +16,10 @@ use std::borrow::Cow;
 use std::cell::Cell;
 use std::rc::Rc;
 
-use opencode_i18n::t;
-use opencode_ui::keymap::Section;
-use opencode_ui::palette::{Pal, kit};
-use opencode_ui::widgets::{BODY, button};
+use quati_i18n::t;
+use quati_ui::keymap::Section;
+use quati_ui::palette::{Pal, kit};
+use quati_ui::widgets::{BODY, button};
 use rune::{Chord, El, Icon, KeyBindings, KeyEvent, TextEdit, Tracked, Tx, col, el, row, text};
 use rune_kit::{ButtonVariant, Loader};
 
@@ -29,7 +29,7 @@ use crate::Settings;
 use crate::host::SettingsHost;
 use crate::pages::{self, header, page};
 
-/// Load lifecycle mirrored from `opencode-desktop`'s `settings_shortcuts` split driver.
+/// Load lifecycle mirrored from `quati-desktop`'s `settings_shortcuts` split driver.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum LoadState {
     #[default]
@@ -485,7 +485,7 @@ fn fallback_view<H: SettingsHost + 'static>(p: &Pal, state: LoadState) -> El {
 mod core_ops {
     use std::any::Any;
 
-    use opencode_ui::palette::Pal;
+    use quati_ui::palette::Pal;
     use rune::{El, Icon, Tx};
 
     use super::ShortcutsCoreOps;

@@ -36,9 +36,9 @@
 use std::ffi::OsStr;
 use std::path::Path;
 
-use opencode_kit::model::{Message, Part, ProseText, ReasoningText, preview};
-use opencode_plugin_runtime::dormant::{Entry, Record};
-use opencode_plugin_runtime::sources::{Found, Tier};
+use quati_kit::model::{Message, Part, ProseText, ReasoningText, preview};
+use quati_plugin_runtime::dormant::{Entry, Record};
+use quati_plugin_runtime::sources::{Found, Tier};
 use serde_json::Value;
 
 use super::lifecycle::host::{

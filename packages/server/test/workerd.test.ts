@@ -2,33 +2,33 @@ import { expect } from "bun:test"
 import { Clock, Context, Deferred, Effect, Layer, Option, Result, Schema, Sink, Stream } from "effect"
 import { ChildProcessSpawner } from "effect/process"
 import { TestClock } from "effect/testing"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { Environment, makeFiles, makeMemoryDriver } from "@opencode/core/environment/index"
-import { FileSystem } from "@opencode/core/filesystem"
-import { Database } from "@opencode/core/database/database"
-import { Location } from "@opencode/core/location"
-import { LocationServiceMap } from "@opencode/core/location-service-map"
-import { Image } from "@opencode/core/image"
-import { Identity } from "@opencode/core/machine/identity"
-import { Machine } from "@opencode/core/machine/index"
-import { Iroh } from "@opencode/core/machine/iroh"
-import { Join } from "@opencode/core/machine/join"
-import { Link } from "@opencode/core/machine/link"
-import { Machines } from "@opencode/core/machine/machines"
-import { Noise } from "@opencode/core/machine/noise"
-import { Project } from "@opencode/core/project"
-import { Pty } from "@opencode/core/pty"
-import { ProjectTable } from "@opencode/core/project/sql"
-import { AbsolutePath, RelativePath } from "@opencode/core/schema"
-import { Snapshot } from "@opencode/core/snapshot"
-import { Vcs } from "@opencode/core/vcs"
-import { Workspace } from "@opencode/core/workspace"
-import { Worktree } from "@opencode/core/worktree"
-import { LayerNode } from "@opencode/util/effect/layer-node"
-import { WorkspaceDriver } from "@opencode/core/workspace/driver"
-import { bytesToBase64 } from "@opencode/util/base64"
-import { PluginUpdate } from "@opencode/core/plugin/update"
-import { Npm } from "@opencode/util/npm"
+import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
+import { Environment, makeFiles, makeMemoryDriver } from "@quati/core/environment/index"
+import { FileSystem } from "@quati/core/filesystem"
+import { Database } from "@quati/core/database/database"
+import { Location } from "@quati/core/location"
+import { LocationServiceMap } from "@quati/core/location-service-map"
+import { Image } from "@quati/core/image"
+import { Identity } from "@quati/core/machine/identity"
+import { Machine } from "@quati/core/machine/index"
+import { Iroh } from "@quati/core/machine/iroh"
+import { Join } from "@quati/core/machine/join"
+import { Link } from "@quati/core/machine/link"
+import { Machines } from "@quati/core/machine/machines"
+import { Noise } from "@quati/core/machine/noise"
+import { Project } from "@quati/core/project"
+import { Pty } from "@quati/core/pty"
+import { ProjectTable } from "@quati/core/project/sql"
+import { AbsolutePath, RelativePath } from "@quati/core/schema"
+import { Snapshot } from "@quati/core/snapshot"
+import { Vcs } from "@quati/core/vcs"
+import { Workspace } from "@quati/core/workspace"
+import { Worktree } from "@quati/core/worktree"
+import { LayerNode } from "@quati/util/effect/layer-node"
+import { WorkspaceDriver } from "@quati/core/workspace/driver"
+import { bytesToBase64 } from "@quati/util/base64"
+import { PluginUpdate } from "@quati/core/plugin/update"
+import { Npm } from "@quati/util/npm"
 import { makeDurableObjectStorage } from "../../core/test/fixture/durable-object-storage"
 import { location } from "../../core/test/fixture/location"
 import { trackSleeps } from "../../core/test/lib/clock"
@@ -48,13 +48,13 @@ it.live("boots the workerd profile over durable object storage", () =>
       config: { content: "{}" },
     })
 
-    const unauthorized = yield* Effect.promise(() => handler(new Request("http://opencode.local/api/info")))
+    const unauthorized = yield* Effect.promise(() => handler(new Request("http://quati.local/api/info")))
     expect(unauthorized.status).toBe(401)
 
     const status = yield* Effect.promise(() =>
       handler(
-        new Request("http://opencode.local/api/info", {
-          headers: { authorization: `Basic ${btoa("opencode:secret")}` },
+        new Request("http://quati.local/api/info", {
+          headers: { authorization: `Basic ${btoa("quati:secret")}` },
         }),
       ),
     )
@@ -76,11 +76,11 @@ it.live("answers 503 for filesystem and pty routes on a bare workerd location", 
       app: { version: "workerd-test" },
       config: { content: "{}" },
     })
-    const authorization = `Basic ${btoa("opencode:secret")}`
+    const authorization = `Basic ${btoa("quati:secret")}`
     const request = (method: string, path: string, body?: string, contentType = "application/json") =>
       Effect.promise(() =>
         handler(
-          new Request(`http://opencode.local${path}`, {
+          new Request(`http://quati.local${path}`, {
             method,
             headers: { authorization, ...(body === undefined ? {} : { "content-type": contentType }) },
             body,
@@ -410,8 +410,8 @@ it.effect("leaves zero pending idle timers after booting ServerWorkerd", () =>
       })
       const response = yield* Effect.promise(() =>
         handler(
-          new Request("http://opencode.local/api/info", {
-            headers: { authorization: `Basic ${btoa("opencode:secret")}` },
+          new Request("http://quati.local/api/info", {
+            headers: { authorization: `Basic ${btoa("quati:secret")}` },
           }),
         ),
       )
@@ -568,7 +568,7 @@ it.effect(
       }).pipe(Effect.provideService(Clock.Clock, offSleeps.clock), Effect.provideService(Iroh.Testing, noIroh))
 
       // Wake with {env:...} substitution in inline config: evaluated at layer build time, not route construction time.
-      const envKey = "OPENCODE_WORKERD_MACHINES_TEST"
+      const envKey = "QUATI_WORKERD_MACHINES_TEST"
       const withEnv = (value: string) =>
         Effect.acquireRelease(
           Effect.sync(() => {

@@ -2,9 +2,9 @@
 //! `settings_worktrees` WebAssembly chunk (`pages::worktrees` view, toolbar, project filter,
 //! delete confirmation dialog, delete state machine runtime, and server inspection).
 //!
-//! Compiled strictly under `target_arch = "wasm32"` because `opencode-feature-settings` has no
+//! Compiled strictly under `target_arch = "wasm32"` because `quati-feature-settings` has no
 //! `build.rs` check-cfg for split web builds. Native builds bypass this module completely.
-//! `opencode-desktop` calls [`install_for`] synchronously before Frame 0 on unsplit web builds and
+//! `quati-desktop` calls [`install_for`] synchronously before Frame 0 on unsplit web builds and
 //! exclusively from its `settings_worktrees` split loader on split builds.
 
 #![forbid(unsafe_code)]
@@ -13,12 +13,12 @@ use std::any::Any;
 use std::cell::Cell;
 use std::rc::Rc;
 
-use opencode_i18n::t;
-use opencode_kit::async_task::BoxFuture;
-use opencode_kit::client::Server;
-use opencode_ui::palette::{Pal, kit};
-use opencode_ui::popup::{Menu, PopupHost};
-use opencode_ui::widgets::{BODY, button};
+use quati_i18n::t;
+use quati_kit::async_task::BoxFuture;
+use quati_kit::client::Server;
+use quati_ui::palette::{Pal, kit};
+use quati_ui::popup::{Menu, PopupHost};
+use quati_ui::widgets::{BODY, button};
 use rune::{Cx, El, Tracked, Tx, col, el, row, text};
 use rune_kit::{ButtonVariant, Loader};
 
@@ -27,7 +27,7 @@ use super::list::Worktree;
 use crate::host::SettingsHost;
 use crate::pages::{header_with, page, servers};
 
-/// Load lifecycle mirrored from `opencode-desktop`'s `settings_worktrees` split driver.
+/// Load lifecycle mirrored from `quati-desktop`'s `settings_worktrees` split driver.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum LoadState {
     #[default]
@@ -441,8 +441,8 @@ fn fallback_view<H: SettingsHost + PopupHost + 'static>(
 mod core_ops {
     use std::any::Any;
 
-    use opencode_ui::palette::Pal;
-    use opencode_ui::popup::{self, Menu, MenuButton as _, PopupHost};
+    use quati_ui::palette::Pal;
+    use quati_ui::popup::{self, Menu, MenuButton as _, PopupHost};
     use rune::{El, Tx};
 
     use super::{ClosePressCb, MenuOpenCb, MenuPickCb, WorktreesCoreOps};
@@ -500,9 +500,9 @@ mod core_ops {
 mod cold {
     use std::any::Any;
 
-    use opencode_kit::async_task::BoxFuture;
-    use opencode_kit::client::Server;
-    use opencode_ui::palette::Pal;
+    use quati_kit::async_task::BoxFuture;
+    use quati_kit::client::Server;
+    use quati_ui::palette::Pal;
     use rune::{Cx, El};
 
     use super::WorktreesHooks;

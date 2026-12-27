@@ -9,8 +9,8 @@
 //! first read. A loaded message that was still running when its events were missed is read
 //! again by itself.
 
-use opencode_kit::model::{CompactionStatus, Message, Part, ToolStatus, Transcript};
-use opencode_kit::wire_error::{WireError, WireKind};
+use quati_kit::model::{CompactionStatus, Message, Part, ToolStatus, Transcript};
+use quati_kit::wire_error::{WireError, WireKind};
 use rune::time::Instant;
 
 use super::machines::{Bridge, BridgeEffect, BridgeEvent, HistoryEvent};
@@ -296,7 +296,7 @@ impl App {
             self.finish_bridge(held.newest, held.messages, true, Some(cursor), Some(Instant::now()), tx);
             if self.route == Route::here(key.id.clone()) {
                 if error.transient() {
-                    eprintln!("opencode-rune: session read failed: {error}");
+                    eprintln!("quati-rune: session read failed: {error}");
                 } else {
                     crate::status_toast::failed_wire(self, "Couldn't load this session", &error);
                 }
@@ -306,7 +306,7 @@ impl App {
         let mut changed = self.step_history(&key.id, HistoryEvent::Failed { sent: &cursor, now: Instant::now() }, tx);
         if self.route == Route::here(key.id.clone()) {
             if error.transient() {
-                eprintln!("opencode-rune: session read failed: {error}");
+                eprintln!("quati-rune: session read failed: {error}");
                 return changed;
             }
             crate::status_toast::failed_wire(self, "Couldn't load this session", &error);
@@ -416,7 +416,7 @@ impl App {
 
 fn message_created_ms(m: &Message) -> Option<i64> {
     let ms = match m {
-        Message::User { id, .. } => opencode_kit::model::user_created(id).unwrap_or(0),
+        Message::User { id, .. } => quati_kit::model::user_created(id).unwrap_or(0),
         Message::Assistant(a) => a.created,
         Message::Note { step, .. } => step.created,
         Message::Compaction(c) => c.created,

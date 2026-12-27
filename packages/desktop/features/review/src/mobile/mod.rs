@@ -9,13 +9,13 @@ use std::collections::VecDeque;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use opencode_code_view::notes::LineNotes;
-use opencode_code_view::prepared::drop_off_ui;
-use opencode_code_view::{DiffDocState, ExpandMode, PreparedDiffDoc, scroll_bar, scroll_gutter};
-use opencode_i18n::t;
-use opencode_ui::focus::FocusExt;
-use opencode_ui::palette::{Elevate as _, Pal};
-use opencode_ui::style::{HOVER_FADE, UI, UI_MED, UI_SMALL};
+use quati_code_view::notes::LineNotes;
+use quati_code_view::prepared::drop_off_ui;
+use quati_code_view::{DiffDocState, ExpandMode, PreparedDiffDoc, scroll_bar, scroll_gutter};
+use quati_i18n::t;
+use quati_ui::focus::FocusExt;
+use quati_ui::palette::{Elevate as _, Pal};
+use quati_ui::style::{HOVER_FADE, UI, UI_MED, UI_SMALL};
 use rune::{Direction, El, Icon, ScrollSpec, Span, TextStyle, Tx, col, el, icon, rich, row, text};
 use rune_kit::ScrollBar;
 use rune_kit::diff::{FileDiff, FileStatus};
@@ -120,7 +120,7 @@ impl NarrowReview {
         for (path, doc) in &self.open {
             (
                 path.as_str(),
-                opencode_code_view::diff::view::row_count(doc),
+                quati_code_view::diff::view::row_count(doc),
                 doc.keys_rev(),
             )
                 .hash(&mut h);
@@ -445,7 +445,7 @@ const ROW: TextStyle = UI.lh(20.0);
 static GRABBER: Icon = Icon {
     name: "chevron-grabber-vertical",
     view: 20.0,
-    body: r#"<path d="M6.66675 12.4998L10.0001 15.8332L13.3334 12.4998M6.66675 7.49984L10.0001 4.1665L13.3334 7.49984" stroke="currentColor" stroke-linecap="square" fill="none"/>"#,
+    body: r#"<g transform="scale(1.25)"><path d="M4.75 6L8 2.75L11.25 6M4.75 10L8 13.25L11.25 10" stroke="currentColor" stroke-width="1.5"/></g>"#,
 };
 
 /// The narrow Changes view of session `id`, `title` (the plugin's source picker) at its header's
@@ -462,7 +462,7 @@ pub fn view<H: ReviewHost + 'static>(
     let sr = s.review().session_for(id, live_base).unwrap_or_else(|| empty.insert(SessionReview::default()));
     let (adds, dels) = sr.totals();
     let has = !sr.meta.is_empty();
-    let touch = opencode_ui::style::touch_controls();
+    let touch = quati_ui::style::touch_controls();
     let toggle = has.then(|| {
         let sid = id.to_owned();
         toggle_all_button_shell(p, sr.narrow.open.is_empty(), touch)
@@ -498,7 +498,7 @@ fn toggle_all_button_shell(p: &Pal, empty_open: bool, touch: bool) -> El {
         .min_w(0.0)
         .radius(4.0)
         .fill(p.q.neutral)
-        .elevate(opencode_ui::toast::neutral_lift(p))
+        .elevate(quati_ui::toast::neutral_lift(p))
         .focus_default(p)
         .hover(p.hover)
         .press(p.pressed)
@@ -560,11 +560,11 @@ pub(super) fn list_container(p: &Pal, scroll_key: String, items: El) -> El {
 }
 
 fn trigger_shell(p: &Pal, m: &ReviewFileMeta, open: bool, last: bool, prev_open: bool, touch: bool) -> El {
-    let trimmed = opencode_kit::path::trim(&m.path);
-    let (dir, name) = opencode_kit::path::split(&m.path);
-    let shown = opencode_ui::one_line::one_line(trimmed).into_owned();
+    let trimmed = quati_kit::path::trim(&m.path);
+    let (dir, name) = quati_kit::path::split(&m.path);
+    let shown = quati_ui::one_line::one_line(trimmed).into_owned();
     let path_label = if !dir.is_empty() && !name.is_empty() {
-        let dir_len = opencode_ui::one_line::one_line(dir).len();
+        let dir_len = quati_ui::one_line::one_line(dir).len();
         rich(shown.clone(), vec![Span::new(dir_len, shown.len()).color(p.standard.text)])
             .font(ROW)
             .color(p.v1_text_base)
@@ -710,7 +710,7 @@ pub(crate) fn poll_syntax(host: &mut dyn ReviewHost, tx: &mut Tx) -> bool {
         return false;
     }
     #[cfg(target_arch = "wasm32")]
-    if opencode_code_view::step_wasm_slice() {
+    if quati_code_view::step_wasm_slice() {
         tx.wake_after(std::time::Duration::from_millis(4));
     }
     let mut changed_sids = Vec::new();

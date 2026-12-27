@@ -11,9 +11,9 @@
 use std::collections::VecDeque;
 use std::sync::Arc;
 
-use opencode_feature_session_menu::{Spot, Target};
-use opencode_kernel::AppOverlays;
-use opencode_kit::servers::ServerKey;
+use quati_feature_session_menu::{Spot, Target};
+use quati_kernel::AppOverlays;
+use quati_kit::servers::ServerKey;
 use rune::{Key, KeyEvent, PopupAnchor, Tracked, Tx, Waker};
 
 use super::super::MENUS;
@@ -606,7 +606,7 @@ pub(super) fn overlay_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
         return any_valid;
     }
     let pane_owns = s.kernel.slots.get(&crate::panels::SIDE).focus.is_focused()
-        && opencode_ui::keymap::BROWSER_RELOAD_PAGE.matches_tx(ev, tx);
+        && quati_ui::keymap::BROWSER_RELOAD_PAGE.matches_tx(ev, tx);
     if !crate::keymap::Bind::Rename.matches_tx(ev, tx) || pane_owns || s.fixture_run.stage.is_some() {
         return false;
     }

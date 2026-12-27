@@ -10,10 +10,10 @@
 
 use std::collections::{BTreeMap, btree_map::Entry};
 
-use opencode_kit::browser_rpc::{AttachEvent, AttachState, BlockReason, LocationRef};
-use opencode_kit::client::Server;
-use opencode_kit::model::BrowserGrant;
-use opencode_kit::servers::ServerKey;
+use quati_kit::browser_rpc::{AttachEvent, AttachState, BlockReason, LocationRef};
+use quati_kit::client::Server;
+use quati_kit::model::BrowserGrant;
+use quati_kit::servers::ServerKey;
 use rune::time::Instant;
 use rustc_hash::{FxHashMap, FxHashSet};
 

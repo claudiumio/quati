@@ -12,9 +12,9 @@ mod row;
 #[cfg(target_arch = "wasm32")]
 pub mod split_bridge;
 
-use opencode_i18n::t;
-use opencode_ui::keymap::{Bind, overrides, types_plain_text_in_field, valid_prompt_first_stroke};
-use opencode_ui::palette::Pal;
+use quati_i18n::t;
+use quati_ui::keymap::{Bind, overrides, types_plain_text_in_field, valid_prompt_first_stroke};
+use quati_ui::palette::Pal;
 use rune::El;
 use rune::{Chord, ChordKey, ChordMod, Key, KeyEvent, KeyPlatform, KeySequence, TextEdit, Tx};
 

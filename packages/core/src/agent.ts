@@ -1,10 +1,12 @@
 export * as Agent from "./agent.js"
 
-import { makeLocationNode } from "@opencode/util/effect/app-node"
+import { makeLocationNode } from "@quati/util/effect/app-node"
 import { Array, Context, Effect, Layer, Types } from "effect"
-import { Agent } from "@opencode/schema/agent"
+import { Agent } from "@quati/schema/agent"
 import { Bus } from "./bus.js"
 import { State } from "./state.js"
+import type { Global } from "@quati/util/global"
+import path from "node:path"
 
 export const ID = Agent.ID
 export type ID = typeof ID.Type
@@ -17,12 +19,21 @@ export const Color = Agent.Color
 export const Info = Agent.Info
 export type Info = Agent.Info
 
-export { Event } from "@opencode/schema/agent"
+export { Event } from "@quati/schema/agent"
 
 export interface Selection {
   readonly id: ID
   readonly info: Info | undefined
 }
+
+/** Pastas do próprio Quati fora do projeto, como a saída longa de uma ferramenta e os planos: ler ali não pergunta. */
+export const pastasDoQuati = (global: Pick<Global.Interface, "data" | "home" | "tmp">) =>
+  [
+    path.join(global.data, "tool-output"),
+    path.join(global.data, "shell"),
+    path.join(global.home, ".quati", "plan"),
+    global.tmp,
+  ].map((pasta) => ({ action: "external_directory", resource: path.join(pasta, "*"), effect: "allow" }) as const)
 
 type Data = {
   agents: Map<ID, Types.DeepMutable<Info>>
@@ -44,7 +55,7 @@ export interface Interface extends State.Transformable<Editor> {
   readonly list: () => Effect.Effect<Info[]>
 }
 
-export class Service extends Context.Service<Service, Interface>()("@opencode/Agent") {}
+export class Service extends Context.Service<Service, Interface>()("@quati/Agent") {}
 
 const layer = Layer.effect(
   Service,

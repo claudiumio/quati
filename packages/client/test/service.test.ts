@@ -73,7 +73,7 @@ test("adds configured environment variables when starting a service", async () =
       file: registration,
       version: "test",
       command: fixture.command("environment"),
-      env: { OPENCODE_SERVICE_ENV_TEST: "configured" },
+      env: { QUATI_SERVICE_ENV_TEST: "configured" },
     }),
   )
   const info = await Bun.file(registration).json()
@@ -462,7 +462,7 @@ test.skipIf(process.platform === "win32")("points an illegal instruction at the 
   await expect(
     // A shell, not the Bun fixture: Bun's crash handler intercepts SIGILL.
     run(ensure({ file: fixture.registration, version: "test", command: ["sh", "-c", "kill -ILL $$"] })),
-  ).rejects.toThrow(/terminated by SIGILL\. .*#illegal-instruction-at-startup/)
+  ).rejects.toThrow(/terminated by SIGILL\. .*CPU may be too old/)
 })
 
 test("reports a slow contender that eventually fails", async () => {

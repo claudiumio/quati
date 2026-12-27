@@ -11,7 +11,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
 use std::time::Duration;
 
-use opencode_kit::model::{Message, Part, ToolPart, ToolStatus, Transcript};
+use quati_kit::model::{Message, Part, ToolPart, ToolStatus, Transcript};
 use rune::{El, Icon, Shape, TextStyle, Tween, Tx, canvas, col, el, icon, row, text};
 use rune_knobs::Knobs;
 use serde_json::Value;
@@ -41,7 +41,7 @@ impl Todo {
 }
 
 /// Object-safe host boundary for the todo pill and floating plan list over the composer.
-pub trait TodosHost: opencode_kernel::AppEnv {
+pub trait TodosHost: quati_kernel::AppEnv {
     /// Server scope key isolating cached plans and completion animations across servers.
     fn server_scope(&self) -> &str { "" }
     /// Whether the active session route belongs to the currently checked-out server.
@@ -550,7 +550,7 @@ fn words_width(todos: &[Todo]) -> f32 {
 /// "2 of 5 todos done", the pill's and list's name for screen readers (`todo-pill.tsx:31`).
 fn label(todos: &[Todo]) -> String {
     let done = todos.iter().filter(|t| t.status == Status::Completed).count();
-    opencode_i18n::plural!("session.todo.label", todos.len(), done = done)
+    quati_i18n::plural!("session.todo.label", todos.len(), done = done)
 }
 
 /// Toggles the todo plan popover, notifies sibling popovers, and reveals the active todo.
@@ -574,6 +574,12 @@ pub fn pill<H: TodosHost + 'static>(host: &H, p: &Pal, id: &str) -> Option<El> {
     Some(chip.on_press(move |s: &mut H, tx: &mut Tx| toggle_pill(s, &sid, tx)))
 }
 
+/// "2 de 4": quantos passos já foram.
+pub fn conta(p: &Pal, id: &str, todos: &[Todo]) -> El {
+    let feitos = todos.iter().filter(|t| t.finished()).count();
+    text(quati_i18n::t!("rune.quati.plano.conta", feitos = feitos, total = todos.len())).key(format!("todo-count-{id}")).font(UI).color(p.muted).nowrap()
+}
+
 fn pill_shell(host: &dyn TodosHost, p: &Pal, id: &str) -> Option<El> {
     let todos = shown_todos_rc(host, id);
     let now = current(&todos)?;
@@ -583,12 +589,13 @@ fn pill_shell(host: &dyn TodosHost, p: &Pal, id: &str) -> Option<El> {
         .pl(8.0).gap(6.0).shrink().min_w(0.0)
         .child(glyph(p, now.status, 0.0, None))
         .child(text(now.content.clone()).key(format!("todo-now-{id}")).dir(rune::Direction::Auto).font(UI).color(p.text).truncate_fade().max_w(PILL_TEXT_MAX).shrink().min_w(0.0));
+    chip = chip.child(conta(p, id, &todos));
     if more > 0 {
         // Desktop's compact `Badge`: 16 tall, a hairline over `layer-02`.
         let hairline = rune::Shadow { spread: 0.5, color: p.border, inset: true, ..rune::Shadow::default() };
         chip = chip.child(
             row().key(format!("todo-more-{id}")).h(16.0).px(4.0).center().radius(2.0).fill(p.layer2).box_shadow(hairline)
-                .child(text(opencode_i18n::t!("session.todo.moreInProgress", count = more)).dir(rune::Direction::Ltr).font(BADGE).color(p.muted)),
+                .child(text(quati_i18n::t!("session.todo.moreInProgress", count = more)).dir(rune::Direction::Ltr).font(BADGE).color(p.muted)),
         );
     }
     Some(chip)
@@ -628,6 +635,8 @@ fn build_panel_content(host: &dyn TodosHost, p: &Pal, id: &str) -> Option<PanelC
     (p.theme, p.generation, p.dark, p.forced, p.readable, rune::text::font_epoch(), wrap.to_bits()).hash(&mut env);
     let mut key_buf = [0u8; 32];
     let mut list = col().key("todo-list").transition(rune::Transition::none()).w_full().padding(PAD);
+    let titulo = if todos.iter().all(Todo::finished) { quati_i18n::t!("rune.quati.plano.feito") } else { quati_i18n::t!("rune.quati.plano.seguindo") };
+    list = list.child(text(titulo).key("todo-title").font(UI).color(p.muted).px(6.0).py(4.0));
     for (k, t) in todos.iter().enumerate() {
         let color = match t.status { Status::InProgress => p.text, Status::Pending => p.muted, Status::Completed | Status::Cancelled => p.faint };
         let fill = same_ticks.then(|| ticks.growing.get(&k)).flatten();
@@ -702,7 +711,9 @@ fn default_chip(knobs: &Knobs, p: &Pal, key: &str, label: String, open: bool) ->
 fn words(t: &Todo, color: rune::Color, wrap: f32, fill: Option<&Fill>, cache_host: Option<usize>) -> El {
     let words = || text(t.content.clone()).dir(rune::Direction::Auto).font(ROW).wrap().w_full();
     let own = words().key("text").color(color);
-    let own = if t.finished() && fill.is_none() { own.strikes(strike::spans(&t.content, wrap).into_iter().map(|(s, e)| (s, e, None))) } else { own };
+    // Só o passo que ele largou fica riscado; o feito já tem o visto.
+    let fill = fill.filter(|_| t.status == Status::Cancelled);
+    let own = if t.status == Status::Cancelled && fill.is_none() { own.strikes(strike::spans(&t.content, wrap).into_iter().map(|(s, e)| (s, e, None))) } else { own };
     el().key("words").grow(1.0).shrink().min_w(0.0).transition(rune::Transition::none()).instant_changes().child(own).children(fill.map(|fill| {
         let ranges = match cache_host {
             Some(addr) => strike::cached(addr, &t.content, wrap, color),
@@ -718,12 +729,11 @@ fn words(t: &Todo, color: rune::Color, wrap: f32, fill: Option<&Fill>, cache_hos
 fn glyph(p: &Pal, status: Status, now: f64, fill: Option<&Fill>) -> El {
     let (shape, color) = match status {
         Status::Pending => (&PENDING, p.icon_faint),
-        Status::InProgress => (&IN_PROGRESS, p.warning),
-        Status::Completed => (&PENDING, p.icon_muted),
+        Status::InProgress => (&IN_PROGRESS, p.v2.icon_accent),
+        Status::Completed => (&COMPLETED, p.v2.icon_accent),
         Status::Cancelled => (&CANCELLED, p.icon_faint),
     };
     let filling = fill.and_then(|f| f.at(now).map(|(swept, r)| (f.from, swept, r)));
-    let filling = filling.or((status == Status::Completed).then_some((Status::Completed, 1.0, DISC_R)));
     let shape = if filling.is_some() { &PENDING } else { shape };
     el().key("todo-glyph")
         .size(16.0, 16.0)
@@ -754,17 +764,22 @@ fn disc(from: Status, swept: f32, r: f32, color: rune::Color) -> Shape {
 const DISC_R: f32 = 4.0;
 const KICK: f32 = 3.5;
 const SWEEP_SHARE: f32 = 0.6;
-const RING: &str = r#"<circle cx="8" cy="8" r="6.5" stroke="currentColor"/>"#;
+const RING: &str = r#"<rect x="1.5" y="1.5" width="13" height="13" rx="2" stroke="currentColor"/>"#;
 static PENDING: Icon = Icon { name: "todo-pending", view: 16.0, body: RING };
 static IN_PROGRESS: Icon = Icon {
     name: "todo-in-progress",
     view: 16.0,
-    body: r#"<circle cx="8" cy="8" r="6.5" stroke="currentColor"/><path d="M8 4a4 4 0 0 0 0 8V4Z" fill="currentColor"/>"#,
+    body: r#"<rect x="1.5" y="1.5" width="13" height="13" rx="2" stroke="currentColor"/><path d="M5 5h6v6H5z" fill="currentColor"/>"#,
+};
+static COMPLETED: Icon = Icon {
+    name: "todo-completed",
+    view: 16.0,
+    body: r##"<path d="M3 1h10a2 2 0 0 1 2 2v12H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2Zm8.2 3.9L7 9.6 4.9 7.7l-.9 1 3.1 2.8 5.1-5.7Z" fill="currentColor" fill-rule="evenodd"/>"##,
 };
 static CANCELLED: Icon = Icon {
     name: "todo-cancelled",
     view: 16.0,
-    body: r#"<circle cx="8" cy="8" r="6.5" stroke="currentColor"/><path d="M3.5 12.5 12.5 3.5" stroke="currentColor"/>"#,
+    body: r#"<rect x="1.5" y="1.5" width="13" height="13" rx="2" stroke="currentColor"/><path d="M3.5 12.5 12.5 3.5" stroke="currentColor"/>"#,
 };
 const PILL_TEXT_MAX: f32 = 260.0;
 const PAD: f32 = session_view::popover::LIST.inset;

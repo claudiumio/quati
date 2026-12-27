@@ -10,9 +10,9 @@ mod split_bridge;
 #[doc(hidden)]
 pub use split_bridge::ActivityRowsLoadState;
 
-use opencode_ui::inline::InlineSwap;
-use opencode_ui::roll::SLIDE;
-use opencode_ui::virtual_key::{format_index_key, with_stack_key_parts};
+use quati_ui::inline::InlineSwap;
+use quati_ui::roll::SLIDE;
+use quati_ui::virtual_key::{format_index_key, with_stack_key_parts};
 use rune::{Color, El, Icon, Spring, Transition, Tx, col, el, icon, row, text};
 
 use super::events::{self, Event, Verb};
@@ -54,7 +54,7 @@ fn counted_detail(odo_key: &str, phrase: &str, count: usize, color: Color, anima
             .truncate_fade()
             .transition(Transition::none())
     };
-    if !animate || opencode_i18n::direction() == opencode_i18n::Direction::Rtl || has_bidi(phrase) {
+    if !animate || quati_i18n::direction() == quati_i18n::Direction::Rtl || has_bidi(phrase) {
         return plain();
     }
     let digits = count.to_string();
@@ -214,7 +214,7 @@ fn build_grouped_words<'a>(
             })
         };
         let failed_row = row().key("failed").gap(5.0).ml(4.0).center_y()
-            .child(mark_with(p, Mark::Failed, opencode_i18n::t!("ui.toolErrorCard.failed"), animate))
+            .child(mark_with(p, Mark::Failed, quati_i18n::t!("ui.toolErrorCard.failed"), animate))
             .child(count_el);
         words = words.child(failed_row);
     }
@@ -233,13 +233,13 @@ fn bucket_phrases(buckets: &[events::Bucket], failed: usize, total: usize) -> Bu
     let mut parts = Vec::with_capacity(buckets.len());
     let mut label = Vec::with_capacity(buckets.len() + usize::from(failed > 0));
     for b in buckets {
-        let (verb, detail) = (events::verb_word(b.verb), opencode_i18n::plural!("ui.timeline.event.shells", b.count));
+        let (verb, detail) = (events::verb_word(b.verb), quati_i18n::plural!("ui.timeline.event.shells", b.count));
         label.push(format!("{verb} {detail}"));
         parts.push((verb, detail));
     }
     let fail = (failed > 0).then(|| {
         let all = failed == total;
-        let words = if all { opencode_i18n::t!("ui.timeline.event.allFailed").to_owned() } else { opencode_i18n::t!("ui.timeline.event.failed", count = failed) };
+        let words = if all { quati_i18n::t!("ui.timeline.event.allFailed").to_owned() } else { quati_i18n::t!("ui.timeline.event.failed", count = failed) };
         label.push(words.clone());
         (words, all)
     });
@@ -368,12 +368,12 @@ static AGAIN: Icon = Icon {
 static CHECK: Icon = Icon {
     name: "subagent-completed",
     view: 16.0,
-    body: r#"<path d="M3.8 8.3l2.7 2.7 5.7-6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>"#,
+    body: r#"<path d="M2.75 8.5L6.25 12L13.25 4.5" stroke="currentColor" stroke-width="1.5"/>"#,
 };
 static CROSS: Icon = Icon {
     name: "subagent-failed",
     view: 16.0,
-    body: r#"<path d="M5 5l6 6M11 5l-6 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>"#,
+    body: r#"<path d="M4.5 4.5L11.5 11.5M11.5 4.5L4.5 11.5" stroke="currentColor" stroke-width="1.5"/>"#,
 };
 static SQUARE: Icon = Icon {
     name: "subagent-stopped",
@@ -393,7 +393,7 @@ fn state_ink(p: &Pal, m: Mark) -> Color {
 }
 
 mod ops {
-    use opencode_kit::model::Transcript;
+    use quati_kit::model::Transcript;
 
     use crate::TimelineHost;
 
@@ -520,7 +520,7 @@ pub fn subagent_with<S: TimelineHost>(
     p: &Pal,
     session: &str,
     e: &Event,
-    call: Option<(&str, &opencode_kit::model::ToolStatus)>,
+    call: Option<(&str, &quati_kit::model::ToolStatus)>,
     stagger: usize,
 ) -> El {
     #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
@@ -531,7 +531,7 @@ pub fn subagent_with<S: TimelineHost>(
 
 fn subagent_with_impl<S: TimelineHost>(
     s: &S, p: &Pal, session: &str, e: &Event,
-    call: Option<(&str, &opencode_kit::model::ToolStatus)>, stagger: usize,
+    call: Option<(&str, &quati_kit::model::ToolStatus)>, stagger: usize,
 ) -> El {
     if s.timeline_tiles() {
         return subagent_tile(s, p, session, e, call, stagger);
@@ -577,7 +577,7 @@ fn subagent_tile_inner(
     e: &Event,
     call: SubagentCall<'_>,
     opts: TileOpts,
-    model: Option<&opencode_kit::model::ModelRef>,
+    model: Option<&quati_kit::model::ModelRef>,
     resolved: Option<String>,
     can_open: bool,
 ) -> (El, Option<(String, String)>) {
@@ -624,7 +624,7 @@ fn subagent_tile_inner(
     let (title_el, rhs_agent) = if !shown_title.is_empty() {
         (subagent_title_el(shown_title, p.text), (!name.is_empty()).then_some(name.as_str()))
     } else {
-        let fallback = if !name.is_empty() { name.clone() } else { opencode_i18n::t!("ui.tool.agent.default").to_owned() };
+        let fallback = if !name.is_empty() { name.clone() } else { quati_i18n::t!("ui.tool.agent.default").to_owned() };
         (text(fallback).key("title").font(UI).color(p.muted).truncate_fade().shrink().min_w(0.0), None)
     };
     let left = row().key("left").gap(6.0).center_y().shrink().min_w(0.0)
@@ -647,7 +647,7 @@ fn subagent_tile_inner(
     });
     let right = tiles::right_meta(p, pres.right_word, rhs_agent, time);
     let glyph = model
-        .and_then(|m| opencode_ui::provider_mark::icon_for(&m.provider, None, Some(&m.id)))
+        .and_then(|m| quati_ui::provider_mark::icon_for(&m.provider, None, Some(&m.id)))
         .unwrap_or_else(|| tiles::glyph_of(TileKind::Subagent));
     let slot_el = tiles::slot_with_glyph(p, opts, TileKind::Subagent, pres.tile_state, glyph);
     let err = e.error.clone().or(run_err);
@@ -667,7 +667,7 @@ fn subagent_tile<S: TimelineHost>(
     p: &Pal,
     session: &str,
     e: &Event,
-    call: Option<(&str, &opencode_kit::model::ToolStatus)>,
+    call: Option<(&str, &quati_kit::model::ToolStatus)>,
     stagger: usize,
 ) -> El {
     let resolved = s.resolve_subagent(session, e.subagent_target()).map(str::to_owned);
@@ -678,7 +678,7 @@ fn subagent_tile<S: TimelineHost>(
             child_waiting: resolved.as_deref().is_some_and(|c| s.subagent_waiting(c)),
         },
         None => SubagentCall::Event {
-            run: resolved.as_deref().map(|c| s.subagent_run(session, "", Some(c), &opencode_kit::model::ToolStatus::Completed)),
+            run: resolved.as_deref().map(|c| s.subagent_run(session, "", Some(c), &quati_kit::model::ToolStatus::Completed)),
         },
     };
     let opts = TileOpts::from_knobs(s.knobs(), stagger, s.reduced_motion() || s.software_decorative_reduced());
@@ -717,7 +717,7 @@ fn open_subagent_press<S: TimelineHost>(parent: &str, child: String, title: Stri
 
 #[inline]
 fn subagent_classic<S: TimelineHost>(
-    s: &S, p: &Pal, session: &str, e: &Event, call: Option<(&str, &opencode_kit::model::ToolStatus)>,
+    s: &S, p: &Pal, session: &str, e: &Event, call: Option<(&str, &quati_kit::model::ToolStatus)>,
 ) -> El {
     let animate = s.smooth_timeline() && !s.reduced_motion();
     let resolved = s.resolve_subagent(session, e.subagent_target()).map(str::to_owned);

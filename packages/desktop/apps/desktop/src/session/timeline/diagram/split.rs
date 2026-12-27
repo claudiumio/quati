@@ -19,7 +19,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use opencode_kernel::Slot;
+use quati_kernel::Slot;
 use rune::lazy::{LazyError, LazyState};
 use rune::split::{SplitError, SplitSlot, slot};
 use rune::tracked::Paused;

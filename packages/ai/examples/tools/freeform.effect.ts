@@ -1,6 +1,6 @@
 import { Effect, Schema } from "effect"
-import { AI, ai, Message, tool } from "@opencode/ai/effect"
-import { openai } from "@opencode/ai/providers"
+import { AI, ai, Message, tool } from "@quati/ai/effect"
+import { openai } from "@quati/ai/providers"
 
 // #region freeform
 const calculate = tool({

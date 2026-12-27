@@ -1,23 +1,23 @@
 import { expect } from "bun:test"
-import { Agent } from "@opencode/core/agent"
-import { Automation } from "@opencode/core/automation"
-import { AutomationTable } from "@opencode/core/automation/sql"
-import { Bus } from "@opencode/core/bus"
-import { Database } from "@opencode/core/database/database"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { Instance } from "@opencode/core/instance/service"
-import { Permission } from "@opencode/core/permission"
-import { PersistentPty } from "@opencode/core/persistent-pty"
-import { PluginHooks } from "@opencode/core/plugin/hooks"
-import { Session } from "@opencode/core/session"
-import { SessionEvent } from "@opencode/core/session/event"
-import { SessionExecution } from "@opencode/core/session/execution"
-import { SessionMessage } from "@opencode/core/session/message"
-import { SessionInboxTable } from "@opencode/core/session/sql"
-import { AbsolutePath } from "@opencode/schema/schema"
-import { Tool } from "@opencode/schema/tool"
-import { Workspace } from "@opencode/core/workspace"
-import { LayerNode } from "@opencode/util/effect/layer-node"
+import { Agent } from "@quati/core/agent"
+import { Automation } from "@quati/core/automation"
+import { AutomationTable } from "@quati/core/automation/sql"
+import { Bus } from "@quati/core/bus"
+import { Database } from "@quati/core/database/database"
+import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
+import { Instance } from "@quati/core/instance/service"
+import { Permission } from "@quati/core/permission"
+import { PersistentPty } from "@quati/core/persistent-pty"
+import { PluginHooks } from "@quati/core/plugin/hooks"
+import { Session } from "@quati/core/session"
+import { SessionEvent } from "@quati/core/session/event"
+import { SessionExecution } from "@quati/core/session/execution"
+import { SessionMessage } from "@quati/core/session/message"
+import { SessionInboxTable } from "@quati/core/session/sql"
+import { AbsolutePath } from "@quati/schema/schema"
+import { Tool } from "@quati/schema/tool"
+import { Workspace } from "@quati/core/workspace"
+import { LayerNode } from "@quati/util/effect/layer-node"
 import { eq } from "drizzle-orm"
 import { Clock, Effect, Fiber, Layer, Schedule } from "effect"
 import { rm } from "node:fs/promises"
@@ -44,7 +44,7 @@ it.live("approves the fixed command once and records a failed exit without wakin
   Effect.gen(function* () {
     const directory = AbsolutePath.make((yield* tmpdirScoped()).path)
     yield* Effect.promise(() =>
-      Bun.write(path.join(directory, "opencode.json"), JSON.stringify({ permission: { shell: "ask" } })),
+      Bun.write(path.join(directory, "quati.json"), JSON.stringify({ permission: { shell: "ask" } })),
     )
     const sessions = yield* Session.Service
     const session = yield* sessions.create({ location: { directory } })
@@ -164,7 +164,7 @@ it.live("reports a manual shell run as running until its command exits", () =>
 it.live("pauses a command whose session becomes confined to a workspace environment", () =>
   Effect.gen(function* () {
     const directory = AbsolutePath.make((yield* tmpdirScoped()).path)
-    yield* Effect.promise(() => Bun.write(path.join(directory, "opencode.json"), JSON.stringify({ automations: true })))
+    yield* Effect.promise(() => Bun.write(path.join(directory, "quati.json"), JSON.stringify({ automations: true })))
     const sessions = yield* Session.Service
     const session = yield* sessions.create({
       location: { directory },
@@ -205,7 +205,7 @@ it.live("uses the saved location after the creating session moves and pauses if 
   Effect.gen(function* () {
     const directory = AbsolutePath.make((yield* tmpdirScoped()).path)
     const destination = AbsolutePath.make((yield* tmpdirScoped()).path)
-    yield* Effect.promise(() => Bun.write(path.join(directory, "opencode.json"), JSON.stringify({ automations: true })))
+    yield* Effect.promise(() => Bun.write(path.join(directory, "quati.json"), JSON.stringify({ automations: true })))
     const sessions = yield* Session.Service
     const session = yield* sessions.create({
       location: { directory },
@@ -273,7 +273,7 @@ it.live("rejects a shell action that changes to a denied external directory", ()
     const directory = AbsolutePath.make((yield* tmpdirScoped()).path)
     yield* Effect.promise(() =>
       Bun.write(
-        path.join(directory, "opencode.json"),
+        path.join(directory, "quati.json"),
         JSON.stringify({
           permission: { shell: "allow", external_directory: "deny" },
         }),
@@ -317,7 +317,7 @@ it.live("scheduled code uses session capabilities after one-time approval", () =
     const directory = AbsolutePath.make((yield* tmpdirScoped()).path)
     yield* Effect.promise(() =>
       Bun.write(
-        path.join(directory, "opencode.json"),
+        path.join(directory, "quati.json"),
         JSON.stringify({
           experimental: { full_codemode: true },
           permission: {

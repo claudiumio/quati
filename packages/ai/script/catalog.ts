@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 /**
  * Writes each provider's bundled models (`src/providers/catalog/<provider>.json`) from the models.dev v2 catalog
- * and syncs the byte-identical Rust copies in `packages/ai-rs/crates/opencode-ai/catalog/`.
+ * and syncs the byte-identical Rust copies in `packages/ai-rs/crates/quati-ai/catalog/`.
  *
  *   bun run catalog [path-or-url]
  *   bun script/catalog.ts [path-or-url]
@@ -11,22 +11,13 @@
  * the provider's API. APIs the provider doesn't serve at its own base URL are skipped.
  */
 import path from "node:path"
-import { syncCatalogs } from "../../ai-rs/script/sync-catalog.ts"
 
 // models.dev provider -> `sdk.opencodeai` entrypoint -> [API name, base URL the provider sends that API to].
 const PROVIDERS: Record<string, Record<string, readonly [string, string]>> = {
-  anthropic: { "@opencode/ai/providers/anthropic": ["messages", "https://api.anthropic.com/v1"] },
+  anthropic: { "@quati/ai/providers/anthropic": ["messages", "https://api.anthropic.com/v1"] },
   openai: {
-    "@opencode/ai/providers/openai/responses": ["responses", "https://api.openai.com/v1"],
-    "@opencode/ai/providers/openai/chat": ["chat-completions", "https://api.openai.com/v1"],
-  },
-  opencode: {
-    "@opencode/ai/providers/openai-compatible": ["chat-completions", "https://opencode.ai/inference/openai/v1"],
-    "@opencode/ai/providers/anthropic": ["messages", "https://opencode.ai/inference/anthropic/v1"],
-    "@opencode/ai/providers/openai/responses": ["responses", "https://opencode.ai/inference/openai/v1"],
-    "@opencode/ai/providers/google": ["generate-content", "https://opencode.ai/inference/google/v1beta"],
-    "@opencode/ai/providers/google/interactions": ["interactions", "https://opencode.ai/inference/google/v1beta"],
-    "@opencode/ai/providers/mistral": ["mistral-chat", "https://opencode.ai/inference/openai/v1"],
+    "@quati/ai/providers/openai/responses": ["responses", "https://api.openai.com/v1"],
+    "@quati/ai/providers/openai/chat": ["chat-completions", "https://api.openai.com/v1"],
   },
 }
 
@@ -187,7 +178,6 @@ for (const [provider, entrypoints] of Object.entries(PROVIDERS)) {
   await Bun.write(path.join(import.meta.dir, `../src/providers/catalog/${provider}.json`), `{\n${body}\n}\n`)
 }
 
-await syncCatalogs({ providers: Object.keys(PROVIDERS) })
 
 function definition(model: ParsedModel, api: ParsedApi, name: string) {
   return defined({

@@ -3,12 +3,12 @@
 
 #![forbid(unsafe_code)]
 
-use opencode_i18n::t;
-use opencode_ui::dialog::TITLE;
-use opencode_ui::focus::FocusExt;
-use opencode_ui::palette::{Elevate, Pal, kit};
-use opencode_ui::style::UI;
-use opencode_ui::widgets::{
+use quati_i18n::t;
+use quati_ui::dialog::TITLE;
+use quati_ui::focus::FocusExt;
+use quati_ui::palette::{Elevate, Pal, kit};
+use quati_ui::style::UI;
+use quati_ui::widgets::{
     BODY, DialogKind, DialogSize, Fit, button, dialog_card, dialog_window, sized_modal,
 };
 use rune::{Cx, El, Tx, col, el, row, spacer, text};

@@ -11,10 +11,10 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::time::Duration;
 
-use opencode_i18n::t;
-use opencode_kit::model::Model;
-use opencode_ui::palette::Pal;
-use opencode_ui::popup::PopupHost;
+use quati_i18n::t;
+use quati_kit::model::Model;
+use quati_ui::palette::Pal;
+use quati_ui::popup::PopupHost;
 use rune::{Cursor, El, TextEdit, Tx, WakeKey, row, text};
 use serde_json::{Value, json};
 
@@ -22,7 +22,7 @@ use super::{NAME_REGULAR, filter_field};
 use crate::host::{ProviderRow, SettingsHost};
 use crate::stored;
 
-const CONSOLE_GROUP_KEY: &str = "console:opencode";
+const CONSOLE_GROUP_KEY: &str = "console:quati";
 /// How long a Providers -> Models reveal waits for its provider to appear (`MODELS_REVEAL_TIMEOUT_MS`).
 const REVEAL_TIMEOUT_MS: i64 = 5_000;
 /// Keyed wake for Providers -> Models reveal timeouts (`0x0700_0E00_...`, even, disjoint).
@@ -38,7 +38,7 @@ pub enum Reveal {
     Cancelling, // Deferred `cancel_wake` after `cancel_reveal` ran without a `Tx`.
 }
 
-/// A signed-in OpenCode connection's providers, found by integration id. Provider names are
+/// A signed-in Quati connection's providers, found by integration id. Provider names are
 /// Console's display values: shown as sent, never read to decide anything.
 pub(super) struct ConsoleGroup {
     /// The active Console connection's label.
@@ -62,29 +62,29 @@ impl ConsoleIds {
 
 fn console_workspace(s: &dyn SettingsHost) -> Option<String> {
     let integrations = s.integrations(None)?;
-    Some(integrations.iter().find(|i| i.id == "opencode")?.accounts().first()?.label.clone())
+    Some(integrations.iter().find(|i| i.id == "quati")?.accounts().first()?.label.clone())
 }
 
 fn console_ids(s: &dyn SettingsHost) -> Option<ConsoleIds> {
     // Check integrations first (same `CATALOGS` slot read) so signed-out hosts skip `provider_rows`.
     let workspace = console_workspace(s)?;
     let providers = s.provider_rows(None);
-    if !providers.iter().any(|p| p.id == "opencode" && p.integration.as_deref() == Some("opencode")) {
+    if !providers.iter().any(|p| p.id == "quati" && p.integration.as_deref() == Some("quati")) {
         return None;
     }
-    let ids = providers.into_iter().filter(|p| p.integration.as_deref() == Some("opencode")).map(|p| p.id).collect();
+    let ids = providers.into_iter().filter(|p| p.integration.as_deref() == Some("quati")).map(|p| p.id).collect();
     Some(ConsoleIds { workspace, ids })
 }
 
 pub(super) fn console_group(s: &dyn SettingsHost) -> Option<ConsoleGroup> {
     let workspace = console_workspace(s)?;
     let providers = s.provider_rows(None);
-    if !providers.iter().any(|p| p.id == "opencode" && p.integration.as_deref() == Some("opencode")) {
+    if !providers.iter().any(|p| p.id == "quati" && p.integration.as_deref() == Some("quati")) {
         return None;
     }
-    let grouped: Vec<ProviderRow> = providers.into_iter().filter(|p| p.integration.as_deref() == Some("opencode")).collect();
+    let grouped: Vec<ProviderRow> = providers.into_iter().filter(|p| p.integration.as_deref() == Some("quati")).collect();
     let ids = grouped.iter().map(|p| p.id.clone()).collect();
-    Some(ConsoleGroup { workspace, root_id: "opencode".to_owned(), ids, providers: grouped })
+    Some(ConsoleGroup { workspace, root_id: "quati".to_owned(), ids, providers: grouped })
 }
 
 fn is_reveal_armed(reveal: &Reveal) -> bool {
@@ -340,7 +340,7 @@ impl Folds {
         let srv = server(s);
         if let Some(base) = srv.as_deref() {
             let collapsed: serde_json::Map<String, Value> = shut.iter().map(|p| (p.clone(), Value::Bool(true))).collect();
-            opencode_platform::storage::update_json(stored::GLOBAL, KEY, |all| {
+            quati_platform::storage::update_json(stored::GLOBAL, KEY, |all| {
                 all.insert(base.to_owned(), json!({ "collapsed": collapsed }));
             });
         }
@@ -351,7 +351,7 @@ impl Folds {
 const KEY: &str = "settings-v2.models.providers";
 
 fn read() -> Value {
-    opencode_platform::storage::read_json(stored::GLOBAL, KEY).unwrap_or_else(|| json!({}))
+    quati_platform::storage::read_json(stored::GLOBAL, KEY).unwrap_or_else(|| json!({}))
 }
 
 /// The server the folds are kept for; none while nothing persists (headless, a fixture).
@@ -361,7 +361,7 @@ fn server(s: &dyn SettingsHost) -> Option<String> {
 }
 
 // `packages/app/src/providers/catalog/order.ts` (`opencode#66736`).
-pub(super) const POPULAR: [&str; 10] = ["opencode-go", "opencode", "google-ai-plan", "openai", "anthropic", "claude-agent", "github-copilot", "google", "openrouter", "vercel"];
+pub(super) const POPULAR: [&str; 10] = ["anthropic", "openai", "google", "openrouter", "deepseek", "ollama", "lmstudio", "mistral", "groq", "opencode-go"];
 
 /// Groups non-speed models by provider in Desktop's order (popular providers first, then by
 /// provider display name, then by model name), optionally filtered by `query`.
@@ -369,7 +369,7 @@ pub(super) fn group_models<'a>(models: &'a [Model], query: &str) -> Vec<(String,
     if models.is_empty() {
         return Vec::new();
     }
-    let query = opencode_search::model_search::Query::new(query);
+    let query = quati_search::model_search::Query::new(query);
     let order = cache::sorted_non_speed_order(models);
     let mut out: Vec<(String, Vec<&Model>)> = Vec::new();
     for &idx in order.iter() {

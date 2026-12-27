@@ -1,11 +1,11 @@
 //! The right-aligned project filter trigger in the unified search dialog's tab strip (`scope.rs`):
 //! `All projects ⌄` when unfiltered, or `[icon] name ×` once narrowed to a project.
 
-use opencode_i18n::t;
-use opencode_ui::focus::FocusExt as _;
-use opencode_ui::keymap::Bind;
-use opencode_ui::palette::Pal;
-use opencode_ui::style::UI_SMALL;
+use quati_i18n::t;
+use quati_ui::focus::FocusExt as _;
+use quati_ui::keymap::Bind;
+use quati_ui::palette::Pal;
+use quati_ui::style::UI_SMALL;
 use rune::{Direction, El, Spring, Transition, Tx, icon, row, text};
 use rune_theme_opencode::icons as ic;
 

@@ -1,0 +1,19 @@
+{
+  "settings.about.typeset": "Typeset in Instrument Sans and Spline Sans Mono",
+  "ui.promptInput.placeholder.normal": "What should I do? {{slash}} for commands, {{at}} for files",
+  "ui.promptInput.placeholder.followUp": "Go ahead, I'll read it when I'm done. {{slash}} for commands, {{at}} for files",
+  "prompt.toast.modelAgentRequired.title": "Connect me to a model first",
+  "prompt.toast.modelAgentRequired.description": "Click Select model or Connect a provider.",
+  "ui.sessionTurn.retry.attemptWaiting.one": "Trying again in {{count}} s",
+  "ui.sessionTurn.retry.attemptWaiting.other": "Trying again in {{count}} s",
+  "ui.sessionTurn.retry.attemptRetryingNow": "Trying again now",
+  "command.provider.connect.description": "Connect a model provider with your key",
+  "settings.about.copyright": "© Quati and opencode contributors",
+  "settings.about.trademark": "Independent project, not affiliated with Anomaly.",
+  "settings.about.website": "github.com/claudiumio/quati",
+  "usage.section.console": "opencode Console",
+  "usage.signedOut.title": "Not signed in to opencode Console",
+  "usage.signedOut.body": "Only OpenCode Go subscribers use this.",
+  "settings.extensions.console.replaced": "Replaces opencode Console",
+  "provider.connect.console.serviceKeyDescription": "Connect with a service account API key from opencode Console."
+}

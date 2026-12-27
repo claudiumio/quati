@@ -1,5 +1,5 @@
-//! Desktop re-export of [`opencode_runtime::machines::aux_window`].
+//! Desktop re-export of [`quati_runtime::machines::aux_window`].
 
-pub use opencode_runtime::machines::aux_window::{
+pub use quati_runtime::machines::aux_window::{
     AuxWindowEffect, AuxWindowEvent, AuxWindowPhase, OpenRequest, step,
 };

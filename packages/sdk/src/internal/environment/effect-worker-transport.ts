@@ -1,9 +1,9 @@
-import type { EnvironmentDriver } from "@opencode/core/environment/driver"
-import type { Link } from "@opencode/core/machine/link"
-import { WorkerClient } from "@opencode/core/machine/worker-client"
-import type { WorkspaceProvider } from "@opencode/core/workspace/provider"
-import type { Environment } from "@opencode/schema/environment"
-import type { Workspace } from "@opencode/schema/workspace"
+import type { EnvironmentDriver } from "@quati/core/environment/driver"
+import type { Link } from "@quati/core/machine/link"
+import { WorkerClient } from "@quati/core/machine/worker-client"
+import type { WorkspaceProvider } from "@quati/core/workspace/provider"
+import type { Environment } from "@quati/schema/environment"
+import type { Workspace } from "@quati/schema/workspace"
 import type { Effect, Scope } from "effect"
 
 export type WebSocketLike = WorkerClient.WebSocketLike
@@ -17,7 +17,7 @@ export interface DialOptions {
 export const fromWebSocket = WorkerClient.fromWebSocket
 
 /**
- * Pull mode: attaches to a listening `opencode-worker serve` over a binary `Link.Carrier`,
+ * Pull mode: attaches to a listening `quati-worker serve` over a binary `Link.Carrier`,
  * authenticates via Noise XX against `peerKey` using `hostIdentity`, and returns a scoped `EnvironmentDriver.Driver`.
  */
 export const dial = (
@@ -28,7 +28,7 @@ export const dial = (
 
 /**
  * Pipe mode: speaks 4-byte big-endian length-prefixed JSON frames over an authenticated duplex byte stream
- * (such as `ssh host opencode-worker stdio` or container `exec`) and returns a scoped `EnvironmentDriver.Driver`.
+ * (such as `ssh host quati-worker stdio` or container `exec`) and returns a scoped `EnvironmentDriver.Driver`.
  */
 export const stdio = (
   id: Environment.ID | Workspace.ID,

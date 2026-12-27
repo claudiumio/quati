@@ -11,11 +11,11 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use opencode_feature_settings::Settings;
+use quati_feature_settings::Settings;
 #[cfg(feature = "knobs")]
-use opencode_feature_settings::preferences::{PreferenceRow, SwitchWrite};
-use opencode_kit::model::Transcript;
-use opencode_ui::popup::Menu;
+use quati_feature_settings::preferences::{PreferenceRow, SwitchWrite};
+use quati_kit::model::Transcript;
+use quati_ui::popup::Menu;
 #[cfg(not(target_arch = "wasm32"))]
 use rune::Waker;
 use rune::{Direction, Tx};

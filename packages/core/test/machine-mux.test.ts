@@ -2,18 +2,18 @@ import { expect } from "bun:test"
 import { randomBytes } from "node:crypto"
 import { mkdir, writeFile } from "node:fs/promises"
 import path from "node:path"
-import { Database } from "@opencode/core/database/database"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { Environment } from "@opencode/core/environment/index"
-import { Frames } from "@opencode/core/machine/frames"
-import { Identity } from "@opencode/core/machine/identity"
-import { Join } from "@opencode/core/machine/join"
-import { Link } from "@opencode/core/machine/link"
-import { Machine } from "@opencode/core/machine/index"
-import { Machines } from "@opencode/core/machine/machines"
-import { Mux } from "@opencode/core/machine/mux"
-import { Global } from "@opencode/util/global"
-import { LayerNode } from "@opencode/util/effect/layer-node"
+import { Database } from "@quati/core/database/database"
+import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
+import { Environment } from "@quati/core/environment/index"
+import { Frames } from "@quati/core/machine/frames"
+import { Identity } from "@quati/core/machine/identity"
+import { Join } from "@quati/core/machine/join"
+import { Link } from "@quati/core/machine/link"
+import { Machine } from "@quati/core/machine/index"
+import { Machines } from "@quati/core/machine/machines"
+import { Mux } from "@quati/core/machine/mux"
+import { Global } from "@quati/util/global"
+import { LayerNode } from "@quati/util/effect/layer-node"
 import { Cause, Deferred, Effect, Fiber, Queue, Result, Schema, type Scope, Stream } from "effect"
 import vectors from "./fixture/mux-v1-vectors.json"
 import { tmpdirScoped } from "./fixture/tmpdir"
@@ -36,7 +36,7 @@ const layers = (directory: string) =>
         repos: directory,
       }),
     ),
-    Database.node.replace(Database.configured({ path: path.join(directory, "opencode.db") })),
+    Database.node.replace(Database.configured({ path: path.join(directory, "quati.db") })),
   ])
 
 const home = <A, E>(body: Effect.Effect<A, E, Machines.Service | Identity.Service | Scope.Scope>, seed?: Uint8Array) =>

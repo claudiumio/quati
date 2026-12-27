@@ -6,8 +6,8 @@
 
 use std::sync::Weak;
 
-use opencode_kernel::AppOverlays;
-use opencode_kit::servers::ServerKey;
+use quati_kernel::AppOverlays;
+use quati_kit::servers::ServerKey;
 use rune::{Cx, El, Tracked, Tx};
 
 use super::{CONNECT_SPLIT, ConnectSplit, servers_loader};

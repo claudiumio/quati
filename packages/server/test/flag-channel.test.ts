@@ -1,21 +1,21 @@
 import { TestAI } from "../../ai/src/testing"
 import { expect } from "bun:test"
-import { Agent } from "@opencode/core/agent"
-import { App } from "@opencode/core/app"
-import { Database } from "@opencode/core/database/database"
-import { aiClient } from "@opencode/core/effect/app-node-platform"
-import { Flag } from "@opencode/core/flag"
-import { Image } from "@opencode/core/image"
-import { LocationServiceMap } from "@opencode/core/location-service-map"
-import { Session } from "@opencode/core/session"
-import { BlobStore } from "@opencode/core/blob-store"
-import { SessionRunnerModel } from "@opencode/core/session/runner/model"
-import { BlobV2Table } from "@opencode/core/blob-store/sql"
-import { SessionMessageTable } from "@opencode/core/session/sql"
-import { SessionStored } from "@opencode/core/session/stored"
-import { Location } from "@opencode/schema/location"
-import { AbsolutePath } from "@opencode/schema/schema"
-import { Global } from "@opencode/util/global"
+import { Agent } from "@quati/core/agent"
+import { App } from "@quati/core/app"
+import { Database } from "@quati/core/database/database"
+import { aiClient } from "@quati/core/effect/app-node-platform"
+import { Flag } from "@quati/core/flag"
+import { Image } from "@quati/core/image"
+import { LocationServiceMap } from "@quati/core/location-service-map"
+import { Session } from "@quati/core/session"
+import { BlobStore } from "@quati/core/blob-store"
+import { SessionRunnerModel } from "@quati/core/session/runner/model"
+import { BlobV2Table } from "@quati/core/blob-store/sql"
+import { SessionMessageTable } from "@quati/core/session/sql"
+import { SessionStored } from "@quati/core/session/stored"
+import { Location } from "@quati/schema/location"
+import { AbsolutePath } from "@quati/schema/schema"
+import { Global } from "@quati/util/global"
 import { Context, Effect, Layer } from "effect"
 import { HttpServer } from "effect/http"
 import { OpenAIChat } from "../../ai/src/protocols/openai-chat"
@@ -32,7 +32,7 @@ const pngHash = BlobStore.Bytes.of(Buffer.from(pngBase64, "base64")).hash
 
 const runChannel = (channel: "dev" | "latest") =>
   Effect.gen(function* () {
-    const dir = yield* tmpdirScoped(`opencode-flag-channel-${channel}-`)
+    const dir = yield* tmpdirScoped(`quati-flag-channel-${channel}-`)
     const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
     const llm = yield* TestLLM.Test.pipe(Effect.provide(TestLLM.layer()))
     const model = SessionRunnerModel.resolved(
@@ -74,7 +74,7 @@ const runChannel = (channel: "dev" | "latest") =>
     const sessions = Context.get(context, Session.Service)
     const locations = Context.get(context, LocationServiceMap.Service)
     const { db } = Context.get(context, Database.Service)
-    expect(Context.get(context, App.Service)).toEqual({ name: "opencode", version: "test", channel })
+    expect(Context.get(context, App.Service)).toEqual({ name: "quati", version: "test", channel })
 
     const session = yield* sessions.create({
       title: `channel-${channel}`,
@@ -84,7 +84,7 @@ const runChannel = (channel: "dev" | "latest") =>
     })
 
     expect(yield* App.Service.pipe(Effect.provide(locations.get(session.location)))).toEqual({
-      name: "opencode",
+      name: "quati",
       version: "test",
       channel,
     })

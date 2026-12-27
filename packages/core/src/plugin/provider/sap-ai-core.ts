@@ -1,18 +1,19 @@
+import { Achadas } from "../../achadas.js"
 import { Effect } from "effect"
-import { define } from "@opencode/plugin/effect/plugin"
-import { Npm } from "@opencode/util/npm"
+import { define } from "@quati/plugin/effect/plugin"
+import { Npm } from "@quati/util/npm"
 import { Provider } from "../../provider.js"
 import { loadSDKFactory } from "./sdk-factory.js"
 
 export const SapAICorePlugin = define({
-  id: "opencode.provider.sap.ai.core",
+  id: "quati.provider.sap.ai.core",
   effect: Effect.fn(function* (ctx) {
     const npm = yield* Npm.Service
     yield* ctx.aisdk.hook(
       "sdk",
       Effect.fn(function* (evt) {
         const serviceKey =
-          process.env.AICORE_SERVICE_KEY ??
+          Achadas.ler("AICORE_SERVICE_KEY") ??
           (typeof evt.options.serviceKey === "string" ? evt.options.serviceKey : undefined)
         if (serviceKey && !process.env.AICORE_SERVICE_KEY) process.env.AICORE_SERVICE_KEY = serviceKey
 

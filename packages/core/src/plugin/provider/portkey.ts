@@ -1,5 +1,6 @@
-import { define } from "@opencode/plugin/effect/plugin"
-import { Form } from "@opencode/schema/form"
+import { Achadas } from "../../achadas.js"
+import { define } from "@quati/plugin/effect/plugin"
+import { Form } from "@quati/schema/form"
 import { Effect, Option, Result, Schema, Stream } from "effect"
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
 import { App } from "../../app.js"
@@ -22,7 +23,7 @@ import { ProviderRefresh } from "./refresh.js"
 
 const providerID = Provider.ID.make("portkey")
 const integrationID = Integration.ID.make("portkey")
-const modelPackage = "@opencode/ai/providers/openai-compatible"
+const modelPackage = "@quati/ai/providers/openai-compatible"
 const cloud = "https://api.portkey.ai"
 // The names Portkey's SDKs read.
 const keyEnv = ["PORTKEY_API_KEY"]
@@ -81,7 +82,7 @@ const baseURLField = Form.StringField.make({
 })
 
 export const PortkeyPlugin = define({
-  id: "opencode.provider.portkey",
+  id: "quati.provider.portkey",
   effect: Effect.fn(function* (ctx) {
     if (!(yield* Flag.enabled("portkey"))) return
     const config = yield* Effect.serviceOption(Config.Service)
@@ -102,7 +103,7 @@ export const PortkeyPlugin = define({
         identity: provider?.experimental?.identity ?? configured.identity,
         headers: provider?.headers ?? configured.headers ?? {},
         apiKey:
-          configured.env.map((name) => process.env[name]).find(Boolean) ??
+          configured.env.map(Achadas.ler).find(Boolean) ??
           configuredAPIKey(provider?.settings) ??
           configuredAPIKey(configured.settings),
       }

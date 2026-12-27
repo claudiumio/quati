@@ -1,0 +1,40 @@
+# Um modelo pequeno e aberto usa o Quati de verdade, no terminal, sem chave e sem custo. O app é testado em apps.yml.
+name: Modelo de verdade
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [script/conferir-modelo.sh, .github/workflows/modelo.yml]
+
+concurrency:
+  group: modelo-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+
+jobs:
+  terminal:
+    name: ${{ matrix.modelo }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        modelo: ["granite4:micro", "qwen3:4b"]
+    env:
+      QUATI_CHANNEL: latest
+      QUATI_VERSION: 0.1.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-bun
+      - name: Servidor (quati)
+        run: |
+          pipx install ziglang==0.16.0 > /dev/null 2>&1
+          dir=$(find "$(pipx environment --value PIPX_LOCAL_VENVS)/ziglang" -type d -name ziglang -path '*site-packages*' | head -1)
+          (cd packages/process-daemon && PATH="$dir:$PATH" cargo build --release --locked)
+          cd packages/cli && bun script/build.ts --single --skip-install --skip-web-ui --outdir="$RUNNER_TEMP/servidor"
+          sudo install -m755 "$(find "$RUNNER_TEMP/servidor" -type f -name quati | head -1)" /usr/bin/quati
+      - name: Conversar com o modelo (Ollama)
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          script/conferir-modelo.sh modelo "${{ matrix.modelo }}"

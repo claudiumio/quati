@@ -4,13 +4,13 @@
 //! `resume`, as Desktop's composer asks (`session/composer/adapter.ts:56-60`; `composer/machine.ts`
 //! `stop` → `interrupt`), so steers already waiting run next. Its execution end, already-idle
 //! reply or idle snapshot confirms the stop. An interrupt that fails, or that the server hasn't
-//! confirmed within `opencode_runtime::machines::stop::CONFIRM_SECS`, puts the run back and says so. Each stop has its attempt,
+//! confirmed within `quati_runtime::machines::stop::CONFIRM_SECS`, puts the run back and says so. Each stop has its attempt,
 //! which its interrupt's answer carries back (`Ticket`), so the answer to an earlier stop never
 //! touches a later one.
 
-use opencode_kit::client::{Ticket, TicketKind, Write};
-use opencode_kit::model::Message;
-use opencode_runtime::machines::stop::{Effect, Event, Readiness, StopMachine};
+use quati_kit::client::{Ticket, TicketKind, Write};
+use quati_kit::model::Message;
+use quati_runtime::machines::stop::{Effect, Event, Readiness, StopMachine};
 use rune::machine::Attempt;
 use serde_json::json;
 
@@ -223,7 +223,7 @@ pub fn press(s: &mut App, tx: &mut rune::Tx) {
 }
 
 /// Whether steer or compaction work waits in `inbox` for the resumed run to deliver it.
-pub fn resuming(inbox: &opencode_kit::model::Inbox) -> bool {
+pub fn resuming(inbox: &quati_kit::model::Inbox) -> bool {
     inbox.steering().next().is_some() || inbox.compaction.is_some()
 }
 
@@ -294,13 +294,13 @@ pub(crate) fn send_failed(s: &mut App, sid: &str, prompt_id: &str) {
 
 /// Stop `attempt`'s interrupt failed (`Incoming::Settled`): when it's still the session's stop,
 /// the run shows again and the toast says why.
-pub fn failed(s: &mut App, sid: &str, attempt: u32, e: &opencode_kit::wire_error::WireError) {
+pub fn failed(s: &mut App, sid: &str, attempt: u32, e: &quati_kit::wire_error::WireError) {
     for effect in s.stops.step(sid, Event::Failed { attempt: Attempt(attempt) }) {
         if effect == (Effect::Resume { failed: true }) {
             s.running.insert(sid.to_owned());
             s.tail_moves(sid);
             crate::windows::peer::touch(s);
-            crate::status_toast::failed_wire(s, opencode_i18n::t!("rune.stop.failed"), e);
+            crate::status_toast::failed_wire(s, quati_i18n::t!("rune.stop.failed"), e);
         }
     }
 }
@@ -324,7 +324,7 @@ pub fn poll(s: &mut App) -> bool {
                     late = true;
                     s.running.insert(sid.clone());
                     s.tail_moves(&sid);
-                    let why = if crate::reconnect::down(s) { opencode_i18n::t!("rune.stop.unreachable") } else { opencode_i18n::t!("rune.stop.unconfirmed") };
+                    let why = if crate::reconnect::down(s) { quati_i18n::t!("rune.stop.unreachable") } else { quati_i18n::t!("rune.stop.unconfirmed") };
                     crate::status_toast::fail(s, why, "");
                 }
                 Effect::HoldExpired => {
@@ -337,7 +337,7 @@ pub fn poll(s: &mut App) -> bool {
                         )
                     });
                     if still_in_flight {
-                        let why = if crate::reconnect::down(s) { opencode_i18n::t!("rune.stop.unreachable") } else { opencode_i18n::t!("rune.stop.unconfirmed") };
+                        let why = if crate::reconnect::down(s) { quati_i18n::t!("rune.stop.unreachable") } else { quati_i18n::t!("rune.stop.unconfirmed") };
                         crate::status_toast::fail(s, why, "");
                     }
                 }

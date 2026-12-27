@@ -3,18 +3,18 @@ import path from "path"
 import fs from "fs/promises"
 import { eq } from "drizzle-orm"
 import { Effect, Exit, Fiber, Stream, Tracer } from "effect"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { LayerNode } from "@opencode/util/effect/layer-node"
-import { Project } from "@opencode/core/project"
-import { ProjectIcon } from "@opencode/core/project/icon"
-import { ProjectSchema } from "@opencode/core/project/schema"
-import { ProjectTable } from "@opencode/core/project/sql"
+import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
+import { LayerNode } from "@quati/util/effect/layer-node"
+import { Project } from "@quati/core/project"
+import { ProjectIcon } from "@quati/core/project/icon"
+import { ProjectSchema } from "@quati/core/project/schema"
+import { ProjectTable } from "@quati/core/project/sql"
 import photon from "@silvia-odwyer/photon-node"
-import { Database } from "@opencode/core/database/database"
-import { KV } from "@opencode/core/kv"
-import { Bus } from "@opencode/core/bus"
-import { AbsolutePath } from "@opencode/core/schema"
-import { FSUtil } from "@opencode/util/fs-util"
+import { Database } from "@quati/core/database/database"
+import { KV } from "@quati/core/kv"
+import { Bus } from "@quati/core/bus"
+import { AbsolutePath } from "@quati/core/schema"
+import { FSUtil } from "@quati/util/fs-util"
 import { tmpdirScoped } from "./fixture/tmpdir"
 import { testEffect } from "./lib/effect"
 
@@ -92,7 +92,7 @@ for (const fixture of [
     file: "assets/AppIcon.icon/Assets/logo.svg",
     manifest: "assets/AppIcon.icon/icon.json",
   },
-  { name: "direct-child Xcode catalog", file: "OpenCode/Assets.xcassets/AppIcon.appiconset/icon128.svg" },
+  { name: "direct-child Xcode catalog", file: "Quati/Assets.xcassets/AppIcon.appiconset/icon128.svg" },
   { name: "Windows nearest usable size", file: "resources/windows/icon-96.png" },
   { name: "Scrawl oversized flat icon", file: "site/public/icon.svg" },
 ]) {

@@ -4,7 +4,7 @@
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-use opencode_kit::model::{NoticeKind, Outcome, ToolStatus};
+use quati_kit::model::{NoticeKind, Outcome, ToolStatus};
 
 use super::blocks::{has_open_thought, with_key};
 use super::view::{is_work, item_key, plan, step_foot, step_head};
@@ -17,7 +17,7 @@ use crate::timeline::group_hash::plan::Dependencies;
 use crate::tools::script::ScriptOutputMeta;
 
 pub(super) enum Heading {
-    Activity { activity: activity::Activity, script_failed: bool },
+    Activity { activity: activity::Activity, failed: usize },
     Notice(NoticeHeading),
     Used(Label),
 }
@@ -25,11 +25,11 @@ pub(super) enum Heading {
 impl Heading {
     pub(super) fn new(steps: &[Step], named: Option<activity::Activity>) -> Self {
         if let Some(activity) = named {
-            let script_failed = steps.iter().any(|step| match step {
+            let failed = steps.iter().filter(|step| match step {
                 Step::Notice(n) => matches!(n.kind, NoticeKind::Job { script: Some(Outcome::Error), .. }),
-                _ => super::call(step).is_some_and(|c| c.script_failed()),
-            });
-            return Self::Activity { activity, script_failed };
+                _ => super::call(step).is_some_and(|c| c.script_failed()) || step.tool_ref().is_some_and(|t| *t.status == ToolStatus::Error),
+            }).count();
+            return Self::Activity { activity, failed };
         }
         // A live thought leaves the group and rejoins when it settles. Neither thoughts nor
         // commentary change which notice names the group. Calls and file changes do.
@@ -44,8 +44,8 @@ impl Heading {
 
     pub(super) fn text(&self) -> String {
         match self {
-            Self::Activity { activity, script_failed: true } => format!("{} · {}", activity.text(), crate::activity::script_notice::outcome_label(Outcome::Error)),
-            Self::Activity { activity, .. } => activity.text(),
+            Self::Activity { activity, failed: 0 } => activity.text(),
+            Self::Activity { activity, failed } => format!("{} · {}", activity.text(), quati_i18n::plural!("rune.quati.acoes.falhas", *failed)),
             Self::Notice(n) => n.text(),
             Self::Used(l) => l.text(),
         }
@@ -98,7 +98,7 @@ pub(crate) struct GroupPlan {
 mod ops {
     use std::collections::{HashMap, HashSet};
 
-    use opencode_kit::model::ToolFileSummary;
+    use quati_kit::model::ToolFileSummary;
 
     use super::{Dependencies, ScriptOutputMeta, Step};
     use crate::TimelineHost;

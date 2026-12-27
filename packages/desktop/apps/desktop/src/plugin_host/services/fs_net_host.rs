@@ -12,13 +12,13 @@
 use std::path::PathBuf;
 use std::rc::Rc;
 
-use opencode_kit::async_task::BoxFuture;
-use opencode_kit::client::Server;
-use opencode_kit::model::ModelRef;
-use opencode_plugin_runtime::capabilities::{self, CapabilitySet};
-use opencode_plugin_runtime::js::{Completer, JsError, JsResult};
-use opencode_plugin_runtime::sources::Tier;
-use opencode_plugin_spec as spec;
+use quati_kit::async_task::BoxFuture;
+use quati_kit::client::Server;
+use quati_kit::model::ModelRef;
+use quati_plugin_runtime::capabilities::{self, CapabilitySet};
+use quati_plugin_runtime::js::{Completer, JsError, JsResult};
+use quati_plugin_runtime::sources::Tier;
+use quati_plugin_spec as spec;
 use rune::{FileDialogOptions, Waker};
 
 /// Deferred UI-thread mutation scheduled onto the owning [`PluginFsNetHost`].
@@ -35,7 +35,7 @@ pub(super) type SwitchFailHook = Box<dyn FnOnce() + Send>;
 /// capability set on each invocation rather than at service registration time.
 pub(super) type RequireCap = Box<dyn Fn(spec::Capability, &str) -> JsResult<()>>;
 
-/// Opaque one-shot sink recording a settled `opencode.goal/get` probe into the host's dormant
+/// Opaque one-shot sink recording a settled `quati.goal/get` probe into the host's dormant
 /// settlement queue without exposing desktop-only `event_wakes` types.
 pub(super) struct GoalSettlementSink(Box<dyn FnOnce(String, String, u64, bool) + Send>);
 

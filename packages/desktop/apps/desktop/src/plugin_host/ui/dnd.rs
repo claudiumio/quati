@@ -1,5 +1,5 @@
 //! Reusable drag-and-drop host nodes (`ui.dragItem`, `ui.dropZone`, contract 1.15) backed by an
-//! explicit `DragState` state machine in a registered `opencode_kernel::Slot` and a `PLUGIN_TOP`
+//! explicit `DragState` state machine in a registered `quati_kernel::Slot` and a `PLUGIN_TOP`
 //! drop-indicator / live-offset ghost overlay.
 
 // `deny` instead of `forbid`: `split` uses `#[rune::split]` which expands `#[allow(unsafe_code)]`.
@@ -58,7 +58,7 @@ fn is_ancestor_or_self(ancestor: &str, descendant: &str) -> bool {
 }
 
 /// Kernel slot holding this window's plugin drag-and-drop runtime state.
-pub(crate) static DRAG: opencode_kernel::Slot<DragRuntime> = opencode_kernel::Slot::new();
+pub(crate) static DRAG: quati_kernel::Slot<DragRuntime> = quati_kernel::Slot::new();
 
 struct ZoneEntry {
     plugin: Rc<str>,

@@ -14,28 +14,28 @@ use std::sync::Arc;
 #[cfg(target_arch = "wasm32")]
 use std::time::Duration;
 
-use opencode_feature_plugin_boot::core;
+use quati_feature_plugin_boot::core;
 #[cfg(not(target_arch = "wasm32"))]
-use opencode_feature_plugin_boot::deferred::BootSliceQueue;
-use opencode_feature_plugin_boot::deferred;
-use opencode_feature_plugin_boot::host::{
+use quati_feature_plugin_boot::deferred::BootSliceQueue;
+use quati_feature_plugin_boot::deferred;
+use quati_feature_plugin_boot::host::{
     AdoptedPlugin, AppHalfStamp, BoolAction, BootAction, FirstScreenPlan, FolderScan, FoundQuery,
     HostQuery, PluginBootHost, PluginEntry, PluginLifeKind, PluginVisit, ReadMode, StringListQuery,
     TextQuery,
 };
 #[cfg(not(target_arch = "wasm32"))]
-use opencode_feature_plugin_boot::host::{CompileHooks, CompileJob, FolderScanFilter};
+use quati_feature_plugin_boot::host::{CompileHooks, CompileJob, FolderScanFilter};
 #[cfg(target_arch = "wasm32")]
-use opencode_feature_plugin_boot::page_later::{PageLaterEffect, PageLaterEvent};
+use quati_feature_plugin_boot::page_later::{PageLaterEffect, PageLaterEvent};
 #[cfg(not(target_arch = "wasm32"))]
-use opencode_feature_plugin_boot::watch_core;
-use opencode_feature_plugin_boot::watch_core::PluginRootWatcher;
-use opencode_plugin_runtime::boot::Boot;
-use opencode_plugin_runtime::capabilities::CapabilitySet;
-use opencode_plugin_runtime::dormant::{Record, Wait, Why};
-use opencode_plugin_runtime::machines::LifeEvent;
-use opencode_plugin_runtime::sources::{Found, Origin, Tier};
-use opencode_plugin_spec::PanelMobileKind;
+use quati_feature_plugin_boot::watch_core;
+use quati_feature_plugin_boot::watch_core::PluginRootWatcher;
+use quati_plugin_runtime::boot::Boot;
+use quati_plugin_runtime::capabilities::CapabilitySet;
+use quati_plugin_runtime::dormant::{Record, Wait, Why};
+use quati_plugin_runtime::machines::LifeEvent;
+use quati_plugin_runtime::sources::{Found, Origin, Tier};
+use quati_plugin_spec::PanelMobileKind;
 #[cfg(not(target_arch = "wasm32"))]
 use rune::Waker;
 use rune::{Tracked, Tx};
@@ -55,10 +55,10 @@ use crate::plugin_host::{
 };
 
 /// Kernel state slot for parent plugin-root directory watching (zero `struct App` fields).
-pub(crate) static PLUGIN_ROOT_WATCHER: opencode_kernel::Slot<PluginRootWatcher> =
-    opencode_kernel::Slot::new();
+pub(crate) static PLUGIN_ROOT_WATCHER: quati_kernel::Slot<PluginRootWatcher> =
+    quati_kernel::Slot::new();
 #[cfg(not(target_arch = "wasm32"))]
-static BOOT_SLICE: opencode_kernel::Slot<BootSliceQueue> = opencode_kernel::Slot::new_untracked_mut();
+static BOOT_SLICE: quati_kernel::Slot<BootSliceQueue> = quati_kernel::Slot::new_untracked_mut();
 
 /// Approximate heap bytes retained by [`PLUGIN_ROOT_WATCHER`] (`0` on `wasm32`).
 #[cfg(feature = "perf-monitor")]
@@ -88,7 +88,7 @@ pub(in crate::plugin_host::runtime) fn save_record(
     then: Option<SaveRecordCallback>,
 ) {
     let key = app.plugins.record_key(id).into_owned();
-    let record = opencode_storage::PluginRecord {
+    let record = quati_storage::PluginRecord {
         enabled: app.plugins.disabled.contains(key.as_str()).then_some(false),
         trusted: app.plugins.trusted.get(key.as_str()).cloned(),
     };
@@ -161,7 +161,7 @@ fn narrow_view_for_session<'a>(app: &'a App, session: &str) -> &'a str {
     let same = |srv: &str| {
         srv == active.as_str()
             || crate::servers::runtime::same_peer_key(
-                &opencode_kit::servers::ServerKey::new(srv),
+                &quati_kit::servers::ServerKey::new(srv),
                 active,
             )
     };
@@ -415,7 +415,7 @@ impl PluginBootHost for App {
                 .active_session_id()
                 .is_some_and(|s| dormant::shows_launchers(self, s)),
             HostQuery::RunsHere(m) => {
-                opencode_plugin_runtime::boot::runs_here(m, services::app::channel())
+                quati_plugin_runtime::boot::runs_here(m, services::app::channel())
             }
             HostQuery::IsBuiltinId(id) => sources::builtin_ids().any(|b| b == id),
             HostQuery::IsDisabled { id, mode } => plugins(self, mode).disabled.contains(id),
@@ -468,7 +468,7 @@ impl PluginBootHost for App {
             #[cfg(target_arch = "wasm32")]
             HostQuery::HasCommandOverride(cmd) => crate::keymap::overrides::command(cmd).is_some(),
             HostQuery::IsLazyStoreNamespace(id) => {
-                opencode_storage::is_lazy_plugin_namespace(&opencode_storage::plugin_namespace(id))
+                quati_storage::is_lazy_plugin_namespace(&quati_storage::plugin_namespace(id))
             }
             HostQuery::AppHalfRuns(id) => app_half::runs(id),
             HostQuery::StoreAnswersFor(id) => stores::answers_for(&self.plugins.store_key(id)),

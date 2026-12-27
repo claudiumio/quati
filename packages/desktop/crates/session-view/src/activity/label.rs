@@ -6,6 +6,8 @@
 
 use std::collections::{HashMap, HashSet};
 
+use quati_kit::model::ToolStatus;
+
 use super::events::{self, Event, Kind, Verb};
 use super::rules::{self, Layout, Mode};
 use crate::turns::Step;
@@ -110,7 +112,7 @@ pub fn step_event(st: &Step) -> Option<Event> {
 /// those events, so no lookup allocates a key.
 pub fn work_events(steps: &[Step]) -> Vec<Event> {
     /// What becomes of a step's event once launches and reports are matched.
-    enum Fate { Drop, Keep, Ended { verb: Verb, failed: bool, shell_result: Option<std::sync::Arc<opencode_kit::model::ShellFinished>> } }
+    enum Fate { Drop, Keep, Ended { verb: Verb, failed: bool, shell_result: Option<std::sync::Arc<quati_kit::model::ShellFinished>> } }
     let evs: Vec<Option<Event>> = steps.iter().map(step_event).collect();
     let fates: Vec<Fate> = {
         let launched: HashSet<(Kind, &str)> =
@@ -199,7 +201,7 @@ impl<'s> Counts<'s> {
         }
     }
 
-    fn record_summary(&mut self, raw_name: &'s str, summary: &'s opencode_kit::model::ToolSummary, rule: rules::Rule, script_steps: bool) {
+    fn record_summary(&mut self, raw_name: &'s str, summary: &'s quati_kit::model::ToolSummary, rule: rules::Rule, script_steps: bool) {
         match rule.mode {
             Mode::Edit => {
                 self.set_flag(Self::FLAG_EDIT);
@@ -248,7 +250,7 @@ impl<'s> Counts<'s> {
 
     /// Expands an `execute` script's pre-extracted `metadata.toolCalls` facts directly into `self`
     /// (`stepFacts`, `packages/session-ui/src/timeline/facts.ts:307-350`, `opencode#66650`).
-    fn record_script_summary(&mut self, summary: &'s opencode_kit::model::ToolSummary) -> bool {
+    fn record_script_summary(&mut self, summary: &'s quati_kit::model::ToolSummary) -> bool {
         let Some(exec) = summary.execute() else { return false };
         let g = &exec.group;
         if !g.any {
@@ -305,17 +307,17 @@ fn shell_clause(b: &events::Bucket, text: String) -> Clause {
 
 /// A shell bucket's own self-verbed car (`Started 1 shell`).
 fn shell_car(b: &events::Bucket) -> Car {
-    let text = opencode_i18n::plural!("ui.timeline.event.shells", b.count);
+    let text = quati_i18n::plural!("ui.timeline.event.shells", b.count);
     car(format!("shell-{:?}", b.verb), events::verb_word(b.verb), Vec::new(), vec![shell_clause(b, text)])
 }
 
 /// The verb a mode names a group with.
 fn mode_verb(mode: Mode) -> &'static str {
     match mode {
-        Mode::Explore => opencode_i18n::t!("ui.timeline.activity.explored"),
-        Mode::Edit => opencode_i18n::t!("ui.timeline.activity.edited"),
-        Mode::Run => opencode_i18n::t!("ui.timeline.activity.ran"),
-        Mode::Tool => opencode_i18n::t!("ui.timeline.activity.used"),
+        Mode::Explore => quati_i18n::t!("ui.timeline.activity.explored"),
+        Mode::Edit => quati_i18n::t!("ui.timeline.activity.edited"),
+        Mode::Run => quati_i18n::t!("ui.timeline.activity.ran"),
+        Mode::Tool => quati_i18n::t!("ui.timeline.activity.used"),
     }
 }
 
@@ -334,7 +336,7 @@ pub fn activity_with<'s>(steps: &[Step<'s>], script_steps: bool) -> Option<Activ
 
 /// Like [`activity_with`], reusing precomputed `work_events(steps)`.
 pub fn activity_with_work<'s>(steps: &[Step<'s>], work: &[Event], script_steps: bool) -> Option<Activity> {
-    use opencode_i18n::{plural, t};
+    use quati_i18n::{plural, t};
     let mut counts = Counts::default();
     let mut fallback_scripts: Vec<&str> = Vec::new();
     let mut non_fallback_calls = false;
@@ -475,7 +477,13 @@ pub fn activity_with_work<'s>(steps: &[Step<'s>], work: &[Event], script_steps: 
     // untouched when Ran or Edited promotes in front — zero renames, zero verb swaps!
     let mut cars: Vec<Car> = Vec::new();
     if !files.is_empty() {
-        cars.push(car("edit", mode_verb(Mode::Edit), Vec::new(), edit_clauses()));
+        // Nenhuma edição deu certo: ele não diz que editou.
+        let editou = steps.iter().any(|st| match st {
+            Step::Change { .. } => true,
+            _ => st.tool_ref().is_some_and(|t| *t.status != ToolStatus::Error && rules::rule_summary(t.name, t.summary()).mode == Mode::Edit),
+        });
+        let verbo = if editou { mode_verb(Mode::Edit) } else { t!("rune.quati.acoes.naoEditei") };
+        cars.push(car("edit", verbo, Vec::new(), edit_clauses()));
     }
     if !commands.is_empty() {
         cars.push(car("run", mode_verb(Mode::Run), Vec::new(), commands.clone()));

@@ -7,11 +7,11 @@
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 
-use opencode_feature_windows::close;
-use opencode_feature_windows::taskbar::{Effect, Event, Summary, Taskbar};
-use opencode_kernel::Slot;
-use opencode_kit::model::{Pending, SessionInfo};
-use opencode_kit::servers::ServerKey;
+use quati_feature_windows::close;
+use quati_feature_windows::taskbar::{Effect, Event, Summary, Taskbar};
+use quati_kernel::Slot;
+use quati_kit::model::{Pending, SessionInfo};
+use quati_kit::servers::ServerKey;
 use rune::{Tracked, WindowHandle};
 use rustc_hash::FxHashSet;
 

@@ -10,7 +10,7 @@ pub(super) mod band;
 
 use super::*;
 use crate::layout_state::TabLayout;
-use opencode_i18n::t;
+use quati_i18n::t;
 
 /// The tab strip's key, whose width at the last layout the tabs share.
 const STRIP: &str = "tab-strip";
@@ -42,10 +42,10 @@ fn narrow_tabs_trigger(s: &App, p: &Pal) -> El {
     let count = s.tab_count();
     let mut h = DefaultHasher::new();
     (
-        (p.theme, p.generation, p.dark, p.forced, p.readable, opencode_ui::readability::stamp()),
-        opencode_i18n::locale().id(),
-        opencode_ui::scroller::device_scale().to_bits(),
-        opencode_ui::style::touch_controls(),
+        (p.theme, p.generation, p.dark, p.forced, p.readable, quati_ui::readability::stamp()),
+        quati_i18n::locale().id(),
+        quati_ui::scroller::device_scale().to_bits(),
+        quati_ui::style::touch_controls(),
         (
             rune::Tracked::id(&s.appearance_state.icons),
             rune::Tracked::version(&s.appearance_state.icons),
@@ -129,15 +129,17 @@ pub(super) fn titlebar(s: &App, p: &Pal, cx: &mut Cx<App>) -> Option<El> {
             // the routed session; memoizing it pauses tracked reads so `toggle_button`'s
             // `current_tab()` never poisons `"titlebar"` with `&*s.route` on Side Tabs / Inbox switches.
             let toggle_ver = (
-                (p.theme, p.generation, p.dark, p.forced, p.readable, opencode_ui::readability::stamp()),
-                opencode_i18n::locale().id(),
+                (p.theme, p.generation, p.dark, p.forced, p.readable, quati_ui::readability::stamp()),
+                quati_i18n::locale().id(),
                 crate::keymap::overrides::version(),
             );
             rune::memo("sidebar-toggle", toggle_ver, || toggle_button(s, p, true, false))
         } else {
             toggle_button(s, p, false, false)
         };
-        let mut built = bar.leading(toggle);
+        // Quati: o nome mora no alto da barra lateral.
+        let nome = quati_ui::quati::simbolo(20.0, p.bg_deep.luminance() < 0.5).ml(4.0);
+        let mut built = bar.leading(nome).leading(toggle);
         if let Some(items) = crate::plugin_host::titlebar_items(s, p) {
             let items = match ui_direction() {
                 rune::Direction::Rtl => items.ml(12.0),
@@ -153,8 +155,8 @@ pub(super) fn titlebar(s: &App, p: &Pal, cx: &mut Cx<App>) -> Option<El> {
     let home_open = *route == Route::Home && *s.gestures.home_open && !settings_open;
     let auto_open = *route == Route::Automations && !settings_open;
     let nav_ver = (
-        (p.theme, p.generation, p.dark, p.forced, p.readable, opencode_ui::readability::stamp()),
-        opencode_i18n::locale().id(),
+        (p.theme, p.generation, p.dark, p.forced, p.readable, quati_ui::readability::stamp()),
+        quati_i18n::locale().id(),
         crate::keymap::overrides::version(),
         home_open,
         auto_open,

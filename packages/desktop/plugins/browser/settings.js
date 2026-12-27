@@ -7,7 +7,7 @@
 // - Collapsible `Advanced` section automatically expands when Settings search targets an entry
 //   inside it, without mutating the stored `advanced` preference.
 
-const ui = require("@opencode/ui");
+const ui = require("@quati/ui");
 const hostDisplay = require("./host_display");
 
 const settings = {};
@@ -187,9 +187,9 @@ settings.create = function (env, refresh) {
         }
 
         // Open links in (`settings-browser-links`): where a clicked link opens, kept as the
-        // `linksInOpenCode` boolean (the default browser unless set). An inline select of the
-        // default browser and OpenCode that sizes to its label.
-        const linksOpenCode = i18n.T("settings.links.opencode");
+        // `linksInQuati` boolean (the default browser unless set). An inline select of the
+        // default browser and Quati that sizes to its label.
+        const linksQuati = i18n.T("settings.links.quati");
         const linksSystem = i18n.T("settings.links.system");
         const linksLabel = i18n.T("settings.links.title");
         sections.push(ui.settingsList({ key: "settings-browser-links-section" }, [
@@ -223,16 +223,16 @@ settings.create = function (env, refresh) {
                             align: "end",
                             minWidth: 160,
                             items: [
-                                { id: "system", title: linksSystem, checked: !prefs.linksInOpenCode },
-                                { id: "opencode", title: linksOpenCode, checked: prefs.linksInOpenCode },
+                                { id: "system", title: linksSystem, checked: !prefs.linksInQuati },
+                                { id: "quati", title: linksQuati, checked: prefs.linksInQuati },
                             ],
                         });
-                        if ((picked === "opencode" || picked === "system") && (picked === "opencode") !== prefs.linksInOpenCode) {
-                            env.updatePreferences({ linksInOpenCode: picked === "opencode" });
+                        if ((picked === "quati" || picked === "system") && (picked === "quati") !== prefs.linksInQuati) {
+                            env.updatePreferences({ linksInQuati: picked === "quati" });
                         }
                     },
                 }, [
-                    ui.text(prefs.linksInOpenCode ? linksOpenCode : linksSystem, {
+                    ui.text(prefs.linksInQuati ? linksQuati : linksSystem, {
                         size: 13,
                         weight: "medium",
                         lineHeight: 16,

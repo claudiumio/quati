@@ -27,9 +27,9 @@ import {
   Stream,
   SubscriptionRef,
 } from "effect"
-import { Node, makeGlobalNode } from "@opencode/util/effect/app-node"
-import { LayerNode } from "@opencode/util/effect/layer-node"
-import { FSUtil } from "@opencode/util/fs-util"
+import { Node, makeGlobalNode } from "@quati/util/effect/app-node"
+import { LayerNode } from "@quati/util/effect/layer-node"
+import { FSUtil } from "@quati/util/fs-util"
 import {
   Action,
   ActionInput,
@@ -45,9 +45,9 @@ import {
   Trigger,
   Update,
   UpdateInput,
-} from "@opencode/schema/automation"
-import type { ProjectID } from "@opencode/schema/project-id"
-import { AbsolutePath } from "@opencode/schema/schema"
+} from "@quati/schema/automation"
+import type { ProjectID } from "@quati/schema/project-id"
+import { AbsolutePath } from "@quati/schema/schema"
 import { Agent } from "./agent.js"
 import { type Invocation, matchesAuthor } from "./automation/author.js"
 import { AutomationCode } from "./automation/code.js"
@@ -147,7 +147,7 @@ export interface Interface {
   readonly run: Effect.Effect<never>
 }
 
-export class Service extends Context.Service<Service, Interface>()("@opencode/Automation") {}
+export class Service extends Context.Service<Service, Interface>()("@quati/Automation") {}
 
 type Row = typeof AutomationTable.$inferSelect
 type Record = AutomationLifecycle.Record
@@ -1081,7 +1081,7 @@ const layer = Layer.effect(
           reason: "The session that authorized this watch moved or was deleted",
         })
       const authorized = record.schedule._tag === "Watch" ? record.schedule.agent : undefined
-      const action = "opencode_watch_mcp_event"
+      const action = "quati_watch_mcp_event"
       yield* Effect.gen(function* () {
         yield* Plugin.awaitActivation
         const agents = yield* Agent.Service
@@ -1506,7 +1506,7 @@ const layer = Layer.effect(
           const permission = yield* Permission.Service
           yield* permission.assert({
             ...invocation,
-            action: "opencode_watch_mcp_event",
+            action: "quati_watch_mcp_event",
             resources: [trigger.server],
             metadata: { automation: input.name, trigger },
           })

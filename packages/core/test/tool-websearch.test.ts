@@ -1,20 +1,20 @@
 import { describe, expect } from "bun:test"
 import { Context, Effect, Layer } from "effect"
 import type { HttpClientError } from "effect/http"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { Config } from "@opencode/core/config"
-import { Flag } from "@opencode/core/flag"
-import { LayerNode } from "@opencode/util/effect/layer-node"
-import { Permission } from "@opencode/core/permission"
-import { KV } from "@opencode/core/kv"
-import { Form } from "@opencode/core/form"
-import { WebSearch } from "@opencode/core/websearch"
-import { Session } from "@opencode/core/session"
-import { toSessionError } from "@opencode/core/session/to-session-error"
-import { Tool } from "@opencode/core/tool"
-import { WebSearchTool } from "@opencode/core/tool/plugin/websearch"
-import { WebSearchMcp } from "@opencode/core/plugin/websearch/mcp"
-import { makeLocationNode } from "@opencode/util/effect/app-node"
+import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
+import { Config } from "@quati/core/config"
+import { Flag } from "@quati/core/flag"
+import { LayerNode } from "@quati/util/effect/layer-node"
+import { Permission } from "@quati/core/permission"
+import { KV } from "@quati/core/kv"
+import { Form } from "@quati/core/form"
+import { WebSearch } from "@quati/core/websearch"
+import { Session } from "@quati/core/session"
+import { toSessionError } from "@quati/core/session/to-session-error"
+import { Tool } from "@quati/core/tool"
+import { WebSearchTool } from "@quati/core/tool/plugin/websearch"
+import { WebSearchMcp } from "@quati/core/plugin/websearch/mcp"
+import { makeLocationNode } from "@quati/util/effect/app-node"
 import { testEffect } from "./lib/effect"
 import { permissionLayer } from "./lib/permission"
 import { toolIdentity, executeTool, registerToolPlugin, toolDefinitions, toolNodeReplacements } from "./lib/tool"
@@ -238,7 +238,7 @@ describe("WebSearchTool registration", () => {
           fields: [
             {
               key: "choice",
-              description: "Allow OpenCode to search the web for up-to-date information?",
+              description: "Allow Quati to search the web for up-to-date information?",
               type: "string",
               required: true,
               custom: false,
@@ -474,7 +474,7 @@ describe("WebSearchTool registration", () => {
         .pipe(Effect.flip)
       expect(toSessionError(error)).toEqual({
         type: "tool.execution",
-        message: "No web search provider is configured. Connect a provider or set a search API key (https://opencode.ai/docs/websearch).",
+        message: "No web search provider is configured. Connect one in Settings or set a search API key such as EXA_API_KEY or TAVILY_API_KEY.",
       })
     }),
   )
@@ -505,28 +505,12 @@ describe("WebSearchTool registration", () => {
       const fixture = yield* setup
       const registry = fixture.registry
       const tools = yield* registry.snapshot()
-      yield* fixture.websearch.transform((editor) =>
-        editor.add({
-          id: WebSearch.ID.make("opencode"),
-          name: "OpenCode Web Search",
-          execute: () => Effect.fail(fixture.error),
-        }),
-      )
-
       yield* Effect.forEach(
         [
           { provider: "exa", status: 402, message: "Web search request failed (HTTP 402)" },
-          {
-            provider: "opencode",
-            status: 402,
-            message:
-              "OpenCode Web Search requires payment (HTTP 402). Check workspace credits in Console → Settings → Billing or choose another websearch.provider.",
-          },
           { provider: "exa", status: 403, message: "Web search request failed (HTTP 403)" },
           { provider: "exa", status: 429, message: "Web search rate limited (HTTP 429)" },
           { provider: "exa", status: 401, message: "Web search authentication failed (HTTP 401)" },
-          { provider: "opencode", status: 401, message: "Web search authentication failed (HTTP 401)" },
-          { provider: "opencode", status: 429, message: "Web search rate limited (HTTP 429)" },
         ],
         ({ provider, status, message }, index) =>
           Effect.gen(function* () {

@@ -1,9 +1,9 @@
 //! Lazy WebAssembly code-splitting boundary (`#[rune::split("settings_extensions")]`) for
-//! `opencode-feature-settings`' Extensions pages (`pages::extensions` view,
+//! `quati-feature-settings`' Extensions pages (`pages::extensions` view,
 //! `pages::project_extensions` view, `pages::console_link` UI builders reachable only from them,
 //! and `pages::plugin_update` state transitions / `package_flags` / `dispatch_update`).
 //!
-//! `opencode-feature-settings` has no `build.rs` check-cfg for `rune_wasm_split`, so its
+//! `quati-feature-settings` has no `build.rs` check-cfg for `rune_wasm_split`, so its
 //! `pages::extensions::split_bridge` compiles under `target_arch = "wasm32"`. Unsplit `wasm32`
 //! builds install both `ExtensionsCoreOps` and hooks synchronously via [`install_eager`] before
 //! Frame 0; split `wasm32` builds install `ExtensionsCoreOps` synchronously from the
@@ -21,7 +21,7 @@
 #[cfg(all(target_arch = "wasm32", not(rune_wasm_split)))]
 #[inline]
 pub(super) fn install_eager() {
-    use opencode_feature_settings::pages::extensions::split_bridge;
+    use quati_feature_settings::pages::extensions::split_bridge;
 
     split_bridge::install_core_ops(split_bridge::build_core_ops::<crate::App>());
     split_bridge::install_for::<crate::App>();
@@ -32,10 +32,10 @@ pub(super) use imp::{on_close, on_settings_closed, poll_if_pending, setup_waker}
 
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
 mod imp {
-    use opencode_feature_settings::pages::Page;
-    use opencode_feature_settings::pages::extensions::split_bridge::{self, LoadState};
-    use opencode_feature_settings::pages::project::Tab;
-    use opencode_kernel::Slot;
+    use quati_feature_settings::pages::Page;
+    use quati_feature_settings::pages::extensions::split_bridge::{self, LoadState};
+    use quati_feature_settings::pages::project::Tab;
+    use quati_kernel::Slot;
     use rune::tracked::Paused;
     use rune::{Tx, WakeKey, Waker};
 
@@ -58,7 +58,7 @@ mod imp {
 
         #[allow(unused_braces)]
         mod loader {
-            use opencode_feature_settings::pages::extensions::split_bridge::{
+            use quati_feature_settings::pages::extensions::split_bridge::{
                 ExtensionsCoreOps, build_core_ops,
             };
 
@@ -74,7 +74,7 @@ mod imp {
         pub(super) fn install_when_loaded() {
             if !split_bridge::has_core_ops()
                 && rune::split::is_chunk_loaded("settings")
-                && let Some(Ok(ops)) = opencode_kit::async_task::try_block_on_ready(
+                && let Some(Ok(ops)) = quati_kit::async_task::try_block_on_ready(
                     loader::load_settings_extensions_core_ops(),
                 )
             {

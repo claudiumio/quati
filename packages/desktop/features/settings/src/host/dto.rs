@@ -1,14 +1,13 @@
 //! Lightweight DTOs the `SettingsHost` boundary passes to Settings pages.
 
-use opencode_kit::servers::ServerKey;
-use opencode_servers::ServerConn;
-use opencode_servers::health::Health;
-use opencode_servers::settings::Availability;
-use opencode_ui::keymap::Section as KeymapSection;
+use quati_kit::servers::ServerKey;
+use quati_servers::ServerConn;
+use quati_servers::health::Health;
+use quati_servers::settings::Availability;
+use quati_ui::keymap::Section as KeymapSection;
 use rune::{Chord, Keybind};
 
 use super::build_version;
-use crate::pages;
 
 /// One connected or available provider row in Settings › Providers.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -122,18 +121,16 @@ impl ServerEntry {
     }
 }
 
-/// Version and contributor count shown on Settings › About.
+/// Version shown on Settings › About.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AboutInfo {
     pub version: String,
-    pub other_contributors: u32,
 }
 
 impl Default for AboutInfo {
     fn default() -> Self {
         Self {
             version: build_version().to_owned(),
-            other_contributors: pages::about::FALLBACK_OTHERS,
         }
     }
 }

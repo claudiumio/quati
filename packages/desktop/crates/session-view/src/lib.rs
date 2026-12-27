@@ -1,17 +1,17 @@
-//! Shared OpenCode session timeline (`p255`).
+//! Shared Quati session timeline (`p255`).
 //!
-//! Renders an [`opencode_kit::model::Transcript`] in a virtualized, bottom-following timeline with
+//! Renders an [`quati_kit::model::Transcript`] in a virtualized, bottom-following timeline with
 //! user bubbles (long-prompt folding, `@` mention badges, quote cards, images, hover copy),
 //! assistant turns (Markdown, `genui`, Mermaid diagrams, reasoning, folded tool groups, subagent
 //! cards, question rows, inline images, turn errors/retries, compactions, notices, streamed line
 //! reveal, Working/Copy/Interrupted tail), linear bottom fade, two-layer live overlay scroll bar,
-//! and "Jump to latest", with no OpenCode (Rune)-only shell or side-panel assumptions inside.
+//! and "Jump to latest", with no Quati (Rune)-only shell or side-panel assumptions inside.
 
 #![forbid(unsafe_code)]
 
-pub use opencode_runtime::detail;
-pub use opencode_ui::keymap::base as keymap;
-pub use opencode_ui::{dialog, focus, inline, keycap, odometer, palette, portal, roll, scroller, sheet, themes, virtual_key};
+pub use quati_runtime::detail;
+pub use quati_ui::keymap::base as keymap;
+pub use quati_ui::{dialog, focus, inline, keycap, odometer, palette, portal, roll, scroller, sheet, themes, virtual_key};
 
 pub mod activity;
 pub mod arrivals;
@@ -20,6 +20,8 @@ pub mod composer;
 pub mod copied;
 pub mod diagram;
 pub mod disclosure;
+mod erro;
+pub use erro::no_idioma as erro_no_idioma;
 pub mod experiments;
 pub mod dock;
 pub mod fold;
@@ -83,7 +85,7 @@ pub mod user_parts;
 pub mod user_quotes;
 pub mod working;
 
-use opencode_kit::model::Transcript;
+use quati_kit::model::Transcript;
 use rune::{Cx, El, Tx, col};
 
 mod host;

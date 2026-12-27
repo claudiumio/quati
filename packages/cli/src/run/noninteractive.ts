@@ -6,19 +6,19 @@ import {
   type JsonValue,
   type LocationRef,
   type ModelRef,
-  type OpenCodeClient,
+  type QuatiClient,
   type PermissionRequest,
   type SessionMessageAssistantTool,
   type SessionMessageIdle,
   type SessionMessageInfo,
-} from "@opencode/client/promise"
-import { SessionMessage } from "@opencode/schema/session-message"
+} from "@quati/client/promise"
+import { SessionMessage } from "@quati/schema/session-message"
 import { EOL } from "node:os"
-import { toolOutputText, type MiniToolPart } from "@opencode/tui/mini/tool"
+import { toolOutputText, type MiniToolPart } from "@quati/tui/mini/tool"
 import { UI } from "./ui"
 
 type Input = {
-  client: OpenCodeClient
+  client: QuatiClient
   sessionID: string
   location: LocationRef
   message: string
@@ -132,7 +132,7 @@ export async function runNonInteractivePrompt(input: Input) {
         { sessionID: form.sessionID, formID: form.id, ...(question ? { message: QUESTION_CANCELLED_FEEDBACK } : {}) },
         // A global form is found through its location.
         ...(form.sessionID === "global"
-          ? [{ headers: { "x-opencode-directory": encodeURIComponent(input.location.directory) } }]
+          ? [{ headers: { "x-quati-directory": encodeURIComponent(input.location.directory) } }]
           : []),
       )
       .catch((error) => {
@@ -370,7 +370,7 @@ function terminalOutcome(event: Event): Outcome | undefined {
   }
 }
 
-async function projectedMessages(client: OpenCodeClient, sessionID: string, messageID: string) {
+async function projectedMessages(client: QuatiClient, sessionID: string, messageID: string) {
   const messages: SessionMessageInfo[] = []
   let cursor: string | undefined
   while (true) {

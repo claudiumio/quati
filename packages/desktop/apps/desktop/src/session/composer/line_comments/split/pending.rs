@@ -11,13 +11,13 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::{Arc, Weak};
 
-use opencode_code_view::notes::Handoff;
-use opencode_feature_annotations::line_comments::{LineComments, Range, Spot, machine, saved, selection};
-use opencode_i18n::t;
-use opencode_kernel::AppEnv;
-use opencode_kit::model::{CommentOrigin, DiffSide, FileComment, PromptComment};
-use opencode_kit::servers::ServerKey;
-use opencode_ui::popover::{self, MENU};
+use quati_code_view::notes::Handoff;
+use quati_feature_annotations::line_comments::{LineComments, Range, Spot, machine, saved, selection};
+use quati_i18n::t;
+use quati_kernel::AppEnv;
+use quati_kit::model::{CommentOrigin, DiffSide, FileComment, PromptComment};
+use quati_kit::servers::ServerKey;
+use quati_ui::popover::{self, MENU};
 use rune::lazy::{LazyError, LazyView};
 use rune::split::{SplitError, SplitSlot};
 use rune::{Align, Cx, El, Key, KeyEvent, Tracked, Transition, Tx, Waker, col, el, row, text};

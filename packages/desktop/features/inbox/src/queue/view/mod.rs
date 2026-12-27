@@ -13,13 +13,13 @@ use std::cell::{Cell, OnceCell};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
 
-use opencode_kit::model::{self, Delivery, Inbox, InboxItem, PromptComment};
-use opencode_ui::keycap::{self, Size as KeycapSize, Tone as KeycapTone};
-use opencode_ui::keymap::Bind;
-use opencode_ui::odometer::odometer_reduced;
-use opencode_ui::palette::Pal;
-use opencode_ui::style::UI_MED;
-use opencode_ui::virtual_key::with_stack_key_parts;
+use quati_kit::model::{self, Delivery, Inbox, InboxItem, PromptComment};
+use quati_ui::keycap::{self, Size as KeycapSize, Tone as KeycapTone};
+use quati_ui::keymap::Bind;
+use quati_ui::odometer::odometer_reduced;
+use quati_ui::palette::Pal;
+use quati_ui::style::UI_MED;
+use quati_ui::virtual_key::with_stack_key_parts;
 use rune::{El, Key, KeyEvent, Tx, col, el, row as hrow, text};
 
 use super::QueueHost;
@@ -103,7 +103,7 @@ pub fn pending_label(item: &InboxItem) -> String {
     if !item.text.trim().is_empty() {
         return item.text.clone();
     }
-    let files = item.files.len() + opencode_kit::mention::user_path_attachments(&item.id).len();
+    let files = item.files.len() + quati_kit::mention::user_path_attachments(&item.id).len();
     let quotes = model::user_comments(&item.id)
         .iter()
         .filter(|c| matches!(c, PromptComment::Quote(_) | PromptComment::Note(_)))
@@ -122,7 +122,7 @@ pub(crate) fn row_label(item: &InboxItem) -> RowLabel {
         .collect();
     let preview = if text.is_empty() { queue_preview(&quotes) } else { None };
     let extra_quotes = quotes.len().saturating_sub(usize::from(preview.is_some()));
-    let files = item.files.len() + opencode_kit::mention::user_path_attachments(&item.id).len();
+    let files = item.files.len() + quati_kit::mention::user_path_attachments(&item.id).len();
     RowLabel { text, preview, quotes: extra_quotes, files, comments: comments.len() }
 }
 
@@ -149,12 +149,12 @@ fn queue_preview(comments: &[&PromptComment]) -> Option<Preview> {
 pub(super) fn format_counts(has_preview: bool, quotes: usize, files: usize) -> String {
     let quote_label = (quotes > 0).then(|| {
         if has_preview {
-            opencode_i18n::plural!("session.queue.moreQuotes", quotes)
+            quati_i18n::plural!("session.queue.moreQuotes", quotes)
         } else {
-            opencode_i18n::plural!("session.queue.quotes", quotes)
+            quati_i18n::plural!("session.queue.quotes", quotes)
         }
     });
-    let file_label = (files > 0).then(|| opencode_i18n::plural!("session.queue.attachments", files));
+    let file_label = (files > 0).then(|| quati_i18n::plural!("session.queue.attachments", files));
     match (quote_label, file_label) {
         (Some(q), Some(f)) => format!("{q}, {f}"),
         (Some(q), None) => q,
@@ -348,10 +348,10 @@ fn panel_version(inputs: &PanelInputs<'_>, p: &Pal, inbox: Option<&Inbox>) -> u6
     // Hash untrusted strings (`session`, queued item ids/text) with SipHash (`DefaultHasher`).
     (inputs.host_type, inputs.session, inputs.busy, inputs.dock_shown, inputs.reduced_motion, inputs.dismissed, inputs.reveals_empty, inputs.bypass_epoch, model::prompt_extras_generation()).hash(&mut h);
     (p.generation, p.theme, p.dark, p.forced, p.readable).hash(&mut h);
-    (opencode_ui::style::settled_software(), opencode_ui::themes::raised_contrast(), opencode_ui::readability::stamp(), rune::theme::blends_srgb(), opencode_ui::style::hover_none(), opencode_ui::keymap::overrides::version()).hash(&mut h);
-    (inputs.metrics, rune::text::font_epoch(), rune::text::system_fonts_enabled(), f32_bits(opencode_ui::scroller::device_scale()), f32_bits(opencode_ui::style::dock_w())).hash(&mut h);
+    (quati_ui::style::settled_software(), quati_ui::themes::raised_contrast(), quati_ui::readability::stamp(), rune::theme::blends_srgb(), quati_ui::style::hover_none(), quati_ui::keymap::overrides::version()).hash(&mut h);
+    (inputs.metrics, rune::text::font_epoch(), rune::text::system_fonts_enabled(), f32_bits(quati_ui::scroller::device_scale()), f32_bits(quati_ui::style::dock_w())).hash(&mut h);
     // `locale()` records the reactive i18n read outside `rune::memo` (which pauses tracking).
-    (opencode_i18n::locale().id(), opencode_i18n::I18N.locale_revision(), opencode_i18n::direction() as u8)
+    (quati_i18n::locale().id(), quati_i18n::I18N.locale_revision(), quati_i18n::direction() as u8)
         .hash(&mut h);
     hash_inbox(inbox, inputs.dock_shown, &mut h);
     h.finish()
@@ -421,7 +421,7 @@ fn build_panel(host: &dyn QueueHost, p: &Pal, session: &str, busy: bool, ops: &d
         .opacity(if n == 0 { 0.0 } else { 1.0 })
         .opacity_motion(fade)
         .inert().a11y_hidden();
-    let shell = col().w_full().max_w(opencode_ui::style::dock_w()).radius(10.0).clip_soft(0.0).child(surface);
+    let shell = col().w_full().max_w(quati_ui::style::dock_w()).radius(10.0).clip_soft(0.0).child(surface);
     if n == 0 {
         return retire(shell).h(0.0);
     }
@@ -457,7 +457,7 @@ fn build_panel(host: &dyn QueueHost, p: &Pal, session: &str, busy: bool, ops: &d
     let mut tray = col().key("queue-tray").transition(rune::Transition::none())
         .motion_intent(rune::MotionIntent::CUT).w_full().px(6.0).pt(6.0).pb(if !fits(n) { TUCK } else { TUCK + 6.0 });
     if n > 3 {
-        let label = opencode_i18n::plural!("session.queue.count", n).to_uppercase();
+        let label = quati_i18n::plural!("session.queue.count", n).to_uppercase();
         tray = tray.child(hrow().key("queue-count").px(6.0).pt(4.0).pb(1.0).child(odometer_reduced(format!("queue-count-{session}"), label, n as f64, LABEL, p.muted, host.reduced_motion())));
     }
     // Keep the viewport active even at zero overflow. On 5 → 4 the
@@ -467,7 +467,7 @@ fn build_panel(host: &dyn QueueHost, p: &Pal, session: &str, busy: bool, ops: &d
     // Feather linear fades at paint time (0 pt when an edge has nothing hidden) without reading
     // scroll offset in `view()`, leaving `vis.clip` unset for retained-layer `PoseOnly` scrolling.
     let viewport = if fits(n) { viewport } else { viewport.scroll_fade(rune::ScrollFade::feather(8.0).with_end(rune::ScrollFade::feather(12.0))) };
-    shell.role("list").label_static(opencode_i18n::t!("rune.queue.label")).mb(-TUCK).child(tray.child(viewport.child(retire(list))))
+    shell.role("list").label_static(quati_i18n::t!("rune.queue.label")).mb(-TUCK).child(tray.child(viewport.child(retire(list))))
 }
 
 type HintWordCache = ((u64, u64), &'static str, [Option<f32>; 2]);
@@ -482,8 +482,8 @@ thread_local! {
 /// caching `[queue_w, steer_w]` in a fixed-size inline `Cell` keyed by `(metrics_stamp, locale)`.
 /// Bypasses caching when `metrics_stamp` is `None`, shifts mid-call, or yields `NaN`.
 fn alternate_hint_word(steer: bool) -> (&'static str, f32) {
-    let locale = opencode_i18n::locale().id();
-    let word = if steer { opencode_i18n::t!("ui.promptInput.steer") } else { opencode_i18n::t!("ui.promptInput.queue") };
+    let locale = quati_i18n::locale().id();
+    let word = if steer { quati_i18n::t!("ui.promptInput.steer") } else { quati_i18n::t!("ui.promptInput.queue") };
     let Some(stamp) = rune::text::metrics_stamp() else {
         return (word, rune::text::measure(word, &[], UI_MED, None).0);
     };
@@ -497,7 +497,7 @@ fn alternate_hint_word(steer: bool) -> (&'static str, f32) {
         return (word, width);
     }
     let width = rune::text::measure(word, &[], UI_MED, None).0;
-    if !width.is_nan() && rune::text::metrics_stamp() == Some(stamp) && opencode_i18n::locale().id() == locale {
+    if !width.is_nan() && rune::text::metrics_stamp() == Some(stamp) && quati_i18n::locale().id() == locale {
         HINT_WORD_W
             .try_with(|cell| {
                 let mut widths = match cell.get() {
@@ -542,9 +542,9 @@ fn alternate_hint_el<H: QueueHost + 'static>(p: &Pal, word: &'static str, labels
         .child(text(word).font(UI_MED).color(p.faint))
         .children((show_keys && !labels.is_empty()).then(|| keycap::chord(p, &labels, KeycapSize::Sm, KeycapTone::Row)));
     if has_queue {
-        hint.help(word).help_keys(labels).help_row(opencode_i18n::t!("session.queue.first")).help_keys(Bind::SubmitFirst.keycaps()).help_above()
+        hint.help(word).help_keys(labels).help_row(quati_i18n::t!("session.queue.first")).help_keys(Bind::SubmitFirst.keycaps()).help_above()
     } else if steer {
-        hint.help(opencode_i18n::t!("ui.promptInput.steerHint")).help_above()
+        hint.help(quati_i18n::t!("ui.promptInput.steerHint")).help_above()
     } else { hint }
 }
 
@@ -690,7 +690,7 @@ pub fn launch_row_steer(host: &dyn QueueHost, session: &str, from: &str, id: &st
 pub(crate) fn launch_row_steer_impl(host: &dyn QueueHost, session: &str, from: &str, id: &str, target: &str, tx: &mut Tx) {
     if !host.queue_flights(session) { tx.instant(); return; }
     tx.animated();
-    tx.motion(opencode_ui::roll::SLIDE);
+    tx.motion(quati_ui::roll::SLIDE);
     tx.follow_edge();
     tx.unclipped_flights();
     let reversing = host.queue_ops().get(session).and_then(|q| q.descent_for(id)).is_some_and(super::transfer::Descent::is_flying);
@@ -744,7 +744,7 @@ mod row_env {
     fn withdraw(host: &mut dyn QueueHost, s: &str, id: &str, tx: &mut rune::Tx) { ui_split_bridge::with_queue_host_mut(<dyn QueueHost>::as_any_mut(host), |h| ui_split_bridge::withdraw(h, s, id, tx)); }
     #[path = "."]
     mod view {
-        use opencode_ui::palette::Pal;
+        use quati_ui::palette::Pal;
         use rune::{El, KeyEvent, Tx};
         use super::super::{Preview, QueueRow, fits, format_counts, ink_key, reveal, row_key};
         use super::QueueHost;

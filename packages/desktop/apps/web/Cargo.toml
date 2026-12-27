@@ -1,13 +1,13 @@
 [package]
-name = "opencode-web"
+name = "quati-web"
 version = "0.0.1"
-description = "OpenCode (Rune) in a browser: thin wasm32/WebGPU entry over opencode-desktop"
+description = "Quati (Rune) in a browser: thin wasm32/WebGPU entry over quati-desktop"
 edition.workspace = true
 license.workspace = true
 publish = false
 
 [lib]
-name = "opencode_web"
+name = "quati_web"
 path = "src/lib.rs"
 crate-type = ["cdylib", "rlib"]
 test = false
@@ -15,17 +15,17 @@ doctest = false
 
 [features]
 # Opt-in zero-backend static WebGPU playground preview (embedded fixture + interactive story).
-playground = ["opencode-desktop/web-preview"]
+playground = ["quati-desktop/web-preview"]
 # Opt-in live performance monitor panel (`rune-perf-monitor`) on web builds.
-perf-monitor = ["opencode-desktop/perf-monitor"]
+perf-monitor = ["quati-desktop/perf-monitor"]
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 js-sys = "0.3"
-opencode-desktop = { path = "../desktop", default-features = false, features = ["embed-plugins"] }
-opencode-i18n = { path = "../../crates/opencode-i18n" }
-opencode-kit = { path = "../../crates/opencode-kit" }
-opencode-storage = { path = "../../crates/opencode-storage" }
-opencode-ui = { path = "../../crates/opencode-ui" }
+quati-desktop = { path = "../desktop", default-features = false, features = ["embed-plugins"] }
+quati-i18n = { path = "../../crates/quati-i18n" }
+quati-kit = { path = "../../crates/quati-kit" }
+quati-storage = { path = "../../crates/quati-storage" }
+quati-ui = { path = "../../crates/quati-ui" }
 # `web-browser` enables browser JS bindings in `rune-image` (URL fetches, `createImageBitmap`,
 # WebCodecs `ImageDecoder`, Canvas 2D SVG rasterization) and `rune-text` (`document.fonts`
 # fallback, `Intl.Collator`, and `Intl.Segmenter`, anomalyco/rune#7227); `rune-text-raster`'s

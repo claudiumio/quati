@@ -4,9 +4,9 @@ use std::cmp::Ordering;
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
 
-use opencode_kit::model::SessionInfo;
-use opencode_kit::servers::ServerKey;
-use opencode_search::case_fold::{LowerQuery, lower_query};
+use quati_kit::model::SessionInfo;
+use quati_kit::servers::ServerKey;
+use quati_search::case_fold::{LowerQuery, lower_query};
 
 use crate::fuzzysort::rank_session_title;
 use crate::wire::session_id_ok;
@@ -395,7 +395,7 @@ pub(super) fn search_sessions<'a>(
     let is_local = |s: &SessionInfo| {
         project.as_deref().is_none_or(|id| id == s.project.as_str()) || s.directory.as_str() == directory
     };
-    let untitled = opencode_i18n::t!("rune.session.untitled");
+    let untitled = quati_i18n::t!("rune.session.untitled");
     let query_lower_cow = lower_query(query);
     let query_lower: &str = query_lower_cow.as_ref();
     let mut ranker = Ranker {
@@ -523,7 +523,7 @@ pub(super) fn empty_sessions(
     let is_local = |s: &SessionInfo| {
         project.as_deref().is_none_or(|id| id == s.project.as_str()) || s.directory.as_str() == directory
     };
-    let untitled = opencode_i18n::t!("rune.session.untitled");
+    let untitled = quati_i18n::t!("rune.session.untitled");
     let mut top = TopSessions::new();
     for s in dedup_roots_map(host_sessions, found, |s| Some(s.id.as_str()) != route && session_id_ok(&s.id)).into_values() {
         if is_local(s) {

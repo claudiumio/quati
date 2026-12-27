@@ -6,22 +6,26 @@
 
 use std::cell::OnceCell;
 
-use opencode_i18n::t;
-use opencode_ui::focus::FocusExt;
-use opencode_ui::popup::{self, Item, Menu, MenuButton as _, PopupHost};
+use quati_i18n::t;
+use quati_ui::focus::FocusExt;
+use quati_ui::popup::{self, Item, Menu, MenuButton as _, PopupHost};
 use rune::{Color, Drag, El, Phase, PointerButton, Tx, col, el, icon, row, text};
 use rune_theme_opencode::icons as ic;
-use opencode_ui::palette::Pal;
+use quati_ui::palette::Pal;
 
 use crate::host::{PluginPageMeta, PluginSearchItem, ServerEntry, SettingsHost};
 use crate::pages::{self, Page};
 use crate::search;
 
 /// `tabs-v2-trigger`: 13 on 16 at 440, -0.04 tracking.
-const TAB: rune::TextStyle = opencode_ui::style::UI;
-const BACK: rune::TextStyle = opencode_ui::style::UI;
+const TAB: rune::TextStyle = quati_ui::style::UI;
+/// Quati: a linha de uma página na lateral, e o título de cada grupo delas.
+const NAV_H: f32 = 32.0;
+const TITULO_H: f32 = 28.0;
+const TITULO: rune::TextStyle = rune::TextStyle::new(12.0, 530.0).lh(16.0);
+const BACK: rune::TextStyle = quati_ui::style::UI;
 /// A page row's hover lands immediately with no hover fade.
-const NAV_FADE: rune::Anim = opencode_ui::style::INSTANT;
+const NAV_FADE: rune::Anim = quati_ui::style::INSTANT;
 
 /// Lazy per-frame host snapshots shared across `view`, region input stamps, and search so a
 /// single frame allocates each `SettingsHost` listing at most once.
@@ -67,7 +71,7 @@ pub fn groups(s: &dyn SettingsHost) -> Vec<Vec<Page>> {
 
 /// Like [`groups`], reusing a pre-fetched `plugin_pages` slice.
 pub(crate) fn groups_with(s: &dyn SettingsHost, plugin_pages: &[PluginPageMeta]) -> Vec<Vec<Page>> {
-    let client = vec![Page::General, Page::Appearance, Page::Notifications, Page::Shortcuts];
+    let client = vec![Page::Appearance, Page::General, Page::Notifications, Page::Shortcuts];
     let mut server = vec![Page::Providers, Page::Models];
     if is_builtin_page_visible(s, &Page::Roles) {
         server.push(Page::Roles);
@@ -142,6 +146,7 @@ fn glyph_with(s: &dyn SettingsHost, page: &Page, frame: &FrameData) -> rune::Ico
 trait ShellViewOps {
     fn content_region(&self, p: &Pal, page: &Page, frame: &FrameData) -> El;
     fn narrow_bar(&self, p: &Pal, inset: f32, frame: &FrameData) -> El;
+    fn voltar(&self, p: &Pal, project: bool) -> El;
     fn search_field(&self, p: &Pal, narrow: bool) -> El;
     fn search_results(&self, p: &Pal, snap: &search::Snapshot<'_>) -> El;
     fn nav(&self, p: &Pal, width: f32, height: f32, frame: &FrameData) -> El;
@@ -155,6 +160,10 @@ impl<H: SettingsHost + PopupHost + 'static> ShellViewOps for H {
 
     fn narrow_bar(&self, p: &Pal, inset: f32, frame: &FrameData) -> El {
         narrow_bar(self, p, inset, frame)
+    }
+
+    fn voltar(&self, p: &Pal, project: bool) -> El {
+        back_button::<H>(p, project)
     }
 
     fn search_field(&self, p: &Pal, narrow: bool) -> El {
@@ -189,7 +198,7 @@ fn view_inner(s: &dyn SettingsHost, ops: &dyn ShellViewOps, p: &Pal, (width, hei
     let content = ops.content_region(p, &resolved, &frame);
     // The whole screen scrolls with no bar, as Desktop hides it.
     let screen = |inner: El| {
-        opencode_ui::scroller::scroller("settings").hidden(
+        quati_ui::scroller::scroller("settings").hidden(
             col()
                 .role("region")
                 .label_static(t!("command.category.settings"))
@@ -222,7 +231,7 @@ fn view_inner(s: &dyn SettingsHost, ops: &dyn ShellViewOps, p: &Pal, (width, hei
             .child(col().key("settings-sidebar").w_full().px(inset).py(8.0).child(field))
             // The page sits at the wide layout's path (`#0/#0/settings-content`), so a control keeps
             // keyboard focus while a layout switch or zoom moves the screen across 800.
-            .child(screen(row().w_full().px(inset).child(row().w_full().child(col().key("settings-content").w_full().min_w(0.0).child(content)))));
+            .child(screen(row().w_full().px(inset).child(col().w_full().child(row().w_full().child(col().key("settings-content").w_full().min_w(0.0).child(content))))));
     }
     // `settings.css` (opencode#65998): at 1008+ Settings lines up with Home's 1056 box centred
     // with 24 of padding each side (256 rail, content 28 past it and -4 into the end gutter so
@@ -238,11 +247,11 @@ fn view_inner(s: &dyn SettingsHost, ops: &dyn ShellViewOps, p: &Pal, (width, hei
     let rail = col()
         .key("settings-sidebar")
         .w(rail_w)
-        .pt(50.0)
+        .pt(16.0)
         .pb(48.0)
         .pl(pad_start)
         .pr(pad_end)
-        .sticky_top(0.0)
+        .sticky_top(crate::quati::TOPO)
         .child(rune::region_with("settings-nav", nav_inputs, || {
             ops.nav(p, nav_w, height, &frame)
         }));
@@ -263,10 +272,19 @@ fn view_inner(s: &dyn SettingsHost, ops: &dyn ShellViewOps, p: &Pal, (width, hei
                 .labelled_by(format!("settings-nav-{}", resolved.id()));
         }
     }
-    let page = page.child(content);
+    // Quati: a busca fica presa no topo, na coluna da página, e os resultados tomam o lugar dela.
+    let project = matches!(s.settings_pages().page, Page::Project(..));
+    let topo = row().key("quati-topo").w_full().h(crate::quati::TOPO).pt(28.0).pb(16.0).center_y().fill(p.bg_base).sticky_top(0.0)
+        .child(row().w(rail_w).shrink_by(0.0).children((project || !s.is_settings_window()).then(|| ops.voltar(p, project))))
+        .child(col().key("settings-search-list").grow(1.0).shrink().min_w(0.0).max_w(728.0).ml(margin.0).mr(margin.1).px(4.0).child(ops.search_field(p, false)));
+    let page = if search::active(s) && !s.settings_pages().find.collapsed_narrow {
+        page.child(ops.search_results(p, &frame.search_snapshot()).max_h((height - crate::quati::TOPO - 24.0).max(240.0)))
+    } else {
+        page.child(content)
+    };
     page_root()
         // `padding-inline: max(24px, calc((100% - 1056px) / 2 + 24px))`.
-        .child(screen(row().w_full().px(24.0).justify_center().child(row().w_full().max_w(1056.0 - 48.0).items_start().child(rail).child(page))))
+        .child(screen(row().w_full().px(24.0).justify_center().child(col().w_full().max_w(1056.0 - 48.0).child(topo).child(row().w_full().items_start().child(rail).child(page)))))
 }
 
 /// Isolates non-plugin Settings pages inside `rune::region_with("settings-content-body", ...)`
@@ -288,15 +306,15 @@ fn content_region<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, page: &
 fn content_region_inputs(s: &dyn SettingsHost, p: &Pal, page: &Page, frame: &FrameData) -> u64 {
     use std::hash::{DefaultHasher, Hash, Hasher};
 
-    use opencode_servers::settings::Availability;
+    use quati_servers::settings::Availability;
 
     let mut h = DefaultHasher::new();
     (
         pages::pal_key(p),
         (crate::rows_wrap(), crate::compact()),
-        opencode_i18n::locale().id(),
-        opencode_ui::scroller::device_scale().to_bits(),
-        (opencode_ui::style::touch_controls(), opencode_ui::style::hover_none(), opencode_ui::style::settled_software()),
+        quati_i18n::locale().id(),
+        quati_ui::scroller::device_scale().to_bits(),
+        (quati_ui::style::touch_controls(), quati_ui::style::hover_none(), quati_ui::style::settled_software()),
         page,
     )
         .hash(&mut h);
@@ -316,9 +334,9 @@ fn content_region_inputs(s: &dyn SettingsHost, p: &Pal, page: &Page, frame: &Fra
     }
     match page {
         Page::Providers => s.now_minute_ms().hash(&mut h),
-        Page::Worktrees => (opencode_kit::model::project_sandboxes_version(), s.now_minute_ms()).hash(&mut h),
+        Page::Worktrees => (quati_kit::model::project_sandboxes_version(), s.now_minute_ms()).hash(&mut h),
         Page::Project(_, tab) => {
-            opencode_kit::model::project_sandboxes_version().hash(&mut h);
+            quati_kit::model::project_sandboxes_version().hash(&mut h);
             match tab {
                 pages::project::Tab::General => rune::text::font_epoch().hash(&mut h),
                 pages::project::Tab::Worktrees => s.now_minute_ms().hash(&mut h),
@@ -326,25 +344,24 @@ fn content_region_inputs(s: &dyn SettingsHost, p: &Pal, page: &Page, frame: &Fra
             }
         }
         Page::Appearance => (
-            opencode_ui::themes::generation(),
-            opencode_ui::scroller::gutter("settings-theme-picker-scroll") > 0.0,
+            quati_ui::themes::generation(),
+            quati_ui::scroller::gutter("settings-theme-picker-scroll") > 0.0,
             s.active_renderer(),
             s.is_settled_software(),
         )
             .hash(&mut h),
         Page::Shortcuts => (
-            opencode_ui::keymap::overrides::version(),
+            quati_ui::keymap::overrides::version(),
             s.commands_catalog_version(),
             rune::text::font_epoch(),
         )
             .hash(&mut h),
-        Page::Experimental => opencode_ui::keymap::overrides::version().hash(&mut h),
+        Page::Experimental => quati_ui::keymap::overrides::version().hash(&mut h),
         Page::About => {
             let info = s.about_info();
             (
                 &info.version,
-                info.other_contributors,
-                opencode_ui::scroller::gutter("settings-about-notices") > 0.0,
+                quati_ui::scroller::gutter("settings-about-notices") > 0.0,
             )
                 .hash(&mut h);
         }
@@ -362,14 +379,14 @@ fn nav_region_inputs(s: &dyn SettingsHost, p: &Pal, width: f32, height: f32, fra
     let mut h = DefaultHasher::new();
     let pages = s.settings_pages();
     (
-        (p.theme, p.generation, p.dark, p.forced, p.readable, opencode_ui::readability::stamp()),
+        (p.theme, p.generation, p.dark, p.forced, p.readable, quati_ui::readability::stamp()),
         (width.to_bits(), height.to_bits()),
-        opencode_i18n::locale().id(),
-        opencode_ui::scroller::device_scale().to_bits(),
-        (opencode_ui::style::touch_controls(), opencode_ui::style::hover_none()),
+        quati_i18n::locale().id(),
+        quati_ui::scroller::device_scale().to_bits(),
+        (quati_ui::style::touch_controls(), quati_ui::style::hover_none()),
         (
-            opencode_ui::scroller::gutter("settings-nav-groups") > 0.0,
-            opencode_ui::scroller::gutter("settings-results-scroll") > 0.0,
+            quati_ui::scroller::gutter("settings-nav-groups") > 0.0,
+            quati_ui::scroller::gutter("settings-results-scroll") > 0.0,
         ),
         s.is_settings_window(),
         &pages.page,
@@ -394,7 +411,7 @@ fn nav_region_inputs(s: &dyn SettingsHost, p: &Pal, width: f32, height: f32, fra
             pages.find.query.focused,
             pages.find.highlighted.as_deref(),
             pages.find.selected.as_deref(),
-            opencode_ui::keymap::overrides::version(),
+            quati_ui::keymap::overrides::version(),
             s.commands_catalog_version(),
             s.settings().terminal_leader_key.as_deref(),
         )
@@ -415,9 +432,6 @@ fn nav_region_inputs(s: &dyn SettingsHost, p: &Pal, width: f32, height: f32, fra
 /// `.settings-nav`: Back button, search, then page groups (`navigation.tsx`, `opencode#67970`).
 /// A project's pages have Back to projects and their tabs, without the search.
 fn nav<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, width: f32, height: f32, frame: &FrameData) -> El {
-    let is_project = matches!(s.settings_pages().page, Page::Project(..));
-    let show_back = is_project || !s.is_settings_window();
-    let header = show_back.then(|| back_button::<H>(p, is_project).mb(28.0));
     if let Page::Project(dir, _) = &s.settings_pages().page {
         let dir = dir.clone();
         let tabs = pages::project::Tab::ALL
@@ -428,33 +442,24 @@ fn nav<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, width: f32, height
         return col()
             .key("settings-nav")
             .w(width)
-            .gap(16.0)
-            .children(header)
             .child(col().key("settings-nav-groups").w_full().child(tabs));
     }
-    let has_header = header.is_some();
-    let nav = col().key("settings-nav").w(width).gap(16.0).children(header);
-    let header_h = if has_header { 28.0 + 28.0 + 16.0 } else { 0.0 };
-    let room = |gap: f32| if height > 0.0 { (height - 50.0 - 48.0 - header_h - 28.0 - gap).max(120.0) } else { 480.0 };
-    let field = col().key("settings-search-list").w_full().child(search::field(s, p, false));
-    if search::active(s) {
-        let snap = frame.search_snapshot();
-        return nav.child(field.child(search::results_with(s, p, &snap).max_h(room(0.0))));
-    }
-    let nav = nav.child(field);
-    let room = room(16.0);
+    let room = if height > 0.0 { (height - crate::quati::TOPO - 16.0 - 48.0).max(120.0) } else { 480.0 };
     let groups = groups_with(s, frame.plugin_pages(s));
-    let content_h: f32 = groups.iter().map(|g| g.len() as f32 * 28.0 + g.len().saturating_sub(1) as f32 * 4.0).sum::<f32>()
+    let content_h: f32 = groups.iter().map(|g| TITULO_H + g.len() as f32 * (NAV_H + 2.0) - 2.0).sum::<f32>()
         + groups.len().saturating_sub(1) as f32 * 16.0;
     let gutter = if content_h > room + 0.5 { 8.0 } else { 0.0 };
-    let mut list = col().key("settings-nav-list").role("tablist").label_static(t!("command.category.settings")).focus_group().w_full().pr(gutter).gap(16.0);
+    let mut list = col().key("settings-nav-list").role("tablist").label_static(t!("command.category.settings")).focus_group().w_full().pr(gutter);
+    let n = groups.len();
     for (g, group) in groups.into_iter().enumerate() {
-        let items = group.iter().fold(col().key(format!("settings-nav-group-{g}")).w_full().gap(4.0), |c, page| c.child(nav_item(s, p, page, frame)));
+        let titulo = row().w_full().h(TITULO_H).px(10.0).center_y().child(text(crate::quati::grupo(group[0].id())).font(TITULO).color(p.faint));
+        list = list.child(titulo);
+        let items = group.iter().fold(col().key(format!("settings-nav-group-{g}")).w_full().gap(2.0).mb(if g + 1 < n { 16.0 } else { 0.0 }), |c, page| c.child(nav_item(s, p, page, frame)));
         list = list.child(items);
     }
-    let groups = opencode_ui::scroller::scroller("settings-nav-groups")
+    let groups = quati_ui::scroller::scroller("settings-nav-groups")
         .build::<H>(p, col().w_full().shrink().min_h(0.0).scroll_fade(rune::ScrollFade::feather(24.0)).scroll_margin(24.0), list);
-    nav.child(col().key("settings-nav-room").w_full().max_h(room).child(groups))
+    col().key("settings-nav").w(width).child(col().key("settings-nav-room").w_full().max_h(room).child(groups))
 }
 
 fn press_nav_item(host: &mut dyn SettingsHost, to: &Page, tx: &mut Tx) {
@@ -466,7 +471,7 @@ fn press_nav_item(host: &mut dyn SettingsHost, to: &Page, tx: &mut Tx) {
 }
 
 fn drag_nav_item(host: &mut dyn SettingsHost, to: &Page, d: &Drag, tx: &mut Tx) {
-    let mouse = tx.button() == PointerButton::Primary && !opencode_ui::style::touch_controls();
+    let mouse = tx.button() == PointerButton::Primary && !quati_ui::style::touch_controls();
     if d.phase == Phase::Down && mouse && (&host.settings_pages().page != to || search::active(host)) {
         pages::open_page(host, to.clone(), tx);
     } else {
@@ -483,7 +488,10 @@ fn tabpanel_visible(s: &dyn SettingsHost) -> bool {
 fn nav_item<H: SettingsHost + 'static>(s: &H, p: &Pal, page: &Page, frame: &FrameData) -> El {
     let on = &pages::resolved_page(s) == page;
     let controls_panel = on && tabpanel_visible(s);
-    let ink = if on { p.text } else { p.muted };
+    // Quati: a página aberta acende no azul, como a conversa aberta na barra lateral.
+    let (aceso, fundo) = quati_ui::visual::botao(p);
+    let fundo = if fundo == Color::TRANSPARENT { p.layer3 } else { fundo };
+    let ink = if on { aceso.text } else { p.muted };
     let label = label_with(s, page, frame);
     let to = page.clone();
     let pressed = page.clone();
@@ -499,23 +507,23 @@ fn nav_item<H: SettingsHost + 'static>(s: &H, p: &Pal, page: &Page, frame: &Fram
             ""
         })
         .w_full()
-        .h(28.0)
-        .px(6.0)
+        .h(NAV_H)
+        .px(10.0)
         // `tabs-v2-trigger`'s gap is 8 (opencode#65998; measured next to official).
-        .gap(8.0)
+        .gap(10.0)
         .center_y()
-        .radius(6.0)
+        .radius(8.0)
         .focus_inset(p)
-        .fill(if on { p.layer3 } else { Color::TRANSPARENT })
+        .fill(if on { fundo } else { Color::TRANSPARENT })
         // Under the pointer a row that isn't the open page takes `bg-layer-01` and the base ink,
         // over 120 ms (`transition: background-color, color 120ms ease-in-out`).
-        .hover(if on { p.layer3 } else { p.layer1 })
+        .hover(if on { fundo } else { p.layer1 })
         .hover_group()
         .hover_motion(NAV_FADE, NAV_FADE)
         .on_press(move |s: &mut H, tx: &mut Tx| press_nav_item(s, &to, tx))
         .on_drag(move |s: &mut H, d: &mut Drag, tx: &mut Tx| drag_nav_item(s, &pressed, d, tx))
-        .child(icon(glyph_with(s, page, frame), 16.0).color(ink).group_color(p.text))
-        .child(text(label).font(TAB).color(ink).group_color(p.text).truncate())
+        .child(icon(glyph_with(s, page, frame), 16.0).color(ink).group_color(if on { ink } else { p.text }))
+        .child(text(label).font(TAB).color(ink).group_color(if on { ink } else { p.text }).truncate())
 }
 
 fn press_back(host: &mut dyn SettingsHost, project: bool, tx: &mut Tx) {

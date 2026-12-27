@@ -104,7 +104,7 @@ controller.create = function (deps) {
         for (const effect of effects) {
             if (effect.type === "fetch") {
                 const attempt = effect.attempt;
-                const path = `/api/rpc/opencode.goal/get?location%5Bdirectory%5D=${Server.EncodeUri(effect.directory)}`;
+                const path = `/api/rpc/quati.goal/get?location%5Bdirectory%5D=${Server.EncodeUri(effect.directory)}`;
                 const body = { input: { sessionID: effect.session } };
                 guard(
                     attempt,

@@ -27,7 +27,7 @@ describe("sortModelOptions", () => {
   test.each(["browse", "search", "provider"])("orders %s results free-first, keeping the given order", (mode) => {
     const options = [
       { providerID: "anthropic", title: "Claude Haiku 4.5" },
-      { providerID: "opencode", title: "Claude Haiku 3" },
+      { providerID: "quati", title: "Claude Haiku 3" },
       { providerID: "anthropic", title: "Claude Haiku Free", free: true },
     ].map((item) => ({ ...item, providerID: mode === "provider" ? "anthropic" : item.providerID }))
     const matches = mode === "search" ? go("haik", options, { key: "title" }).map((item) => item.obj) : options
@@ -40,7 +40,7 @@ describe("sortModelOptions", () => {
   test("orders OpenCode Go before Zen and other providers", () => {
     const sorted = sortModelOptions([
       { providerID: "openai", providerName: "OpenAI", title: "GPT 5" },
-      { providerID: "opencode", providerName: "OpenCode Zen", title: "Claude Sonnet 4" },
+      { providerID: "quati", providerName: "OpenCode Zen", title: "Claude Sonnet 4" },
       { providerID: "anthropic", providerName: "Anthropic", title: "Claude Opus 4" },
       { providerID: "opencode-go", providerName: "OpenCode Go", title: "Kimi K3" },
     ])
@@ -48,11 +48,11 @@ describe("sortModelOptions", () => {
     expect(sorted.map((model) => model.title)).toEqual(["Kimi K3", "Claude Sonnet 4", "Claude Opus 4", "GPT 5"])
   })
 
-  test("keeps ungrouped results free-first regardless of OpenCode provider", () => {
+  test("keeps ungrouped results free-first regardless of Quati provider", () => {
     const sorted = sortModelOptions(
       [
         { providerID: "opencode-go", title: "Go model" },
-        { providerID: "opencode", title: "Free Zen model", free: true },
+        { providerID: "quati", title: "Free Zen model", free: true },
         { providerID: "anthropic", title: "Anthropic model" },
       ],
       false,
@@ -81,7 +81,7 @@ describe("sortModelOptions", () => {
     expect(sorted.map((model) => model.title)).toEqual(["Claude Sonnet 4", "Claude Opus 4"])
   })
 
-  test("preserves the server's order for free OpenCode models", () => {
+  test("preserves the server's order for free Quati models", () => {
     // `Model.available()` puts the preferred free models first, then the rest newest-first.
     const serverOrder = [
       "Big Pickle",
@@ -91,8 +91,8 @@ describe("sortModelOptions", () => {
       "Nemotron 3.5 Super VL Free",
     ]
     const options = serverOrder.map((title, index) => ({
-      value: { providerID: "opencode", modelID: title.toLowerCase().replaceAll(" ", "-") },
-      providerID: "opencode",
+      value: { providerID: "quati", modelID: title.toLowerCase().replaceAll(" ", "-") },
+      providerID: "quati",
       providerName: "OpenCode Zen",
       releaseDate: index === 0 ? 1000 : 5000 - index,
       title,

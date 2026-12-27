@@ -1,8 +1,8 @@
 export * as CodeModeWarmup from "./warmup.js"
 
-import { CodeMode } from "@opencode/codemode"
+import { CodeMode } from "@quati/codemode"
 import { Effect, Layer } from "effect"
-import { makeLocationNode } from "@opencode/util/effect/app-node"
+import { makeLocationNode } from "@quati/util/effect/app-node"
 import { Flag } from "../flag.js"
 
 /**

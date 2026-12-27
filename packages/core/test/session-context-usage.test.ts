@@ -1,33 +1,33 @@
 import { describe, expect, spyOn } from "bun:test"
-import { SessionContextUsage as SessionContextUsageSchema } from "@opencode/schema/session-context-usage"
-import { Agent } from "@opencode/core/agent"
-import { Database } from "@opencode/core/database/database"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { Instructions } from "@opencode/core/instructions/index"
-import { Location } from "@opencode/core/location"
-import { Project } from "@opencode/core/project"
-import { ProjectTable } from "@opencode/core/project/sql"
-import { AbsolutePath } from "@opencode/core/schema"
-import { BlobStore } from "@opencode/core/blob-store"
-import { SessionBlob } from "@opencode/core/session/blob"
-import { BlobV2Table } from "@opencode/core/blob-store/sql"
-import { SessionCompaction } from "@opencode/core/session/compaction"
-import { SessionContext } from "@opencode/core/session/context"
-import { SessionContextUsage } from "@opencode/core/session/context-usage"
-import { routeSystemUpdate } from "@opencode/core/session/context-usage-classify"
-import { SessionMessage } from "@opencode/core/session/message"
-import { SessionSchema } from "@opencode/core/session/schema"
+import { SessionContextUsage as SessionContextUsageSchema } from "@quati/schema/session-context-usage"
+import { Agent } from "@quati/core/agent"
+import { Database } from "@quati/core/database/database"
+import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
+import { Instructions } from "@quati/core/instructions/index"
+import { Location } from "@quati/core/location"
+import { Project } from "@quati/core/project"
+import { ProjectTable } from "@quati/core/project/sql"
+import { AbsolutePath } from "@quati/core/schema"
+import { BlobStore } from "@quati/core/blob-store"
+import { SessionBlob } from "@quati/core/session/blob"
+import { BlobV2Table } from "@quati/core/blob-store/sql"
+import { SessionCompaction } from "@quati/core/session/compaction"
+import { SessionContext } from "@quati/core/session/context"
+import { SessionContextUsage } from "@quati/core/session/context-usage"
+import { routeSystemUpdate } from "@quati/core/session/context-usage-classify"
+import { SessionMessage } from "@quati/core/session/message"
+import { SessionSchema } from "@quati/core/session/schema"
 import {
   BlobRefTable,
   InstructionBlobTable,
   InstructionStateTable,
   SessionMessageTable,
   SessionTable,
-} from "@opencode/core/session/sql"
-import { SessionStored } from "@opencode/core/session/stored"
-import type { Tool } from "@opencode/core/tool"
-import { LayerNode } from "@opencode/util/effect/layer-node"
-import { Global } from "@opencode/util/global"
+} from "@quati/core/session/sql"
+import { SessionStored } from "@quati/core/session/stored"
+import type { Tool } from "@quati/core/tool"
+import { LayerNode } from "@quati/util/effect/layer-node"
+import { Global } from "@quati/util/global"
 import { DateTime, Effect, Layer, Schema } from "effect"
 import { testEffect } from "./lib/effect"
 
@@ -41,7 +41,7 @@ const t0 = 1_700_000_000_000
 const claudeRef = { providerID: "anthropic", id: "claude-sonnet-4" }
 const mockGlobal = Layer.succeed(Global.Service, {
   home: "/home/dev",
-  config: "/home/dev/.config/opencode",
+  config: "/home/dev/.config/quati",
 } as Global.Interface)
 
 const seedSession = (db: Database.Interface["db"], id: SessionSchema.ID) =>
@@ -126,7 +126,7 @@ describe("SessionContextUsage", () => {
 
         // Cold persisted instruction baseline with global + local AGENTS.md files + codemode catalog
         const instFiles = [
-          { path: "/home/dev/.config/opencode/AGENTS.md", content: "Global rules: be concise." },
+          { path: "/home/dev/.config/quati/AGENTS.md", content: "Global rules: be concise." },
           { path: "/project/AGENTS.md", content: "Local rules: keep PRs small." },
         ]
         const hInst = Instructions.hash(instFiles)
@@ -394,7 +394,7 @@ describe("SessionContextUsage", () => {
           key: Instructions.Key.make("core/instructions"),
           codec: Schema.toCodecJson(Schema.String),
           read: Effect.succeed(
-            "Instructions from: /home/dev/.config/opencode/AGENTS.md\nGlobal\n\nInstructions from: /project/AGENTS.md\nLocal",
+            "Instructions from: /home/dev/.config/quati/AGENTS.md\nGlobal\n\nInstructions from: /project/AGENTS.md\nLocal",
           ),
           render: { initial: (v) => v, changed: (_p, v) => v },
         })

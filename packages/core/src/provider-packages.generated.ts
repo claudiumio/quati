@@ -11,800 +11,776 @@ export interface GeneratedProviderPackage {
 }
 
 export const GENERATED_PROVIDER_PACKAGES: Readonly<Record<string, GeneratedProviderPackage>> = {
-  "@opencode/ai/providers/alibaba": {
-    load: () => import("@opencode/ai/providers/alibaba"),
+  "@quati/ai/providers/alibaba": {
+    load: () => import("@quati/ai/providers/alibaba"),
     provider: "alibaba",
     api: "chat-completions",
     auth: "api-key",
   },
-  "@opencode/ai/providers/alibaba/chat": {
-    load: () => import("@opencode/ai/providers/alibaba/chat"),
+  "@quati/ai/providers/alibaba/chat": {
+    load: () => import("@quati/ai/providers/alibaba/chat"),
     provider: "alibaba",
     api: "chat-completions",
     auth: "api-key",
   },
-  "@opencode/ai/providers/alibaba/embeddings": {
-    load: () => import("@opencode/ai/providers/alibaba/embeddings"),
+  "@quati/ai/providers/alibaba/embeddings": {
+    load: () => import("@quati/ai/providers/alibaba/embeddings"),
     provider: "alibaba",
     api: "openai-embeddings",
     auth: "api-key",
   },
-  "@opencode/ai/providers/alibaba/images": {
-    load: () => import("@opencode/ai/providers/alibaba/images"),
+  "@quati/ai/providers/alibaba/images": {
+    load: () => import("@quati/ai/providers/alibaba/images"),
     provider: "alibaba",
     api: "alibaba-images",
     auth: "api-key",
   },
-  "@opencode/ai/providers/alibaba/messages": {
-    load: () => import("@opencode/ai/providers/alibaba/messages"),
+  "@quati/ai/providers/alibaba/messages": {
+    load: () => import("@quati/ai/providers/alibaba/messages"),
     provider: "alibaba",
     api: "messages",
     auth: "api-key",
   },
-  "@opencode/ai/providers/alibaba/responses": {
-    load: () => import("@opencode/ai/providers/alibaba/responses"),
+  "@quati/ai/providers/alibaba/responses": {
+    load: () => import("@quati/ai/providers/alibaba/responses"),
     provider: "alibaba",
     api: "responses",
     auth: "api-key",
   },
-  "@opencode/ai/providers/amazon-bedrock": {
-    load: () => import("@opencode/ai/providers/amazon-bedrock"),
+  "@quati/ai/providers/amazon-bedrock": {
+    load: () => import("@quati/ai/providers/amazon-bedrock"),
     provider: "amazon-bedrock",
     api: "converse",
     auth: "sigv4",
   },
-  "@opencode/ai/providers/amazon-bedrock/mantle": {
-    load: () => import("@opencode/ai/providers/amazon-bedrock/mantle"),
+  "@quati/ai/providers/amazon-bedrock/mantle": {
+    load: () => import("@quati/ai/providers/amazon-bedrock/mantle"),
     provider: "amazon-bedrock",
     api: "responses",
     auth: "sigv4",
   },
-  "@opencode/ai/providers/amazon-bedrock/mantle/chat": {
-    load: () => import("@opencode/ai/providers/amazon-bedrock/mantle/chat"),
+  "@quati/ai/providers/amazon-bedrock/mantle/chat": {
+    load: () => import("@quati/ai/providers/amazon-bedrock/mantle/chat"),
     provider: "amazon-bedrock",
     api: "chat-completions",
     auth: "sigv4",
   },
-  "@opencode/ai/providers/amazon-bedrock/mantle/messages": {
-    load: () => import("@opencode/ai/providers/amazon-bedrock/mantle/messages"),
+  "@quati/ai/providers/amazon-bedrock/mantle/messages": {
+    load: () => import("@quati/ai/providers/amazon-bedrock/mantle/messages"),
     provider: "amazon-bedrock",
     api: "messages",
     auth: "sigv4",
   },
-  "@opencode/ai/providers/amazon-bedrock/mantle/responses": {
-    load: () => import("@opencode/ai/providers/amazon-bedrock/mantle/responses"),
+  "@quati/ai/providers/amazon-bedrock/mantle/responses": {
+    load: () => import("@quati/ai/providers/amazon-bedrock/mantle/responses"),
     provider: "amazon-bedrock",
     api: "responses",
     auth: "sigv4",
   },
-  "@opencode/ai/providers/anthropic": {
-    load: () => import("@opencode/ai/providers/anthropic"),
+  "@quati/ai/providers/anthropic": {
+    load: () => import("@quati/ai/providers/anthropic"),
     provider: "anthropic",
     api: "messages",
     auth: "auth-token",
   },
-  "@opencode/ai/providers/anthropic-compatible": {
-    load: () => import("@opencode/ai/providers/anthropic-compatible"),
+  "@quati/ai/providers/anthropic-compatible": {
+    load: () => import("@quati/ai/providers/anthropic-compatible"),
     provider: "anthropic-compatible",
     api: "messages",
     auth: "auth-token",
   },
-  "@opencode/ai/providers/azure": {
-    load: () => import("@opencode/ai/providers/azure"),
+  "@quati/ai/providers/azure": {
+    load: () => import("@quati/ai/providers/azure"),
     provider: "azure",
     api: "responses",
     auth: "api-key",
   },
-  "@opencode/ai/providers/azure/chat": {
-    load: () => import("@opencode/ai/providers/azure/chat"),
+  "@quati/ai/providers/azure/chat": {
+    load: () => import("@quati/ai/providers/azure/chat"),
     provider: "azure",
     api: "chat-completions",
     auth: "api-key",
   },
-  "@opencode/ai/providers/azure/decisions": {
-    load: () => import("@opencode/ai/providers/azure/decisions"),
+  "@quati/ai/providers/azure/decisions": {
+    load: () => import("@quati/ai/providers/azure/decisions"),
     provider: "azure",
     api: "openai-decisions",
     auth: "api-key",
   },
-  "@opencode/ai/providers/azure/embeddings": {
-    load: () => import("@opencode/ai/providers/azure/embeddings"),
+  "@quati/ai/providers/azure/embeddings": {
+    load: () => import("@quati/ai/providers/azure/embeddings"),
     provider: "azure",
     api: "openai-embeddings",
     auth: "api-key",
   },
-  "@opencode/ai/providers/azure/images": {
-    load: () => import("@opencode/ai/providers/azure/images"),
+  "@quati/ai/providers/azure/images": {
+    load: () => import("@quati/ai/providers/azure/images"),
     provider: "azure",
     api: "openai-images",
     auth: "api-key",
   },
-  "@opencode/ai/providers/azure/messages": {
-    load: () => import("@opencode/ai/providers/azure/messages"),
+  "@quati/ai/providers/azure/messages": {
+    load: () => import("@quati/ai/providers/azure/messages"),
     provider: "azure",
     api: "messages",
     auth: "api-key",
   },
-  "@opencode/ai/providers/azure/responses": {
-    load: () => import("@opencode/ai/providers/azure/responses"),
+  "@quati/ai/providers/azure/responses": {
+    load: () => import("@quati/ai/providers/azure/responses"),
     provider: "azure",
     api: "responses",
     auth: "api-key",
   },
-  "@opencode/ai/providers/baseten": {
-    load: () => import("@opencode/ai/providers/baseten"),
+  "@quati/ai/providers/baseten": {
+    load: () => import("@quati/ai/providers/baseten"),
     provider: "baseten",
     api: "chat-completions",
     auth: "api-key",
   },
-  "@opencode/ai/providers/baseten/decisions": {
-    load: () => import("@opencode/ai/providers/baseten/decisions"),
+  "@quati/ai/providers/baseten/decisions": {
+    load: () => import("@quati/ai/providers/baseten/decisions"),
     provider: "baseten",
     api: "baseten-system-one",
     auth: "api-key",
   },
-  "@opencode/ai/providers/byteplus/videos": {
-    load: () => import("@opencode/ai/providers/byteplus/videos"),
+  "@quati/ai/providers/byteplus/videos": {
+    load: () => import("@quati/ai/providers/byteplus/videos"),
     provider: "byteplus",
     api: "seedance-video",
     auth: "api-key",
   },
-  "@opencode/ai/providers/cerebras": {
-    load: () => import("@opencode/ai/providers/cerebras"),
+  "@quati/ai/providers/cerebras": {
+    load: () => import("@quati/ai/providers/cerebras"),
     provider: "cerebras",
     api: "chat-completions",
     auth: "api-key",
   },
-  "@opencode/ai/providers/cloudflare-ai-gateway": {
-    load: () => import("@opencode/ai/providers/cloudflare-ai-gateway"),
+  "@quati/ai/providers/cloudflare-ai-gateway": {
+    load: () => import("@quati/ai/providers/cloudflare-ai-gateway"),
     provider: "cloudflare-ai-gateway",
     api: "chat-completions",
     auth: "api-key",
   },
-  "@opencode/ai/providers/cloudflare-ai-gateway/decisions": {
-    load: () => import("@opencode/ai/providers/cloudflare-ai-gateway/decisions"),
+  "@quati/ai/providers/cloudflare-ai-gateway/decisions": {
+    load: () => import("@quati/ai/providers/cloudflare-ai-gateway/decisions"),
     provider: "cloudflare-ai-gateway",
     api: "cloudflare-run-decisions",
     auth: "api-key",
   },
-  "@opencode/ai/providers/cloudflare-workers-ai": {
-    load: () => import("@opencode/ai/providers/cloudflare-workers-ai"),
+  "@quati/ai/providers/cloudflare-workers-ai": {
+    load: () => import("@quati/ai/providers/cloudflare-workers-ai"),
     provider: "cloudflare-workers-ai",
     api: "chat-completions",
     auth: "api-key",
   },
-  "@opencode/ai/providers/cloudflare-workers-ai/decisions": {
-    load: () => import("@opencode/ai/providers/cloudflare-workers-ai/decisions"),
+  "@quati/ai/providers/cloudflare-workers-ai/decisions": {
+    load: () => import("@quati/ai/providers/cloudflare-workers-ai/decisions"),
     provider: "cloudflare-workers-ai",
     api: "cloudflare-run-decisions",
     auth: "api-key",
   },
-  "@opencode/ai/providers/cloudflare-workers-ai/images": {
-    load: () => import("@opencode/ai/providers/cloudflare-workers-ai/images"),
+  "@quati/ai/providers/cloudflare-workers-ai/images": {
+    load: () => import("@quati/ai/providers/cloudflare-workers-ai/images"),
     provider: "cloudflare-workers-ai",
     api: "cloudflare-workers-ai-images",
     auth: "api-key",
   },
-  "@opencode/ai/providers/cohere": {
-    load: () => import("@opencode/ai/providers/cohere"),
+  "@quati/ai/providers/cohere": {
+    load: () => import("@quati/ai/providers/cohere"),
     provider: "cohere",
     api: "cohere-chat",
     auth: "api-key",
   },
-  "@opencode/ai/providers/cohere/chat": {
-    load: () => import("@opencode/ai/providers/cohere/chat"),
+  "@quati/ai/providers/cohere/chat": {
+    load: () => import("@quati/ai/providers/cohere/chat"),
     provider: "cohere",
     api: "chat-completions",
     auth: "api-key",
   },
-  "@opencode/ai/providers/cohere/embeddings": {
-    load: () => import("@opencode/ai/providers/cohere/embeddings"),
+  "@quati/ai/providers/cohere/embeddings": {
+    load: () => import("@quati/ai/providers/cohere/embeddings"),
     provider: "cohere",
     api: "openai-embeddings",
     auth: "api-key",
   },
-  "@opencode/ai/providers/deepgram/transcriptions": {
-    load: () => import("@opencode/ai/providers/deepgram/transcriptions"),
+  "@quati/ai/providers/deepgram/transcriptions": {
+    load: () => import("@quati/ai/providers/deepgram/transcriptions"),
     provider: "deepgram",
     api: "deepgram-transcription",
     auth: "api-key",
   },
-  "@opencode/ai/providers/deepinfra": {
-    load: () => import("@opencode/ai/providers/deepinfra"),
+  "@quati/ai/providers/deepinfra": {
+    load: () => import("@quati/ai/providers/deepinfra"),
     provider: "deepinfra",
     api: "chat-completions",
     auth: "api-key",
   },
-  "@opencode/ai/providers/deepinfra/embeddings": {
-    load: () => import("@opencode/ai/providers/deepinfra/embeddings"),
+  "@quati/ai/providers/deepinfra/embeddings": {
+    load: () => import("@quati/ai/providers/deepinfra/embeddings"),
     provider: "deepinfra",
     api: "openai-embeddings",
     auth: "api-key",
   },
-  "@opencode/ai/providers/deepinfra/images": {
-    load: () => import("@opencode/ai/providers/deepinfra/images"),
+  "@quati/ai/providers/deepinfra/images": {
+    load: () => import("@quati/ai/providers/deepinfra/images"),
     provider: "deepinfra",
     api: "openai-images",
     auth: "api-key",
   },
-  "@opencode/ai/providers/deepseek": {
-    load: () => import("@opencode/ai/providers/deepseek"),
+  "@quati/ai/providers/deepseek": {
+    load: () => import("@quati/ai/providers/deepseek"),
     provider: "deepseek",
     api: "chat-completions",
     auth: "api-key",
   },
-  "@opencode/ai/providers/digitalocean": {
-    load: () => import("@opencode/ai/providers/digitalocean"),
+  "@quati/ai/providers/digitalocean": {
+    load: () => import("@quati/ai/providers/digitalocean"),
     provider: "digitalocean",
     api: "chat-completions",
     auth: "api-key",
   },
-  "@opencode/ai/providers/digitalocean/decisions": {
-    load: () => import("@opencode/ai/providers/digitalocean/decisions"),
+  "@quati/ai/providers/digitalocean/decisions": {
+    load: () => import("@quati/ai/providers/digitalocean/decisions"),
     provider: "digitalocean",
     api: "system-one",
     auth: "api-key",
   },
-  "@opencode/ai/providers/digitalocean/embeddings": {
-    load: () => import("@opencode/ai/providers/digitalocean/embeddings"),
+  "@quati/ai/providers/digitalocean/embeddings": {
+    load: () => import("@quati/ai/providers/digitalocean/embeddings"),
     provider: "digitalocean",
     api: "openai-embeddings",
     auth: "api-key",
   },
-  "@opencode/ai/providers/digitalocean/images": {
-    load: () => import("@opencode/ai/providers/digitalocean/images"),
+  "@quati/ai/providers/digitalocean/images": {
+    load: () => import("@quati/ai/providers/digitalocean/images"),
     provider: "digitalocean",
     api: "openai-images",
     auth: "api-key",
   },
-  "@opencode/ai/providers/digitalocean/responses": {
-    load: () => import("@opencode/ai/providers/digitalocean/responses"),
+  "@quati/ai/providers/digitalocean/responses": {
+    load: () => import("@quati/ai/providers/digitalocean/responses"),
     provider: "digitalocean",
     api: "responses",
     auth: "api-key",
   },
-  "@opencode/ai/providers/fireworks": {
-    load: () => import("@opencode/ai/providers/fireworks"),
+  "@quati/ai/providers/fireworks": {
+    load: () => import("@quati/ai/providers/fireworks"),
     provider: "fireworks",
     api: "chat-completions",
     auth: "api-key",
   },
-  "@opencode/ai/providers/fireworks/embeddings": {
-    load: () => import("@opencode/ai/providers/fireworks/embeddings"),
+  "@quati/ai/providers/fireworks/embeddings": {
+    load: () => import("@quati/ai/providers/fireworks/embeddings"),
     provider: "fireworks",
     api: "openai-embeddings",
     auth: "api-key",
   },
-  "@opencode/ai/providers/google": {
-    load: () => import("@opencode/ai/providers/google"),
+  "@quati/ai/providers/google": {
+    load: () => import("@quati/ai/providers/google"),
     provider: "google",
     api: "generate-content",
     auth: "api-key",
   },
-  "@opencode/ai/providers/google-vertex": {
-    load: () => import("@opencode/ai/providers/google-vertex"),
+  "@quati/ai/providers/google-vertex": {
+    load: () => import("@quati/ai/providers/google-vertex"),
     provider: "google-vertex",
     api: "generate-content",
     auth: "access-token",
   },
-  "@opencode/ai/providers/google-vertex-messages": {
-    load: () => import("@opencode/ai/providers/google-vertex-messages"),
+  "@quati/ai/providers/google-vertex-messages": {
+    load: () => import("@quati/ai/providers/google-vertex-messages"),
     provider: "google-vertex",
     api: "messages",
     auth: "access-token",
   },
-  "@opencode/ai/providers/google-vertex/chat": {
-    load: () => import("@opencode/ai/providers/google-vertex/chat"),
+  "@quati/ai/providers/google-vertex/chat": {
+    load: () => import("@quati/ai/providers/google-vertex/chat"),
     provider: "google-vertex",
     api: "chat-completions",
     auth: "access-token",
   },
-  "@opencode/ai/providers/google-vertex/decisions": {
-    load: () => import("@opencode/ai/providers/google-vertex/decisions"),
+  "@quati/ai/providers/google-vertex/decisions": {
+    load: () => import("@quati/ai/providers/google-vertex/decisions"),
     provider: "google-vertex",
     api: "google-decisions",
     auth: "access-token",
   },
-  "@opencode/ai/providers/google-vertex/embeddings": {
-    load: () => import("@opencode/ai/providers/google-vertex/embeddings"),
+  "@quati/ai/providers/google-vertex/embeddings": {
+    load: () => import("@quati/ai/providers/google-vertex/embeddings"),
     provider: "google-vertex",
     api: "google-vertex-predict-embeddings",
     auth: "access-token",
   },
-  "@opencode/ai/providers/google-vertex/gemini": {
-    load: () => import("@opencode/ai/providers/google-vertex/gemini"),
+  "@quati/ai/providers/google-vertex/gemini": {
+    load: () => import("@quati/ai/providers/google-vertex/gemini"),
     provider: "google-vertex",
     api: "generate-content",
     auth: "access-token",
   },
-  "@opencode/ai/providers/google-vertex/images": {
-    load: () => import("@opencode/ai/providers/google-vertex/images"),
+  "@quati/ai/providers/google-vertex/images": {
+    load: () => import("@quati/ai/providers/google-vertex/images"),
     provider: "google-vertex",
     api: "google-images",
     auth: "access-token",
   },
-  "@opencode/ai/providers/google-vertex/interactions": {
-    load: () => import("@opencode/ai/providers/google-vertex/interactions"),
+  "@quati/ai/providers/google-vertex/interactions": {
+    load: () => import("@quati/ai/providers/google-vertex/interactions"),
     provider: "google-vertex",
     api: "interactions",
     auth: "access-token",
   },
-  "@opencode/ai/providers/google-vertex/interactions-images": {
-    load: () => import("@opencode/ai/providers/google-vertex/interactions-images"),
+  "@quati/ai/providers/google-vertex/interactions-images": {
+    load: () => import("@quati/ai/providers/google-vertex/interactions-images"),
     provider: "google-vertex",
     api: "interactions-images",
     auth: "access-token",
   },
-  "@opencode/ai/providers/google-vertex/messages": {
-    load: () => import("@opencode/ai/providers/google-vertex/messages"),
+  "@quati/ai/providers/google-vertex/messages": {
+    load: () => import("@quati/ai/providers/google-vertex/messages"),
     provider: "google-vertex",
     api: "messages",
     auth: "access-token",
   },
-  "@opencode/ai/providers/google-vertex/mistral": {
-    load: () => import("@opencode/ai/providers/google-vertex/mistral"),
+  "@quati/ai/providers/google-vertex/mistral": {
+    load: () => import("@quati/ai/providers/google-vertex/mistral"),
     provider: "google-vertex",
     api: "mistral-chat",
     auth: "access-token",
   },
-  "@opencode/ai/providers/google-vertex/responses": {
-    load: () => import("@opencode/ai/providers/google-vertex/responses"),
+  "@quati/ai/providers/google-vertex/responses": {
+    load: () => import("@quati/ai/providers/google-vertex/responses"),
     provider: "google-vertex",
     api: "responses",
     auth: "access-token",
   },
-  "@opencode/ai/providers/google-vertex/speech": {
-    load: () => import("@opencode/ai/providers/google-vertex/speech"),
+  "@quati/ai/providers/google-vertex/speech": {
+    load: () => import("@quati/ai/providers/google-vertex/speech"),
     provider: "google-vertex",
     api: "google-speech",
     auth: "access-token",
   },
-  "@opencode/ai/providers/google-vertex/transcriptions": {
-    load: () => import("@opencode/ai/providers/google-vertex/transcriptions"),
+  "@quati/ai/providers/google-vertex/transcriptions": {
+    load: () => import("@quati/ai/providers/google-vertex/transcriptions"),
     provider: "google-vertex",
     api: "google-transcription",
     auth: "access-token",
   },
-  "@opencode/ai/providers/google/decisions": {
-    load: () => import("@opencode/ai/providers/google/decisions"),
+  "@quati/ai/providers/google/decisions": {
+    load: () => import("@quati/ai/providers/google/decisions"),
     provider: "google",
     api: "google-decisions",
     auth: "api-key",
   },
-  "@opencode/ai/providers/google/embeddings": {
-    load: () => import("@opencode/ai/providers/google/embeddings"),
+  "@quati/ai/providers/google/embeddings": {
+    load: () => import("@quati/ai/providers/google/embeddings"),
     provider: "google",
     api: "google-embed-content",
     auth: "api-key",
   },
-  "@opencode/ai/providers/google/images": {
-    load: () => import("@opencode/ai/providers/google/images"),
+  "@quati/ai/providers/google/images": {
+    load: () => import("@quati/ai/providers/google/images"),
     provider: "google",
     api: "google-images",
     auth: "api-key",
   },
-  "@opencode/ai/providers/google/interactions": {
-    load: () => import("@opencode/ai/providers/google/interactions"),
+  "@quati/ai/providers/google/interactions": {
+    load: () => import("@quati/ai/providers/google/interactions"),
     provider: "google",
     api: "interactions",
     auth: "api-key",
   },
-  "@opencode/ai/providers/google/interactions-images": {
-    load: () => import("@opencode/ai/providers/google/interactions-images"),
+  "@quati/ai/providers/google/interactions-images": {
+    load: () => import("@quati/ai/providers/google/interactions-images"),
     provider: "google",
     api: "interactions-images",
     auth: "api-key",
   },
-  "@opencode/ai/providers/google/speech": {
-    load: () => import("@opencode/ai/providers/google/speech"),
+  "@quati/ai/providers/google/speech": {
+    load: () => import("@quati/ai/providers/google/speech"),
     provider: "google",
     api: "google-speech",
     auth: "api-key",
   },
-  "@opencode/ai/providers/google/transcriptions": {
-    load: () => import("@opencode/ai/providers/google/transcriptions"),
+  "@quati/ai/providers/google/transcriptions": {
+    load: () => import("@quati/ai/providers/google/transcriptions"),
     provider: "google",
     api: "google-transcription",
     auth: "api-key",
   },
-  "@opencode/ai/providers/google/videos": {
-    load: () => import("@opencode/ai/providers/google/videos"),
+  "@quati/ai/providers/google/videos": {
+    load: () => import("@quati/ai/providers/google/videos"),
     provider: "google",
     api: "google-interactions-video",
     auth: "api-key",
   },
-  "@opencode/ai/providers/groq": {
-    load: () => import("@opencode/ai/providers/groq"),
+  "@quati/ai/providers/groq": {
+    load: () => import("@quati/ai/providers/groq"),
     provider: "groq",
     api: "chat-completions",
     auth: "api-key",
   },
-  "@opencode/ai/providers/meta": {
-    load: () => import("@opencode/ai/providers/meta"),
+  "@quati/ai/providers/meta": {
+    load: () => import("@quati/ai/providers/meta"),
     provider: "meta",
     api: "responses",
     auth: "api-key",
   },
-  "@opencode/ai/providers/meta/chat": {
-    load: () => import("@opencode/ai/providers/meta/chat"),
+  "@quati/ai/providers/meta/chat": {
+    load: () => import("@quati/ai/providers/meta/chat"),
     provider: "meta",
     api: "chat-completions",
     auth: "api-key",
   },
-  "@opencode/ai/providers/meta/images": {
-    load: () => import("@opencode/ai/providers/meta/images"),
+  "@quati/ai/providers/meta/images": {
+    load: () => import("@quati/ai/providers/meta/images"),
     provider: "meta",
     api: "meta-images",
     auth: "api-key",
   },
-  "@opencode/ai/providers/meta/messages": {
-    load: () => import("@opencode/ai/providers/meta/messages"),
+  "@quati/ai/providers/meta/messages": {
+    load: () => import("@quati/ai/providers/meta/messages"),
     provider: "meta",
     api: "messages",
     auth: "api-key",
   },
-  "@opencode/ai/providers/meta/responses": {
-    load: () => import("@opencode/ai/providers/meta/responses"),
+  "@quati/ai/providers/meta/responses": {
+    load: () => import("@quati/ai/providers/meta/responses"),
     provider: "meta",
     api: "responses",
     auth: "api-key",
   },
-  "@opencode/ai/providers/meta/videos": {
-    load: () => import("@opencode/ai/providers/meta/videos"),
+  "@quati/ai/providers/meta/videos": {
+    load: () => import("@quati/ai/providers/meta/videos"),
     provider: "meta",
     api: "meta-video",
     auth: "api-key",
   },
-  "@opencode/ai/providers/minimax": {
-    load: () => import("@opencode/ai/providers/minimax"),
+  "@quati/ai/providers/minimax": {
+    load: () => import("@quati/ai/providers/minimax"),
     provider: "minimax",
     api: "messages",
     auth: "api-key",
   },
-  "@opencode/ai/providers/minimax/chat": {
-    load: () => import("@opencode/ai/providers/minimax/chat"),
+  "@quati/ai/providers/minimax/chat": {
+    load: () => import("@quati/ai/providers/minimax/chat"),
     provider: "minimax",
     api: "chat-completions",
     auth: "api-key",
   },
-  "@opencode/ai/providers/minimax/images": {
-    load: () => import("@opencode/ai/providers/minimax/images"),
+  "@quati/ai/providers/minimax/images": {
+    load: () => import("@quati/ai/providers/minimax/images"),
     provider: "minimax",
     api: "minimax-images",
     auth: "api-key",
   },
-  "@opencode/ai/providers/minimax/messages": {
-    load: () => import("@opencode/ai/providers/minimax/messages"),
+  "@quati/ai/providers/minimax/messages": {
+    load: () => import("@quati/ai/providers/minimax/messages"),
     provider: "minimax",
     api: "messages",
     auth: "api-key",
   },
-  "@opencode/ai/providers/minimax/responses": {
-    load: () => import("@opencode/ai/providers/minimax/responses"),
+  "@quati/ai/providers/minimax/responses": {
+    load: () => import("@quati/ai/providers/minimax/responses"),
     provider: "minimax",
     api: "responses",
     auth: "api-key",
   },
-  "@opencode/ai/providers/minimax/videos": {
-    load: () => import("@opencode/ai/providers/minimax/videos"),
+  "@quati/ai/providers/minimax/videos": {
+    load: () => import("@quati/ai/providers/minimax/videos"),
     provider: "minimax",
     api: "minimax-video",
     auth: "api-key",
   },
-  "@opencode/ai/providers/mistral": {
-    load: () => import("@opencode/ai/providers/mistral"),
+  "@quati/ai/providers/mistral": {
+    load: () => import("@quati/ai/providers/mistral"),
     provider: "mistral",
     api: "mistral-chat",
     auth: "api-key",
   },
-  "@opencode/ai/providers/moonshot": {
-    load: () => import("@opencode/ai/providers/moonshot"),
+  "@quati/ai/providers/moonshot": {
+    load: () => import("@quati/ai/providers/moonshot"),
     provider: "moonshotai",
     api: "chat-completions",
     auth: "api-key",
   },
-  "@opencode/ai/providers/moonshot/chat": {
-    load: () => import("@opencode/ai/providers/moonshot/chat"),
+  "@quati/ai/providers/moonshot/chat": {
+    load: () => import("@quati/ai/providers/moonshot/chat"),
     provider: "moonshotai",
     api: "chat-completions",
     auth: "api-key",
   },
-  "@opencode/ai/providers/moonshot/messages": {
-    load: () => import("@opencode/ai/providers/moonshot/messages"),
+  "@quati/ai/providers/moonshot/messages": {
+    load: () => import("@quati/ai/providers/moonshot/messages"),
     provider: "moonshotai",
     api: "messages",
     auth: "api-key",
   },
-  "@opencode/ai/providers/moonshot/responses": {
-    load: () => import("@opencode/ai/providers/moonshot/responses"),
+  "@quati/ai/providers/moonshot/responses": {
+    load: () => import("@quati/ai/providers/moonshot/responses"),
     provider: "moonshotai",
     api: "responses",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openai": {
-    load: () => import("@opencode/ai/providers/openai"),
+  "@quati/ai/providers/openai": {
+    load: () => import("@quati/ai/providers/openai"),
     provider: "openai",
     api: "responses",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openai-compatible": {
-    load: () => import("@opencode/ai/providers/openai-compatible"),
+  "@quati/ai/providers/openai-compatible": {
+    load: () => import("@quati/ai/providers/openai-compatible"),
     provider: "openai-compatible",
     api: "chat-completions",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openai-compatible/decisions": {
-    load: () => import("@opencode/ai/providers/openai-compatible/decisions"),
+  "@quati/ai/providers/openai-compatible/decisions": {
+    load: () => import("@quati/ai/providers/openai-compatible/decisions"),
     provider: "openai-compatible",
     api: "system-one",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openai-compatible/embeddings": {
-    load: () => import("@opencode/ai/providers/openai-compatible/embeddings"),
+  "@quati/ai/providers/openai-compatible/embeddings": {
+    load: () => import("@quati/ai/providers/openai-compatible/embeddings"),
     provider: "openai-compatible",
     api: "openai-embeddings",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openai-compatible/images": {
-    load: () => import("@opencode/ai/providers/openai-compatible/images"),
+  "@quati/ai/providers/openai-compatible/images": {
+    load: () => import("@quati/ai/providers/openai-compatible/images"),
     provider: "openai-compatible",
     api: "openai-images",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openai-compatible/responses": {
-    load: () => import("@opencode/ai/providers/openai-compatible/responses"),
+  "@quati/ai/providers/openai-compatible/responses": {
+    load: () => import("@quati/ai/providers/openai-compatible/responses"),
     provider: "openai-compatible",
     api: "responses",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openai-compatible/speech": {
-    load: () => import("@opencode/ai/providers/openai-compatible/speech"),
+  "@quati/ai/providers/openai-compatible/speech": {
+    load: () => import("@quati/ai/providers/openai-compatible/speech"),
     provider: "openai-compatible",
     api: "openai-speech",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openai-compatible/transcriptions": {
-    load: () => import("@opencode/ai/providers/openai-compatible/transcriptions"),
+  "@quati/ai/providers/openai-compatible/transcriptions": {
+    load: () => import("@quati/ai/providers/openai-compatible/transcriptions"),
     provider: "openai-compatible",
     api: "openai-transcription",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openai/chat": {
-    load: () => import("@opencode/ai/providers/openai/chat"),
+  "@quati/ai/providers/openai/chat": {
+    load: () => import("@quati/ai/providers/openai/chat"),
     provider: "openai",
     api: "chat-completions",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openai/decisions": {
-    load: () => import("@opencode/ai/providers/openai/decisions"),
+  "@quati/ai/providers/openai/decisions": {
+    load: () => import("@quati/ai/providers/openai/decisions"),
     provider: "openai",
     api: "openai-decisions",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openai/embeddings": {
-    load: () => import("@opencode/ai/providers/openai/embeddings"),
+  "@quati/ai/providers/openai/embeddings": {
+    load: () => import("@quati/ai/providers/openai/embeddings"),
     provider: "openai",
     api: "openai-embeddings",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openai/images": {
-    load: () => import("@opencode/ai/providers/openai/images"),
+  "@quati/ai/providers/openai/images": {
+    load: () => import("@quati/ai/providers/openai/images"),
     provider: "openai",
     api: "openai-images",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openai/responses": {
-    load: () => import("@opencode/ai/providers/openai/responses"),
+  "@quati/ai/providers/openai/responses": {
+    load: () => import("@quati/ai/providers/openai/responses"),
     provider: "openai",
     api: "responses",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openai/speech": {
-    load: () => import("@opencode/ai/providers/openai/speech"),
+  "@quati/ai/providers/openai/speech": {
+    load: () => import("@quati/ai/providers/openai/speech"),
     provider: "openai",
     api: "openai-speech",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openai/transcriptions": {
-    load: () => import("@opencode/ai/providers/openai/transcriptions"),
+  "@quati/ai/providers/openai/transcriptions": {
+    load: () => import("@quati/ai/providers/openai/transcriptions"),
     provider: "openai",
     api: "openai-transcription",
     auth: "api-key",
   },
-  "@opencode/ai/providers/opencode": {
-    load: () => import("@opencode/ai/providers/opencode"),
-    provider: "opencode",
-    api: "chat-completions",
-    auth: "api-key",
-  },
-  "@opencode/ai/providers/opencode/decisions": {
-    load: () => import("@opencode/ai/providers/opencode/decisions"),
-    provider: "opencode",
-    api: "system-one",
-    auth: "api-key",
-  },
-  "@opencode/ai/providers/opencode/speech": {
-    load: () => import("@opencode/ai/providers/opencode/speech"),
-    provider: "opencode",
-    api: "openai-speech",
-    auth: "api-key",
-  },
-  "@opencode/ai/providers/opencode/transcriptions": {
-    load: () => import("@opencode/ai/providers/opencode/transcriptions"),
-    provider: "opencode",
-    api: "openai-transcription",
-    auth: "api-key",
-  },
-  "@opencode/ai/providers/openrouter": {
-    load: () => import("@opencode/ai/providers/openrouter"),
+  "@quati/ai/providers/openrouter": {
+    load: () => import("@quati/ai/providers/openrouter"),
     provider: "openrouter",
     api: "chat-completions",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openrouter/decisions": {
-    load: () => import("@opencode/ai/providers/openrouter/decisions"),
+  "@quati/ai/providers/openrouter/decisions": {
+    load: () => import("@quati/ai/providers/openrouter/decisions"),
     provider: "openrouter",
     api: "system-one",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openrouter/embeddings": {
-    load: () => import("@opencode/ai/providers/openrouter/embeddings"),
+  "@quati/ai/providers/openrouter/embeddings": {
+    load: () => import("@quati/ai/providers/openrouter/embeddings"),
     provider: "openrouter",
     api: "openai-embeddings",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openrouter/images": {
-    load: () => import("@opencode/ai/providers/openrouter/images"),
+  "@quati/ai/providers/openrouter/images": {
+    load: () => import("@quati/ai/providers/openrouter/images"),
     provider: "openrouter",
     api: "openai-images",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openrouter/responses": {
-    load: () => import("@opencode/ai/providers/openrouter/responses"),
+  "@quati/ai/providers/openrouter/responses": {
+    load: () => import("@quati/ai/providers/openrouter/responses"),
     provider: "openrouter",
     api: "responses",
     auth: "api-key",
   },
-  "@opencode/ai/providers/openrouter/videos": {
-    load: () => import("@opencode/ai/providers/openrouter/videos"),
+  "@quati/ai/providers/openrouter/videos": {
+    load: () => import("@quati/ai/providers/openrouter/videos"),
     provider: "openrouter",
     api: "openrouter-video",
     auth: "api-key",
   },
-  "@opencode/ai/providers/togetherai": {
-    load: () => import("@opencode/ai/providers/togetherai"),
+  "@quati/ai/providers/togetherai": {
+    load: () => import("@quati/ai/providers/togetherai"),
     provider: "togetherai",
     api: "chat-completions",
     auth: "api-key",
   },
-  "@opencode/ai/providers/typesafe-ai/decisions": {
-    load: () => import("@opencode/ai/providers/typesafe-ai/decisions"),
+  "@quati/ai/providers/typesafe-ai/decisions": {
+    load: () => import("@quati/ai/providers/typesafe-ai/decisions"),
     provider: "typesafe-ai",
     api: "system-one",
     auth: "api-key",
   },
-  "@opencode/ai/providers/venice": {
-    load: () => import("@opencode/ai/providers/venice"),
+  "@quati/ai/providers/venice": {
+    load: () => import("@quati/ai/providers/venice"),
     provider: "venice",
     api: "chat-completions",
     auth: "api-key",
   },
-  "@opencode/ai/providers/venice/responses": {
-    load: () => import("@opencode/ai/providers/venice/responses"),
+  "@quati/ai/providers/venice/responses": {
+    load: () => import("@quati/ai/providers/venice/responses"),
     provider: "venice",
     api: "responses",
     auth: "api-key",
   },
-  "@opencode/ai/providers/vercel-ai-gateway": {
-    load: () => import("@opencode/ai/providers/vercel-ai-gateway"),
+  "@quati/ai/providers/vercel-ai-gateway": {
+    load: () => import("@quati/ai/providers/vercel-ai-gateway"),
     provider: "vercel-ai-gateway",
     api: "messages",
     auth: "api-key",
   },
-  "@opencode/ai/providers/vercel-ai-gateway/chat": {
-    load: () => import("@opencode/ai/providers/vercel-ai-gateway/chat"),
+  "@quati/ai/providers/vercel-ai-gateway/chat": {
+    load: () => import("@quati/ai/providers/vercel-ai-gateway/chat"),
     provider: "vercel-ai-gateway",
     api: "chat-completions",
     auth: "api-key",
   },
-  "@opencode/ai/providers/vercel-ai-gateway/decisions": {
-    load: () => import("@opencode/ai/providers/vercel-ai-gateway/decisions"),
+  "@quati/ai/providers/vercel-ai-gateway/decisions": {
+    load: () => import("@quati/ai/providers/vercel-ai-gateway/decisions"),
     provider: "vercel-ai-gateway",
     api: "openai-decisions",
     auth: "api-key",
   },
-  "@opencode/ai/providers/vercel-ai-gateway/embeddings": {
-    load: () => import("@opencode/ai/providers/vercel-ai-gateway/embeddings"),
+  "@quati/ai/providers/vercel-ai-gateway/embeddings": {
+    load: () => import("@quati/ai/providers/vercel-ai-gateway/embeddings"),
     provider: "vercel-ai-gateway",
     api: "openai-embeddings",
     auth: "api-key",
   },
-  "@opencode/ai/providers/vercel-ai-gateway/images": {
-    load: () => import("@opencode/ai/providers/vercel-ai-gateway/images"),
+  "@quati/ai/providers/vercel-ai-gateway/images": {
+    load: () => import("@quati/ai/providers/vercel-ai-gateway/images"),
     provider: "vercel-ai-gateway",
     api: "openai-images",
     auth: "api-key",
   },
-  "@opencode/ai/providers/vercel-ai-gateway/messages": {
-    load: () => import("@opencode/ai/providers/vercel-ai-gateway/messages"),
+  "@quati/ai/providers/vercel-ai-gateway/messages": {
+    load: () => import("@quati/ai/providers/vercel-ai-gateway/messages"),
     provider: "vercel-ai-gateway",
     api: "messages",
     auth: "api-key",
   },
-  "@opencode/ai/providers/vercel-ai-gateway/responses": {
-    load: () => import("@opencode/ai/providers/vercel-ai-gateway/responses"),
+  "@quati/ai/providers/vercel-ai-gateway/responses": {
+    load: () => import("@quati/ai/providers/vercel-ai-gateway/responses"),
     provider: "vercel-ai-gateway",
     api: "responses",
     auth: "api-key",
   },
-  "@opencode/ai/providers/volcengine/videos": {
-    load: () => import("@opencode/ai/providers/volcengine/videos"),
+  "@quati/ai/providers/volcengine/videos": {
+    load: () => import("@quati/ai/providers/volcengine/videos"),
     provider: "volcengine",
     api: "seedance-video",
     auth: "api-key",
   },
-  "@opencode/ai/providers/xai": {
-    load: () => import("@opencode/ai/providers/xai"),
+  "@quati/ai/providers/xai": {
+    load: () => import("@quati/ai/providers/xai"),
     provider: "xai",
     api: "responses",
     auth: "api-key",
   },
-  "@opencode/ai/providers/xai/images": {
-    load: () => import("@opencode/ai/providers/xai/images"),
+  "@quati/ai/providers/xai/images": {
+    load: () => import("@quati/ai/providers/xai/images"),
     provider: "xai",
     api: "xai-images",
     auth: "api-key",
   },
-  "@opencode/ai/providers/xai/speech": {
-    load: () => import("@opencode/ai/providers/xai/speech"),
+  "@quati/ai/providers/xai/speech": {
+    load: () => import("@quati/ai/providers/xai/speech"),
     provider: "xai",
     api: "xai-speech",
     auth: "api-key",
   },
-  "@opencode/ai/providers/xai/videos": {
-    load: () => import("@opencode/ai/providers/xai/videos"),
+  "@quati/ai/providers/xai/videos": {
+    load: () => import("@quati/ai/providers/xai/videos"),
     provider: "xai",
     api: "xai-video",
     auth: "api-key",
   },
-  "@opencode/ai/providers/zai": {
-    load: () => import("@opencode/ai/providers/zai"),
+  "@quati/ai/providers/zai": {
+    load: () => import("@quati/ai/providers/zai"),
     provider: "zai",
     api: "chat-completions",
     auth: "api-key",
   },
-  "@opencode/ai/providers/zai-coding-plan": {
-    load: () => import("@opencode/ai/providers/zai-coding-plan"),
+  "@quati/ai/providers/zai-coding-plan": {
+    load: () => import("@quati/ai/providers/zai-coding-plan"),
     provider: "zai-coding-plan",
     api: "chat-completions",
     auth: "api-key",
   },
-  "@opencode/ai/providers/zai-coding-plan/chat": {
-    load: () => import("@opencode/ai/providers/zai-coding-plan/chat"),
+  "@quati/ai/providers/zai-coding-plan/chat": {
+    load: () => import("@quati/ai/providers/zai-coding-plan/chat"),
     provider: "zai-coding-plan",
     api: "chat-completions",
     auth: "api-key",
   },
-  "@opencode/ai/providers/zai-coding-plan/messages": {
-    load: () => import("@opencode/ai/providers/zai-coding-plan/messages"),
+  "@quati/ai/providers/zai-coding-plan/messages": {
+    load: () => import("@quati/ai/providers/zai-coding-plan/messages"),
     provider: "zai-coding-plan",
     api: "messages",
     auth: "api-key",
   },
-  "@opencode/ai/providers/zai-coding-plan/responses": {
-    load: () => import("@opencode/ai/providers/zai-coding-plan/responses"),
+  "@quati/ai/providers/zai-coding-plan/responses": {
+    load: () => import("@quati/ai/providers/zai-coding-plan/responses"),
     provider: "zai-coding-plan",
     api: "responses",
     auth: "api-key",
   },
-  "@opencode/ai/providers/zai/chat": {
-    load: () => import("@opencode/ai/providers/zai/chat"),
+  "@quati/ai/providers/zai/chat": {
+    load: () => import("@quati/ai/providers/zai/chat"),
     provider: "zai",
     api: "chat-completions",
     auth: "api-key",
   },
-  "@opencode/ai/providers/zai/images": {
-    load: () => import("@opencode/ai/providers/zai/images"),
+  "@quati/ai/providers/zai/images": {
+    load: () => import("@quati/ai/providers/zai/images"),
     provider: "zai",
     api: "zai-images",
     auth: "api-key",

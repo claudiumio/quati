@@ -17,10 +17,10 @@
     ],
     "types": [],
     "paths": {
-      "@opencode/plugin": [
+      "@quati/plugin": [
         "./types/plugin.d.ts"
       ],
-      "@opencode/ui": [
+      "@quati/ui": [
         "./types/ui.d.ts"
       ],
       "@rune/ui": [
@@ -29,7 +29,7 @@
     }
   },
   "files": [
-    "./opencode.d.ts"
+    "./quati.d.ts"
   ],
   "include": [
     "${configDir}/**/*.js",

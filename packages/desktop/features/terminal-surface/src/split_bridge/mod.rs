@@ -5,9 +5,9 @@
 //! untouched and `terminal_overlays` never pins `TerminalSurfaceHost` or `ops::close_terminal_tab`
 //! into `shared.wasm`.
 //!
-//! Compiled strictly under `target_arch = "wasm32"` because `opencode-feature-terminal-surface`
+//! Compiled strictly under `target_arch = "wasm32"` because `quati-feature-terminal-surface`
 //! has no `build.rs` check-cfg for split web builds. Native builds bypass this module completely.
-//! `opencode-desktop` calls [`install_core_for`] before Frame 0 on unsplit web builds and from its
+//! `quati-desktop` calls [`install_core_for`] before Frame 0 on unsplit web builds and from its
 //! `terminal_surface` split loader before enabling `terminal_overlays`, and calls [`install_for`]
 //! before Frame 0 on unsplit builds and from its `terminal_overlays` split loader on split builds.
 
@@ -23,8 +23,8 @@ pub use self::core_ops::{TerminalCoreOps, install_core_for, replay_pending_host}
 use std::any::Any;
 use std::cell::{Cell, RefCell};
 
-use opencode_kit::persistent_pty::PersistentPtyInfo;
-use opencode_ui::palette::Pal;
+use quati_kit::persistent_pty::PersistentPtyInfo;
+use quati_ui::palette::Pal;
 use rune::machine::Attempt;
 use rune::{Cx, El, PointerPress, Tracked, Tx};
 use terminal::TerminalSnapshot;
@@ -36,7 +36,7 @@ use self::pending::{
 };
 use crate::{TerminalSurfaceHost, TerminalTab, rename};
 
-/// Load lifecycle mirrored from `opencode-desktop`'s `terminal_overlays` split driver.
+/// Load lifecycle mirrored from `quati-desktop`'s `terminal_overlays` split driver.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum LoadState {
     #[default]

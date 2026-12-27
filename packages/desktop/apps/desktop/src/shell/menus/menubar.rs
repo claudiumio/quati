@@ -10,7 +10,7 @@
 
 use std::sync::Mutex;
 
-use opencode_i18n::t;
+use quati_i18n::t;
 use rune::{AppHandle, MenuError, MenuItem, Tx};
 
 use crate::App;
@@ -339,7 +339,7 @@ fn go() -> Vec<MenuItem<App>> {
 fn help() -> Vec<MenuItem<App>> {
     let m = Some("Help");
     vec![
-        act_item(m, "Help/Documentation", t!("desktop.menu.documentation"), Act::Open("https://opencode.ai/docs")),
+        act_item(m, "Help/Documentation", t!("desktop.menu.documentation"), Act::Open("https://github.com/claudiumio/quati#readme")),
         act_item(m, "Help/SupportForum", t!("desktop.menu.supportForum"), Act::Open("https://github.com/claudiumio/quati/issues")),
         act_item(m, "Help/ExportLogs", t!("desktop.menu.exportLogs"), Act::ExportLogs),
         MenuItem::separator().menu("Help"),

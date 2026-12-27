@@ -1,5 +1,5 @@
 //! Lazy WebAssembly code-splitting boundary (`#[rune::split("session_menu")]`) for
-//! `opencode-feature-session-menu` and the interactive/optimistic delete-tabs pipeline.
+//! `quati-feature-session-menu` and the interactive/optimistic delete-tabs pipeline.
 //!
 //! Lightweight state slots (`MENUS`, `DELETED_TABS`), `unread` / `preferences` hydration (calling
 //! host-free `unread::*_with` / `preferences::*_with` helpers directly), synchronous `archive` /
@@ -29,12 +29,12 @@ use std::borrow::Cow;
 #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
 use std::sync::OnceLock;
 
-use opencode_feature_session_menu::{Line, Target, copy, generate_title, rename_dialog, view};
-use opencode_kernel::Slot;
-use opencode_kit::model::SessionInfo;
-use opencode_kit::servers::ServerKey;
-use opencode_kit::wire_error::WireError;
-use opencode_ui::popup;
+use quati_feature_session_menu::{Line, Target, copy, generate_title, rename_dialog, view};
+use quati_kernel::Slot;
+use quati_kit::model::SessionInfo;
+use quati_kit::servers::ServerKey;
+use quati_kit::wire_error::WireError;
+use quati_ui::popup;
 use rune::split::{SplitSlot, slot};
 use rune::{Cx, El, KeyEvent, PopupAnchor, TextStyle, Tx, Waker};
 use serde_json::Value;
@@ -133,40 +133,40 @@ fn tabs_with_pending_deletes_impl(s: &App) -> Cow<'_, [Tab]> {
 
 fn build_module() -> SessionMenuModule {
     SessionMenuModule {
-        open: |s, t, at, tx| opencode_feature_session_menu::open(s, t, at, tx),
-        open_dialog: |s, t, at, tx| opencode_feature_session_menu::open_dialog(s, t, at, tx),
-        open_home: |s, t, at, tx| opencode_feature_session_menu::open_home(s, t, at, tx),
-        open_lines: |s, t| opencode_feature_session_menu::open_lines(s, t),
+        open: |s, t, at, tx| quati_feature_session_menu::open(s, t, at, tx),
+        open_dialog: |s, t, at, tx| quati_feature_session_menu::open_dialog(s, t, at, tx),
+        open_home: |s, t, at, tx| quati_feature_session_menu::open_home(s, t, at, tx),
+        open_lines: |s, t| quati_feature_session_menu::open_lines(s, t),
         #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
-        lines: |s, t| opencode_feature_session_menu::lines(s, t),
-        read_toggle_line: |s, t| opencode_feature_session_menu::read_toggle_line(s, t),
-        plugin_items: |s, id| opencode_feature_session_menu::plugin_items(s, id),
-        plugin_lines: |s, id| opencode_feature_session_menu::plugin_lines(s, id),
+        lines: |s, t| quati_feature_session_menu::lines(s, t),
+        read_toggle_line: |s, t| quati_feature_session_menu::read_toggle_line(s, t),
+        plugin_items: |s, id| quati_feature_session_menu::plugin_items(s, id),
+        plugin_lines: |s, id| quati_feature_session_menu::plugin_lines(s, id),
         copy_submenu: |s, server, id| copy::submenu(s, server, id),
-        run: |s, t, id, tx| opencode_feature_session_menu::run(s, t, id, tx),
-        key: |s, ev, tx| opencode_feature_session_menu::key(s, ev, tx),
-        session_write_replied: |s, data, error, tx| opencode_feature_session_menu::session_write_replied(s, data, error, tx),
-        begin_rename: |s, t| opencode_feature_session_menu::begin_rename(s, t),
-        finish_rename: |s, save| opencode_feature_session_menu::finish_rename(s, save),
-        open_rename_dialog: |s, t| opencode_feature_session_menu::open_rename_dialog(s, t),
-        close_rename_dialog: |s, tx| opencode_feature_session_menu::close_rename_dialog(s, tx),
-        ask_delete_on: |s, server, id| opencode_feature_session_menu::ask_delete_on(s, server, id),
-        cancel_delete: |s, tx| opencode_feature_session_menu::cancel_delete(s, tx),
+        run: |s, t, id, tx| quati_feature_session_menu::run(s, t, id, tx),
+        key: |s, ev, tx| quati_feature_session_menu::key(s, ev, tx),
+        session_write_replied: |s, data, error, tx| quati_feature_session_menu::session_write_replied(s, data, error, tx),
+        begin_rename: |s, t| quati_feature_session_menu::begin_rename(s, t),
+        finish_rename: |s, save| quati_feature_session_menu::finish_rename(s, save),
+        open_rename_dialog: |s, t| quati_feature_session_menu::open_rename_dialog(s, t),
+        close_rename_dialog: |s, tx| quati_feature_session_menu::close_rename_dialog(s, tx),
+        ask_delete_on: |s, server, id| quati_feature_session_menu::ask_delete_on(s, server, id),
+        cancel_delete: |s, tx| quati_feature_session_menu::cancel_delete(s, tx),
         export_session: |s, server, id, format| {
-            opencode_feature_session_menu::export::export_session_as(
+            quati_feature_session_menu::export::export_session_as(
                 s,
                 server,
                 id,
                 match format {
-                    ExportFormat::Json => opencode_feature_session_menu::export::ExportFormat::Json,
-                    ExportFormat::Markdown => opencode_feature_session_menu::export::ExportFormat::Markdown,
+                    ExportFormat::Json => quati_feature_session_menu::export::ExportFormat::Json,
+                    ExportFormat::Markdown => quati_feature_session_menu::export::ExportFormat::Markdown,
                 },
             )
         },
         regenerate_title: |s, server, id| generate_title::regenerate(s, server, id),
         set_title: |s, id, words| generate_title::set_title(s, id, words),
-        poll_rename: |s, now, tx| opencode_feature_session_menu::poll_rename(s, now, tx),
-        poll_delete: |s, now, tx| opencode_feature_session_menu::poll_delete(s, now, tx),
+        poll_rename: |s, now, tx| quati_feature_session_menu::poll_rename(s, now, tx),
+        poll_delete: |s, now, tx| quati_feature_session_menu::poll_delete(s, now, tx),
         view_field: view::field::<App>,
         view_confirm: view::confirm::<App>,
         view_rename_dialog: rename_dialog::view::<App>,

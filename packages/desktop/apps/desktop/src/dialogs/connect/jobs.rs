@@ -5,13 +5,13 @@
 //! jobs wait for the lazy `connect` chunk; MCP dialog, toggle, and sign-in jobs wait for `connect_aux`.
 
 #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-use opencode_feature_connect::execute_request as connect_execute_request;
-use opencode_feature_connect::{ConnectJob, ConnectReply, ConnectRequest, run};
+use quati_feature_connect::execute_request as connect_execute_request;
+use quati_feature_connect::{ConnectJob, ConnectReply, ConnectRequest, run};
 #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-use opencode_feature_mcp::execute_request as mcp_execute_request;
-use opencode_feature_mcp::{McpJob, McpReply, McpRequest, execute_list_request};
-use opencode_kit::client::Server;
-use opencode_kit::servers::ServerKey;
+use quati_feature_mcp::execute_request as mcp_execute_request;
+use quati_feature_mcp::{McpJob, McpReply, McpRequest, execute_list_request};
+use quati_kit::client::Server;
+use quati_kit::servers::ServerKey;
 use rune::Tx;
 
 use super::pending::{PendingConnectAction, capture_server_token};
@@ -32,7 +32,7 @@ fn connect_job_needs_module(job: &ConnectJob) -> bool {
 fn start_loaded_connect(
     srv: &Server,
     request: ConnectRequest,
-) -> Result<opencode_kit::async_task::BoxFuture<'_, ConnectReply>, ConnectRequest> {
+) -> Result<quati_kit::async_task::BoxFuture<'_, ConnectReply>, ConnectRequest> {
     match split::loaded_module() {
         Some(m) => Ok((m.execute_connect_request)(srv, request)),
         None => Err(request),
@@ -118,7 +118,7 @@ fn mcp_job_needs_module(job: &McpJob) -> bool {
 fn start_loaded_mcp(
     srv: &Server,
     request: McpRequest,
-) -> Result<opencode_kit::async_task::BoxFuture<'_, McpReply>, McpRequest> {
+) -> Result<quati_kit::async_task::BoxFuture<'_, McpReply>, McpRequest> {
     match split::aux_loaded_module() {
         Some(m) => Ok((m.execute_mcp_request)(srv, request)),
         None => Err(request),

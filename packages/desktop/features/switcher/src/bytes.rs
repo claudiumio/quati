@@ -7,9 +7,9 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use opencode_kit::model::{Project, SessionInfo};
-use opencode_kit::servers::ServerKey;
-use opencode_search::query::Highlight;
+use quati_kit::model::{Project, SessionInfo};
+use quati_kit::servers::ServerKey;
+use quati_search::query::Highlight;
 
 use crate::{Restore, Switcher, order, shown};
 

@@ -58,7 +58,7 @@ pub(super) fn composer_stamp(s: &App, p: &Pal) -> u64 {
             missing,
             retained,
             super::draft_location::used_state(),
-            s.draft_project().is_some_and(|proj| opencode_kit::model::project_git(&proj.id)),
+            s.draft_project().is_some_and(|proj| quati_kit::model::project_git(&proj.id)),
         ),
         super::composer::selected_model_badge(s),
         (
@@ -93,7 +93,7 @@ pub(crate) fn draft_handoff(s: &App, panel: El) -> El {
 }
 
 fn draft_heading() -> El {
-    let label = opencode_i18n::t!("command.session.new");
+    let label = quati_i18n::t!("command.session.new");
     el().key("draft-heading")
         .absolute(0.0, 0.0)
         .w(1.0)
@@ -169,7 +169,7 @@ pub(crate) fn draft_page(s: &App, p: &Pal, panel_sz: (f32, f32)) -> El {
             super::project_servers_stamp(),
             s.kernel.slots.version(&crate::new_worktree::NEW_WORKTREE),
             super::draft_location::used_state(),
-            s.draft_project().is_some_and(|proj| opencode_kit::model::project_git(&proj.id)),
+            s.draft_project().is_some_and(|proj| quati_kit::model::project_git(&proj.id)),
             show_folder,
         );
         // Sibling region keeps `has_retained` from propagating onto the location bar; the inner
@@ -222,6 +222,7 @@ pub(crate) fn draft_page(s: &App, p: &Pal, panel_sz: (f32, f32)) -> El {
             (!before.is_empty()).then(|| col().key("plugin-composer-before").w_full().mt(16.0).mb(-20.0).gap(6.0).children(before))
         })
         .child(wrap)
+        .children(super::home::tip::comeco(s, p))
         .children((!after.is_empty()).then(|| col().key("plugin-draft-composer-after").w_full().mt(12.0).gap(8.0).children(after)));
     let above = match above_h {
         Some(h) => el().key("above").h(h).shrink(),
@@ -242,8 +243,7 @@ pub(crate) fn draft_page(s: &App, p: &Pal, panel_sz: (f32, f32)) -> El {
         .child(header)
         .child(above)
         .child(col().key("draft-column").w_full().px(24.0).center().child(content))
-        .child(el().key("below").grow(0.7))
-        .children(super::home::tip::new_session(s, p));
+        .child(el().key("below").grow(0.7));
     #[cfg(not(target_arch = "wasm32"))]
     let root = root.children(crate::egg::view::over(s, p));
     root

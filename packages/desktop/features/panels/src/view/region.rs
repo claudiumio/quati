@@ -7,8 +7,8 @@ mod slot;
 use std::any::Any;
 use std::rc::Rc;
 
-use opencode_ui::palette::Pal;
-use opencode_ui::virtual_key::with_prefixed_key;
+use quati_ui::palette::Pal;
+use quati_ui::virtual_key::with_prefixed_key;
 use rune::{Cx, El, Tx, el};
 
 use self::frame::{

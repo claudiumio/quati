@@ -1,6 +1,6 @@
 export * as Integration from "./integration.js"
 
-import { makeLocationNode } from "@opencode/util/effect/app-node"
+import { makeLocationNode } from "@quati/util/effect/app-node"
 import {
   Cause,
   Clock,
@@ -18,13 +18,14 @@ import {
   SynchronizedRef,
   Types,
 } from "effect"
-import { Integration } from "@opencode/schema/integration"
+import { Integration } from "@quati/schema/integration"
+import { Achadas } from "./achadas.js"
 import { Credential } from "./credential.js"
 import { State } from "./state.js"
 import { Bus } from "./bus.js"
 import { providerAccess } from "./integration/access.js"
 import { IntegrationConnection } from "./integration/connection.js"
-import { AppProcess } from "@opencode/util/process"
+import { AppProcess } from "@quati/util/process"
 import { ChildProcess } from "effect/process"
 import { Form } from "./form.js"
 
@@ -159,7 +160,7 @@ export class AttemptNotFoundError extends Schema.TaggedError<AttemptNotFoundErro
 
 export type Error = CodeRequiredError | AuthorizationError | AttemptNotFoundError
 
-export { Event } from "@opencode/schema/integration"
+export { Event } from "@quati/schema/integration"
 
 export const Ref = Integration.Ref
 export type Ref = Integration.Ref
@@ -276,7 +277,7 @@ export interface Interface extends State.Transformable<Editor> {
   }
 }
 
-export class Service extends Context.Service<Service, Interface>()("@opencode/Integration") {}
+export class Service extends Context.Service<Service, Interface>()("@quati/Integration") {}
 
 const attemptLifetime = Duration.toMillis(Duration.minutes(10))
 const terminalRetention = Duration.toMillis(Duration.minutes(1))
@@ -422,6 +423,10 @@ const layer = Layer.effect(
 
     const savedFor = Effect.fnUntraced(function* (id: ID, entry: Entry | undefined) {
       const own = yield* credentials.list(id)
+      Achadas.libera(
+        id,
+        own.flatMap((item) => (item.value.type === "external" ? (Achadas.nomeDe(item.value.methodID) ?? []) : [])),
+      )
       const shared = yield* Effect.forEach(sharedSignIns(entry), (identity) =>
         credentials.list(identity.integrationID).pipe(Effect.map((saved) => ({ identity, saved }))),
       )
@@ -460,6 +465,8 @@ const layer = Layer.effect(
       if (!entry) return connections
       for (const method of entry.methods) {
         if (method.type !== "env") continue
+        // Uma chave achada no computador só vira conexão sozinha quando a pessoa mandou usar todas.
+        if (!Achadas.todas()) continue
         for (const name of method.names.filter((name) => process.env[name])) connections.push({ type: "env", name })
       }
       return connections
@@ -487,6 +494,22 @@ const layer = Layer.effect(
       })
     }
 
+    // Cada chave achada no computador aparece como uma opção de conexão, com o nome da variável.
+    const achadas = (entry: Entry): ExternalMethod[] =>
+      Achadas.todas()
+        ? []
+        : entry.methods.flatMap((method) =>
+            method.type !== "env"
+              ? []
+              : method.names
+                  .filter((name) => process.env[name])
+                  .map((name) => ({
+                    id: MethodID.make(Achadas.metodo(name)),
+                    type: "external" as const,
+                    label: `Use the key found on this computer (${name})`,
+                  })),
+          )
+
     // An integration whose provider sends an identity's token offers only the identity's shared sign-in, or nothing for
     // a command identity, which needs none: whatever its other methods saved would go unused. Connections made with
     // them stay listed, so they can still be removed.
@@ -494,7 +517,7 @@ const layer = Layer.effect(
       const shared = entry.methods.filter(
         (method) => method.type === "oauth" && entry.implementations.get(method.id)?.identity,
       )
-      return shared.length || data.identities.has(entry.ref.id) ? shared : entry.methods
+      return shared.length || data.identities.has(entry.ref.id) ? shared : [...entry.methods, ...achadas(entry)]
     }
 
     const authorize = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
@@ -834,6 +857,12 @@ const layer = Layer.effect(
           }
           const credential = yield* credentials.get(connection.id)
           if (!credential) return undefined
+          if (credential.value.type === "external") {
+            const nome = Achadas.nomeDe(credential.value.methodID)
+            if (nome === undefined) return credential.value
+            const key = process.env[nome]
+            return key ? Credential.Key.make({ type: "key", key }) : undefined
+          }
           if (credential.value.type !== "oauth") return credential.value
           const refresh = implementationFor(credential.integrationID, credential.value.methodID)?.refresh
           if (!refresh || !Credential.expiring(credential.value, yield* Clock.currentTimeMillis))
@@ -860,10 +889,10 @@ const layer = Layer.effect(
           })
         }),
         external: Effect.fn("Integration.connection.external")(function* (input) {
-          const method = state
-            .get()
-            .integrations.get(input.integrationID)
-            ?.methods.find((method) => method.type === "external" && method.id === input.methodID)
+          const entry = state.get().integrations.get(input.integrationID)
+          const method = (entry ? [...entry.methods, ...achadas(entry)] : []).find(
+            (method) => method.type === "external" && method.id === input.methodID,
+          )
           if (method?.type !== "external")
             return yield* new AuthorizationError({ cause: new Error(`External method not found: ${input.methodID}`) })
           const answer = input.answer ?? {}

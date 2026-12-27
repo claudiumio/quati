@@ -4,12 +4,12 @@
 #![forbid(unsafe_code)]
 
 #[cfg(feature = "knobs")]
-use opencode_feature_settings::preferences::{PreferenceRow, SwitchWrite};
-use opencode_feature_settings::{ReduceMotion, Renderer, Settings, TextRenderer};
-use opencode_kit::client::Write;
-use opencode_kit::model::Transcript;
-use opencode_ui::palette::Pal;
-use opencode_ui::popup::Menu;
+use quati_feature_settings::preferences::{PreferenceRow, SwitchWrite};
+use quati_feature_settings::{ReduceMotion, Renderer, Settings, TextRenderer};
+use quati_kit::client::Write;
+use quati_kit::model::Transcript;
+use quati_ui::palette::Pal;
+use quati_ui::popup::Menu;
 #[cfg(not(target_arch = "wasm32"))]
 use rune::Waker;
 use rune::{Direction, El, KeyEvent, Tracked, Tx};
@@ -40,7 +40,7 @@ pub(super) const NON_PERSISTED_KNOBS: &[&str] =
     &[crate::view::tab_preview::TAB_PREVIEW_SURFACE.name];
 
 #[allow(unused_imports)]
-pub use opencode_feature_subagents::{CAPSULE_FILL, CAPSULE_RING};
+pub use quati_feature_subagents::{CAPSULE_FILL, CAPSULE_RING};
 
 pub(super) fn launch_env() -> LaunchEnv {
     LaunchEnv {
@@ -60,7 +60,7 @@ pub(super) fn launch_env() -> LaunchEnv {
         storage_boot_writes_drained: crate::storage::boot_writes_drained,
         #[cfg(not(target_arch = "wasm32"))]
         storage_flush_close_confirmed: || {
-            crate::storage::flush_confirmed(opencode_storage::FlushReason::Close)
+            crate::storage::flush_confirmed(quati_storage::FlushReason::Close)
         },
         #[cfg(not(target_arch = "wasm32"))]
         eager_fonts: crate::fonts,

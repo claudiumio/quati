@@ -2,24 +2,24 @@ import { describe, expect, test } from "bun:test"
 import fs from "fs/promises"
 import path from "path"
 import { Effect, Fiber, Schema, Stream } from "effect"
-import { Agent } from "@opencode/core/agent"
-import { Bus } from "@opencode/core/bus"
-import { Config } from "@opencode/core/config"
-import { ConfigIntegration } from "@opencode/core/config/integration"
-import { Directory, Document, Event, Info } from "@opencode/schema/config"
-import { Integration } from "@opencode/schema/integration"
-import { Model } from "@opencode/schema/model"
-import { ConfigAgentPlugin } from "@opencode/core/config/plugin/agent"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { LayerNode } from "@opencode/util/effect/layer-node"
-import { FSUtil } from "@opencode/util/fs-util"
-import { Global } from "@opencode/util/global"
-import { Permission } from "@opencode/core/permission"
-import { AgentPlugin } from "@opencode/core/plugin/agent"
-import { AbsolutePath } from "@opencode/core/schema"
-import { ConfigNormalize } from "@opencode/core/config/normalize"
-import { ConfigAgentV1 } from "@opencode/core/v1/config/agent"
-import { Flag } from "@opencode/core/flag"
+import { Agent } from "@quati/core/agent"
+import { Bus } from "@quati/core/bus"
+import { Config } from "@quati/core/config"
+import { ConfigIntegration } from "@quati/core/config/integration"
+import { Directory, Document, Event, Info } from "@quati/schema/config"
+import { Integration } from "@quati/schema/integration"
+import { Model } from "@quati/schema/model"
+import { ConfigAgentPlugin } from "@quati/core/config/plugin/agent"
+import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
+import { LayerNode } from "@quati/util/effect/layer-node"
+import { FSUtil } from "@quati/util/fs-util"
+import { Global } from "@quati/util/global"
+import { Permission } from "@quati/core/permission"
+import { AgentPlugin } from "@quati/core/plugin/agent"
+import { AbsolutePath } from "@quati/core/schema"
+import { ConfigNormalize } from "@quati/core/config/normalize"
+import { ConfigAgentV1 } from "@quati/core/v1/config/agent"
+import { Flag } from "@quati/core/flag"
 import { advance, drain } from "../lib/clock"
 import { tmpdir, tmpdirScoped } from "../fixture/tmpdir"
 import { testEffect } from "../lib/effect"
@@ -166,7 +166,7 @@ permissions: [{ action: edit, resource: "*", effect: deny }]`,
   it.effect("matches POSIX paths against home-relative permissions", () =>
     Effect.gen(function* () {
       const permissions = yield* loadHomePermissions("/home/test")
-      expect(Permission.evaluate("external_directory", "/home/test/p/opencode/src/*", permissions).effect).toBe("allow")
+      expect(Permission.evaluate("external_directory", "/home/test/p/quati/src/*", permissions).effect).toBe("allow")
       expect(Permission.evaluate("external_directory", "/home/test/cache/files/*", permissions).effect).toBe("deny")
       expect(Permission.evaluate("external_directory", "/some/~/path", permissions).effect).toBe("deny")
       expect(Permission.evaluate("external_directory", "$HOMELESS/private/*", permissions).effect).toBe("deny")
@@ -184,9 +184,9 @@ permissions: [{ action: edit, resource: "*", effect: deny }]`,
         resource: "C:\\Users\\test\\p\\**",
         effect: "allow",
       })
-      expect(
-        Permission.evaluate("external_directory", "C:\\Users\\test\\p\\opencode\\src\\*", permissions).effect,
-      ).toBe("allow")
+      expect(Permission.evaluate("external_directory", "C:\\Users\\test\\p\\quati\\src\\*", permissions).effect).toBe(
+        "allow",
+      )
       expect(Permission.evaluate("external_directory", "C:\\Users\\test\\cache\\files\\*", permissions).effect).toBe(
         "deny",
       )
@@ -214,12 +214,12 @@ permissions: [{ action: edit, resource: "*", effect: deny }]`,
                   "*.env.*": "deny",
                   "*.env.example": "allow",
                   "*.dev.vars": "deny",
-                  "~/.local/share/opencode/mcp-auth.json": "deny",
-                  "$HOME/.local/share/opencode/mcp-auth.json": "deny",
+                  "~/.local/share/quati/mcp-auth.json": "deny",
+                  "$HOME/.local/share/quati/mcp-auth.json": "deny",
                 },
                 external_directory: {
                   "*": "ask",
-                  "~/.local/share/opencode/*": "deny",
+                  "~/.local/share/quati/*": "deny",
                 },
               },
             }),
@@ -235,7 +235,7 @@ permissions: [{ action: edit, resource: "*", effect: deny }]`,
                   { action: "external_directory", resource: "*", effect: "allow" },
                   {
                     action: "external_directory",
-                    resource: "~/.local/share/opencode/*",
+                    resource: "~/.local/share/quati/*",
                     effect: "deny",
                   },
                   { action: "read", resource: "*.env", effect: "deny" },
@@ -252,10 +252,11 @@ permissions: [{ action: edit, resource: "*", effect: deny }]`,
 
       const build = yield* agents.get(Agent.defaultID)
       if (!build) throw new Error("expected configured build agent")
-      const opencodeData = path.join(global.home, ".local", "share", "opencode", "*")
-      const mcpAuth = path.join(global.home, ".local", "share", "opencode", "mcp-auth.json")
+      const quatiData = path.join(global.home, ".local", "share", "quati", "*")
+      const mcpAuth = path.join(global.home, ".local", "share", "quati", "mcp-auth.json")
       expect(build.permissions).toEqual([
         ...defaultPermissions,
+        ...Agent.pastasDoQuati(yield* Global.Service),
         { action: "question", resource: "*", effect: "allow" },
         { action: "shell", resource: "*", effect: "ask" },
         { action: "edit", resource: "*", effect: "ask" },
@@ -268,17 +269,17 @@ permissions: [{ action: edit, resource: "*", effect: deny }]`,
         { action: "read", resource: mcpAuth, effect: "deny" },
         { action: "read", resource: mcpAuth, effect: "deny" },
         { action: "external_directory", resource: "*", effect: "ask" },
-        { action: "external_directory", resource: opencodeData, effect: "deny" },
+        { action: "external_directory", resource: quatiData, effect: "deny" },
         { action: "*", resource: "*", effect: "allow" },
         { action: "external_directory", resource: "*", effect: "allow" },
-        { action: "external_directory", resource: opencodeData, effect: "deny" },
+        { action: "external_directory", resource: quatiData, effect: "deny" },
         { action: "read", resource: "*.env", effect: "deny" },
       ])
       expect(Permission.evaluate("shell", "bun test", build.permissions).effect).toBe("allow")
       expect(Permission.evaluate("edit", "src/index.ts", build.permissions).effect).toBe("allow")
       expect(Permission.evaluate("webfetch", "https://example.com", build.permissions).effect).toBe("allow")
       expect(Permission.evaluate("read", ".env", build.permissions).effect).toBe("deny")
-      expect(Permission.evaluate("external_directory", opencodeData, build.permissions).effect).toBe("deny")
+      expect(Permission.evaluate("external_directory", quatiData, build.permissions).effect).toBe("deny")
       expect(Permission.evaluate("external_directory", "/outside/*", build.permissions).effect).toBe("allow")
     }),
   )
@@ -357,6 +358,7 @@ permissions: [{ action: edit, resource: "*", effect: deny }]`,
       })
       expect(reviewer.permissions).toEqual([
         ...defaultPermissions,
+        ...Agent.pastasDoQuati(yield* Global.Service),
         { action: "bash", resource: "*", effect: "ask" },
         { action: "read", resource: "*", effect: "allow" },
         { action: "edit", resource: "*", effect: "deny" },
@@ -365,6 +367,7 @@ permissions: [{ action: edit, resource: "*", effect: deny }]`,
       expect(Permission.evaluate("read", "README.md", reviewer.permissions).effect).toBe("deny")
       expect((yield* agents.get(Agent.ID.make("late")))?.permissions).toEqual([
         ...defaultPermissions,
+        ...Agent.pastasDoQuati(yield* Global.Service),
         { action: "bash", resource: "*", effect: "ask" },
         { action: "read", resource: "*", effect: "allow" },
         { action: "edit", resource: "*", effect: "allow" },
@@ -443,7 +446,7 @@ permissions: [{ action: edit, resource: "*", effect: deny }]`,
 
       const entries = [
         ConfigIntegration.make({
-          integrationID: Integration.ID.make("opencode"),
+          integrationID: Integration.ID.make("quati"),
           connection: { type: "env", name: "OPENCODE_API_KEY" },
           info: Schema.decodeUnknownSync(ConfigIntegration.Remote)({
             providers: { console: { models: { chat: {} } } },
@@ -487,7 +490,11 @@ permissions: [{ action: edit, resource: "*", effect: deny }]`,
         model: { providerID: "console", id: "chat" },
       })
       expect(reviewer.request.headers).toEqual({})
-      expect(reviewer.permissions).not.toContainEqual({ action: "edit", resource: "*", effect: "allow" })
+      expect(reviewer.permissions.slice(defaultPermissions.length)).not.toContainEqual({
+        action: "edit",
+        resource: "*",
+        effect: "allow",
+      })
       expect(Permission.evaluate("shell", "ls", reviewer.permissions).effect).toBe("deny")
       expect(Permission.evaluate("webfetch", "*", reviewer.permissions).effect).toBe("ask")
     }),
@@ -521,9 +528,9 @@ permissions: [{ action: edit, resource: "*", effect: deny }]`,
           yield* Effect.promise(async () => {
             await fs.mkdir(path.join(tmp.path, "agents", "team"), { recursive: true })
             await fs.mkdir(path.join(tmp.path, "modes"), { recursive: true })
-            await fs.mkdir(path.join(tmp.path, "agents", ".opencode", "node_modules", "probe"), { recursive: true })
+            await fs.mkdir(path.join(tmp.path, "agents", ".quati", "node_modules", "probe"), { recursive: true })
             await fs.writeFile(
-              path.join(tmp.path, "agents", ".opencode", "node_modules", "probe", "README.md"),
+              path.join(tmp.path, "agents", ".quati", "node_modules", "probe", "README.md"),
               "# Dependency README",
             )
             await fs.writeFile(
@@ -580,20 +587,28 @@ Use native v2 fields.`,
             system: "Review carefully.",
             description: "Markdown description",
             request: { body: { temperature: 0.5 } },
-            permissions: [...defaultPermissions, { action: "edit", resource: "*", effect: "deny" }],
+            permissions: [
+              ...defaultPermissions,
+              ...Agent.pastasDoQuati(yield* Global.Service),
+              { action: "edit", resource: "*", effect: "deny" },
+            ],
           })
           expect(yield* agents.get(Agent.ID.make("team/helper"))).toMatchObject({ system: "Help the team." })
           expect(yield* agents.get(Agent.ID.make("native"))).toMatchObject({
             system: "Use native v2 fields.",
             request: { headers: { "x-agent": "native" }, body: { effort: "high" } },
-            permissions: [...defaultPermissions, { action: "edit", resource: "*", effect: "deny" }],
+            permissions: [
+              ...defaultPermissions,
+              ...Agent.pastasDoQuati(yield* Global.Service),
+              { action: "edit", resource: "*", effect: "deny" },
+            ],
           })
           const themed = yield* agents.get(Agent.ID.make("themed"))
           expect(themed).toMatchObject({ system: "Use a theme color.", description: "Themed" })
           expect(themed?.color).toBeUndefined()
           expect(yield* agents.get(Agent.ID.make("disabled"))).toBeUndefined()
           expect(yield* agents.get(Agent.ID.make("empty"))).toBeUndefined()
-          expect(yield* agents.get(Agent.ID.make(".opencode/node_modules/probe/README"))).toBeUndefined()
+          expect(yield* agents.get(Agent.ID.make(".quati/node_modules/probe/README"))).toBeUndefined()
           expect(yield* agents.get(Agent.ID.make("plan"))).toMatchObject({ system: "Make a plan.", mode: "primary" })
         }),
       ),
@@ -640,12 +655,20 @@ Mixed fields.`,
           const named = yield* agents.get(Agent.ID.make("named"))
           expect(named).toMatchObject({
             description: "Named reviewer",
-            permissions: [...defaultPermissions, { action: "edit", resource: "*", effect: "deny" }],
+            permissions: [
+              ...defaultPermissions,
+              ...Agent.pastasDoQuati(yield* Global.Service),
+              { action: "edit", resource: "*", effect: "deny" },
+            ],
           })
           expect(named?.request.body).toEqual({})
           const mixed = yield* agents.get(Agent.ID.make("mixed"))
           expect(mixed).toMatchObject({
-            permissions: [...defaultPermissions, { action: "edit", resource: "*", effect: "deny" }],
+            permissions: [
+              ...defaultPermissions,
+              ...Agent.pastasDoQuati(yield* Global.Service),
+              { action: "edit", resource: "*", effect: "deny" },
+            ],
           })
           expect(mixed?.request.body).toEqual({})
         }),
@@ -770,7 +793,7 @@ Mixed fields.`,
           )
 
           yield* configTest.emitChange({ type: "create", path: path.join(tmp.path, "commands", "review.md") })
-          yield* configTest.emitChange({ type: "update", path: path.join(tmp.path, "opencode.json") })
+          yield* configTest.emitChange({ type: "update", path: path.join(tmp.path, "quati.json") })
           yield* drain
           expect(reloads).toBe(0)
 

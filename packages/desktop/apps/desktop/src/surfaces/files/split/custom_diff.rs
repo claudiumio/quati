@@ -81,14 +81,14 @@ fn clear_failed_entry(app: &App, mut drop_if: impl FnMut(&str, u64, u64) -> bool
 
 /// Renders an explicit themed error state for a custom diff handle discarded on split-load failure.
 pub(crate) fn render_custom_diff_failed(p: &session_view::palette::Pal, id: u64) -> rune::El {
-    use opencode_ui::virtual_key::with_u64_key;
+    use quati_ui::virtual_key::with_u64_key;
     use rune::{col, text};
     with_u64_key("custom-diff-failed-", id, |k| col().key(k))
         .w_full().h_full().grow(1.0).shrink().min_h(0.0).center().padding(16.0).fill(p.bg_base)
         .child(
             col().w_full().max_w(360.0).padding(18.0).gap(8.0).radius(10.0).fill(p.layer1).border(0.5, p.border_muted)
-                .child(text("Couldn't load Diff").font(crate::widgets::BODY_MED).color(p.text).wrap().w_full())
-                .child(text("This diff could not be loaded. Recreate or reopen it to try again.").font(crate::widgets::BODY).color(p.muted).wrap().w_full()),
+                .child(text(quati_i18n::t!("rune.quati.diff.naoAbriu")).font(crate::widgets::BODY_MED).color(p.text).wrap().w_full())
+                .child(text(quati_i18n::t!("rune.quati.diff.reabra")).font(crate::widgets::BODY).color(p.muted).wrap().w_full()),
         )
 }
 

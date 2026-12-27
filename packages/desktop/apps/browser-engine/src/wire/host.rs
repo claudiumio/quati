@@ -389,7 +389,7 @@ define_type_tagged_enum! {
             @serde(default)
             frame_id: Option<String>,
         },
-        /// Sets files on a `<input type="file">` strictly from `<profile>/opencode-page-uploads/<tab_id>/`.
+        /// Sets files on a `<input type="file">` strictly from `<profile>/quati-page-uploads/<tab_id>/`.
         "upload_files" => UploadFiles {
             tab_id: u64,
             request_id: u64,
@@ -400,7 +400,7 @@ define_type_tagged_enum! {
             @serde(default)
             frame_id: Option<String>,
         },
-        /// Drops staged files onto `(x, y)` strictly from `<profile>/opencode-page-uploads/<tab_id>/`.
+        /// Drops staged files onto `(x, y)` strictly from `<profile>/quati-page-uploads/<tab_id>/`.
         "drop_files" => DropFiles { tab_id: u64, request_id: u64, x: f64, y: f64, files: Vec<String> },
         /// App-proxied response headers for a remote workspace or artifact `EngineMsg::PreviewFetch`.
         "preview_response_head" => PreviewResponseHead {

@@ -1,7 +1,7 @@
 export * as WebSearchTool from "./websearch.js"
 
-import type { Context } from "@opencode/plugin/effect/plugin"
-import { ToolFailure } from "@opencode/ai/effect"
+import type { Context } from "@quati/plugin/effect/plugin"
+import { ToolFailure } from "@quati/ai/effect"
 import { Effect, Schema, Semaphore } from "effect"
 import { HttpClientError } from "effect/http"
 import { Flag } from "../../flag.js"
@@ -17,8 +17,6 @@ const httpErrors = new Map([
   [429, "Web search rate limited (HTTP 429)"],
   [401, "Web search authentication failed (HTTP 401)"],
 ])
-const hostedPaymentRequired =
-  "OpenCode Web Search requires payment (HTTP 402). Check workspace credits in Console → Settings → Billing or choose another websearch.provider."
 
 export const description = `Search the web using the user's selected search integration. Use this for current information beyond knowledge cutoff.
 
@@ -37,7 +35,7 @@ const Output = Schema.Array(
   }),
 )
 export const Plugin = {
-  id: "opencode.tool.websearch",
+  id: "quati.tool.websearch",
   effect: Effect.fn("WebSearchTool.Plugin")(function* (ctx: Context) {
     const permission = yield* Permission.Service
     const forms = yield* Form.Service
@@ -88,7 +86,7 @@ export const Plugin = {
                           fields: [
                             {
                               key: "choice",
-                              description: "Allow OpenCode to search the web for up-to-date information?",
+                              description: "Allow Quati to search the web for up-to-date information?",
                               type: "string",
                               required: true,
                               custom: false,
@@ -177,7 +175,7 @@ export const Plugin = {
               Effect.mapError((error) => {
                 if (Schema.is(WebSearch.ProviderRequiredError)(error))
                   return new ToolFailure({
-                    message: "No web search provider is configured. Connect a provider or set a search API key (https://opencode.ai/docs/websearch).",
+                    message: "No web search provider is configured. Connect one in Settings or set a search API key such as EXA_API_KEY or TAVILY_API_KEY.",
                     error,
                   })
                 if (Schema.is(WebSearch.DisabledError)(error))
@@ -193,9 +191,7 @@ export const Plugin = {
                     ? `Web search failed: ${error.cause.message}`
                     : status === undefined
                       ? fallback
-                      : status === 402 && error.providerID === "opencode"
-                        ? hostedPaymentRequired
-                        : (httpErrors.get(status) ?? `Web search request failed (HTTP ${status})`),
+                      : (httpErrors.get(status) ?? `Web search request failed (HTTP ${status})`),
                   error,
                   metadata: { provider: error.providerID },
                 })

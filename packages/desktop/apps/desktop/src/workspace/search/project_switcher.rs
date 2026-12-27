@@ -1,17 +1,17 @@
-//! Desktop host adapter for `opencode_feature_switcher::project` (`features/switcher`).
+//! Desktop host adapter for `quati_feature_switcher::project` (`features/switcher`).
 
-pub use opencode_feature_switcher::project::WorktreePick;
+pub use quati_feature_switcher::project::WorktreePick;
 
-use opencode_feature_switcher::project::{
+use quati_feature_switcher::project::{
     ListedServer, ProjectSwitcher, ProjectSwitcherHost, ServerKind, apply_branch_answer,
 };
 
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 
-use opencode_kit::model::Project;
-use opencode_kit::servers::ServerKey;
-use opencode_servers::ServerConn;
+use quati_kit::model::Project;
+use quati_kit::servers::ServerKey;
+use quati_servers::ServerConn;
 use rune::machine::Attempt;
 use rune::{El, KeyEvent, Tracked, Tx};
 use session_view::palette::Pal;
@@ -20,7 +20,7 @@ use crate::pickers::PickerHost as _;
 use super::split::{self, ProjectAction, Target};
 use crate::{App, Route, Source};
 
-pub(crate) static PROJECT_SWITCHER: opencode_kernel::Slot<ProjectSwitcher> = opencode_kernel::Slot::new();
+pub(crate) static PROJECT_SWITCHER: quati_kernel::Slot<ProjectSwitcher> = quati_kernel::Slot::new();
 
 impl ProjectSwitcherHost for App {
     fn project_switcher(&self) -> &ProjectSwitcher {
@@ -194,13 +194,13 @@ impl ProjectSwitcherHost for App {
             Tracked::version(&self.project_state.used),
         ]
         .hash(&mut h);
-        opencode_i18n::I18N.locale_untracked().hash(&mut h);
+        quati_i18n::I18N.locale_untracked().hash(&mut h);
         let drilled = drilled_project.is_some();
         if drilled {
             (
                 self.kernel.slots.cell_id(&crate::new_worktree::NEW_WORKTREE),
                 self.kernel.slots.version(&crate::new_worktree::NEW_WORKTREE),
-                opencode_kit::project::project_sandboxes_version(),
+                quati_kit::project::project_sandboxes_version(),
                 Tracked::untracked(&self.sidebar_inbox.branches).version(),
             )
                 .hash(&mut h);
@@ -236,7 +236,7 @@ impl ProjectSwitcherHost for App {
         let mut out = Vec::with_capacity(all.len());
         for e in all.into_iter().filter(|e| e.conn.http().is_some()) {
             let key = e.key();
-            if opencode_servers::health::is_failed(crate::servers::health::get(&key).as_ref()) {
+            if quati_servers::health::is_failed(crate::servers::health::get(&key).as_ref()) {
                 continue;
             }
             let kind = match &e.conn {
@@ -306,7 +306,7 @@ impl ProjectSwitcherHost for App {
     fn pick_remote_project_folder(&mut self, server: &ServerKey, title: String, tx: &mut Tx) {
         let key = server.clone();
         crate::projects::remote_picker::pick_with(self, server, title, tx, move |h, dir, tx| {
-            if matches!(h.current_route(), opencode_kit::servers::Route::Draft(_)) {
+            if matches!(h.current_route(), quati_kit::servers::Route::Draft(_)) {
                 let _ = crate::projects::on_server(h, &key, |h| crate::projects::open_project_dir(h, &dir, false, tx));
                 h.open_draft_in(&key, &dir, tx);
                 return;
@@ -321,7 +321,7 @@ impl ProjectSwitcherHost for App {
         // `NewSessionLocationDialog` returns focus to the composer or original trigger
         // (`palette.ts:210-219`, `dialog-machine.ts:20-27,167-181,229-253`,
         // `new-session/location/dialog.tsx:52-64`, `new-session/screen.tsx:24,41-42`).
-        let restore = opencode_feature_switcher::merge_restore_origin(
+        let restore = quati_feature_switcher::merge_restore_origin(
             self.kernel.slots.get(&crate::switcher::SWITCHER).restore_origin(),
             self.composer.focused || self.composer_ext.pickers.open().is_some(),
             return_focus,
@@ -343,6 +343,16 @@ impl ProjectSwitcherHost for App {
         {
             self.composer.focused = true;
         }
+    }
+
+    fn movimento(&self, id: &str) -> quati_feature_switcher::project::Movimento {
+        let rodando = self.sessions.iter().filter(|x| x.project.as_ref() == id && self.running.contains(&*x.id)).count();
+        let quando = self.project(id).filter(|x| x.active > 0).map(|x| ha(*self.now_ms - x.active));
+        quati_feature_switcher::project::Movimento { rodando, quando }
+    }
+
+    fn projeto_grande(&self, p: &Pal, project: Option<&Project>, name: &str) -> El {
+        crate::icons::badge_at(self, p, project, name, 30.0)
     }
 
     fn project_badge(&self, p: &Pal, project: Option<&Project>, name: &str) -> El {
@@ -369,6 +379,10 @@ impl App {
     }
 
     pub fn open_project_switcher(&mut self) {
+        // Quati: a linha de cada projeto mostra o branch, então ele é buscado ao abrir.
+        let dirs: Vec<String> = self.used_projects().into_iter().map(|p| p.directory.clone()).collect();
+        let server = crate::servers::runtime::active(self).clone();
+        self.sidebar_inbox.branches.enqueue(&server, dirs);
         split::open_now(self, Target::Project);
     }
 
@@ -391,4 +405,11 @@ impl App {
     pub(crate) fn open_git_location(&mut self, base: bool, tx: &mut Tx) {
         split::project_action(self, ProjectAction::GitLocation(base), tx);
     }
+}
+
+/// "há 2 horas", para o tempo desde o último uso de um projeto.
+fn ha(ms: i64) -> String {
+    use quati_i18n::date::{Unit, relative};
+    let min = (ms / 60_000).max(0);
+    match min { 0..60 => relative(-min.max(1), Unit::Minute), 60..1440 => relative(-(min / 60), Unit::Hour), _ => relative(-(min / 1440), Unit::Day) }
 }

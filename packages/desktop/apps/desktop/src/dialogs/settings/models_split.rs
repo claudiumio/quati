@@ -1,8 +1,8 @@
 //! Lazy WebAssembly code-splitting boundary (`#[rune::split("settings_models")]`) for
-//! `opencode-feature-settings`' Models page (`pages::models::{view, poll_impl}` and the
+//! `quati-feature-settings`' Models page (`pages::models::{view, poll_impl}` and the
 //! `pages::models::view` rendering/drag-paint builders).
 //!
-//! `opencode-feature-settings` has no `build.rs` check-cfg for `rune_wasm_split`, so its
+//! `quati-feature-settings` has no `build.rs` check-cfg for `rune_wasm_split`, so its
 //! `pages::models::split_bridge` compiles under `target_arch = "wasm32"`. Unsplit `wasm32` builds
 //! install both `ModelsCoreOps` and hooks synchronously via [`install_eager`] before Frame 0; split
 //! `wasm32` builds fetch `ModelsCoreOps` synchronously from `settings` once loaded (via
@@ -21,7 +21,7 @@
 #[cfg(all(target_arch = "wasm32", not(rune_wasm_split)))]
 #[inline]
 pub(super) fn install_eager() {
-    use opencode_feature_settings::pages::models::split_bridge;
+    use quati_feature_settings::pages::models::split_bridge;
 
     split_bridge::install_core_ops(split_bridge::build_core_ops::<crate::App>());
     split_bridge::install_for::<crate::App>();
@@ -34,9 +34,9 @@ pub(super) use imp::{
 
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
 mod imp {
-    use opencode_feature_settings::pages::Page;
-    use opencode_feature_settings::pages::models::split_bridge::{self, LoadState};
-    use opencode_kernel::Slot;
+    use quati_feature_settings::pages::Page;
+    use quati_feature_settings::pages::models::split_bridge::{self, LoadState};
+    use quati_kernel::Slot;
     use rune::tracked::Paused;
     use rune::{Tracked, Tx, WakeKey, Waker};
 
@@ -56,7 +56,7 @@ mod imp {
 
     #[allow(unused_braces)]
     mod core_loader {
-        use opencode_feature_settings::pages::models::split_bridge::{self, ModelsCoreOps};
+        use quati_feature_settings::pages::models::split_bridge::{self, ModelsCoreOps};
 
         use crate::App;
 
@@ -186,7 +186,7 @@ mod imp {
     pub(in super::super) fn install_core_when_loaded() {
         if !split_bridge::has_core_ops()
             && rune::split::is_chunk_loaded("settings")
-            && let Some(Ok(ops)) = opencode_kit::async_task::try_block_on_ready(
+            && let Some(Ok(ops)) = quati_kit::async_task::try_block_on_ready(
                 core_loader::load_settings_models_core_ops(),
             )
         {

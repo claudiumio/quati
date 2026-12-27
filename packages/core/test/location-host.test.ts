@@ -1,17 +1,17 @@
 import { describe, expect } from "bun:test"
 import { Cause, Context, Deferred, Effect, Exit, Layer, Scope } from "effect"
-import { makeGlobalNode, Node } from "@opencode/util/effect/app-node"
-import { LayerNode } from "@opencode/util/effect/layer-node"
-import { Global } from "@opencode/util/global"
-import { Bus } from "@opencode/core/bus"
-import { CodeModeApi } from "@opencode/core/codemode/api"
-import { Database } from "@opencode/core/database/database"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { Watcher } from "@opencode/core/filesystem/watcher"
-import { Instance } from "@opencode/core/instance"
-import { Location } from "@opencode/core/location"
-import { LocationServiceMap } from "@opencode/core/location-service-map"
-import { AbsolutePath } from "@opencode/core/schema"
+import { makeGlobalNode, Node } from "@quati/util/effect/app-node"
+import { LayerNode } from "@quati/util/effect/layer-node"
+import { Global } from "@quati/util/global"
+import { Bus } from "@quati/core/bus"
+import { CodeModeApi } from "@quati/core/codemode/api"
+import { Database } from "@quati/core/database/database"
+import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
+import { Watcher } from "@quati/core/filesystem/watcher"
+import { Instance } from "@quati/core/instance"
+import { Location } from "@quati/core/location"
+import { LocationServiceMap } from "@quati/core/location-service-map"
+import { AbsolutePath } from "@quati/core/schema"
 import { tempGlobalLayer } from "./fixture/global"
 import { offlineModels } from "./fixture/models"
 import { tmpdirScoped } from "./fixture/tmpdir"
@@ -97,7 +97,7 @@ describe("location host", () => {
           host: { tag: Node.tags.values.global, context: Context.empty() },
           replacements: [CodeModeApi.node.replace(Layer.succeed(CodeModeApi.Service, CodeModeApi.unavailable))],
         }),
-      ).toThrow("Cannot replace @opencode/CodeModeApi in a child graph")
+      ).toThrow("Cannot replace @quati/CodeModeApi in a child graph")
     }),
   )
 

@@ -6,8 +6,8 @@
 
 use std::collections::VecDeque;
 
-use opencode_feature_projects::remote_picker::{OnCancel, OnPick};
-use opencode_kit::servers::ServerKey;
+use quati_feature_projects::remote_picker::{OnCancel, OnPick};
+use quati_kit::servers::ServerKey;
 use rune::tracked::Paused;
 use rune::{Tracked, Tx};
 

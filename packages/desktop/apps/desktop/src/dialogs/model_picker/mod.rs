@@ -1,6 +1,6 @@
-//! Desktop host boundary for `opencode_pickers` overlays and stories.
+//! Desktop host boundary for `quati_pickers` overlays and stories.
 //!
-//! Toolbar triggers (`opencode_pickers::view::triggers` and `presets::view::trigger`) stay
+//! Toolbar triggers (`quati_pickers::view::triggers` and `presets::view::trigger`) stay
 //! synchronous in `main.wasm`; the open overlay layer (`view::layer`), flyout hover polling
 //! (`hover::poll`), and open-picker entrypoints sit behind `#[rune::split("pickers_overlay")]`
 //! in [`split`]; the secondary Manage models modal sits behind `#[rune::split("picker_manage")]`
@@ -18,7 +18,7 @@ mod preset_story;
 #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
 mod story;
 
-use opencode_kernel::{KernelBuilder, OverlayRegistration};
+use quati_kernel::{KernelBuilder, OverlayRegistration};
 
 use crate::App;
 

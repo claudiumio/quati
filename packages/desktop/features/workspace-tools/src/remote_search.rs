@@ -6,13 +6,13 @@
 
 use std::collections::HashSet;
 
-use opencode_kit::async_task::AsyncLatest;
+use quati_kit::async_task::AsyncLatest;
 #[cfg(not(target_arch = "wasm32"))]
-use opencode_kit::async_task::block_on_fast;
-use opencode_kit::client::Server;
-use opencode_kit::model::SessionInfo;
-use opencode_kit::servers::ServerKey;
-use opencode_search::query::percent_encode;
+use quati_kit::async_task::block_on_fast;
+use quati_kit::client::Server;
+use quati_kit::model::SessionInfo;
+use quati_kit::servers::ServerKey;
+use quati_search::query::percent_encode;
 use rune::machine::{Attempt, Seq};
 use rune::Waker;
 

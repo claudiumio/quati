@@ -1,19 +1,19 @@
 //! Desktop host adapter implementing `McpAppsHost`, `McpAppsFeature`, panel provider bridges, and
-//! concrete `App` entry-point wrappers for `opencode-feature-mcp-apps` (native and `wasm32`).
+//! concrete `App` entry-point wrappers for `quati-feature-mcp-apps` (native and `wasm32`).
 
 #[cfg(not(target_arch = "wasm32"))]
 mod native {
     use browser_pane::{BrowserHost, EngineStatus, Fault};
-    use opencode_feature_mcp_apps::host::{EngineProgressKeys, McpAppsHost, QuietHostCells};
-    use opencode_feature_mcp_apps::{McpApps, panel, poll, state, view};
-    use opencode_feature_panels::{
+    use quati_feature_mcp_apps::host::{EngineProgressKeys, McpAppsHost, QuietHostCells};
+    use quati_feature_mcp_apps::{McpApps, panel, poll, state, view};
+    use quati_feature_panels::{
         CloseButtonMode, PanelRegistration, PanelSessionCtx, PanelTabDesc, PanelViewCtx,
         SessionPane,
     };
-    use opencode_kernel::{Feature, KernelBuilder, Slot};
-    use opencode_kit::client::Server;
-    use opencode_kit::servers::ServerKey;
-    use opencode_ui::palette::Pal;
+    use quati_kernel::{Feature, KernelBuilder, Slot};
+    use quati_kit::client::Server;
+    use quati_kit::servers::ServerKey;
+    use quati_ui::palette::Pal;
     use rune::{El, TextStyle, Tracked, Tx};
     use rune_theme_opencode::icons as ic;
 
@@ -170,23 +170,23 @@ mod native {
         }
 
         fn side_panel_open(&self) -> bool {
-            opencode_feature_panels::side_open(self)
+            quati_feature_panels::side_open(self)
         }
 
         fn side_tab_visible(&self, key: &str) -> bool {
-            opencode_feature_panels::side_tab_visible(self, key)
+            quati_feature_panels::side_tab_visible(self, key)
         }
 
         fn show_side_tab(&mut self, session: &str, key: &str) {
-            opencode_feature_panels::show_side_tab(self, session, key, Some(SessionPane::Side));
+            quati_feature_panels::show_side_tab(self, session, key, Some(SessionPane::Side));
         }
 
         fn close_side_tab(&mut self, session: &str, key: &str, tx: &mut Tx) {
-            opencode_feature_panels::close_side_tab_for_session(self, session, key, true, tx);
+            quati_feature_panels::close_side_tab_for_session(self, session, key, true, tx);
         }
 
         fn toggle_side_panel(&mut self, tx: &mut Tx) {
-            opencode_feature_panels::toggle_side_region(self, tx);
+            quati_feature_panels::toggle_side_region(self, tx);
         }
 
         fn bump_panels_scope(&mut self) {
@@ -323,8 +323,8 @@ pub use native::{
 
 #[cfg(target_arch = "wasm32")]
 mod web {
-    use opencode_feature_mcp_apps::{McpApps, web as stubs};
-    use opencode_kernel::{Feature, KernelBuilder, Slot};
+    use quati_feature_mcp_apps::{McpApps, web as stubs};
+    use quati_kernel::{Feature, KernelBuilder, Slot};
 
     use crate::App;
 

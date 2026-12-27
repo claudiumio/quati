@@ -1,6 +1,6 @@
 //! What the dialog shows for its step: the frame around it and the body inside.
 
-use opencode_kit::integration::MethodKind;
+use quati_kit::integration::MethodKind;
 
 use super::{AccountAction, CONSOLE, ClaudePhase, Dialog, Step, claude_checking};
 use crate::machine::{self as conn, Screen, State as Conn};
@@ -32,9 +32,9 @@ pub enum Body {
     Claude { checking: bool, can_check: bool, timed_out: bool },
     NoModels { pending: bool, refreshing: bool },
     ConsoleSignIn { copied: Option<bool> },
-    /// OpenCode's first screen: the account sign-in, with its API key as the way out (`dialog-machine.ts`, `opencode#66850`).
+    /// Quati's first screen: the account sign-in, with its API key as the way out (`dialog-machine.ts`, `opencode#66850`).
     ConsoleStart { sign_in: usize, api_key: Option<usize> },
-    /// OpenCode's API key screen, with a link back to account sign-in (`dialog-machine.ts`, `opencode#66850`).
+    /// Quati's API key screen, with a link back to account sign-in (`dialog-machine.ts`, `opencode#66850`).
     ConsoleKey { sign_in: Option<usize> },
     Screen(Screen),
 }

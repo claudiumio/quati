@@ -2,10 +2,10 @@
 //! tracking, and unloaded placeholder for the lazy `settings_models` WebAssembly chunk
 //! (`pages::models::{view, poll_impl}`).
 //!
-//! Compiled strictly under `target_arch = "wasm32"` because `opencode-feature-settings` has no
+//! Compiled strictly under `target_arch = "wasm32"` because `quati-feature-settings` has no
 //! `build.rs` check-cfg for split web builds. Native builds bypass this module completely.
 //! `POPULAR`, `Folds`, `Reveal`, `ConsoleGroup`, `cancel_reveal`, `open_for_provider`,
-//! `console_group`, and `group_models` stay in `settings`. `opencode-desktop` calls
+//! `console_group`, and `group_models` stay in `settings`. `quati-desktop` calls
 //! [`install_core_ops`] and [`install_for`] synchronously before Frame 0 on unsplit web builds,
 //! and installs `ModelsCoreOps` from `settings` and [`install_for`] exclusively from its
 //! `settings_models` split loader on split builds.
@@ -17,11 +17,11 @@ use std::cell::Cell;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
 
-use opencode_i18n::t;
-use opencode_kit::model::Model;
-use opencode_ui::palette::{Pal, kit};
-use opencode_ui::popup::{Menu, PopupHost};
-use opencode_ui::widgets::{BODY, button};
+use quati_i18n::t;
+use quati_kit::model::Model;
+use quati_ui::palette::{Pal, kit};
+use quati_ui::popup::{Menu, PopupHost};
+use quati_ui::widgets::{BODY, button};
 use rune::{El, TextEdit, Tracked, Tx, col, el, row, text};
 use rune_kit::{ButtonVariant, Loader};
 
@@ -33,7 +33,7 @@ use crate::search;
 const TITLE_MODEL_TARGET: &str = "settings-title-model";
 const TITLE_MODEL_ENTRY_ID: &str = "models:settings-title-model";
 
-/// Load lifecycle mirrored from `opencode-desktop`'s `settings_models` split driver.
+/// Load lifecycle mirrored from `quati-desktop`'s `settings_models` split driver.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum LoadState {
     #[default]
@@ -547,8 +547,8 @@ fn fallback_view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal, state: L
 mod core_ops {
     use std::any::Any;
 
-    use opencode_ui::palette::Pal;
-    use opencode_ui::popup::{self, Menu, PopupHost};
+    use quati_ui::palette::Pal;
+    use quati_ui::popup::{self, Menu, PopupHost};
     use rune::{El, Tx, el};
 
     use super::{DotsMenuOpenFn, MenuPickFn, ModelsCoreOps};

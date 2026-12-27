@@ -2,8 +2,8 @@
 
 use std::borrow::Cow;
 
-use opencode_kit::integration::Integration;
-use opencode_kit::model::ModelInputs;
+use quati_kit::integration::Integration;
+use quati_kit::model::ModelInputs;
 use serde_json::Value;
 
 use super::{JsonScanner, PickerList, PreparsedCatalog, PreparsedPickerPayload, json_err};

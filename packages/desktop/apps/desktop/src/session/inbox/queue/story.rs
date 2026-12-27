@@ -7,8 +7,8 @@
 
 use std::sync::Arc;
 
-use opencode_kit::model::{Attachment, Delivery, InboxItem};
-use opencode_kit::wire_error::{WireError, WireKind};
+use quati_kit::model::{Attachment, Delivery, InboxItem};
+use quati_kit::wire_error::{WireError, WireKind};
 use rune::Play;
 use serde_json::json;
 

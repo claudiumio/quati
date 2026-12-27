@@ -1,10 +1,10 @@
-use opencode_kit::client::PathAttachment;
-use opencode_kit::model::Attachment;
+use quati_kit::client::PathAttachment;
+use quati_kit::model::Attachment;
 use rune::{KeyEvent, TextEdit, Transition};
 pub use session_view::composer::ComposerHost;
 
 use super::*;
-use opencode_i18n::t;
+use quati_i18n::t;
 
 mod dock;
 mod keys;
@@ -186,8 +186,8 @@ fn composer_attachment_pairs(app: &App) -> Vec<(String, String)> {
         .attach
         .files
         .iter()
-        .map(|f| (opencode_kit::prompt::inline_attachment_key(f), f.name.clone()))
-        .chain(app.composer_ext.attach.paths.iter().map(|p| (opencode_kit::prompt::path_attachment_key(&p.path), p.name.clone())))
+        .map(|f| (quati_kit::prompt::inline_attachment_key(f), f.name.clone()))
+        .chain(app.composer_ext.attach.paths.iter().map(|p| (quati_kit::prompt::path_attachment_key(&p.path), p.name.clone())))
         .collect()
 }
 
@@ -198,13 +198,13 @@ impl session_view::dock::DockHost for App {
     fn dock_mut(&mut self) -> &mut session_view::dock::Dock {
         self.kernel.slots.get_mut(&crate::question::QUESTION)
     }
-    fn dock_pending(&self, id: &str) -> Vec<opencode_kit::model::Pending> {
+    fn dock_pending(&self, id: &str) -> Vec<quati_kit::model::Pending> {
         self.pending_for(id).into_iter().cloned().collect()
     }
     fn visit_dock_pending(
         &self,
         id: &str,
-        f: &mut dyn FnMut(&opencode_kit::model::Pending) -> std::ops::ControlFlow<()>,
+        f: &mut dyn FnMut(&quati_kit::model::Pending) -> std::ops::ControlFlow<()>,
     ) {
         // `pending_for` dereferences `Tracked<Vec<Pending>>` (so empty reads stay subscribed) and
         // yields borrowed `&Pending` without cloning entries.
@@ -230,7 +230,7 @@ impl session_view::dock::DockHost for App {
         )
             .hash(&mut h);
         for p in pending {
-            if let opencode_kit::model::Pending::Permission { session, .. } = p {
+            if let quati_kit::model::Pending::Permission { session, .. } = p {
                 (session.as_str(), self.auto_accepts(session)).hash(&mut h);
             }
         }
@@ -246,15 +246,12 @@ impl session_view::dock::DockHost for App {
             return Some(title.to_owned());
         }
         let agent = info.agent.trim();
-        (!agent.is_empty()).then(|| opencode_kit::model::capitalize(agent))
+        (!agent.is_empty()).then(|| quati_kit::model::agent_label(agent))
     }
     fn dock_auto_accept(&self, session: &str) -> bool {
         self.auto_accepts(session)
     }
-    fn dock_permission_menu(&self, id: &str, trigger: El) -> El {
-        crate::permission::menu_button(self, id, trigger)
-    }
-    fn dock_automation_schedule(&self, trigger: &opencode_kit::model::AutomationTrigger) -> String {
+    fn dock_automation_schedule(&self, trigger: &quati_kit::model::AutomationTrigger) -> String {
         crate::automations::format::pending_trigger_label(trigger)
     }
     fn dock_reply_permission(&mut self, id: &str, decision: &str) {
@@ -405,14 +402,14 @@ impl ComposerHost for App {
             .files
             .iter()
             .find(|f| f.bytes == a.bytes && f.media == a.media)
-            .map(opencode_kit::prompt::inline_attachment_key);
+            .map(quati_kit::prompt::inline_attachment_key);
         let att_key = if let Some(key) = existing_key {
             if !should_mention {
                 crate::status_toast::say(self, t!("prompt.toast.attachmentDuplicate.title"), "");
             }
             Some(key)
         } else {
-            let key = opencode_kit::prompt::inline_attachment_key(&a);
+            let key = quati_kit::prompt::inline_attachment_key(&a);
             self.composer_ext.attach.files.push(a);
             Some(key)
         };
@@ -442,14 +439,14 @@ impl ComposerHost for App {
                 .attach
                 .paths
                 .iter()
-                .any(|p| (p.path == path_str || p.path == norm_str.as_ref()) && p.mime == opencode_kit::prompt::DIRECTORY_MIME);
+                .any(|p| (p.path == path_str || p.path == norm_str.as_ref()) && p.mime == quati_kit::prompt::DIRECTORY_MIME);
             let existing_image_path_key = self
                 .composer_ext
                 .attach
                 .paths
                 .iter()
                 .find(|p| p.path == path_str && p.mime.starts_with("image/"))
-                .map(|p| opencode_kit::prompt::path_attachment_key(&p.path));
+                .map(|p| quati_kit::prompt::path_attachment_key(&p.path));
             self.attach_path(path);
             let added_image_key = if self.composer_ext.attach.files.len() > before_inline {
                 self.composer_ext
@@ -457,14 +454,14 @@ impl ComposerHost for App {
                     .files
                     .last()
                     .filter(|f| f.mime.starts_with("image/"))
-                    .map(opencode_kit::prompt::inline_attachment_key)
+                    .map(quati_kit::prompt::inline_attachment_key)
             } else if self.composer_ext.attach.paths.len() > before_paths {
                 self.composer_ext
                     .attach
                     .paths
                     .last()
                     .filter(|p| p.mime.starts_with("image/"))
-                    .map(|p| opencode_kit::prompt::path_attachment_key(&p.path))
+                    .map(|p| quati_kit::prompt::path_attachment_key(&p.path))
             } else if is_image_ext && !existing_dir {
                 existing_image_path_key.or_else(|| {
                     let name = crate::attachments::name_of(path);
@@ -473,7 +470,7 @@ impl ComposerHost for App {
                         .files
                         .iter()
                         .find(|f| f.name == name && f.mime.starts_with("image/"))
-                        .map(opencode_kit::prompt::inline_attachment_key)
+                        .map(quati_kit::prompt::inline_attachment_key)
                 })
             } else {
                 None
@@ -580,7 +577,7 @@ impl ComposerHost for App {
     }
     fn composer_toolbar_items(&self, p: &Pal, scope: &str, queues: bool) -> Vec<El> {
         if scope.is_empty() && self.composer_docked_actions() {
-            return opencode_pickers::view::triggers(self, p);
+            return quati_pickers::view::triggers(self, p);
         }
         toolbar::items(self, p, scope, queues)
     }
@@ -684,7 +681,7 @@ impl ComposerHost for App {
 
 
 pub(super) fn picker_trigger(s: &App, p: &Pal, kind: Kind, label: &str, color: Color, chevron: bool) -> El {
-    opencode_pickers::view::trigger(s, p, kind, label, color, chevron)
+    quati_pickers::view::trigger(s, p, kind, label, color, chevron)
 }
 
 pub(super) fn status_bar(s: &App, p: &Pal, info: Option<&SessionInfo>) -> El {
@@ -719,15 +716,15 @@ mod badge_scenes {
         let cost = if free { 0.0 } else { 5.0 };
         let id = if free { "big-pickle" } else { "claude-opus-5" };
         let name = if free { "Big Pickle" } else { "Claude Opus 5" };
-        let key = format!("opencode:{id}");
-        s.composer_ext.pickers.load_providers(&json!([{ "id": "opencode", "name": "OpenCode" }]));
+        let key = format!("quati:{id}");
+        s.composer_ext.pickers.load_providers(&json!([{ "id": "quati", "name": "Quati" }]));
         s.composer_ext.pickers.load_models(&json!([
-            { "id": id, "providerID": "opencode", "name": name, "cost": [{ "input": cost }], "limit": { "context": 200000 } }
+            { "id": id, "providerID": "quati", "name": name, "cost": [{ "input": cost }], "limit": { "context": 200000 } }
         ]));
         s.open_picker(crate::pickers::Kind::Model);
         s.choose_picker(&key);
         if let Some(left) = left {
-            let label = opencode_i18n::t!("usage.budget.left", amount = opencode_i18n::usd(left, 2));
+            let label = quati_i18n::t!("usage.budget.left", amount = quati_i18n::usd(left, 2));
             let mut badges = HashMap::new();
             badges.insert(key, (label, left <= 0.0, Some(left)));
             s.plugins.set_model_badges("scene", 0, badges);

@@ -1,12 +1,12 @@
 //! Desktop plugin source discovery, embedded built-ins table, and `--plugin-dir` scanning,
-//! delegating core origin/manifest/hashing primitives to `opencode_plugin_runtime::sources`.
+//! delegating core origin/manifest/hashing primitives to `quati_plugin_runtime::sources`.
 
-pub use opencode_plugin_runtime::sources::{Found, Origin, Tier, content_hash};
+pub use quati_plugin_runtime::sources::{Found, Origin, Tier, content_hash};
 
 /// Sanitizes and interns `plugin`'s `icons/<name>.svg` files, logging any rejected icons to the
 /// plugin console.
 pub fn intern_icons(plugin: &str, files: &[(String, String)]) {
-    log_rejected_icons(plugin, opencode_plugin_runtime::sources::intern_icons(plugin, files));
+    log_rejected_icons(plugin, quati_plugin_runtime::sources::intern_icons(plugin, files));
 }
 
 /// Sanitizes and interns `plugin`'s `icons/<name>.svg` files directly from `origin` without
@@ -39,8 +39,8 @@ mod embedded {
     include!(concat!(env!("OUT_DIR"), "/js_builtins.rs"));
 }
 
-/// Registers desktop's and `opencode-plugin-runtime`'s build-time precompiled host JS chunks with
-/// `opencode_plugin_runtime::chunk` once per process so embedded builds (packaged/release native
+/// Registers desktop's and `quati-plugin-runtime`'s build-time precompiled host JS chunks with
+/// `quati_plugin_runtime::chunk` once per process so embedded builds (packaged/release native
 /// and `wasm32`) decode every host JS helper via `CompiledModule::from_bytes` without compiling
 /// JavaScript at runtime.
 pub(crate) fn register_host_chunks() {
@@ -48,7 +48,7 @@ pub(crate) fn register_host_chunks() {
     {
         static ONCE: std::sync::Once = std::sync::Once::new();
         ONCE.call_once(|| {
-            opencode_plugin_runtime::chunk::register_precompiled(embedded::HOST_CHUNKS);
+            quati_plugin_runtime::chunk::register_precompiled(embedded::HOST_CHUNKS);
         });
     }
 }
@@ -76,10 +76,10 @@ mod disk {
                     continue;
                 }
                 let Some(name) = dir.file_name().map(|n| n.to_string_lossy().into_owned()) else { continue };
-                let files = opencode_plugin_runtime::sources::read_files_matching(
+                let files = quati_plugin_runtime::sources::read_files_matching(
                     &dir,
                     |rel| rel != "locales",
-                    opencode_plugin_runtime::sources::is_script,
+                    quati_plugin_runtime::sources::is_script,
                 );
                 // Borrow kinds straight from the sources (no per-match `String` or per-file `Vec`),
                 // then sort + dedup before leaking so only unique names stay resident.
@@ -151,12 +151,12 @@ mod disk {
                 .and_then(|s| s.strip_suffix(".json"))
                 .is_some_and(|s| matches_lang(s) || s.strip_prefix("fill/").is_some_and(matches_lang))
         };
-        let files = opencode_plugin_runtime::sources::read_files_matching(
+        let files = quati_plugin_runtime::sources::read_files_matching(
             &root().join(plugin_id),
             |rel| rel == "locales" || rel == "locales/fill",
             is_locale,
         );
-        let catalogs = opencode_plugin_runtime::catalogs::Catalogs::folder(&files);
+        let catalogs = quati_plugin_runtime::catalogs::Catalogs::folder(&files);
         let text = catalogs.get(lang, key).or_else(|| catalogs.get("en", key)).map(|s| {
             let leaked: &'static str = Box::leak(s.into_owned().into_boxed_str());
             leaked
@@ -187,7 +187,7 @@ fn read_dir_builtin(root: &Path, id: &str) -> Option<Found> {
     if id.is_empty() || id == "." || id == ".." || id.contains(['/', '\\']) {
         return None;
     }
-    opencode_plugin_runtime::sources::read(Tier::Bundled, &root.join(id)).filter(|f| f.manifest.id == id)
+    quati_plugin_runtime::sources::read(Tier::Bundled, &root.join(id)).filter(|f| f.manifest.id == id)
 }
 
 #[cfg(all(not(disk_builtins), bundle_assets))]
@@ -351,12 +351,12 @@ pub(super) fn resolve_bundled_origin(id: &str, origin: &Origin) -> Result<Origin
 
 #[cfg(not(disk_builtins))]
 struct EmbeddedBuiltin {
-    manifest: opencode_plugin_spec::Manifest,
+    manifest: quati_plugin_spec::Manifest,
     files: &'static [(&'static str, &'static str)],
     psbc: &'static [(&'static str, &'static [u8])],
     catalogs: &'static [u8],
     #[cfg(bundle_assets)]
-    lazy_catalog: Option<opencode_plugin_runtime::catalogs::LazyCatalog>,
+    lazy_catalog: Option<quati_plugin_runtime::catalogs::LazyCatalog>,
     error: Option<String>,
 }
 
@@ -393,10 +393,10 @@ fn embedded_builtins() -> &'static [EmbeddedBuiltin] {
             .filter_map(|&(id, files, psbc, catalogs)| {
                 #[cfg(not(bundle_assets))]
                 let _ = id;
-                let found = opencode_plugin_runtime::sources::read_embedded(files, psbc, catalogs)?;
+                let found = quati_plugin_runtime::sources::read_embedded(files, psbc, catalogs)?;
                 #[cfg(bundle_assets)]
                 let lazy_catalog = embedded::CATALOG_SIZES.iter().any(|(name, _)| *name == id).then_some(
-                    opencode_plugin_runtime::catalogs::LazyCatalog {
+                    quati_plugin_runtime::catalogs::LazyCatalog {
                         id,
                         english: catalogs,
                         load: mapped_catalog,
@@ -421,13 +421,13 @@ fn embedded_builtins() -> &'static [EmbeddedBuiltin] {
 pub fn builtins() -> Vec<Found> {
     #[cfg(disk_builtins)]
     {
-        opencode_plugin_runtime::sources::scan(Tier::Bundled, disk::root())
+        quati_plugin_runtime::sources::scan(Tier::Bundled, disk::root())
     }
     #[cfg(not(disk_builtins))]
     {
         #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
         {
-            let mut out = opencode_plugin_runtime::sources::scan(Tier::Bundled, repo_root());
+            let mut out = quati_plugin_runtime::sources::scan(Tier::Bundled, repo_root());
             let embedded: Vec<Found> = {
                 let repo_ids: rustc_hash::FxHashSet<&str> = out.iter().map(|f| f.manifest.id.as_str()).collect();
                 embedded_builtins()
@@ -452,7 +452,7 @@ pub fn builtin_by_id(id: &str) -> Option<Found> {
     #[cfg(disk_builtins)]
     {
         read_dir_builtin(disk::root(), id).or_else(|| {
-            opencode_plugin_runtime::sources::scan(Tier::Bundled, disk::root())
+            quati_plugin_runtime::sources::scan(Tier::Bundled, disk::root())
                 .into_iter()
                 .find(|f| f.manifest.id == id)
         })
@@ -492,15 +492,15 @@ pub fn scan_roots() -> Vec<(Tier, PathBuf)> {
         if let Some(data) = (env.data_dir)() {
             push(Tier::User, data.join("plugins"));
             if let Some(parent) = data.parent() {
-                push(Tier::User, parent.join("rune-opencode").join("plugins"));
+                push(Tier::User, parent.join("rune-quati").join("plugins"));
             }
         }
-        if let Some(cfg_dir) = std::env::var_os("OPENCODE_CONFIG_DIR").filter(|v| !v.is_empty()) {
+        if let Some(cfg_dir) = std::env::var_os("QUATI_CONFIG_DIR").filter(|v| !v.is_empty()) {
             push(Tier::User, PathBuf::from(cfg_dir).join("plugins"));
         } else {
             let home = (env.home_dir)();
             if !home.is_empty() {
-                push(Tier::User, PathBuf::from(home).join(".config").join("opencode").join("plugins"));
+                push(Tier::User, PathBuf::from(home).join(".config").join("quati").join("plugins"));
             }
         }
         tiers
@@ -519,7 +519,7 @@ pub fn folders() -> Vec<Found> {
         let mut seen_ids = std::collections::HashSet::new();
         let mut found = Vec::new();
         for (tier, root) in tiers {
-            for mut item in opencode_plugin_runtime::sources::scan(tier, &root) {
+            for mut item in quati_plugin_runtime::sources::scan(tier, &root) {
                 if let Some(dir) = item.origin.dir() {
                     let canon = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
                     if !seen_dirs.insert((tier, canon)) {
@@ -645,7 +645,7 @@ pub(super) fn psbc_pack_hash(id: &str) -> Option<&'static str> {
 /// so `prebaked::seed` skips directory-backed built-ins and preserves their SHA-256 records.
 #[cfg(all(debug_assertions, not(disk_builtins), not(target_arch = "wasm32")))]
 pub(super) fn repo_builtin_ids() -> rustc_hash::FxHashSet<String> {
-    opencode_plugin_runtime::sources::scan(Tier::Bundled, repo_root())
+    quati_plugin_runtime::sources::scan(Tier::Bundled, repo_root())
         .into_iter()
         .map(|f| f.manifest.id)
         .collect()
@@ -685,15 +685,15 @@ pub fn builtin_message(plugin_id: &str, lang: &str, key: &str) -> Option<&'stati
     }
     #[cfg(all(not(disk_builtins), not(bundle_assets)))]
     {
-        opencode_plugin_runtime::sources::builtin_message(embedded::BUILTINS, plugin_id, lang, key)
+        quati_plugin_runtime::sources::builtin_message(embedded::BUILTINS, plugin_id, lang, key)
     }
     #[cfg(all(not(disk_builtins), bundle_assets))]
     {
         if lang == "en" {
-            return opencode_plugin_runtime::sources::builtin_message(embedded::BUILTINS, plugin_id, lang, key);
+            return quati_plugin_runtime::sources::builtin_message(embedded::BUILTINS, plugin_id, lang, key);
         }
         let &(_, _, _, fallback) = embedded::BUILTINS.iter().find(|(id, _, _, _)| *id == plugin_id)?;
-        let table = opencode_plugin_runtime::catalogs::Catalogs::Table(mapped_catalog(plugin_id, fallback));
+        let table = quati_plugin_runtime::catalogs::Catalogs::Table(mapped_catalog(plugin_id, fallback));
         match table.get(lang, key).or_else(|| table.get("en", key))? {
             std::borrow::Cow::Borrowed(s) => Some(s),
             std::borrow::Cow::Owned(_) => None,

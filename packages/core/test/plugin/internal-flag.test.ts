@@ -1,33 +1,33 @@
 import { describe, expect } from "bun:test"
 import { Duration, Effect, Layer, Stream } from "effect"
-import { Config } from "@opencode/core/config"
-import { Document, Event, Info } from "@opencode/schema/config"
-import { ConfigExperimental } from "@opencode/schema/config/experimental"
-import { PluginHost } from "@opencode/core/plugin/host"
-import { ArtifactTools } from "@opencode/core/tool/plugin/artifact"
-import { AutomationTools } from "@opencode/core/tool/plugin/automation"
-import { ImageGenerateTool } from "@opencode/core/tool/plugin/image-generate"
-import { VideoGenerateTool } from "@opencode/core/tool/plugin/video-generate"
-import { WebSearchTool } from "@opencode/core/tool/plugin/websearch"
-import { SessionInterruptTool } from "@opencode/core/tool/plugin/session-interrupt"
-import { CancelTool } from "@opencode/core/tool/plugin/cancel"
+import { Config } from "@quati/core/config"
+import { Document, Event, Info } from "@quati/schema/config"
+import { ConfigExperimental } from "@quati/schema/config/experimental"
+import { PluginHost } from "@quati/core/plugin/host"
+import { ArtifactTools } from "@quati/core/tool/plugin/artifact"
+import { AutomationTools } from "@quati/core/tool/plugin/automation"
+import { ImageGenerateTool } from "@quati/core/tool/plugin/image-generate"
+import { VideoGenerateTool } from "@quati/core/tool/plugin/video-generate"
+import { WebSearchTool } from "@quati/core/tool/plugin/websearch"
+import { SessionInterruptTool } from "@quati/core/tool/plugin/session-interrupt"
+import { CancelTool } from "@quati/core/tool/plugin/cancel"
 import { PluginTestLayer } from "./fixture"
 import { drain } from "../lib/clock"
-import { App } from "@opencode/core/app"
-import { ConfigPluginSource } from "@opencode/core/config/plugin/source"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { Flag } from "@opencode/core/flag"
-import { Instance } from "@opencode/core/instance"
-import { Location } from "@opencode/core/location"
-import { LocationServiceMap } from "@opencode/core/location-services"
-import { Plugin } from "@opencode/core/plugin"
-import { SdkPlugins } from "@opencode/core/plugin/sdk"
-import { AbsolutePath } from "@opencode/core/schema"
-import { Tool } from "@opencode/core/tool"
-import { TodoTool } from "@opencode/core/tool/plugin/todo"
-import { LayerNode } from "@opencode/util/effect/layer-node"
-import { Global } from "@opencode/util/global"
-import { Npm } from "@opencode/util/npm"
+import { App } from "@quati/core/app"
+import { ConfigPluginSource } from "@quati/core/config/plugin/source"
+import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
+import { Flag } from "@quati/core/flag"
+import { Instance } from "@quati/core/instance"
+import { Location } from "@quati/core/location"
+import { LocationServiceMap } from "@quati/core/location-services"
+import { Plugin } from "@quati/core/plugin"
+import { SdkPlugins } from "@quati/core/plugin/sdk"
+import { AbsolutePath } from "@quati/core/schema"
+import { Tool } from "@quati/core/tool"
+import { TodoTool } from "@quati/core/tool/plugin/todo"
+import { LayerNode } from "@quati/util/effect/layer-node"
+import { Global } from "@quati/util/global"
+import { Npm } from "@quati/util/npm"
 import { Bus } from "../../src/bus"
 import { Database } from "../../src/database/database"
 import { tempGlobalLayer } from "../fixture/global"
@@ -89,7 +89,7 @@ const it = testEffect(
 )
 
 describe("PluginInternal flags", () => {
-  it.live("turns flagged built-in tools on for a dev-channel server with no config while keeping todo off", () =>
+  it.live("turns flagged built-in tools on for a dev-channel server with no config along with the plan", () =>
     Effect.gen(function* () {
       const directory = yield* tmpdirScoped()
       const locations = yield* LocationServiceMap.Service
@@ -106,10 +106,10 @@ describe("PluginInternal flags", () => {
         Effect.provide(locations.get(Location.Ref.make({ directory: AbsolutePath.make(directory.path) }))),
       )
 
-      expect(registered).toContain("opencode_artifact_create")
+      expect(registered).toContain("quati_artifact_create")
       expect(registered).toContain("shell")
-      expect(registered).toContain("opencode_session_interrupt")
-      expect(registered).not.toContain(TodoTool.name)
+      expect(registered).toContain("quati_session_interrupt")
+      expect(registered).toContain(TodoTool.name)
       expect(direct).not.toContain("shell")
     }).pipe(Effect.provideService(Flag.Overrides, undefined)),
   )
@@ -139,10 +139,10 @@ describe("Flag-driven tool reloads", () => {
       })
       yield* drain
       const initial = builds.count
-      expect((yield* tools.list()).map((tool) => tool.id)).not.toContain(TodoTool.name)
+      expect((yield* tools.list()).map((tool) => tool.id)).toContain(TodoTool.name)
       expect((yield* tools.list()).map((tool) => tool.id)).not.toContain(CancelTool.name)
       // Not gated on full_codemode.
-      expect((yield* tools.list()).map((tool) => tool.id)).toContain("opencode_session_interrupt")
+      expect((yield* tools.list()).map((tool) => tool.id)).toContain("quati_session_interrupt")
       expect((yield* toolDefinitions(tools)).map((tool) => tool.name)).toContain("websearch")
 
       yield* config.setEntries([new Document({ type: "document", info: new Info({ shell: "/bin/sh" }) })])
@@ -154,15 +154,15 @@ describe("Flag-driven tool reloads", () => {
         new Document({
           type: "document",
           info: new Info({
-            experimental: new ConfigExperimental.Info({ todo: true, artifacts: true, full_codemode: true }),
+            experimental: new ConfigExperimental.Info({ todo: false, artifacts: true, full_codemode: true }),
           }),
         }),
       ])
       yield* bus.publish(Event.Updated, {})
       yield* drain
       expect(builds.count).toBe(initial + 1)
-      expect((yield* tools.list()).map((tool) => tool.id)).toContain(TodoTool.name)
-      expect((yield* tools.list()).map((tool) => tool.id)).toContain("opencode_artifact_create")
+      expect((yield* tools.list()).map((tool) => tool.id)).not.toContain(TodoTool.name)
+      expect((yield* tools.list()).map((tool) => tool.id)).toContain("quati_artifact_create")
       // A top-level tool even with full_codemode.
       expect((yield* toolDefinitions(tools)).map((tool) => tool.name)).toContain(CancelTool.name)
       expect((yield* toolDefinitions(tools)).map((tool) => tool.name)).not.toContain("websearch")
@@ -171,7 +171,7 @@ describe("Flag-driven tool reloads", () => {
       yield* bus.publish(Event.Updated, {})
       yield* drain
       expect(builds.count).toBe(initial + 2)
-      expect((yield* tools.list()).map((tool) => tool.id)).not.toContain(TodoTool.name)
+      expect((yield* tools.list()).map((tool) => tool.id)).toContain(TodoTool.name)
       expect((yield* toolDefinitions(tools)).map((tool) => tool.name)).toContain("websearch")
     }).pipe(Effect.provideService(Flag.Overrides, undefined)),
   )

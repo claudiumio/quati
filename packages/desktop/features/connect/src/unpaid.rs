@@ -1,14 +1,13 @@
 //! Unpaid free-model picker (`packages/app/src/providers/models/unpaid.tsx`, `#64927`).
 //!
 //! Shown instead of the full model dialog when the user has no paid provider connected: lists
-//! available free models (if any) above a card grid of popular providers (OpenCode, OpenAI,
-//! Anthropic, Google, GitHub Copilot) and a link to view all providers in the Connect dialog.
+//! available free models (if any) above a card grid of popular providers and a link to view all providers in the Connect dialog.
 
-use opencode_i18n::t;
-use opencode_kit::model::Model;
-use opencode_ui::dialog::DialogSize;
-use opencode_ui::focus::FocusExt;
-use opencode_ui::palette::{Elevate as _, Pal};
+use quati_i18n::t;
+use quati_kit::model::Model;
+use quati_ui::dialog::DialogSize;
+use quati_ui::focus::FocusExt;
+use quati_ui::palette::{Elevate as _, Pal};
 use rune::{
     Color, Cx, El, Key, KeyEvent, Spring, TextStyle, Transition, Tx, col, el, icon, row,
     spacer, text,
@@ -22,14 +21,13 @@ use crate::{ConnectHost, Modal, ModalEvent};
 /// Header title (`dialog.tsx` / `unpaid.tsx:87`): `15px`, `530`, `-0.13px`.
 const TITLE: TextStyle = TextStyle::new(15.0, 530.0).lh(16.0).tracking(-0.13);
 
-/// Featured provider order (`unpaid.tsx:19`): OpenCode, then top providers. Go connects through
-/// the OpenCode connection, so it is not featured (`#65466`).
+/// Os provedores em destaque. O Ollama e o LM Studio entram sozinhos quando estão abertos.
 const FEATURED: [(&str, &str); 5] = [
-    ("opencode", "OpenCode"),
-    ("openai", "OpenAI"),
     ("anthropic", "Anthropic"),
+    ("openai", "OpenAI"),
     ("google", "Google"),
-    ("github-copilot", "GitHub Copilot"),
+    ("openrouter", "OpenRouter"),
+    ("deepseek", "DeepSeek"),
 ];
 
 enum Target {
@@ -83,8 +81,8 @@ fn featured_providers(host: &dyn ConnectHost) -> Vec<(String, String)> {
         let name = match listed {
             Some(list) => match list.iter().find(|i| i.id == id) {
                 Some(i) => {
-                    if id == "opencode" {
-                        t!("provider.connect.opencode.name").to_owned()
+                    if id == "quati" {
+                        t!("provider.connect.quati.name").to_owned()
                     } else {
                         i.name.clone()
                     }
@@ -92,8 +90,8 @@ fn featured_providers(host: &dyn ConnectHost) -> Vec<(String, String)> {
                 None => continue,
             },
             None => {
-                if id == "opencode" {
-                    t!("provider.connect.opencode.name").to_owned()
+                if id == "quati" {
+                    t!("provider.connect.quati.name").to_owned()
                 } else {
                     fallback.to_owned()
                 }
@@ -189,7 +187,7 @@ pub fn key(host: &mut dyn ConnectHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
     } else if !list.is_empty()
         && !tx.key_modifier_state().hyper()
         && !tx.key_modifier_state().xkb_meta()
-        && let Some(step) = opencode_ui::popover::nav_step_tx(ev, false, tx)
+        && let Some(step) = quati_ui::popover::nav_step_tx(ev, false, tx)
     {
         let n = list.len();
         let focused = tx.focused();
@@ -347,7 +345,7 @@ fn dialog_inner(s: &dyn ConnectHost, p: &Pal, win: [f32; 2], hooks: &DialogHooks
     let card_index_base = models.len();
     let provider_card = |idx: usize, id: String, name: String| -> El {
         let is_active = active == Some(card_index_base + idx);
-        let note = (id == "opencode").then(|| t!("dialog.provider.opencode.note"));
+        let note = (id == "quati").then(|| t!("dialog.provider.quati.note"));
         let pick_id = id.clone();
         let mut label_col = col()
             .grow(1.0)
@@ -505,7 +503,7 @@ pub fn dialog<H: ConnectHost + 'static>(s: &H, p: &Pal, win: [f32; 2]) -> Vec<El
     };
     let more_btn = |btn: El| btn.on_press(|s: &mut H, tx: &mut Tx| crate::open(s, None, false, tx));
     let scroll = |outer: El, inner: El| {
-        opencode_ui::scroller::scroller("unpaid-models-scroll").build::<H>(p, outer, inner)
+        quati_ui::scroller::scroller("unpaid-models-scroll").build::<H>(p, outer, inner)
     };
     let modal = |surface: El| surface.modal_tx(true, |s: &mut H, tx: &mut Tx| close(s, tx));
     dialog_inner(

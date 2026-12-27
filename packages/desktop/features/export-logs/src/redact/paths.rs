@@ -351,7 +351,7 @@ pub(super) fn scrub_non_home_paths(input: &str) -> Cow<'_, str> {
         }
 
         // 3. Scrubbed user-home path (`<HOME>/...`, `/Users/<USER>/...`, `\home\<USER>\...`,
-        //    single or escaped backslashes): collapse unless inside an allowlisted OpenCode dir.
+        //    single or escaped backslashes): collapse unless inside an allowlisted Quati dir.
         if matches!(bytes[i], b'<' | b'/' | b'\\')
             && let Some((end, replacement)) = match_scrubbed_home_path(input, bytes, i)
         {
@@ -607,13 +607,13 @@ fn match_scrubbed_home_path(
 
 fn is_allowlisted_home_subpath(subpath: &str) -> bool {
     const APP_IDS: &[&str] = &[
-        "opencode",
-        "rune-opencode",
         "quati",
-        "opencode-rune",
-        "co.anomaly.opencode",
-        "ai.opencode.desktop",
-        "anomaly.opencode-rune",
+        "rune-quati",
+        "quati",
+        "quati-rune",
+        "io.github.claudiumio.quati",
+        "io.github.claudiumio.quati",
+        "io.github.claudiumio.quati-rune",
     ];
     if subpath.split(['/', '\\']).any(|s| s == "..") {
         return false;
@@ -623,7 +623,7 @@ fn is_allowlisted_home_subpath(subpath: &str) -> bool {
         return false;
     };
     let is_app = |seg: &str| APP_IDS.iter().any(|p| matches_app_prefix(seg, p));
-    let matched_root = if matches_app_prefix(s0, ".opencode") {
+    let matched_root = if matches_app_prefix(s0, ".quati") {
         true
     } else if let Some(s1) = segs.next() {
         if (s0.eq_ignore_ascii_case(".config") || s0.eq_ignore_ascii_case(".cache")) && is_app(s1) {
@@ -659,7 +659,7 @@ fn is_allowlisted_app_tail<'a>(mut rest: impl Iterator<Item = &'a str>) -> bool 
         if !second.eq_ignore_ascii_case("updates") {
             return is_safe_filename(second) && rest.next().is_none();
         }
-    } else if first.eq_ignore_ascii_case("opencode") {
+    } else if first.eq_ignore_ascii_case("quati") {
         if !rest.next().is_some_and(|s| s.eq_ignore_ascii_case("log")) {
             return false;
         }

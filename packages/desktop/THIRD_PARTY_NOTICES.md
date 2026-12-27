@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-OpenCode (Rune) incorporates the third-party software, fonts, dictionaries, and libraries listed below. Original copyright notices and license texts are reproduced verbatim for attribution and redistribution compliance.
+Quati Code incorporates the third-party software, fonts, dictionaries, and libraries listed below. Original copyright notices and license texts are reproduced verbatim for attribution and redistribution compliance.
 
 ---
 
@@ -8,6 +8,12 @@ OpenCode (Rune) incorporates the third-party software, fonts, dictionaries, and 
 
 Standalone license files also ship alongside the font assets in `apps/desktop/assets/fonts/` (and `fonts/` in browser builds). The full SIL Open Font License, Version 1.1 text appears in [Section 2](#sil-open-font-license-version-11).
 
+- **Instrument Sans** (`https://github.com/Instrument/instrument-sans`) — SIL Open Font License 1.1
+  - `apps/desktop/assets/fonts/InstrumentSans-OFL.txt`
+  - `Copyright 2022 The Instrument Sans Project Authors (https://github.com/Instrument/instrument-sans)`
+- **Spline Sans Mono** (`https://github.com/SorkinType/SplineSansMono`) — SIL Open Font License 1.1
+  - `apps/desktop/assets/fonts/SplineSansMono-OFL.txt`
+  - `Copyright 2022 The Spline Sans Mono Project Authors (https://github.com/SorkinType/SplineSansMono)`
 - **Inter** (`https://github.com/rsms/inter`) — SIL Open Font License 1.1
   - `apps/desktop/assets/fonts/Inter-LICENSE.txt`
   - `Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)`

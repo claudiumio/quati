@@ -2,14 +2,14 @@ import { describe, expect, test } from "bun:test"
 import fs from "fs/promises"
 import path from "path"
 import { Effect } from "effect"
-import { LayerNode } from "@opencode/util/effect/layer-node"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { Environment } from "@opencode/core/environment/index"
-import { Location } from "@opencode/core/location"
-import { Ripgrep } from "@opencode/core/ripgrep"
-import { RipgrepBinary } from "@opencode/core/ripgrep/binary"
-import { RelativePath } from "@opencode/core/schema"
-import { GrepTool } from "@opencode/core/tool/plugin/grep"
+import { LayerNode } from "@quati/util/effect/layer-node"
+import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
+import { Environment } from "@quati/core/environment/index"
+import { Location } from "@quati/core/location"
+import { Ripgrep } from "@quati/core/ripgrep"
+import { RipgrepBinary } from "@quati/core/ripgrep/binary"
+import { RelativePath } from "@quati/core/schema"
+import { GrepTool } from "@quati/core/tool/plugin/grep"
 import { tmpdirScoped, withTempDir } from "./fixture/tmpdir"
 import { testEffect } from "./lib/effect"
 import { tempLocationLayer } from "./fixture/location"
@@ -110,6 +110,23 @@ describe("Ripgrep", () => {
     ),
   )
 
+  it.live("greps env files only when one is named", () =>
+    withTempDir((tmp) =>
+      Effect.gen(function* () {
+        for (const name of [".env", "prod.env", ".env.local", "a.ts"])
+          yield* Effect.promise(() => fs.writeFile(path.join(tmp.path, name), "needle\n"))
+        const environment = yield* Environment.Service
+        const ripgrep = yield* Ripgrep.Service
+        const input = { environment, cwd: tmp.path, pattern: "needle", limit: 10 }
+        for (const include of [undefined, ".env*", "*"])
+          expect((yield* ripgrep.grep({ ...input, include })).map((match) => match.entry.path)).toEqual(
+            include === ".env*" ? [] : [RelativePath.make("a.ts")],
+          )
+        expect(yield* ripgrep.grep({ ...input, file: ".env" })).toHaveLength(1)
+      }),
+    ),
+  )
+
   it.live("greps lines that are not valid UTF-8", () =>
     withTempDir((tmp) =>
       Effect.gen(function* () {
@@ -151,15 +168,15 @@ describe("Ripgrep", () => {
   it.live("never includes git metadata", () =>
     withTempDir((tmp) =>
       Effect.gen(function* () {
-        yield* Effect.promise(() => fs.mkdir(path.join(tmp.path, ".opencode")))
-        yield* Effect.promise(() => fs.writeFile(path.join(tmp.path, ".opencode", "config"), "needle\n"))
+        yield* Effect.promise(() => fs.mkdir(path.join(tmp.path, ".quati")))
+        yield* Effect.promise(() => fs.writeFile(path.join(tmp.path, ".quati", "config"), "needle\n"))
         yield* Effect.promise(() => fs.mkdir(path.join(tmp.path, ".git")))
         yield* Effect.promise(() => fs.writeFile(path.join(tmp.path, ".git", "config"), "needle\n"))
         const environment = yield* Environment.Service
         const ripgrep = yield* Ripgrep.Service
 
         const files = yield* ripgrep.find({ environment, cwd: tmp.path, pattern: "**/*", limit: 10 })
-        expect(files.map((item) => item.path)).toContain(RelativePath.make(".opencode/config"))
+        expect(files.map((item) => item.path)).toContain(RelativePath.make(".quati/config"))
         expect(files.map((item) => item.path)).not.toContain(RelativePath.make(".git/config"))
 
         const observed: string[] = []
@@ -179,7 +196,7 @@ describe("Ripgrep", () => {
           include: "config",
           limit: 10,
         })
-        expect(matches.map((item) => item.entry.path)).toContain(RelativePath.make(".opencode/config"))
+        expect(matches.map((item) => item.entry.path)).toContain(RelativePath.make(".quati/config"))
         expect(matches.map((item) => item.entry.path)).not.toContain(RelativePath.make(".git/config"))
       }),
     ),

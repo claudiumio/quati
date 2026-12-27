@@ -7,10 +7,10 @@ mod input;
 use std::cell::Cell;
 
 use browser_pane::PickedElement;
-use opencode_ui::compact_comment::{
+use quati_ui::compact_comment::{
     CompactAction, Field, FollowUp, compact_action_shell, compact_input_field, preview_bar,
 };
-use opencode_ui::palette::{Elevate as _, Pal, kit};
+use quati_ui::palette::{Elevate as _, Pal, kit};
 use rune::machine::{Attempt, Seq};
 use rune::{
     Cursor, El, Spring, TextEdit, TextStyle, Transition, Tx, Waker, col, el,
@@ -68,7 +68,7 @@ pub struct BrowserOverlay {
     pub state: Overlay,
     pub(super) describe: super::comment_describe::PendingDescribe,
     seq: Seq,
-    mention_fetch: opencode_kit::async_task::AsyncLatest<(Attempt, Option<Vec<String>>)>,
+    mention_fetch: quati_kit::async_task::AsyncLatest<(Attempt, Option<Vec<String>>)>,
     /// Deadline armed under `BROWSER_COMMENT_MENTION_WAKE_KEY`; kept in a `Cell` so polls do not
     /// bump `Tracked<BrowserPane>` or re-arm identical deadlines.
     mention_wake: Cell<Option<f64>>,
@@ -176,14 +176,14 @@ fn delivery_label(app: &dyn BrowserSurfaceHost) -> &'static str {
     // Matches official `host-apis.ts:690-693` (`UP-137` `#65264`): browser comments follow Enter's
     // delivery (`send` when idle, user's follow-up setting `steer` or `queue` when working).
     match (app.quote_session_busy(), app.quote_follow_up()) {
-        (false, _) => opencode_i18n::t!("rune.browser.comment.send"),
-        (true, FollowUp::Steer) => opencode_i18n::t!("rune.browser.comment.steer"),
-        (true, FollowUp::Queue) => opencode_i18n::t!("rune.browser.comment.queue"),
+        (false, _) => quati_i18n::t!("rune.browser.comment.send"),
+        (true, FollowUp::Steer) => quati_i18n::t!("rune.browser.comment.steer"),
+        (true, FollowUp::Queue) => quati_i18n::t!("rune.browser.comment.queue"),
     }
 }
 
 fn mod_enter_keys() -> [String; 2] {
-    let mod_key = if cfg!(target_os = "macos") { "⌘".to_owned() } else { opencode_i18n::t!("common.key.ctrl").to_owned() };
+    let mod_key = if cfg!(target_os = "macos") { "⌘".to_owned() } else { quati_i18n::t!("common.key.ctrl").to_owned() };
     [mod_key, "⏎".to_owned()]
 }
 
@@ -209,10 +209,10 @@ fn record_editor_layout(app: &mut dyn BrowserSurfaceHost, h: f32, tx: &mut Tx) {
 mod ops {
     use std::rc::Rc;
 
-    use opencode_ui::compact_comment::{
+    use quati_ui::compact_comment::{
         FieldAct, FieldEvent, Mention, compact_field_scroller, mention_rows,
     };
-    use opencode_ui::palette::Pal;
+    use quati_ui::palette::Pal;
     use rune::{El, Tx};
 
     use super::{
@@ -269,14 +269,14 @@ mod ops {
         }
         #[allow(deprecated)]
         fn cancel_btn(&self, k: &rune_kit::Kit, label: &str) -> El {
-            opencode_ui::widgets::button(label, rune_kit::ButtonVariant::Ghost)
+            quati_ui::widgets::button(label, rune_kit::ButtonVariant::Ghost)
                 .size(rune_kit::ButtonSize::Small)
                 .on_press(|app: &mut H, tx: &mut Tx| close_browser_overlay_tx(app, tx))
                 .build(k)
         }
         #[allow(deprecated)]
         fn submit_btn(&self, k: &rune_kit::Kit, label: &str, disabled: bool) -> El {
-            opencode_ui::widgets::button(label, rune_kit::ButtonVariant::Contrast)
+            quati_ui::widgets::button(label, rune_kit::ButtonVariant::Contrast)
                 .size(rune_kit::ButtonSize::Small)
                 .disabled(disabled)
                 .on_press(|app: &mut H, tx: &mut Tx| on_action_press(app, tx))
@@ -376,14 +376,14 @@ fn view_inner(s: &dyn BrowserSurfaceHost, ops: &dyn ops::CommentOps, p: &Pal, ta
                     .help(selector).help_above(),
             );
             let input_field = ops.wire_input(compact_input_field(
-                draft, FIELD, "browser-comment-field", opencode_i18n::t!("rune.browser.comment.label"),
-                opencode_i18n::t!("plugin.browser.comment.placeholder"), 20.0, s.spellcheck(), p,
+                draft, FIELD, "browser-comment-field", quati_i18n::t!("rune.browser.comment.label"),
+                quati_i18n::t!("plugin.browser.comment.placeholder"), 20.0, s.spellcheck(), p,
             ));
             let input = ops.field_scroller(p, "browser-comment-field-scroll", 20.0, true, input_field);
             let field_col = col().grow(1.0).shrink().min_w(0.0).gap(8.0).child(input).children(ops.mentions(p, &field.mention));
 
             let empty = draft.text.trim().is_empty();
-            let primary_label = if empty { opencode_i18n::t!("rune.browser.comment.attach") } else { opencode_i18n::t!("rune.browser.comment.submit") };
+            let primary_label = if empty { quati_i18n::t!("rune.browser.comment.attach") } else { quati_i18n::t!("rune.browser.comment.submit") };
             let (action_el, enabled) = compact_action_shell(p, CompactAction {
                 key: "browser-comment-submit", empty, alternate: field.alternate, sending: false,
                 available: s.can_send_comment(), primary_label, alt_label: delivery_label(s), alt_keys: mod_enter_keys(),
@@ -413,8 +413,8 @@ fn view_inner(s: &dyn BrowserSurfaceHost, ops: &dyn ops::CommentOps, p: &Pal, ta
                 .child(text(heading).font(META).color(p.faint).truncate().grow(1.0).shrink().min_w(0.0));
 
             let input_field = ops.wire_input(compact_input_field(
-                draft, NOTE_FIELD, "browser-note-field", opencode_i18n::t!("plugin.browser.page.add"),
-                opencode_i18n::t!("rune.browser.page.placeholder"), 64.0, s.spellcheck(), p,
+                draft, NOTE_FIELD, "browser-note-field", quati_i18n::t!("plugin.browser.page.add"),
+                quati_i18n::t!("rune.browser.page.placeholder"), 64.0, s.spellcheck(), p,
             ));
             let input = ops.field_scroller(p, "browser-note-field-scroll", 64.0, false, input_field);
             let field_col = col().w_full().gap(8.0).child(input).children(ops.mentions(p, &field.mention));
@@ -422,11 +422,11 @@ fn view_inner(s: &dyn BrowserSurfaceHost, ops: &dyn ops::CommentOps, p: &Pal, ta
             let k = &kit(p);
             let empty = draft.text.trim().is_empty();
             let alternate = field.alternate;
-            let primary_label = opencode_i18n::t!("ui.lineComment.submit");
+            let primary_label = quati_i18n::t!("ui.lineComment.submit");
             let alt_label = delivery_label(s);
             let submit_label = if alternate { alt_label } else { primary_label };
             let submit_disabled = empty || (alternate && !s.can_send_comment());
-            let cancel_btn = ops.cancel_btn(k, opencode_i18n::t!("ui.lineComment.cancel"))
+            let cancel_btn = ops.cancel_btn(k, quati_i18n::t!("ui.lineComment.cancel"))
                 .key("browser-note-cancel");
             let submit_btn = ops.submit_btn(k, submit_label, submit_disabled)
                 .key("browser-note-submit")
@@ -457,8 +457,8 @@ fn overlay_card<H: 'static>(
     p: &Pal, key: &'static str, scroll_key: &'static str, width: f32, max_h: f32,
     radius: f32, elevation: [rune::Shadow; 4], shell: El,
 ) -> El {
-    let body = opencode_ui::scroller::scroller(scroll_key)
-        .bar(opencode_ui::scroller::Bar::MenuScroll)
+    let body = quati_ui::scroller::scroller(scroll_key)
+        .bar(quati_ui::scroller::Bar::MenuScroll)
         .build::<H>(p, col().w_full().max_h(max_h), shell);
     col()
         .key(key).paint_contained_self().w(width).radius(radius).fill(p.layer1)

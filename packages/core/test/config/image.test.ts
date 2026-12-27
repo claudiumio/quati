@@ -1,14 +1,14 @@
 import { describe, expect } from "bun:test"
-import { Bus } from "@opencode/core/bus"
-import { Config } from "@opencode/core/config"
-import { ConfigIntegration } from "@opencode/core/config/integration"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { Image } from "@opencode/core/image"
-import { Plugin } from "@opencode/core/plugin"
-import { PluginHost } from "@opencode/core/plugin/host"
-import { ConfigObservers } from "@opencode/core/config/plugin/observers"
-import { Document, Event, Info, type Entry } from "@opencode/schema/config"
-import { Integration } from "@opencode/schema/integration"
+import { Bus } from "@quati/core/bus"
+import { Config } from "@quati/core/config"
+import { ConfigIntegration } from "@quati/core/config/integration"
+import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
+import { Image } from "@quati/core/image"
+import { Plugin } from "@quati/core/plugin"
+import { PluginHost } from "@quati/core/plugin/host"
+import { ConfigObservers } from "@quati/core/config/plugin/observers"
+import { Document, Event, Info, type Entry } from "@quati/schema/config"
+import { Integration } from "@quati/schema/integration"
 import { Effect, Layer, Schema, Stream } from "effect"
 import { waitUntil } from "../lib/eventually"
 import { testEffect } from "../lib/effect"
@@ -31,7 +31,7 @@ describe("ConfigObservers.image", () => {
       const plugins = yield* Plugin.Service
       yield* config.setEntries([
         ConfigIntegration.make({
-          integrationID: Integration.ID.make("opencode"),
+          integrationID: Integration.ID.make("quati"),
           connection: { type: "env", name: "TEST_KEY" },
           info: Schema.decodeUnknownSync(ConfigIntegration.Remote)({ media: { image: { max_width: 512 } } }),
         }),

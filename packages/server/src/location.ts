@@ -1,12 +1,12 @@
-import { FileSystem } from "@opencode/core/filesystem";
-import { Location } from "@opencode/core/location";
-import { LocationServiceMap } from "@opencode/core/location-service-map";
-import { AbsolutePath } from "@opencode/core/schema";
-import { Session } from "@opencode/core/session";
+import { FileSystem } from "@quati/core/filesystem";
+import { Location } from "@quati/core/location";
+import { LocationServiceMap } from "@quati/core/location-service-map";
+import { AbsolutePath } from "@quati/core/schema";
+import { Session } from "@quati/core/session";
 import {
   LocationNotFoundError,
   InvalidRequestError,
-} from "@opencode/protocol/errors";
+} from "@quati/protocol/errors";
 import { Effect, Layer, Schema } from "effect";
 import { HttpServerRequest } from "effect/http";
 import { HttpApiMiddleware } from "effect/http-api";
@@ -19,7 +19,7 @@ export type LocationServices = Layer.Success<
 export class LocationMiddleware extends HttpApiMiddleware.Service<
   LocationMiddleware,
   { provides: LocationServices }
->()("@opencode/HttpApiLocation", { error: [LocationNotFoundError] }) {}
+>()("@quati/HttpApiLocation", { error: [LocationNotFoundError] }) {}
 
 export function locationErrors<A, E, R>(effect: Effect.Effect<A, E, R>) {
   return effect.pipe(
@@ -77,8 +77,8 @@ export function requestRef(
   const query = new URL(request.url, "http://localhost").searchParams;
   const directory =
     query.get("location[directory]") ||
-    (request.headers["x-opencode-directory"]
-      ? decode(request.headers["x-opencode-directory"])
+    (request.headers["x-quati-directory"]
+      ? decode(request.headers["x-quati-directory"])
       : fallback);
   return Location.Ref.make({
     directory: AbsolutePath.make(directory),

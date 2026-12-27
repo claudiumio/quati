@@ -1,18 +1,18 @@
-import { Bus } from "@opencode/core/bus"
-import { Config } from "@opencode/core/config"
-import { ConfigIdentityPlugin } from "@opencode/core/config/plugin/identity"
-import { ConfigProviderPlugin } from "@opencode/core/config/plugin/provider"
-import { Credential } from "@opencode/core/credential"
-import { Identity } from "@opencode/core/identity"
-import { Integration } from "@opencode/core/integration"
-import { Model } from "@opencode/core/model"
-import { Plugin } from "@opencode/core/plugin"
-import { PluginHost } from "@opencode/core/plugin/host"
-import { acceptsLiteLLMToken } from "@opencode/core/oauth/litellm"
-import { LiteLLMPlugin } from "@opencode/core/plugin/provider/litellm"
-import { Provider } from "@opencode/core/provider"
-import { Document, Event, Info } from "@opencode/schema/config"
-import { Money } from "@opencode/schema/money"
+import { Bus } from "@quati/core/bus"
+import { Config } from "@quati/core/config"
+import { ConfigIdentityPlugin } from "@quati/core/config/plugin/identity"
+import { ConfigProviderPlugin } from "@quati/core/config/plugin/provider"
+import { Credential } from "@quati/core/credential"
+import { Identity } from "@quati/core/identity"
+import { Integration } from "@quati/core/integration"
+import { Model } from "@quati/core/model"
+import { Plugin } from "@quati/core/plugin"
+import { PluginHost } from "@quati/core/plugin/host"
+import { acceptsLiteLLMToken } from "@quati/core/oauth/litellm"
+import { LiteLLMPlugin } from "@quati/core/plugin/provider/litellm"
+import { Provider } from "@quati/core/provider"
+import { Document, Event, Info } from "@quati/schema/config"
+import { Money } from "@quati/schema/money"
 import { describe, expect, test } from "bun:test"
 import { Clock, Effect, Schema } from "effect"
 import { TestClock } from "effect/testing"
@@ -159,7 +159,7 @@ const catalog = Effect.fn(function* () {
   const price = (value: number) => Money.USDPerMillionTokens.make(value)
   yield* host.provider.transform((editor) => {
     editor.add({
-      info: { ...Provider.Info.empty(Provider.ID.make("openai")), package: "@opencode/ai/providers/openai" },
+      info: { ...Provider.Info.empty(Provider.ID.make("openai")), package: "@quati/ai/providers/openai" },
       models: [
         model("openai", "gpt-6-astra", {
           name: "GPT-6 Astra",
@@ -176,7 +176,7 @@ const catalog = Effect.fn(function* () {
       ],
     })
     editor.add({
-      info: { ...Provider.Info.empty(Provider.ID.make("anthropic")), package: "@opencode/ai/providers/anthropic" },
+      info: { ...Provider.Info.empty(Provider.ID.make("anthropic")), package: "@quati/ai/providers/anthropic" },
       models: [
         model("anthropic", "claude-sonnet-4-5-20250929", {
           name: "Claude Sonnet 4.5",
@@ -253,7 +253,7 @@ describe("acceptsLiteLLMToken", () => {
   })
 })
 
-// The browser: it follows the proxy's redirect back to OpenCode's loopback callback.
+// The browser: it follows the proxy's redirect back to Quati's loopback callback.
 const signIn = Effect.fn(function* (id = integrationID) {
   const integrations = yield* Integration.Service
   const attempt = yield* integrations.oauth.connect({ integrationID: id, methodID })
@@ -264,7 +264,7 @@ const signIn = Effect.fn(function* (id = integrationID) {
   )
 })
 
-// Moves the stored sign-in to within the five minutes before expiry in which OpenCode renews it.
+// Moves the stored sign-in to within the five minutes before expiry in which Quati renews it.
 const expireSoon = Effect.fn(function* (id = integrationID) {
   const credentials = yield* Credential.Service
   const [stored] = yield* credentials.list(id)
@@ -314,7 +314,7 @@ describe("LiteLLMPlugin", () => {
         expect(litellm.state.requests[0]?.path).toBe("/v1/model/info")
         expect(yield* providers.get(providerID)).toMatchObject({
           name: "LiteLLM",
-          package: "@opencode/ai/providers/openai-compatible",
+          package: "@quati/ai/providers/openai-compatible",
           activation: "enabled",
           settings: { baseURL: `${litellm.origin}/v1`, provider: "litellm" },
         })
@@ -371,7 +371,7 @@ describe("LiteLLMPlugin", () => {
         litellm.state.info = { error: { message: "key not allowed to access route" } }
         yield* configure({
           litellm: {
-            package: "@opencode/ai/providers/openai-compatible",
+            package: "@quati/ai/providers/openai-compatible",
             settings: { baseURL: litellm.origin, apiKey: "sk-key" },
             models: { "claude-sonnet": {} },
           },
@@ -579,7 +579,7 @@ describe("LiteLLMPlugin", () => {
         const credentials = yield* Credential.Service
         const integrations = yield* Integration.Service
         const plugin = yield* Plugin.Service
-        const identity = { issuer: "https://sso.corp.test", client_id: "opencode" }
+        const identity = { issuer: "https://sso.corp.test", client_id: "quati" }
         yield* config.setEntries([
           new Document({
             type: "document",

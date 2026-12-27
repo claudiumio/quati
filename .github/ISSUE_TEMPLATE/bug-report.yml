@@ -1,66 +1,38 @@
-name: Bug report
-description: Report an issue that should be fixed (avoid pasting giant AI generated summaries or your issue may be closed/ignored)
+name: Algo não funcionou
+description: Conte o que deu errado, em português ou inglês
+labels: [bug]
 body:
   - type: textarea
-    id: description
+    id: descricao
     attributes:
-      label: Description
-      description: Describe the bug you encountered
-      placeholder: What happened?
+      label: O que aconteceu?
+      description: E o que você esperava que acontecesse?
     validations:
       required: true
-
-  - type: input
-    id: plugins
-    attributes:
-      label: Plugins
-      description: What plugins are you using?
-    validations:
-      required: false
-
-  - type: input
-    id: opencode-version
-    attributes:
-      label: OpenCode version
-      description: What version of OpenCode are you using?
-    validations:
-      required: false
-
   - type: textarea
-    id: reproduce
+    id: passos
     attributes:
-      label: Steps to reproduce
-      description: How can we reproduce this issue?
+      label: Como repetir
       placeholder: |
         1.
         2.
         3.
-    validations:
-      required: false
-
+  - type: input
+    id: versao
+    attributes:
+      label: Versão do Quati
+      description: Em Configurações › Sobre, ou com `quati --version`
+  - type: input
+    id: sistema
+    attributes:
+      label: Sistema
+      placeholder: macOS 26, Ubuntu 24.04, Windows 11
+  - type: input
+    id: modelo
+    attributes:
+      label: Provedor e modelo
   - type: textarea
-    id: screenshot-or-link
+    id: telas
     attributes:
-      label: Screenshot
-      description: Attach a screenshot or recording
-      placeholder: Drag and drop screenshot here
-    validations:
-      required: false
-
-  - type: input
-    id: os
-    attributes:
-      label: Operating System
-      description: what OS are you using?
-      placeholder: e.g., macOS 26.0.1, Ubuntu 22.04, Windows 11
-    validations:
-      required: false
-
-  - type: input
-    id: terminal
-    attributes:
-      label: Terminal
-      description: what terminal are you using?
-      placeholder: e.g., iTerm2, Ghostty, Alacritty, Windows Terminal
-    validations:
-      required: false
+      label: Telas ou registro
+      description: Issues são públicas. Apague chaves, senhas e nomes antes de colar.

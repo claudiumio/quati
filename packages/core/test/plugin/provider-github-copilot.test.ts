@@ -1,29 +1,29 @@
-import { App } from "@opencode/core/app"
-import { Agent } from "@opencode/schema/agent"
-import { Session } from "@opencode/core/session"
-import { Location } from "@opencode/core/location"
+import { App } from "@quati/core/app"
+import { Agent } from "@quati/schema/agent"
+import { Session } from "@quati/core/session"
+import { Location } from "@quati/core/location"
 import { describe, expect, test } from "bun:test"
 import { Effect, Layer } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http"
 import { TestClock } from "effect/testing"
-import { Model } from "@opencode/core/model"
-import { ModelResolver } from "@opencode/core/model-resolver"
-import { Plugin } from "@opencode/core/plugin"
-import { PluginHost } from "@opencode/core/plugin/host"
-import { PluginHooks } from "@opencode/core/plugin/hooks"
+import { Model } from "@quati/core/model"
+import { ModelResolver } from "@quati/core/model-resolver"
+import { Plugin } from "@quati/core/plugin"
+import { PluginHost } from "@quati/core/plugin/host"
+import { PluginHooks } from "@quati/core/plugin/hooks"
 import {
   copilotBaseURL,
   copilotEntitlementError,
   GithubCopilotPlugin,
   utilityTitle,
-} from "@opencode/core/plugin/provider/github-copilot"
-import { AI, ai, Media, Message, SystemPart } from "@opencode/ai/effect"
-import { Provider } from "@opencode/core/provider"
-import { Integration } from "@opencode/core/integration"
-import { Credential } from "@opencode/core/credential"
+} from "@quati/core/plugin/provider/github-copilot"
+import { AI, ai, Media, Message, SystemPart } from "@quati/ai/effect"
+import { Provider } from "@quati/core/provider"
+import { Integration } from "@quati/core/integration"
+import { Credential } from "@quati/core/credential"
 import { advance, drain } from "../lib/clock"
 import { withEnv } from "../fixture/env"
-import type { SessionRequestKind } from "@opencode/plugin/effect/session"
+import type { SessionRequestKind } from "@quati/plugin/effect/session"
 import { testEffect } from "../lib/effect"
 import { PluginTestLayer } from "./fixture"
 
@@ -244,7 +244,7 @@ describe("GithubCopilotPlugin", () => {
     const requests: string[] = []
     yield* providers.transform((editor) => {
       editor.models.update(Provider.ID.githubCopilot, Model.ID.make("gpt-4o"), (model) => {
-        model.package = "@opencode/ai/providers/openai-compatible"
+        model.package = "@quati/ai/providers/openai-compatible"
       })
     })
     yield* connect(metadata)
@@ -625,15 +625,15 @@ describe("GithubCopilotPlugin", () => {
       const providers = yield* Provider.Service
       const models = yield* Model.Service
       const fallback = {
-        "claude-sonnet-4.5": "@opencode/ai/providers/anthropic",
-        "gpt-4.1": "@opencode/ai/providers/openai",
-        "gpt-5": "@opencode/ai/providers/openai-compatible",
-        "gpt-5.1-codex": "@opencode/ai/providers/openai-compatible",
-        "gpt-5-mini": "@opencode/ai/providers/openai-compatible",
-        "gpt-4o": "@opencode/ai/providers/openai-compatible",
-        "grok-4.5": "@opencode/ai/providers/openai-compatible",
-        "mai-code-1.1-flash": "@opencode/ai/providers/openai-compatible",
-        "gemini-3.8-flash": "@opencode/ai/providers/openai-compatible",
+        "claude-sonnet-4.5": "@quati/ai/providers/anthropic",
+        "gpt-4.1": "@quati/ai/providers/openai",
+        "gpt-5": "@quati/ai/providers/openai-compatible",
+        "gpt-5.1-codex": "@quati/ai/providers/openai-compatible",
+        "gpt-5-mini": "@quati/ai/providers/openai-compatible",
+        "gpt-4o": "@quati/ai/providers/openai-compatible",
+        "grok-4.5": "@quati/ai/providers/openai-compatible",
+        "mai-code-1.1-flash": "@quati/ai/providers/openai-compatible",
+        "gemini-3.8-flash": "@quati/ai/providers/openai-compatible",
       }
       yield* providers.transform((editor) => {
         editor.update(Provider.ID.githubCopilot, (provider) => {
@@ -646,16 +646,16 @@ describe("GithubCopilotPlugin", () => {
           })
         editor.models.update(Provider.ID.githubCopilot, Model.ID.make("small"), (model) => {
           model.modelID = Model.ID.make("gpt-5-mini")
-          model.package = "@opencode/ai/providers/openai-compatible"
+          model.package = "@quati/ai/providers/openai-compatible"
         })
         // models.dev marks effort updates on Copilot's Responses API for this model.
         editor.models.update(Provider.ID.githubCopilot, Model.ID.make("gpt-6-luna"), (model) => {
-          model.package = "@opencode/ai/providers/openai/responses"
+          model.package = "@quati/ai/providers/openai/responses"
           model.compatibility = { supportsEffortUpdates: true }
         })
         editor.models.update(Provider.ID.githubCopilot, Model.ID.make("gpt-image-2.5-flare"), (model) => {
           model.type = "image"
-          model.package = "@opencode/ai/providers/openai-compatible/images"
+          model.package = "@quati/ai/providers/openai-compatible/images"
           model.capabilities = { tools: false, input: ["text", "image"], output: ["image"] }
         })
       })
@@ -664,12 +664,12 @@ describe("GithubCopilotPlugin", () => {
         const model = required(yield* models.get(Provider.ID.githubCopilot, Model.ID.make(id)))
         return { package: model.package, baseURL: model.settings?.baseURL }
       })
-      const messages = { package: "@opencode/ai/providers/anthropic", baseURL: "https://api.githubcopilot.com/v1" }
+      const messages = { package: "@quati/ai/providers/anthropic", baseURL: "https://api.githubcopilot.com/v1" }
       const responses = {
-        package: "@opencode/ai/providers/openai-compatible-responses",
+        package: "@quati/ai/providers/openai-compatible-responses",
         baseURL: "https://api.githubcopilot.com",
       }
-      const chat = { package: "@opencode/ai/providers/openai-compatible", baseURL: "https://api.githubcopilot.com" }
+      const chat = { package: "@quati/ai/providers/openai-compatible", baseURL: "https://api.githubcopilot.com" }
       expect(yield* route("claude-sonnet-4.5")).toEqual(messages)
       expect(yield* route("gpt-4.1")).toEqual(responses)
       expect(yield* route("gpt-5")).toEqual(responses)
@@ -708,7 +708,7 @@ describe("GithubCopilotPlugin", () => {
         ),
       )
       expect({ package: image.package, baseURL: image.settings?.baseURL }).toEqual({
-        package: "@opencode/ai/providers/openai-compatible/images",
+        package: "@quati/ai/providers/openai-compatible/images",
         baseURL: "https://api.githubcopilot.com/v1",
       })
       expect(image.headers).toEqual({

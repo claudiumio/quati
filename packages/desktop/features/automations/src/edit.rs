@@ -9,8 +9,8 @@ pub mod split_bridge;
 
 use std::rc::Rc;
 
-use opencode_kit::model::{AutomationAction, AutomationExpiry, AutomationInfo, AutomationTarget, AutomationTrigger, AutomationUpdate};
-use opencode_kit::servers::ServerKey;
+use quati_kit::model::{AutomationAction, AutomationExpiry, AutomationInfo, AutomationTarget, AutomationTrigger, AutomationUpdate};
+use quati_kit::servers::ServerKey;
 use rune::Tx;
 
 use super::AutomationsHost;
@@ -21,7 +21,7 @@ pub use dialog::view;
 
 /// Renders the edit dialog, or a compact loading/retry modal while the `automations_edit` chunk loads.
 #[cfg(target_arch = "wasm32")]
-pub fn view<H: AutomationsHost + 'static>(s: &H, p: &opencode_ui::palette::Pal, cx: &rune::Cx<H>) -> Vec<rune::El> {
+pub fn view<H: AutomationsHost + 'static>(s: &H, p: &quati_ui::palette::Pal, cx: &rune::Cx<H>) -> Vec<rune::El> {
     split_bridge::view(s, p, cx)
 }
 pub use schedule::{Fields, fixture_next_run};
@@ -280,7 +280,7 @@ pub fn step(edit: &mut Edit, fields: &Fields, now: i64, event: Event) -> Effect 
 }
 
 #[cfg(target_arch = "wasm32")]
-static EDIT_FIELDS: opencode_kernel::Slot<Fields> = opencode_kernel::Slot::new_untracked_mut();
+static EDIT_FIELDS: quati_kernel::Slot<Fields> = quati_kernel::Slot::new_untracked_mut();
 
 #[cfg(not(target_arch = "wasm32"))]
 fn fields_ref(st: &super::State) -> Option<&Fields> {
@@ -298,7 +298,7 @@ fn fields_slot_mut(slot: &mut Fields) -> &mut Fields {
 }
 
 #[cfg(target_arch = "wasm32")]
-fn fields_slot_mut(slot: &mut opencode_kernel::StateSlots) -> &mut Fields {
+fn fields_slot_mut(slot: &mut quati_kernel::StateSlots) -> &mut Fields {
     slot.get_or_default_mut_untracked(&EDIT_FIELDS)
 }
 
@@ -312,7 +312,7 @@ fn set_fields(slot: &mut Fields, fields: Fields) {
 }
 
 #[cfg(target_arch = "wasm32")]
-fn set_fields(slot: &mut opencode_kernel::StateSlots, fields: Fields) {
+fn set_fields(slot: &mut quati_kernel::StateSlots, fields: Fields) {
     slot.insert(&EDIT_FIELDS, fields);
 }
 
@@ -322,7 +322,7 @@ fn clear_fields(slot: &mut Fields) {
 }
 
 #[cfg(target_arch = "wasm32")]
-fn clear_fields(slot: &mut opencode_kernel::StateSlots) {
+fn clear_fields(slot: &mut quati_kernel::StateSlots) {
     slot.clear();
 }
 
@@ -356,7 +356,7 @@ fn dispatch_impl(s: &mut dyn AutomationsHost, event: Event, tx: &mut Tx) {
                 return;
             }
             if !source::send_edit(s, &server, id, *update, token.clone()) {
-                let message = opencode_i18n::t!("common.requestFailed").to_owned();
+                let message = quati_i18n::t!("common.requestFailed").to_owned();
                 dispatch_impl(s, Event::Failed { token, message }, tx);
             }
         }

@@ -1,36 +1,36 @@
 import { expect, test } from "bun:test"
-import { TestLLM } from "@opencode/ai/testing"
-import { ChatCompletions } from "@opencode/ai/apis"
-import { LayerNodePlatform } from "@opencode/core/effect/app-node-platform"
-import { SessionRunnerModel } from "@opencode/core/session/runner/model"
-import { Automation } from "@opencode/core/automation"
-import { AutomationEvent } from "@opencode/core/automation/event"
-import { AutomationTable } from "@opencode/core/automation/sql"
-import { Agent } from "@opencode/core/agent"
-import { Bus } from "@opencode/core/bus"
-import { Config } from "@opencode/core/config"
-import { Database } from "@opencode/core/database/database"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { LocationServiceMap } from "@opencode/core/location-service-map"
-import { LocationLifecycle } from "@opencode/core/location-lifecycle"
-import { LocationActivity } from "@opencode/core/location-activity"
-import { Mcp } from "@opencode/core/mcp/index"
-import { McpClient } from "@opencode/core/mcp/client"
-import { Plugin } from "@opencode/core/plugin"
-import { PluginHooks } from "@opencode/core/plugin/hooks"
-import { PluginSupervisor } from "@opencode/core/plugin/supervisor"
-import { Session } from "@opencode/core/session"
-import { SessionExecution } from "@opencode/core/session/execution"
-import { SessionProjector } from "@opencode/core/session/projector"
-import { SessionMessage } from "@opencode/core/session/message"
-import { Permission } from "@opencode/core/permission"
-import { SessionInboxTable, SessionTable } from "@opencode/core/session/sql"
-import { AbsolutePath } from "@opencode/schema/schema"
-import { Tool } from "@opencode/schema/tool"
-import { Tool as ToolRegistry } from "@opencode/core/tool"
-import { Document, Info } from "@opencode/schema/config"
-import { ConfigExperimental } from "@opencode/schema/config/experimental"
-import { LayerNode } from "@opencode/util/effect/layer-node"
+import { TestLLM } from "@quati/ai/testing"
+import { ChatCompletions } from "@quati/ai/apis"
+import { LayerNodePlatform } from "@quati/core/effect/app-node-platform"
+import { SessionRunnerModel } from "@quati/core/session/runner/model"
+import { Automation } from "@quati/core/automation"
+import { AutomationEvent } from "@quati/core/automation/event"
+import { AutomationTable } from "@quati/core/automation/sql"
+import { Agent } from "@quati/core/agent"
+import { Bus } from "@quati/core/bus"
+import { Config } from "@quati/core/config"
+import { Database } from "@quati/core/database/database"
+import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
+import { LocationServiceMap } from "@quati/core/location-service-map"
+import { LocationLifecycle } from "@quati/core/location-lifecycle"
+import { LocationActivity } from "@quati/core/location-activity"
+import { Mcp } from "@quati/core/mcp/index"
+import { McpClient } from "@quati/core/mcp/client"
+import { Plugin } from "@quati/core/plugin"
+import { PluginHooks } from "@quati/core/plugin/hooks"
+import { PluginSupervisor } from "@quati/core/plugin/supervisor"
+import { Session } from "@quati/core/session"
+import { SessionExecution } from "@quati/core/session/execution"
+import { SessionProjector } from "@quati/core/session/projector"
+import { SessionMessage } from "@quati/core/session/message"
+import { Permission } from "@quati/core/permission"
+import { SessionInboxTable, SessionTable } from "@quati/core/session/sql"
+import { AbsolutePath } from "@quati/schema/schema"
+import { Tool } from "@quati/schema/tool"
+import { Tool as ToolRegistry } from "@quati/core/tool"
+import { Document, Info } from "@quati/schema/config"
+import { ConfigExperimental } from "@quati/schema/config/experimental"
+import { LayerNode } from "@quati/util/effect/layer-node"
 import { Clock, Context, Duration, Effect, Fiber, Latch, Layer, Schedule, Schema } from "effect"
 import { TestClock } from "effect/testing"
 import { eq } from "drizzle-orm"
@@ -772,7 +772,7 @@ it.effect("validates permission, push capability and arguments before creating a
       sessionID,
       permissions: [
         {
-          action: "opencode_watch_mcp_event",
+          action: "quati_watch_mcp_event",
           resource: "ci",
           effect: "deny",
         },
@@ -1030,7 +1030,7 @@ for (const stop of ["terminated", "permission revoked", "expired"]) {
             sessionID,
             permissions: [
               {
-                action: "opencode_watch_mcp_event",
+                action: "quati_watch_mcp_event",
                 resource: "ci",
                 effect: "deny",
               },

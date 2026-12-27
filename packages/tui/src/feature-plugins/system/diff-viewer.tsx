@@ -1,8 +1,8 @@
 /** @jsxImportSource @opentui/solid */
-import type { FileDiffInfo, LocationRef } from "@opencode/client"
-import type { Vcs } from "@opencode/schema/vcs"
-import { Plugin } from "@opencode/plugin/tui"
-import type { KeymapCommand, PanelInput, Route } from "@opencode/plugin/tui/context"
+import type { FileDiffInfo, LocationRef } from "@quati/client"
+import type { Vcs } from "@quati/schema/vcs"
+import { Plugin } from "@quati/plugin/tui"
+import type { KeymapCommand, PanelInput, Route } from "@quati/plugin/tui/context"
 import {
   MouseButton,
   TextAttributes,
@@ -1362,7 +1362,7 @@ function Commands(props: { context: Plugin.Context }) {
 }
 
 export default Plugin.define({
-  id: "opencode.diffs",
+  id: "quati.diffs",
   setup(context) {
     context.ui.slot({
       append: "session.panel",

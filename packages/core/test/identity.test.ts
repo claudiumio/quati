@@ -1,26 +1,26 @@
 import { describe, expect } from "bun:test"
 import path from "node:path"
-import { Document, Info } from "@opencode/schema/config"
-import { Bus } from "@opencode/core/bus"
-import { Config } from "@opencode/core/config"
-import { ConfigIdentityPlugin } from "@opencode/core/config/plugin/identity"
-import { ConfigProviderPlugin } from "@opencode/core/config/plugin/provider"
-import { Credential } from "@opencode/core/credential"
-import { Identity } from "@opencode/core/identity"
-import { Integration } from "@opencode/core/integration"
-import { Model } from "@opencode/core/model"
-import { ModelResolver } from "@opencode/core/model-resolver"
-import { Plugin } from "@opencode/core/plugin"
-import { PluginHost } from "@opencode/core/plugin/host"
-import { make as makeAzurePlugin } from "@opencode/core/plugin/provider/azure"
-import { Provider } from "@opencode/core/provider"
-import { SessionRunnerModel } from "@opencode/core/session/runner/model"
-import { SessionSchema } from "@opencode/core/session/schema"
-import { Location } from "@opencode/core/location"
-import { Project } from "@opencode/core/project"
-import { AbsolutePath } from "@opencode/core/schema"
-import { Money } from "@opencode/schema/money"
-import { AI, ai } from "@opencode/ai/effect"
+import { Document, Info } from "@quati/schema/config"
+import { Bus } from "@quati/core/bus"
+import { Config } from "@quati/core/config"
+import { ConfigIdentityPlugin } from "@quati/core/config/plugin/identity"
+import { ConfigProviderPlugin } from "@quati/core/config/plugin/provider"
+import { Credential } from "@quati/core/credential"
+import { Identity } from "@quati/core/identity"
+import { Integration } from "@quati/core/integration"
+import { Model } from "@quati/core/model"
+import { ModelResolver } from "@quati/core/model-resolver"
+import { Plugin } from "@quati/core/plugin"
+import { PluginHost } from "@quati/core/plugin/host"
+import { make as makeAzurePlugin } from "@quati/core/plugin/provider/azure"
+import { Provider } from "@quati/core/provider"
+import { SessionRunnerModel } from "@quati/core/session/runner/model"
+import { SessionSchema } from "@quati/core/session/schema"
+import { Location } from "@quati/core/location"
+import { Project } from "@quati/core/project"
+import { AbsolutePath } from "@quati/core/schema"
+import { Money } from "@quati/schema/money"
+import { AI, ai } from "@quati/ai/effect"
 import { DateTime, Effect, Exit, Schedule, Schema } from "effect"
 import { withEnv } from "./fixture/env"
 import { identityProvider, seconds } from "./fixture/oidc"
@@ -72,10 +72,10 @@ const signIn = Effect.fn(function* (integrationID: Integration.ID = acmeAI) {
 
 const oidc = (issuer: string, fields: Record<string, unknown> = {}) => ({
   identities: {
-    acme: { type: "oidc", name: "Acme SSO", issuer, client_id: "opencode", scope: "openid offline_access", ...fields },
+    acme: { type: "oidc", name: "Acme SSO", issuer, client_id: "quati", scope: "openid offline_access", ...fields },
   },
   providers: {
-    "acme-ai": { name: "Acme AI", package: "@opencode/ai/providers/openai-compatible", identity: "acme" },
+    "acme-ai": { name: "Acme AI", package: "@quati/ai/providers/openai-compatible", identity: "acme" },
   },
 })
 
@@ -124,7 +124,7 @@ describe("Identity", () => {
       editor.method.update({ integrationID: gateway, method: { type: "key", label: "API key" } })
     })
     yield* configure(oidc(issuer), {
-      providers: { gateway: { package: "@opencode/ai/providers/openai-compatible", identity: "acme" } },
+      providers: { gateway: { package: "@quati/ai/providers/openai-compatible", identity: "acme" } },
     })
   })
   const connections = Effect.fn(function* (id: Integration.ID) {
@@ -171,7 +171,7 @@ describe("Identity", () => {
         identities: oidc(idp.issuer).identities,
         providers: {
           portkey: {
-            package: "@opencode/ai/providers/openai-compatible",
+            package: "@quati/ai/providers/openai-compatible",
             settings: { baseURL: `${gatewayServer.url.origin}/v1` },
             headers: { "x-portkey-api-key": "{identity:acme}" },
             identity: "acme",
@@ -184,7 +184,7 @@ describe("Identity", () => {
         { id: viaAcme, type: "oauth", label: "Sign in with Acme SSO" },
       ])
       expect((yield* signIn(portkey)).status.status).toBe("complete")
-      expect((yield* saved()).value.metadata).toMatchObject({ issuer: idp.issuer, client_id: "opencode" })
+      expect((yield* saved()).value.metadata).toMatchObject({ issuer: idp.issuer, client_id: "quati" })
 
       const selected = yield* (yield* Model.Service).get(Provider.ID.make("portkey"), Model.ID.make("chat"))
       if (!selected) throw new Error("Expected the configured model")
@@ -223,13 +223,13 @@ describe("Identity", () => {
           },
         },
         providers: {
-          "azure-openai": { ...azure, package: "@opencode/ai/providers/azure" },
-          "azure-claude": { ...azure, package: "@opencode/ai/providers/azure/messages" },
-          "vertex-gemini": { ...vertex, package: "@opencode/ai/providers/google-vertex" },
-          "vertex-claude": { ...vertex, package: "@opencode/ai/providers/google-vertex/messages" },
+          "azure-openai": { ...azure, package: "@quati/ai/providers/azure" },
+          "azure-claude": { ...azure, package: "@quati/ai/providers/azure/messages" },
+          "vertex-gemini": { ...vertex, package: "@quati/ai/providers/google-vertex" },
+          "vertex-claude": { ...vertex, package: "@quati/ai/providers/google-vertex/messages" },
           "vertex-header": {
             ...vertex,
-            package: "@opencode/ai/providers/google-vertex",
+            package: "@quati/ai/providers/google-vertex",
             headers: { authorization: "Bearer {identity:corp}" },
           },
         },
@@ -290,7 +290,7 @@ describe("Identity", () => {
             providers: {
               "bedrock-gateway": {
                 identity: "corp",
-                package: "@opencode/ai/providers/amazon-bedrock",
+                package: "@quati/ai/providers/amazon-bedrock",
                 settings: { baseURL: `${server.url.origin}/bedrock`, region: "us-west-2" },
                 models: { chat: { name: "Chat" } },
               },
@@ -320,7 +320,7 @@ describe("Identity", () => {
         const providers = yield* Provider.Service
         yield* providers.transform((editor) => {
           editor.update(Provider.ID.azure, (provider) => {
-            provider.package = "@opencode/ai/providers/azure/responses"
+            provider.package = "@quati/ai/providers/azure/responses"
           })
           editor.models.update(Provider.ID.azure, Model.ID.make("gpt-5"), () => {})
         })
@@ -377,7 +377,7 @@ describe("Identity", () => {
       // Stored once, for the identity, bound to its issuer and client; both providers list it.
       expect(yield* credentials.list(gateway)).toHaveLength(0)
       expect(yield* credentials.list(acmeAI)).toHaveLength(0)
-      expect((yield* saved()).value.metadata).toMatchObject({ issuer: idp.issuer, client_id: "opencode" })
+      expect((yield* saved()).value.metadata).toMatchObject({ issuer: idp.issuer, client_id: "quati" })
       const shared = {
         type: "credential",
         label: "alice@acme.test · Acme SSO",
@@ -501,7 +501,7 @@ describe("Identity", () => {
       })
       yield* configure({
         identities: { acme: { type: "command", name: "Acme SSO", command: ["acme-token"] } },
-        providers: { gateway: { package: "@opencode/ai/providers/openai-compatible", identity: "acme" } },
+        providers: { gateway: { package: "@quati/ai/providers/openai-compatible", identity: "acme" } },
       })
 
       // The command's token is what the provider sends, so a key entered in /connect would go unused.
@@ -532,12 +532,12 @@ describe("Identity", () => {
         })
 
       // A provider integration that happens to share the identity's name is never read.
-      yield* foreign(Integration.ID.make("acme"), { issuer: idp.issuer, client_id: "opencode" })
+      yield* foreign(Integration.ID.make("acme"), { issuer: idp.issuer, client_id: "quati" })
       expect(yield* failure(identities.token("acme"))).toContain("Sign in to Acme SSO in /connect.")
 
       // Credentials another definition of "acme" left behind: another issuer, or another client.
       for (const metadata of [
-        { issuer: "https://elsewhere.test", client_id: "opencode" },
+        { issuer: "https://elsewhere.test", client_id: "quati" },
         { issuer: idp.issuer, client_id: "someone-else" },
       ]) {
         const credential = yield* foreign(acme, metadata)

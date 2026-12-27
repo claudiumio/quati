@@ -24,7 +24,7 @@ export const verifyPackage = async (archive: string) => {
     )
     await writeFile(
       path.join(directory, "consumer.ts"),
-      `import { HttpRecorder } from "@opencode/http-recorder"
+      `import { HttpRecorder } from "@quati/http-recorder"
 import { NodeSocket } from "@effect/platform-node"
 import { Layer } from "effect"
 import { HttpClient } from "effect/http"
@@ -48,9 +48,9 @@ HttpRecorder.layerSocket("consumer/socket", { match: () => true })
     )
     await writeFile(
       path.join(directory, "exports.mjs"),
-      `import { HttpRecorder } from "@opencode/http-recorder"
+      `import { HttpRecorder } from "@quati/http-recorder"
 
-const root = Object.keys(await import("@opencode/http-recorder")).sort()
+const root = Object.keys(await import("@quati/http-recorder")).sort()
 if (JSON.stringify(root) !== JSON.stringify(["HttpRecorder"])) {
   throw new Error(\`Unexpected root exports: \${root}\`)
 }
@@ -63,7 +63,7 @@ if (JSON.stringify(namespace) !== JSON.stringify(["hasCassetteSync", "layer", "l
     )
     await writeFile(
       path.join(directory, "deep-import.mjs"),
-      `import "@opencode/http-recorder/internal"
+      `import "@quati/http-recorder/internal"
 `,
     )
     await writeFile(
@@ -85,12 +85,10 @@ if (JSON.stringify(namespace) !== JSON.stringify(["hasCassetteSync", "layer", "l
 
     await run(
       [
-        "npm",
-        "install",
+        "bun",
+        "add",
         "--ignore-scripts",
-        "--no-audit",
-        "--no-fund",
-        "--package-lock=false",
+        "--no-save",
         archive,
         "typescript@5.8.2",
         "effect@4.0.0-beta.83",

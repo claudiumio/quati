@@ -5,9 +5,9 @@ mod pane;
 mod region;
 mod strip;
 
-use opencode_ui::focus::FocusExt;
-use opencode_ui::keymap::Bind;
-use opencode_ui::palette::Pal;
+use quati_ui::focus::FocusExt;
+use quati_ui::keymap::Bind;
+use quati_ui::palette::Pal;
 use rune::{Anim, Cursor, Drag, El, Icon, Phase, Spring, Tx, el, icon};
 
 use crate::SessionPane;
@@ -38,13 +38,13 @@ const INSTANT: Anim = Anim::INSTANT;
 static LAYOUT_RIGHT: Icon = Icon {
     name: "layout-right",
     view: 20.0,
-    body: r#"<g transform="matrix(-1 0 0 1 20 0)"><path d="M2.917 2.916H17.084V17.083H2.917ZM7.917 2.916V17.083" stroke="currentColor" stroke-linecap="square"/></g>"#,
+    body: r#"<g transform="scale(1.25)"><path d="M4.75 2.25H11.25A3.0 3.0 0 0 1 14.25 5.25V13.75H4.75A3.0 3.0 0 0 1 1.75 10.75V5.25A3.0 3.0 0 0 1 4.75 2.25ZM10 2.25V13.75" stroke="currentColor" stroke-width="1.5"/></g>"#,
 };
 
 static LAYOUT_RIGHT_FULL: Icon = Icon {
     name: "layout-right-full",
     view: 20.0,
-    body: r#"<g transform="matrix(-1 0 0 1 20 0)"><path d="M2.917 2.916H7.917V17.083H2.917Z" fill="currentColor"/><path d="M2.917 2.916H17.084V17.083H2.917ZM7.917 2.916V17.083" stroke="currentColor" stroke-linecap="square"/></g>"#,
+    body: r#"<g transform="scale(1.25)"><path d="M10 2.25H11.25A3 3 0 0 1 14.25 5.25V13.75H10Z" fill="currentColor"/><path d="M4.75 2.25H11.25A3.0 3.0 0 0 1 14.25 5.25V13.75H4.75A3.0 3.0 0 0 1 1.75 10.75V5.25A3.0 3.0 0 0 1 4.75 2.25ZM10 2.25V13.75" stroke="currentColor" stroke-width="1.5"/></g>"#,
 };
 
 /// The split's `ResizeHandle` (`direction="vertical" edge="start"`, `resize-handle.css`,
@@ -111,13 +111,13 @@ fn side_toggle_shell(host: &dyn PanelsHost, p: &Pal) -> Option<El> {
     } else {
         0.0
     };
-    let sw = opencode_ui::style::settled_software();
+    let sw = quati_ui::style::settled_software();
     let icon_fade: Anim = if sw { INSTANT } else { SIDE_SPRING.into() };
     let mut toggle = el()
         .key("side-toggle")
         .pin(None, Some(host.panel_chrome().top + 10.0), Some(20.0 + side_offset), None)
         .motion(if sw { Spring::NONE } else { SIDE_SPRING })
-        .help(opencode_i18n::t!("command.review.toggle"))
+        .help(quati_i18n::t!("command.review.toggle"))
         .help_keys(Bind::SideToggle.keycaps())
         .size(28.0, 28.0)
         .radius(6.0)
@@ -130,15 +130,15 @@ fn side_toggle_shell(host: &dyn PanelsHost, p: &Pal) -> Option<El> {
             .a11y_hidden()
             .focus_ring_for(
                 "side-toggle-slot",
-                opencode_ui::focus::WIDTH,
-                opencode_ui::focus::INSET,
-                opencode_ui::focus::color(p),
+                quati_ui::focus::WIDTH,
+                quati_ui::focus::INSET,
+                quati_ui::focus::color(p),
             )
     } else {
         toggle
             .role("button")
             // `SessionHeaderActions`: "Toggle review" and its keybind in the tooltip under it.
-            .label_static(opencode_i18n::t!("command.review.toggle"))
+            .label_static(quati_i18n::t!("command.review.toggle"))
             .expanded(open)
             .focus_inset(p)
     };
@@ -311,7 +311,7 @@ fn on_chat_resize_drag(host: &mut dyn PanelsHost, chat: f32, max: f32, d: &Drag,
             }
         }
     }
-    let rtl = opencode_i18n::direction() == opencode_i18n::Direction::Rtl;
+    let rtl = quati_i18n::direction() == quati_i18n::Direction::Rtl;
     let event = match d.phase {
         Phase::Down => ResizeEvent::Down { size: chat, min: lo_w, max: hi_w, stored, clicks: d.clicks },
         // The chat grows toward the side region: right, or left in a right-to-left window.

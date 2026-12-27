@@ -68,7 +68,7 @@ mod imp {
 mod imp {
     use std::cell::Cell;
 
-    use opencode_kernel::Slot;
+    use quati_kernel::Slot;
     use rune::tracked::Paused;
     use rune::{BoolHandler, El, KeyEvent, Tracked, Tx, WakeKey, el};
     use rune_psychoscript::NodeArgs;

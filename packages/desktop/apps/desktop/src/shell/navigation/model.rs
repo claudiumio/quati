@@ -5,8 +5,8 @@ use std::collections::{HashMap, HashSet};
 use std::ops::{Deref, DerefMut};
 use std::rc::Rc;
 
-use opencode_kit::model::{InternedDir, OptParentId, SharedStr};
-use opencode_kit::servers::ServerKey;
+use quati_kit::model::{InternedDir, OptParentId, SharedStr};
+use quati_kit::servers::ServerKey;
 
 /// Copy-on-write `Rc`-backed container for `NavState` tables shared with [`ViewInput`].
 ///
@@ -402,7 +402,7 @@ impl SessionRow {
         &self.session.uid
     }
 
-    /// Scoped virtual row key preserving TopAnchor scroll position across section moves (`opencode-rune#3825`).
+    /// Scoped virtual row key preserving TopAnchor scroll position across section moves (`quati-rune#3825`).
     pub fn vkey(&self, sec_id: &str) -> String {
         if self.epoch == 0 {
             return format!("nav-vrow-{sec_id}\0{}", self.uid());

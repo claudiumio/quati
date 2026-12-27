@@ -2,7 +2,7 @@
 //! an answer, and with auto-accept on (A, or ⇧⌘A) it's answered at once and the composer shows the mark.
 //! R replays from the card; variants start with it Off or On.
 
-use opencode_kit::model::Pending;
+use quati_kit::model::Pending;
 use rune::Play;
 
 use crate::App;
@@ -28,7 +28,7 @@ fn open(s: &mut App, _: &mut Play<App>) {
         resources: vec!["bun run test".into()],
         message: String::new(),
         input: None,
-        can_save: true,
+        save: vec!["*".to_owned()],
         automation: None,
         required: false,
     });

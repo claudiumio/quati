@@ -3,7 +3,7 @@
 
 use std::rc::Rc;
 
-use opencode_kit::model::{self, Message, Part, Transcript};
+use quati_kit::model::{self, Message, Part, Transcript};
 use rune::{El, Tx};
 
 use crate::TimelineHost;
@@ -255,14 +255,14 @@ pub fn turn_words((turn, turns): (usize, usize), more: bool, text: &str) -> Stri
         .take(TURN_WORDS)
         .collect();
     if more {
-        return opencode_i18n::t!(
+        return quati_i18n::t!(
             "rune.a11y.turnFromEnd",
             turn = turn,
             turns = turns,
             text = first
         );
     }
-    opencode_i18n::t!("rune.a11y.turn", turn = turn, turns = turns, text = first)
+    quati_i18n::t!("rune.a11y.turn", turn = turn, turns = turns, text = first)
 }
 
 /// Desktop's `tailSize`, the room under the timeline's last row (`virtualizer.tsx:156-160`, its
@@ -298,7 +298,7 @@ struct TimelineVirtualEnv {
 mod timeline_ops {
     use std::rc::Rc;
 
-    use opencode_kit::model::Transcript;
+    use quati_kit::model::Transcript;
     use rune::{El, SelectionChange, Tx};
     use rune_knobs::Knobs;
 

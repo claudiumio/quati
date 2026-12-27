@@ -55,10 +55,10 @@ pub fn shell<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, c: &Call) -> El {
     let inline = out_len <= log::INLINE;
     let writing = command.is_empty() && d.phase == Phase::Pending;
     let subtitle = (!inline || (writing && !d.open())).then(|| {
-        if writing { opencode_i18n::t!("ui.tool.shell.writingCommand").to_owned() } else { one_line(command) }
+        if writing { quati_i18n::t!("ui.tool.shell.writingCommand").to_owned() } else { one_line(command) }
     });
     let t = Trigger {
-        title: opencode_i18n::t!("ui.tool.shell").into(), compact: true, subtitle, code: !writing,
+        title: quati_i18n::t!("ui.tool.shell").into(), compact: true, subtitle, code: !writing,
         console_command: !command.is_empty() && inline, tag: outcome(c), ..Default::default()
     };
     if out_len > log::INLINE {
@@ -133,7 +133,7 @@ fn large_output_shell<S: TimelineHost>(
 
 #[inline(never)]
 fn large_output_action_face(p: &Pal, partial: bool) -> El {
-    let save = if partial { format!("{} · {}", opencode_i18n::t!("ui.message.copy"), opencode_i18n::t!("plugin.file.view.preview")) } else { opencode_i18n::t!("rune.scale.save").into() };
+    let save = if partial { format!("{} · {}", quati_i18n::t!("ui.message.copy"), quati_i18n::t!("plugin.file.view.preview")) } else { quati_i18n::t!("rune.scale.save").into() };
     row().key(if partial { "copy-preview" } else { "save-raw" }).role("button").label(save.clone())
         .focusable(true).focus_default(p).px(8.0).min_h(28.0).center().radius(6.0).fill(p.layer2).hover(p.hover)
         .child(text(save).font(crate::style::UI_MED).color(p.text))
@@ -141,8 +141,8 @@ fn large_output_action_face(p: &Pal, partial: bool) -> El {
 
 #[inline(never)]
 fn large_output_card(p: &Pal, out_len: usize, partial: bool, action: El, excerpt: Option<El>) -> El {
-    let measure = format!("{}{} B", if partial { "≥ " } else { "" }, opencode_i18n::integer(out_len as i64));
-    let label = opencode_i18n::t!("rune.scale.tooLarge", size = measure);
+    let measure = format!("{}{} B", if partial { "≥ " } else { "" }, quati_i18n::integer(out_len as i64));
+    let label = quati_i18n::t!("rune.scale.tooLarge", size = measure);
     let summary = row().key("size").w_full().gap(8.0).center_y().child(text(label).font(crate::style::UI).color(p.muted).wrap()).child(action);
     col().key("large-output").w_full().padding(12.0).fill(p.bg_base).child(summary).children(excerpt)
 }
@@ -212,13 +212,13 @@ impl CommandFold {
                 None => {
                     // The trigger mirrors but the console and its offset are physical.
                     // Give the ink back both end insets so it wraps at the open width.
-                    let title_gap = rune::text::measure(opencode_i18n::t!("ui.tool.shell"), &[], crate::style::UI, None).0 + 6.0;
+                    let title_gap = rune::text::measure(quati_i18n::t!("ui.tool.shell"), &[], crate::style::UI, None).0 + 6.0;
                     let arrow_gap = 16.0 + 6.0;
                     let inset = PAD_X + crate::scroller::border_width(RING);
                     let trim = (title_gap + arrow_gap - 2.0 * inset).max(0.0);
                     clip = clip.self_stretch().mr(trim);
                     ink = ink.self_stretch().mr(-trim);
-                    let start = if opencode_i18n::direction() == opencode_i18n::Direction::Rtl { arrow_gap } else { title_gap };
+                    let start = if quati_i18n::direction() == quati_i18n::Direction::Rtl { arrow_gap } else { title_gap };
                     start - inset
                 }
             };
@@ -245,18 +245,18 @@ impl CommandFold {
 /// exit code.
 fn outcome(c: &Call) -> Option<(String, bool)> {
     if c.is_stopped() {
-        return Some((opencode_i18n::t!("ui.timeline.shell.stopped").to_owned(), false));
+        return Some((quati_i18n::t!("ui.timeline.shell.stopped").to_owned(), false));
     }
     let sum = c.summary();
     if sum.interrupted || sum.meta_status() == Some("killed") {
-        return Some((opencode_i18n::t!("ui.timeline.shell.stopped").to_owned(), false));
+        return Some((quati_i18n::t!("ui.timeline.shell.stopped").to_owned(), false));
     }
     if sum.timeout || sum.meta_status() == Some("timeout") {
-        return Some((opencode_i18n::t!("ui.timeline.shell.timedOut").to_owned(), true));
+        return Some((quati_i18n::t!("ui.timeline.shell.timedOut").to_owned(), true));
     }
     sum.exit()
         .filter(|e| *e != 0)
-        .map(|e| (opencode_i18n::t!("ui.timeline.shell.exit", code = e), true))
+        .map(|e| (quati_i18n::t!("ui.timeline.shell.exit", code = e), true))
 }
 
 /// The shell a shell call's console reads its output from, and whether it reads it again each
@@ -268,7 +268,7 @@ pub fn follow<'a>(c: &Call<'a>, running: impl Fn(&str) -> bool) -> Option<(&'a s
     let sum = c.summary();
     let (id, st) = (sum.shell_id().filter(|s| !s.is_empty())?, sum.meta_status());
     let saved = st.is_some_and(|s| matches!(s, "completed" | "exited" | "timeout" | "killed"));
-    if saved || *c.status == opencode_kit::model::ToolStatus::Pending {
+    if saved || *c.status == quati_kit::model::ToolStatus::Pending {
         return None;
     }
     Some((id, running(id)))
@@ -335,7 +335,7 @@ pub(in crate::tools) fn console_shell(p: &Pal, mut stack: El, fold: ConsoleFold,
     } else {
         crate::scroller::scroller("scroll").hidden(
             viewport.focusable(true).tab_index(-1).no_focus_ring().role("group")
-                .label_static(opencode_i18n::t!("ui.tool.execute.output")),
+                .label_static(quati_i18n::t!("ui.tool.execute.output")),
             stack,
         )
     };
@@ -429,7 +429,7 @@ pub(crate) fn script_console<S: TimelineHost>(
 
 /// Resolve by identity on a user action; mounting the card never clones a whole raw output.
 pub fn with_call<S: TimelineHost, R>(s: &S, session: &str, id: &str, f: impl FnOnce(Call<'_>) -> R) -> Option<R> {
-    use opencode_kit::model::{Message, Part};
+    use quati_kit::model::{Message, Part};
     s.with_transcript(session, |t| {
         for m in t.messages.iter().rev() {
             let a = match m { Message::Assistant(a) => a, Message::Note { step, .. } => step, _ => continue };
@@ -472,7 +472,7 @@ pub fn capped(content: El) -> El {
             .tab_index(-1)
             .no_focus_ring()
             .role("group")
-            .label_static(opencode_i18n::t!("ui.tool.execute.output")),
+            .label_static(quati_i18n::t!("ui.tool.execute.output")),
         content,
     )
 }

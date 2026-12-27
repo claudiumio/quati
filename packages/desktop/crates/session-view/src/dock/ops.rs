@@ -4,7 +4,7 @@
 use std::ops::ControlFlow;
 use std::rc::Rc;
 
-use opencode_kit::model::Pending;
+use quati_kit::model::Pending;
 use rune::{KeyEvent, TextEdit, Tx};
 use rune_knobs::Knobs;
 
@@ -396,7 +396,7 @@ pub(super) fn perm_origin(s: &dyn DockOps, request_session: &str) -> Option<Stri
     Some(
         s.dock_session_label(request_session)
             .filter(|label| !label.trim().is_empty())
-            .unwrap_or_else(|| opencode_i18n::t!("rune.session.chip.subagent").to_owned()),
+            .unwrap_or_else(|| quati_i18n::t!("rune.session.chip.subagent").to_owned()),
     )
 }
 
@@ -677,7 +677,7 @@ fn confirm_still_valid(s: &dyn DockOps, bound: &BoundRequest, tab: usize, value:
             && !d.is_minimized(&bound.id)
             && tab < fields.len()
             && question::place_for_dock(d, id, fields).0 == tab
-            && fields[tab].kind != opencode_kit::model::FieldKind::Multi
+            && fields[tab].kind != quati_kit::model::FieldKind::Multi
             && !question::editing_key_dock(d, id, &fields[tab].key)
             && tx.focused() != Some("q-input")
             && !d.custom_on_field(id, &fields[tab].key)

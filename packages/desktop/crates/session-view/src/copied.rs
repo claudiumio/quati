@@ -403,7 +403,7 @@ fn icon_button_face(
     glyph: El,
 ) -> El {
     let label = if done {
-        opencode_i18n::t!("ui.message.copied")
+        quati_i18n::t!("ui.message.copied")
     } else {
         idle_label
     };
@@ -589,7 +589,7 @@ mod ops {
         let _effects = copied.step_for(sid.as_deref(), key, event);
         let next = earliest_finite_due(copied);
         sync_wake(copied, next, tx);
-        tx.announce(opencode_i18n::t!("ui.message.copied"), LiveRegion::Polite);
+        tx.announce(quati_i18n::t!("ui.message.copied"), LiveRegion::Polite);
     }
 
     #[inline(never)]

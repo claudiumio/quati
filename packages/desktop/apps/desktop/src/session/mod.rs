@@ -2,6 +2,7 @@ pub mod composer;
 pub mod events;
 pub mod inbox;
 pub mod media;
+pub(crate) mod status;
 pub mod menu;
 pub mod meta;
 pub mod pages;

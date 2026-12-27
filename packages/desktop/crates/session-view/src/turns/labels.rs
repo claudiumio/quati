@@ -14,9 +14,9 @@
 //!   the new car unrolls from `delay = 0.0` behind a `14 pt` linear edge locked to the gliding
 //!   neighbour's left edge — zero gap, zero doubling, zero renames.
 
-use opencode_ui::inline::InlineSwap;
-use opencode_ui::roll::SLIDE;
-use opencode_ui::virtual_key::{with_prefixed_key, with_stack_key_parts};
+use quati_ui::inline::InlineSwap;
+use quati_ui::roll::SLIDE;
+use quati_ui::virtual_key::{with_prefixed_key, with_stack_key_parts};
 use rune::{Edge, Effect, El, Reveal, SpringPair, Transition, row, text};
 
 use super::Step;
@@ -341,7 +341,7 @@ pub(super) fn activity_words<S: TimelineHost>(
     key: &str,
     a: &activity::Activity,
     live: bool,
-    failed: bool,
+    failed: usize,
 ) -> El {
     let mut activity_hash = None;
     let LabelMotion {
@@ -359,7 +359,7 @@ pub(super) fn activity_words<S: TimelineHost>(
     // `text::measure` only when near/over the edge) instead of per-row `layout_size_in` reads,
     // which started at `None` on every newly mounted row and forced `settle_layout_reads` to
     // discard Pass 1 and run a full second view/commit/text pass on every tab switch and scroll.
-    let label = failed.then(|| crate::activity::script_notice::outcome_label(opencode_kit::model::Outcome::Error));
+    let label = (failed > 0).then(|| quati_i18n::plural!("rune.quati.acoes.falhas", failed));
     let reserved = label.as_deref().map_or(0.0, |t| crate::activity::tag_width(t) + 6.0);
     let fit = fit_track(s, session, a, reserved, activity_hash);
     let words = build_activity_words(p, key, a, &fit, animate, seen_before);
@@ -395,7 +395,7 @@ impl Label {
 
     /// `ui.messagePart.tools.used` for `count` and `title`, cut where its count and title stand.
     fn used(count: usize, title: String) -> Label {
-        let text = opencode_i18n::plural!("ui.messagePart.tools.used", count, tools = title);
+        let text = quati_i18n::plural!("ui.messagePart.tools.used", count, tools = title);
         let at = text.find(&title).unwrap_or(text.len());
         let before = text[..at].trim();
         let after: Box<str> = text.get(at + title.len()..).unwrap_or("").trim().into();
@@ -456,7 +456,7 @@ pub fn label(steps: &[Step]) -> Label {
     if notices > 0 {
         return Label::counted(
             notices,
-            opencode_i18n::plural!("ui.messagePart.context.notice", notices),
+            quati_i18n::plural!("ui.messagePart.context.notice", notices),
         );
     }
     let is_thought = |s: &Step| matches!(s, Step::Thought { .. });
@@ -468,10 +468,10 @@ pub fn label(steps: &[Step]) -> Label {
     if thoughts > 0 {
         return Label::used(
             thoughts,
-            opencode_i18n::plural!("ui.messagePart.context.thought", thoughts),
+            quati_i18n::plural!("ui.messagePart.context.thought", thoughts),
         );
     }
-    let updates = opencode_i18n::t!("ui.messagePart.context.updates");
+    let updates = quati_i18n::t!("ui.messagePart.context.updates");
     Label {
         count: None,
         title: Box::default(),

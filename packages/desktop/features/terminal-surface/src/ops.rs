@@ -4,8 +4,8 @@ use std::cell::Cell;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use opencode_kit::client::Server;
-use opencode_kit::persistent_pty::{PersistentPtyInfo, TerminalCreate};
+use quati_kit::client::Server;
+use quati_kit::persistent_pty::{PersistentPtyInfo, TerminalCreate};
 use rune::{Tx, Waker};
 use terminal::{RestoreState, TerminalConfig, TerminalSession};
 
@@ -401,7 +401,7 @@ pub fn start_terminal(
             command,
             args,
         );
-        opencode_kit::async_task::block_on_fast(srv.terminal_create(sid, &create)).map_err(|e| e.to_string())
+        quati_kit::async_task::block_on_fast(srv.terminal_create(sid, &create)).map_err(|e| e.to_string())
     }
 }
 
@@ -415,7 +415,7 @@ fn terminal_launch(
     args: Vec<String>,
 ) -> TerminalCreate {
     let inputs = calls::launch_inputs(host, srv);
-    let (create, shell) = opencode_kit::async_task::block_on_fast(calls::launch(srv, &inputs, create, command, args));
+    let (create, shell) = quati_kit::async_task::block_on_fast(calls::launch(srv, &inputs, create, command, args));
     if let Some(shell) = shell {
         host.terminal().server_shells.borrow_mut().insert(srv.base.clone(), shell);
     }
@@ -562,7 +562,7 @@ fn insert_stream_with(
     Some(id.to_owned())
 }
 
-/// Runs a [`TerminalJob`] off-thread against the live OpenCode [`Server`].
+/// Runs a [`TerminalJob`] off-thread against the live Quati [`Server`].
 pub async fn execute_job(srv: &Server, job: TerminalJob) -> TerminalReply {
     match job {
         TerminalJob::Rename { ws, pty_id, title, attempt } => {

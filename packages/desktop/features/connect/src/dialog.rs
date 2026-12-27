@@ -17,8 +17,8 @@ use crate::machine::{self as conn, Effect as ConnEffect, Event as ConnEvent, Sta
 pub use self::claude::claude_checking;
 pub use self::view::{Body, Frame, body, frame};
 
-/// The OpenCode Console account is the `opencode` integration.
-pub const CONSOLE: &str = "opencode";
+/// The Quati Console account is the `quati` integration.
+pub const CONSOLE: &str = "quati";
 pub const CLAUDE: &str = "claude-agent";
 /// `claude` gets 30 s to start and 30 more to read each model's context size.
 pub const CLAUDE_CHECK_TIMEOUT_S: f64 = 65.0;

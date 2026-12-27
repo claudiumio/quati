@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use opencode_kit::model::{AutomationExpiry, AutomationInfo, AutomationStatus, AutomationUpdate};
-use opencode_kit::servers::ServerKey;
+use quati_kit::model::{AutomationExpiry, AutomationInfo, AutomationStatus, AutomationUpdate};
+use quati_kit::servers::ServerKey;
 use rune::Tx;
 
 use super::super::DeleteModal;
@@ -90,7 +90,7 @@ pub(crate) fn mutate_impl(s: &mut dyn AutomationsHost, entry: &Entry, op: Operat
         };
         (Arc::clone(&st.results), Arc::clone(&st.has_results))
     };
-    let task: opencode_kit::async_task::BoxFuture<'static, BgResult> = Box::pin(async move {
+    let task: quati_kit::async_task::BoxFuture<'static, BgResult> = Box::pin(async move {
         let res = match op {
             Operation::Pause => server
                 .pause_automation(&id)

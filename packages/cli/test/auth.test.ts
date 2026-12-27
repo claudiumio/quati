@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test"
 import path from "node:path"
-import { Global } from "@opencode/util/global"
-import { OPENCODE_VERSION } from "../src/version"
+import { Global } from "@quati/util/global"
+import { QUATI_VERSION } from "../src/version"
 import { renderHelp } from "./fixture/help"
-import type { FormFields } from "@opencode/client"
+import type { FormFields } from "@quati/client"
 
 const consoleForm = [
   { type: "string", key: "server", hidden: true, format: "uri", default: "https://opencode.ai/console" },
@@ -29,15 +29,15 @@ describe.concurrent("auth command", () => {
     expect(auth.stdout).toContain("switch the active account for an integration")
     expect(auth.stdout).not.toMatch(/^  connect\s/m)
     expect(list.exitCode).toBe(0)
-    expect(list.stdout).toContain("opencode auth list [flags]")
+    expect(list.stdout).toContain("quati auth list [flags]")
     expect(list.stdout).toContain("--format")
     expect(login.exitCode).toBe(0)
-    expect(login.stdout).toContain("opencode auth login [flags] [<target>]")
+    expect(login.stdout).toContain("quati auth login [flags] [<target>]")
     expect(login.stdout).toContain("Integration ID, name, or well-known provider URL")
     expect(login.stdout).toContain("--method")
     expect(login.stdout).toContain("--answer")
     expect(logout.exitCode).toBe(0)
-    expect(logout.stdout).toContain("opencode auth logout [flags] [<target>] [<credential>]")
+    expect(logout.stdout).toContain("quati auth logout [flags] [<target>] [<credential>]")
   })
 
   test("lists stored and environment connections", async () => {
@@ -83,7 +83,7 @@ describe.concurrent("auth command", () => {
         return Response.json(
           located(
             [
-              { id: "opencode", name: "OpenCode Zen" },
+              { id: "quati", name: "OpenCode Zen" },
               { id: "anthropic", name: "Anthropic" },
               { id: "opencode-go", name: "OpenCode Go" },
             ].map((integration) => ({
@@ -146,7 +146,7 @@ describe.concurrent("auth command", () => {
   test.each([
     { id: "openai", method: "browser", form: undefined, args: [], answer: undefined },
     {
-      id: "opencode",
+      id: "quati",
       method: "device",
       form: consoleForm,
       args: ["--answer", "server=https://staging.example.com/console"],
@@ -301,7 +301,7 @@ describe.concurrent("auth command", () => {
         const loaded = steps.includes("plugins: none")
         steps.push(loaded ? "plugins: loaded" : "plugins: none")
         const plugin = {
-          id: "opencode.models.dev",
+          id: "quati.models.dev",
           source: { type: "builtin" },
           features: {},
           state: { status: "active" },
@@ -369,7 +369,7 @@ function authServer(fetch: (request: Request, url: URL) => Response | Promise<Re
 }
 
 function status() {
-  return Response.json({ version: OPENCODE_VERSION, pid: process.pid, urls: [], paths: { tmp: "/tmp/opencode" } })
+  return Response.json({ version: QUATI_VERSION, pid: process.pid, urls: [], paths: { tmp: "/tmp/quati" } })
 }
 
 function located<T>(data: T) {

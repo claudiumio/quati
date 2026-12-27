@@ -1,14 +1,14 @@
 //! Off-thread server jobs scheduled by Settings pages (`SettingsJob`, `SettingsRequest`,
 //! `SettingsReply`) and applied back on the UI thread via [`apply_reply`].
 
-use opencode_i18n::t;
-use opencode_kit::client::{PluginEndpoint, Server};
-use opencode_kit::integration::location_query;
-use opencode_kit::model::{ConsoleMcp, PluginInfo, Project, SkillInfo, console_mcps, parse_project, plugin_labels};
-use opencode_kit::path::{same as same_path, trim as trim_path};
-use opencode_kit::servers::ServerKey;
-use opencode_kit::wire_error::{WireError, WireKind};
-use opencode_search::query::percent_encode;
+use quati_i18n::t;
+use quati_kit::client::{PluginEndpoint, Server};
+use quati_kit::integration::location_query;
+use quati_kit::model::{ConsoleMcp, PluginInfo, Project, SkillInfo, console_mcps, parse_project, plugin_labels};
+use quati_kit::path::{same as same_path, trim as trim_path};
+use quati_kit::servers::ServerKey;
+use quati_kit::wire_error::{WireError, WireKind};
+use quati_search::query::percent_encode;
 use rune::Tx;
 use serde_json::{Value, json};
 
@@ -242,7 +242,7 @@ pub enum SettingsReply {
     GoUsageLoaded {
         key: ServerKey,
         generation: u64,
-        go: Option<opencode_ui::go_meter::GoUsage>,
+        go: Option<quati_ui::go_meter::GoUsage>,
     },
     AgentModelsLoaded {
         key: ServerKey,
@@ -291,7 +291,7 @@ async fn load_skills(srv: &Server, dir: Option<&str>) -> Option<Vec<SkillInfo>> 
 async fn patch_project(srv: &Server, id: &str, body: Value) -> Result<Option<Project>, WireError> {
     let path = format!("/api/project/{}", percent_encode(id));
     srv.write("PATCH", &path, Some(body)).await.map(|v| {
-        opencode_kit::project::with_project_scope(srv.project_scope(), || {
+        quati_kit::project::with_project_scope(srv.project_scope(), || {
             parse_project(v.get("data").unwrap_or(&v))
         })
     })
@@ -366,7 +366,7 @@ pub async fn execute_request(srv: &Server, request: SettingsRequest) -> Settings
         SettingsRequest::CheckProjectLocation { server, dir } => {
             let path = format!("/api/location{}", location_query(Some(&dir)));
             let missing = match srv.get_json_with(&path, |bytes| {
-                opencode_kit::json::from_slice::<opencode_kit::json::lenient::StrictIgnored>(bytes)
+                quati_kit::json::from_slice::<quati_kit::json::lenient::StrictIgnored>(bytes)
                     .map(|_| ())
                     .map_err(|e| e.to_string())
             }).await {
@@ -456,7 +456,7 @@ pub async fn execute_request(srv: &Server, request: SettingsRequest) -> Settings
                 Err(McpAppsSaveError::Wire(e))
             } else {
                 match srv.flags(None).await {
-                    opencode_kit::client::FlagsOutcome::Loaded { flags, .. }
+                    quati_kit::client::FlagsOutcome::Loaded { flags, .. }
                         if (flags.get("mcp_apps").copied() == Some(true)) != value =>
                     {
                         Err(McpAppsSaveError::Overridden)
@@ -469,7 +469,7 @@ pub async fn execute_request(srv: &Server, request: SettingsRequest) -> Settings
         SettingsRequest::LoadGoUsage { key, active_dir, generation } => {
             let path = format!("/api/experimental/usage/limits{}", location_query(active_dir.as_deref()));
             let go = srv
-                .get_json_with(&path, opencode_ui::go_meter::parse_go_usage_bytes)
+                .get_json_with(&path, quati_ui::go_meter::parse_go_usage_bytes)
                 .await
                 .ok()
                 .flatten();

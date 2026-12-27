@@ -1,4 +1,4 @@
-//! First-quit notice that the OpenCode background service keeps running, plus the quit-policy
+//! First-quit notice that the Quati background service keeps running, plus the quit-policy
 //! check that stops the local service when "Keep running in the background" is turned off
 //! (packages/desktop/src/main/lifecycle/background-notice-machine.ts, background-notice.ts,
 //! packages/desktop/src/main/service/keep-running.ts, lifecycle/machine.ts:107, opencode#66499).
@@ -7,14 +7,14 @@
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
 #[cfg(not(target_arch = "wasm32"))]
-use opencode_i18n::t;
-use opencode_kernel::{Feature, KernelBuilder};
+use quati_i18n::t;
+use quati_kernel::{Feature, KernelBuilder};
 #[cfg(not(target_arch = "wasm32"))]
-use opencode_kernel::{OverlayRegistration, Slot};
+use quati_kernel::{OverlayRegistration, Slot};
 #[cfg(not(target_arch = "wasm32"))]
-use opencode_ui::palette::{Elevate as _, Pal, kit};
+use quati_ui::palette::{Elevate as _, Pal, kit};
 #[cfg(not(target_arch = "wasm32"))]
-use opencode_ui::widgets::{self, DialogSize, Fit, dialog_window, sized};
+use quati_ui::widgets::{self, DialogSize, Fit, dialog_window, sized};
 use rune::Tx;
 #[cfg(not(target_arch = "wasm32"))]
 use rune::{Cx, El, Key, KeyEvent, TextStyle, col, row, spacer, text};

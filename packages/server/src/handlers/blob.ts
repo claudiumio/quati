@@ -1,13 +1,13 @@
-import { BlobStore } from "@opencode/core/blob-store"
-import { Session } from "@opencode/core/session"
+import { BlobStore } from "@quati/core/blob-store"
+import { Session } from "@quati/core/session"
 import {
   BlobNotFoundError,
   ConflictError,
   InvalidCursorError,
   InvalidRequestError,
   ServiceUnavailableError,
-} from "@opencode/protocol/errors"
-import type { CreateQuery, ListQuery, UpdatePayload } from "@opencode/protocol/groups/blob"
+} from "@quati/protocol/errors"
+import type { CreateQuery, ListQuery, UpdatePayload } from "@quati/protocol/groups/blob"
 import { Effect } from "effect"
 import { type HttpServerRequest, HttpServerResponse } from "effect/http"
 import { ContentHeaders } from "../content-headers"

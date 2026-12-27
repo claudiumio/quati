@@ -1,0 +1,157 @@
+# Compila o Quati Code para Mac, Linux e Windows. Os arquivos ficam na página da execução, em "Artifacts".
+# Nada é publicado daqui: sem release, sem assinatura e sem loja.
+name: Apps
+on:
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: apps-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+env:
+  VERSAO: 0.1.0
+  CARGO_TERM_COLOR: never
+  QUATI_CHANNEL: latest
+  QUATI_VERSION: 0.1.0
+  QUATI_RUNE_VERSION: 0.1.0
+  QUATI_RUNE_BUILD_CHANNEL: stable
+
+jobs:
+  app:
+    name: ${{ matrix.nome }}
+    runs-on: ${{ matrix.maquina }}
+    timeout-minutes: 200
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nome: mac-arm64, maquina: macos-15 }
+          - { nome: linux-x64, maquina: ubuntu-22.04 }
+          - { nome: windows-x64, maquina: windows-2022 }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-bun
+      - name: Bibliotecas do Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q pkg-config libasound2-dev libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libx11-xcb-dev libdbus-1-dev
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: cargo-${{ runner.os }}-${{ hashFiles('packages/desktop/Cargo.lock', 'packages/process-daemon/Cargo.lock') }}
+
+      # O programa que segura os terminais usa a biblioteca do Ghostty, que se compila com o Zig 0.16.
+      - name: Terminais (quati-pty)
+        working-directory: packages/process-daemon
+        run: |
+          pipx install ziglang==0.16.0 >/dev/null 2>&1 || python3 -m pip install --user ziglang==0.16.0
+          zig=$(pipx environment --value PIPX_LOCAL_VENVS)/ziglang
+          dir=$(find "$zig" -type d -name ziglang -path '*site-packages*' | head -1)
+          # No Windows o caminho vem com "C:", e o ":" quebraria o PATH do bash.
+          if command -v cygpath >/dev/null; then dir=$(cygpath -u "$dir"); fi
+          echo "zig em $dir"
+          PATH="$dir:$PATH" cargo build --release --locked
+
+      - name: Servidor (quati)
+        working-directory: packages/cli
+        run: |
+          bun script/build.ts --single --skip-install --skip-web-ui --outdir="$RUNNER_TEMP/servidor"
+          bin=$(find "$RUNNER_TEMP/servidor" -type f \( -name quati -o -name quati.exe \) | head -1)
+          "$bin" --version
+          echo "QUATI_CLI=$bin" >> "$GITHUB_ENV"
+
+      # Os avisos das bibliotecas do servidor saem do que foi instalado, e vão junto no pacote.
+      - name: Avisos de licença
+        run: |
+          bun script/avisos.ts packages/desktop/AVISOS-SERVIDOR.txt
+
+      - name: App de Mac
+        if: runner.os == 'macOS'
+        env:
+          QUATI_RUNE_PROFILE: release-thin
+          QUATI_RUNE_LINK_ORDER: 0
+          RUSTC_WRAPPER: ""
+          QUATI_RUNE_KEEP_SYMBOLS: 1
+        run: |
+          mkdir -p saida pronto
+          packages/desktop/apps/desktop/scripts/build-app.sh "$PWD/saida"
+          strip -x "saida/Quati Code.app/Contents/MacOS/Quati" 2>/dev/null || true
+          codesign --force --sign - "saida/Quati Code.app"
+          codesign --verify --deep --strict "saida/Quati Code.app"
+          du -sh "saida/Quati Code.app" "saida/Quati Code.app/Contents/MacOS" "saida/Quati Code.app/Contents/Resources"
+          ditto -c -k --keepParent "saida/Quati Code.app" "pronto/quati-code-$VERSAO-mac-arm64.zip"
+      - name: Abrir no Mac e medir
+        if: runner.os == 'macOS'
+        run: script/conferir-mac.sh "saida/Quati Code.app" telas
+
+      - name: App de Linux
+        if: runner.os == 'Linux'
+        working-directory: packages/desktop
+        env:
+          QUATI_RUNE_EMBED_I18N: 1
+        run: |
+          cargo build --profile release-thin --locked -p quati-desktop --no-default-features --features embed-plugins,knobs,perf-monitor
+          apps/desktop/scripts/empacotar-linux.sh target/release-thin/quati-desktop "$QUATI_CLI" ../../pronto "$VERSAO"
+      - name: Abrir no Linux e medir
+        if: runner.os == 'Linux'
+        run: script/conferir-linux.sh pronto telas
+
+      - name: App de Windows
+        if: runner.os == 'Windows'
+        working-directory: packages/desktop
+        env:
+          QUATI_RUNE_EMBED_I18N: 1
+          CARGO_TARGET_DIR: D:\alvo
+        run: |
+          cargo build --profile release-thin --locked -p quati-desktop --no-default-features --features embed-plugins,knobs,perf-monitor
+          mkdir -p "../../pronto/Quati Code"
+          cp /d/alvo/release-thin/quati-desktop.exe "../../pronto/Quati Code/Quati Code.exe"
+          cp "$QUATI_CLI" "../../pronto/Quati Code/quati-cli.exe"
+          echo "$VERSAO" > "../../pronto/Quati Code/quati-cli.version"
+          cp LICENSE THIRD_PARTY_NOTICES.md AVISOS-SERVIDOR.txt "../../pronto/Quati Code/"
+      - name: Abrir no Windows e medir
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: script/conferir-windows.ps1 "pronto\Quati Code\Quati Code.exe" telas
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quati-code-${{ matrix.nome }}
+          path: pronto
+          if-no-files-found: error
+      # As telas também vão para o registro, em base64, para quem não consegue baixar os arquivos.
+      - name: Telas no registro
+        if: always()
+        run: for t in telas/*.png; do [ -f "$t" ] && { echo "TELA $t"; base64 < "$t" | tr -d '\n'; echo; }; done; true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: telas-${{ matrix.nome }}
+          path: telas
+          if-no-files-found: ignore
+
+      # O modelo é pequeno e nem sempre acerta, então um erro dele não derruba a versão. O resultado fica em "modelo-linux".
+      - name: Conversar com um modelo de verdade (Ollama)
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        timeout-minutes: 60
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          script/conferir-modelo.sh modelo
+      - name: Telas do modelo no registro
+        if: always() && runner.os == 'Linux'
+        run: for t in modelo/*.png; do [ -f "$t" ] && { echo "TELA $t"; base64 < "$t" | tr -d '\n'; echo; }; done; true
+      - uses: actions/upload-artifact@v4
+        if: always() && runner.os == 'Linux'
+        with:
+          name: modelo-linux
+          path: modelo
+          if-no-files-found: ignore

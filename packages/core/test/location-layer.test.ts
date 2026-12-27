@@ -1,9 +1,9 @@
-import type { FileSystem } from "@opencode/core/filesystem"
+import type { FileSystem } from "@quati/core/filesystem"
 import fs from "fs/promises"
 import path from "path"
 import { describe, expect } from "bun:test"
-import { Event } from "@opencode/schema/config"
-import { Money } from "@opencode/schema/money"
+import { Event } from "@quati/schema/config"
+import { Money } from "@quati/schema/money"
 import {
   Context,
   DateTime,
@@ -20,26 +20,26 @@ import {
   Stream,
 } from "effect"
 import { TestClock } from "effect/testing"
-import { Agent } from "@opencode/core/agent"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { LayerNode } from "@opencode/util/effect/layer-node"
-import { Global } from "@opencode/util/global"
-import { LocationServiceMap, type LocationServices } from "@opencode/core/location-services"
-import { LocationActivity } from "@opencode/core/location-activity"
-import { Location } from "@opencode/core/location"
-import { LocationLifecycle } from "@opencode/core/location-lifecycle"
-import { Config } from "@opencode/core/config"
-import { LocationWatcher } from "@opencode/core/filesystem/location-watcher"
-import { Plugin } from "@opencode/core/plugin"
-import { Model } from "@opencode/core/model"
-import { Project } from "@opencode/core/project"
-import { PluginHooks } from "@opencode/core/plugin/hooks"
-import { Provider } from "@opencode/core/provider"
-import { AbsolutePath } from "@opencode/core/schema"
-import { Session } from "@opencode/core/session"
-import { Workspace } from "@opencode/core/workspace"
-import { SessionEvent } from "@opencode/core/session/event"
-import { SessionRunnerModel } from "@opencode/core/session/runner/model"
+import { Agent } from "@quati/core/agent"
+import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
+import { LayerNode } from "@quati/util/effect/layer-node"
+import { Global } from "@quati/util/global"
+import { LocationServiceMap, type LocationServices } from "@quati/core/location-services"
+import { LocationActivity } from "@quati/core/location-activity"
+import { Location } from "@quati/core/location"
+import { LocationLifecycle } from "@quati/core/location-lifecycle"
+import { Config } from "@quati/core/config"
+import { LocationWatcher } from "@quati/core/filesystem/location-watcher"
+import { Plugin } from "@quati/core/plugin"
+import { Model } from "@quati/core/model"
+import { Project } from "@quati/core/project"
+import { PluginHooks } from "@quati/core/plugin/hooks"
+import { Provider } from "@quati/core/provider"
+import { AbsolutePath } from "@quati/core/schema"
+import { Session } from "@quati/core/session"
+import { Workspace } from "@quati/core/workspace"
+import { SessionEvent } from "@quati/core/session/event"
+import { SessionRunnerModel } from "@quati/core/session/runner/model"
 import { tmpdir, tmpdirScoped } from "./fixture/tmpdir"
 import { tempGlobalLayer } from "./fixture/global"
 import { offlineModels } from "./fixture/models"
@@ -511,6 +511,7 @@ describe("LocationServiceMap", () => {
             "shell",
             "skill",
             "subagent",
+            "todowrite",
             "webfetch",
             "websearch",
             "write",
@@ -531,6 +532,7 @@ describe("LocationServiceMap", () => {
             "shell",
             "skill",
             "subagent",
+            "todowrite",
             "webfetch",
             "websearch",
             "write",
@@ -546,7 +548,7 @@ describe("LocationServiceMap", () => {
         Effect.gen(function* () {
           yield* Effect.promise(() =>
             fs.writeFile(
-              path.join(dir.path, "opencode.json"),
+              path.join(dir.path, "quati.json"),
               JSON.stringify({ agents: { plan: { disabled: true } } }),
             ),
           )
@@ -572,7 +574,7 @@ describe("LocationServiceMap", () => {
           const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
           yield* Effect.promise(() =>
             fs.writeFile(
-              path.join(dir.path, "opencode.json"),
+              path.join(dir.path, "quati.json"),
               JSON.stringify({
                 providers: {
                   unavailable: {
@@ -611,6 +613,35 @@ describe("LocationServiceMap", () => {
             providerID: "unavailable",
             modelID: "chat",
           })
+        }),
+      ),
+    ),
+  )
+
+  it.live("waits for a local model that has not been discovered yet", () =>
+    tmpdirScoped().pipe(
+      Effect.flatMap((dir) =>
+        Effect.gen(function* () {
+          const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
+          const info = Model.Info.default(Provider.ID.make("ollama"), Model.ID.make("local"))
+          const session = Session.Info.make({
+            id: Session.ID.make("ses_local_model"),
+            projectID: Project.ID.global,
+            title: "test",
+            model: { id: info.id, providerID: info.providerID },
+            cost: Money.USD.zero,
+            tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
+            time: { created: DateTime.makeUnsafe(0), updated: DateTime.makeUnsafe(0) },
+            location,
+          })
+          let reads = 0
+          const selected = yield* Effect.gen(function* () {
+            const models = yield* SessionRunnerModel.Service
+            return yield* models.select(session, () => Effect.sync(() => (++reads < 3 ? [] : [info])))
+          }).pipe(Effect.provide(LocationServiceMap.Service.get(location)))
+
+          expect(selected.info.id).toBe(info.id)
+          expect(reads).toBe(3)
         }),
       ),
     ),
@@ -671,7 +702,7 @@ describe("LocationServiceMap", () => {
             const modelState = yield* Model.Service
             yield* providers.transform((editor) => {
               editor.update(Provider.ID.make("aliased"), (provider) => {
-                provider.package = "@opencode/ai/providers/openai"
+                provider.package = "@quati/ai/providers/openai"
               })
               editor.models.update(Provider.ID.make("aliased"), Model.ID.make("fast"), (model) => {
                 // Catalog id and package model id intentionally differ, like gpt-5.5-fast -> gpt-5.5.
@@ -724,7 +755,7 @@ describe("LocationServiceMap", () => {
             yield* providers.transform((editor) => {
               for (const id of ["router", "other"])
                 editor.update(Provider.ID.make(id), (provider) => {
-                  provider.package = "@opencode/ai/providers/openai"
+                  provider.package = "@quati/ai/providers/openai"
                 })
               editor.models.update(router, Model.ID.make("auto"), () => {})
               editor.models.update(router, Model.ID.make("hidden"), (model) => {

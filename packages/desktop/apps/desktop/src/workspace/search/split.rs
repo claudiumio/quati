@@ -1,6 +1,6 @@
-//! Lazy Wasm split boundary (`#[rune::split("switcher")]`) for `opencode-feature-switcher`
+//! Lazy Wasm split boundary (`#[rune::split("switcher")]`) for `quati-feature-switcher`
 //! (Search / Command Palette and session search index driver). The Project / Worktree switcher
-//! (`Target::Project`, `opencode_feature_switcher::project`) and project-management / session-import
+//! (`Target::Project`, `quati_feature_switcher::project`) and project-management / session-import
 //! entrypoints (`ProjectsVtable`) live in `#[rune::split("project_switcher")]` via `project_split`,
 //! and the Remote Server Directory Picker (`Target::RemotePicker`, `open_project_dialog`, and
 //! `ProjectsJob::{Remote, Local}`) lives in `#[rune::split("remote_picker")]` via `remote_split`.
@@ -35,12 +35,12 @@ mod remote_split;
 use std::sync::OnceLock;
 
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-use opencode_feature_switcher::SwitcherPhase;
+use quati_feature_switcher::SwitcherPhase;
 #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-use opencode_feature_switcher::project;
-use opencode_feature_switcher::{Scope, SwitcherMode};
-use opencode_kernel::Slot;
-use opencode_kit::servers::ServerKey;
+use quati_feature_switcher::project;
+use quati_feature_switcher::{Scope, SwitcherMode};
+use quati_kernel::Slot;
+use quati_kit::servers::ServerKey;
 use rune::split::{SplitSlot, slot};
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
 use rune::Tracked;
@@ -135,11 +135,11 @@ pub(crate) async fn load_switcher_module() -> SwitcherModule {
 
 fn open_mode_impl(s: &mut App, mode: SwitcherMode, tx: &mut Tx) {
     match mode {
-        SwitcherMode::All => opencode_feature_switcher::open_file_search(s, tx),
-        SwitcherMode::Sessions => opencode_feature_switcher::open_session_search(s, tx),
-        SwitcherMode::Commands => opencode_feature_switcher::open_command_search(s, tx),
-        SwitcherMode::QuickOpen => opencode_feature_switcher::open_quick_open(s, tx),
-        SwitcherMode::Archived => opencode_feature_switcher::open_archived_search(s, tx),
+        SwitcherMode::All => quati_feature_switcher::open_file_search(s, tx),
+        SwitcherMode::Sessions => quati_feature_switcher::open_session_search(s, tx),
+        SwitcherMode::Commands => quati_feature_switcher::open_command_search(s, tx),
+        SwitcherMode::QuickOpen => quati_feature_switcher::open_quick_open(s, tx),
+        SwitcherMode::Archived => quati_feature_switcher::open_archived_search(s, tx),
     }
 }
 
@@ -158,7 +158,7 @@ fn build_module() -> SwitcherModule {
     SwitcherModule {
         init_state: init_state_impl,
         open_now: |s, t| match t {
-            Target::Switcher => opencode_feature_switcher::open(s),
+            Target::Switcher => quati_feature_switcher::open(s),
             #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
             Target::Project => project::open(s),
             #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
@@ -168,7 +168,7 @@ fn build_module() -> SwitcherModule {
         },
         open_mode: open_mode_impl,
         close: |s, r, t| match t {
-            Target::Switcher => opencode_feature_switcher::close(s, r),
+            Target::Switcher => quati_feature_switcher::close(s, r),
             #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
             Target::Project => project::close(s, r),
             #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
@@ -177,7 +177,7 @@ fn build_module() -> SwitcherModule {
             Target::RemotePicker => {}
         },
         close_with_tx: |s, r, tx, t| match t {
-            Target::Switcher => opencode_feature_switcher::close_with_tx(s, r, tx),
+            Target::Switcher => quati_feature_switcher::close_with_tx(s, r, tx),
             #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
             Target::Project => project::close_with_tx(s, r, tx),
             #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
@@ -186,7 +186,7 @@ fn build_module() -> SwitcherModule {
             Target::RemotePicker => {}
         },
         key: |s, ev, tx, t| match t {
-            Target::Switcher => opencode_feature_switcher::key(s, ev, tx),
+            Target::Switcher => quati_feature_switcher::key(s, ev, tx),
             #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
             Target::Project => project::key(s, ev, tx),
             #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
@@ -195,7 +195,7 @@ fn build_module() -> SwitcherModule {
             Target::RemotePicker => false,
         },
         render: |s, p, cx, t| match t {
-            Target::Switcher => opencode_feature_switcher::view(s, p, cx).into(),
+            Target::Switcher => quati_feature_switcher::view(s, p, cx).into(),
             #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
             Target::Project => project::view(s, p, cx).into(),
             #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
@@ -205,16 +205,16 @@ fn build_module() -> SwitcherModule {
         },
         #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         project_action: project_action_impl,
-        restore_replied: |s, id, ok, why, tx| opencode_feature_switcher::restore_replied(s, id, ok, why, tx),
+        restore_replied: |s, id, ok, why, tx| quati_feature_switcher::restore_replied(s, id, ok, why, tx),
         #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
         set_archived_on: set_archived_on_impl,
-        poll: |s, tx, local| opencode_feature_switcher::poll(s, tx, local),
+        poll: |s, tx, local| quati_feature_switcher::poll(s, tx, local),
         #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         poll_project: |s| project::poll(s),
-        poll_session_search: |s, now, tx| opencode_feature_switcher::poll_session_search(s, now, tx),
-        rest_session_search: |s| opencode_feature_switcher::rest_session_search(s),
-        find_sessions: |s, scope, q, limit| opencode_feature_switcher::find_sessions(s, scope, q, limit),
-        session_search_building: |s| opencode_feature_switcher::session_search_building(s),
+        poll_session_search: |s, now, tx| quati_feature_switcher::poll_session_search(s, now, tx),
+        rest_session_search: |s| quati_feature_switcher::rest_session_search(s),
+        find_sessions: |s, scope, q, limit| quati_feature_switcher::find_sessions(s, scope, q, limit),
+        session_search_building: |s| quati_feature_switcher::session_search_building(s),
         #[cfg(target_arch = "wasm32")]
         blur: blur_impl,
         #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
@@ -230,7 +230,7 @@ fn init_state_impl(s: &mut App) {
 }
 
 fn set_archived_on_impl(s: &mut App, active: &ServerKey, server: &ServerKey, id: &str, archived: Option<i64>) {
-    opencode_feature_switcher::SwitcherHost::switcher_mut(s).set_archived_on(
+    quati_feature_switcher::SwitcherHost::switcher_mut(s).set_archived_on(
         active,
         server,
         id,
@@ -316,7 +316,7 @@ pub(crate) fn render(s: &App, cx: &mut Cx<App>, target: Target) -> Vec<El> {
         return remote_split::render(s, cx);
         #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
         return if direct_open(s, target) {
-            opencode_feature_projects::remote_picker::view::view::<App>(s, &crate::palette::pal(s.dark(cx)), cx)
+            quati_feature_projects::remote_picker::view::view::<App>(s, &crate::palette::pal(s.dark(cx)), cx)
         } else {
             Vec::new()
         };
@@ -340,7 +340,7 @@ pub(crate) fn dismiss(s: &mut App, tx: &mut Tx, target: Target) {
         #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
         remote_split::dismiss(s, tx);
         #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        opencode_feature_projects::remote_picker::close(s, tx);
+        quati_feature_projects::remote_picker::close(s, tx);
         return;
     }
     #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
@@ -459,7 +459,7 @@ pub(crate) fn close(s: &mut App, restore: bool, target: Target) {
         #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
         remote_split::close(s, restore);
         #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        opencode_feature_projects::remote_picker::close(s, &mut Tx::default());
+        quati_feature_projects::remote_picker::close(s, &mut Tx::default());
         return;
     }
     #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
@@ -478,7 +478,7 @@ pub(crate) fn key(s: &mut App, ev: &KeyEvent, tx: &mut Tx, target: Target) -> bo
         #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
         return remote_split::key(s, ev, tx);
         #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-        return opencode_feature_projects::remote_picker::overlay_key(s, ev, tx);
+        return quati_feature_projects::remote_picker::overlay_key(s, ev, tx);
     }
     #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
     if target == Target::Project {

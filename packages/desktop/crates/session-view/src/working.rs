@@ -132,7 +132,7 @@ pub fn status<S: TimelineHost>(s: &S, run: SessionRunState) -> &'static str {
         match run.activity() {
             Some(LiveActivity::Preparing(words)) => words,
             activity => s.working_state().label.unwrap_or_else(|| {
-                activity.map_or(opencode_i18n::t!("session.timeline.status.working"), LiveActivity::words)
+                activity.map_or(quati_i18n::t!("session.timeline.status.working"), LiveActivity::words)
             }),
         }
     }
@@ -268,7 +268,7 @@ impl Working {
     }
 
     pub fn label(&self) -> &'static str {
-        self.label.unwrap_or(opencode_i18n::t!("session.timeline.status.working"))
+        self.label.unwrap_or(quati_i18n::t!("session.timeline.status.working"))
     }
     /// When `session`'s run started, while the host counts it live; the sweep keeps its rhythm
     /// from then.
@@ -463,7 +463,7 @@ fn row_with_face(p: &Pal, live: bool, quiet: bool, words: &'static str, drum_key
     };
     // Each face keeps a stable key (`{key}.f{p}`): outgoing faces retain their synchronized
     // shimmer as they roll through the top mask instead of flashing dark on frame 0.
-    opencode_ui::drum::Drum::new(format!("status/{key}"), words, font, p.muted).reduced(quiet).face(face).build()
+    quati_ui::drum::Drum::new(format!("status/{key}"), words, font, p.muted).reduced(quiet).face(face).build()
 }
 
 /// The label alone, as wide as its `words`, as Desktop's Working is. Hidden, it is drawn still:
@@ -480,7 +480,14 @@ pub fn row<S: TimelineHost>(s: &S, p: &Pal, session: &str, live: bool, words: &'
 #[cfg_attr(all(target_arch = "wasm32", rune_wasm_split), inline(never))]
 fn row_impl<S: TimelineHost>(s: &S, p: &Pal, session: &str, live: bool, words: &'static str, drum_key: Option<&str>) -> El {
     let quiet = s.reduced_motion() || s.software_decorative_reduced();
-    row_with_face(p, live, quiet, words, drum_key, &|w, is_live| label_str(s, p, session, live, is_live, w))
+    let linha = row_with_face(p, live, quiet, words, drum_key, &|w, is_live| label_str(s, p, session, live, is_live, w));
+    if !live || words.is_empty() { return linha; }
+    // Quati: ele anda enquanto o agente trabalha e fareja enquanto pensa.
+    use quati_ui::quati::{Pose, mascote};
+    let pose = if quiet { Pose::Parado } else if thinking(s, session) { Pose::Fareja } else { Pose::Anda };
+    rune::row().key("quati-trabalha").h(LINE).gap(8.0).center_y()
+        .child(rune::el().size(26.0, LINE).child(mascote(p, pose, 1).absolute(0.0, -2.0)))
+        .child(linha)
 }
 
 /// Desktop's Working lane under a turn (`h-9 pt-3`): its row is the bottom 24 of 36.

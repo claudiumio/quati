@@ -20,10 +20,10 @@ pub mod view_model;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-use opencode_feature_settings::row_layout::RowLayout;
-use opencode_kernel::{Feature, KernelBuilder, OverlayRegistration, Slot};
-use opencode_kit::model::SharedStr;
-use opencode_kit::servers::ServerKey;
+use quati_feature_settings::row_layout::RowLayout;
+use quati_kernel::{Feature, KernelBuilder, OverlayRegistration, Slot};
+use quati_kit::model::SharedStr;
+use quati_kit::servers::ServerKey;
 
 use crate::App;
 pub(crate) use row_actions::{EYE_OFF, apply_hide, hide_menu};
@@ -128,7 +128,7 @@ pub(crate) struct ReplyPruneStamp {
 pub(super) struct NavCached {
     stamp: NavCacheStamp,
     sessions_structural: CellVer,
-    settings: opencode_feature_settings::new_navigation::NavigationSettings,
+    settings: quati_feature_settings::new_navigation::NavigationSettings,
     route: CachedRoute,
     input: Rc<view_model::ViewInput>,
     pub(super) list: Rc<view_model::ListView>,
@@ -519,7 +519,7 @@ pub(crate) fn reply_prune_stamp(s: &App) -> ReplyPruneStamp {
         parked_nav_stamp: s.checkout.parked_nav_stamp(s),
         plugin_servers_ver: crate::plugin_host::server_sources::version(),
         home_store_ver: crate::projects::home::store_version(),
-        project_sandboxes_ver: opencode_kit::model::project_sandboxes_version(),
+        project_sandboxes_ver: quati_kit::model::project_sandboxes_version(),
         prefs_gen: crate::session_menu::preferences::current_generation(),
         unread_gen: crate::session_menu::unread::current_generation(),
         owners_ver: crate::plugin_host::services::session::owners::version(s),
@@ -663,13 +663,13 @@ pub(crate) fn read_cache_stamp(s: &App) -> NavCacheStamp {
             parked_nav_stamp: s.checkout.parked_nav_stamp(s),
             plugin_servers_ver: crate::plugin_host::server_sources::version(),
             home_store_ver: crate::projects::home::store_version(),
-            project_sandboxes_ver: opencode_kit::model::project_sandboxes_version(),
+            project_sandboxes_ver: quati_kit::model::project_sandboxes_version(),
             prefs_gen: crate::session_menu::preferences::current_generation(),
             heard: s.browser_heard_stamp(),
             unread_gen: crate::session_menu::unread::current_generation(),
             owners_ver: crate::plugin_host::services::session::owners::version(s),
             now_min,
-            locale: opencode_i18n::locale().id(),
+            locale: quati_i18n::locale().id(),
         },
         draft_stamp: drafts::drafts_restore_stamp(s),
         route: untracked_ver(&s.route),

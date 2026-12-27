@@ -1,0 +1,20 @@
+[package]
+name = "quati-code-view"
+version = "0.0.1"
+description = "Shared virtualized code and diff rendering primitives and data models for Quati (Rune)"
+edition = "2024"
+license.workspace = true
+publish = false
+
+[dependencies]
+quati-i18n = { path = "../quati-i18n" }
+quati-kit = { path = "../quati-kit" }
+quati-search = { path = "../quati-search" }
+quati-ui = { path = "../quati-ui" }
+rune.workspace = true
+rune-kit.workspace = true
+rune-theme-opencode.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

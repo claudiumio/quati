@@ -23,7 +23,7 @@ pub use panel::panel;
 
 use std::collections::HashSet;
 
-use opencode_kit::model::{SessionInfo, Transcript};
+use quati_kit::model::{SessionInfo, Transcript};
 use rune::{Edge, Effect, El, Reveal, SpringPair, Transition, Tx, row, text};
 use rune_knobs::Knobs;
 use session_view::focus::FocusExt;
@@ -65,7 +65,7 @@ pub struct SubagentModel {
 
 /// Object-safe host boundary for the subagents activity capsule, background shells, shell output
 /// followers, and subagent reply bar.
-pub trait SubagentsHost: opencode_kernel::AppEnv + opencode_kernel::AppFeedback {
+pub trait SubagentsHost: quati_kernel::AppEnv + quati_kernel::AppFeedback {
     /// Background shells state (tracked read).
     fn shells(&self) -> &Shells;
     /// Background shells state (tracked write — callers only invoke when mutating).
@@ -318,18 +318,18 @@ pub fn is_known_child(host: &dyn SubagentsHost, parent: &str, child: &str) -> bo
     }
     let Some(t) = host.transcript(parent) else { return false };
     t.messages.iter().any(|m| match m {
-        opencode_kit::model::Message::Assistant(a) => a.parts.iter().any(|p| {
-            matches!(p, opencode_kit::model::Part::Tool(tool)
+        quati_kit::model::Message::Assistant(a) => a.parts.iter().any(|p| {
+            matches!(p, quati_kit::model::Part::Tool(tool)
                 if matches!(tool.name.as_str(), "task" | "subagent")
                     && tool.payload.summary().meta_session_id() == Some(child))
         }),
-        opencode_kit::model::Message::Note { step, .. } => step.parts.iter().any(|p| {
-            matches!(p, opencode_kit::model::Part::Tool(tool)
+        quati_kit::model::Message::Note { step, .. } => step.parts.iter().any(|p| {
+            matches!(p, quati_kit::model::Part::Tool(tool)
                 if matches!(tool.name.as_str(), "task" | "subagent")
                     && tool.payload.summary().meta_session_id() == Some(child))
         }),
-        opencode_kit::model::Message::Notice(n) => {
-            matches!(&n.kind, opencode_kit::model::NoticeKind::Finished(f)
+        quati_kit::model::Message::Notice(n) => {
+            matches!(&n.kind, quati_kit::model::NoticeKind::Finished(f)
                 if f.subagent && f.child.as_deref() == Some(child))
         }
         _ => false,

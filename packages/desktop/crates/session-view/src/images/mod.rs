@@ -27,7 +27,7 @@ use std::sync::atomic::Ordering;
 
 use rune::{Color, El, Image, ImageCache, TextStyle, Waker, el, row, text};
 
-use opencode_kit::model::{Attachment, Transcript};
+use quati_kit::model::{Attachment, Transcript};
 
 use crate::TimelineHost;
 use crate::focus::FocusExt;
@@ -69,7 +69,7 @@ const SMALL: TextStyle = TextStyle::new(12.0, 440.0).lh(16.0);
 pub(crate) static OUTLINE_PHOTO: rune::Icon = rune::Icon {
     name: "outline-photo",
     view: 14.0,
-    body: r#"<path d="M11.6666 11.6666L8.16663 8.16663L6.99997 9.33332L4.66663 6.99998L2.1583 9.50832M2.04163 2.04165H11.9583V11.9583H2.04163V2.04165ZM9.33332 5.24998C9.33332 5.81377 8.87629 6.27081 8.31244 6.27081C7.74866 6.27081 7.29163 5.81377 7.29163 5.24998C7.29163 4.68619 7.74866 4.22915 8.31244 4.22915C8.87629 4.22915 9.33332 4.68619 9.33332 5.24998Z" stroke="currentColor" stroke-linecap="square"/>"#,
+    body: r#"<g transform="scale(0.875)"><path d="M4.75 2.25H11.25A3.0 3.0 0 0 1 14.25 5.25V13.75H4.75A3.0 3.0 0 0 1 1.75 10.75V5.25A3.0 3.0 0 0 1 4.75 2.25ZM2.25 11.75L5.75 8.25L10.75 13.25M9 11.25L10.75 9.5L14 12.75" stroke="currentColor" stroke-width="1.5"/><path d="M9.5 5.75A1.25 1.25 0 1 1 12.0 5.75A1.25 1.25 0 1 1 9.5 5.75Z" fill="currentColor"/></g>"#,
 };
 
 /// Decoded image cache, `media:` ref fetcher, and active image lightbox state.
@@ -133,7 +133,7 @@ impl MediaGarbage {
 }
 
 pub(super) fn drop_media_garbage(garbage: MediaGarbage) {
-    if !garbage.is_empty() { opencode_ui::drop_off_ui(garbage); }
+    if !garbage.is_empty() { quati_ui::drop_off_ui(garbage); }
 }
 
 /// Header dimensions are available before decode; the same handle crosses from prefetch to view.
@@ -162,7 +162,7 @@ impl PreparedImage {
 }
 
 /// Reads a `media:` ref's bytes (`Server::media` live; a stub in tests).
-pub type Fetch = Arc<dyn Fn(&str) -> opencode_kit::async_task::BoxFuture<'static, Result<Vec<u8>, String>> + Send + Sync>;
+pub type Fetch = Arc<dyn Fn(&str) -> quati_kit::async_task::BoxFuture<'static, Result<Vec<u8>, String>> + Send + Sync>;
 
 /// Result of querying or starting an on-demand full-resolution lightbox load.
 pub(crate) enum FullLoad {
@@ -608,7 +608,7 @@ fn markdown_pictures_impl<S: TimelineHost>(p: &Pal, md: rune_kit::Markdown, m: m
             }
             let dir = m.directory.as_deref().map(str::to_owned);
             let src = f.src.to_owned();
-            let name = if f.alt.is_empty() { opencode_i18n::t!("ui.imagePreview.alt").to_owned() } else { f.alt.to_owned() };
+            let name = if f.alt.is_empty() { quati_i18n::t!("ui.imagePreview.alt").to_owned() } else { f.alt.to_owned() };
             let (fallback, retain) = (f.image.clone(), m.store.retain_pin(m.directory.as_deref(), f.src));
             let dragged = Dragged::Markdown { directory: dir.clone(), src: src.clone() };
             let img = menu::on_image::<S>(draggable::<S>(img, dragged.clone()), dragged, m.message.as_deref());
@@ -656,7 +656,7 @@ pub(crate) fn classify_tile(store: &MediaStore, f: &Attachment, max_pt: f32) -> 
 }
 
 pub(crate) fn failed_tile_label() -> String {
-    opencode_i18n::t!("ui.fileMedia.state.error", kind = opencode_i18n::t!("ui.fileMedia.kind.image"))
+    quati_i18n::t!("ui.fileMedia.state.error", kind = quati_i18n::t!("ui.fileMedia.kind.image"))
 }
 
 pub(crate) fn failed_tile_icon(p: &Pal) -> El {

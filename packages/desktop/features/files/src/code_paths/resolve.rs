@@ -4,8 +4,8 @@
 use std::borrow::Cow;
 use std::collections::HashSet;
 
-use opencode_kit::async_task::BoxFuture;
-use opencode_kit::client::Server;
+use quati_kit::async_task::BoxFuture;
+use quati_kit::client::Server;
 
 use super::syntax::{file_link, is_absolute_link, path_line_suffix, strip_parent_prefix};
 use super::{Link, ReplyMatch, classify};
@@ -132,9 +132,9 @@ fn absolute_path_kind_status<'a>(
             }));
         }
         // Lists the folder instead of reading the file, so a check moves no content.
-        let trimmed = opencode_kit::path::trim(path);
-        let parent = opencode_kit::path::parent(trimmed);
-        let name = opencode_kit::path::basename(trimmed);
+        let trimmed = quati_kit::path::trim(path);
+        let parent = quati_kit::path::parent(trimmed);
+        let name = quati_kit::path::basename(trimmed);
         let has_session_loc = !dir.is_empty();
         let loc = if has_session_loc {
             dir
@@ -144,7 +144,7 @@ fn absolute_path_kind_status<'a>(
             parent
         };
         // Roots have no parent; `dir` itself and its ancestors report `.` / `..` relative to `dir`.
-        if parent.is_empty() || name.is_empty() || (has_session_loc && opencode_kit::path::contains(trimmed, dir)) {
+        if parent.is_empty() || name.is_empty() || (has_session_loc && quati_kit::path::contains(trimmed, dir)) {
             return match crate::data::fetch_live_dir_status(srv, loc, trimmed).await {
                 FsFetch::Ok(_) => FsFetch::Ok(Some(PathKind::Directory)),
                 FsFetch::MissingPath => FsFetch::Ok(None),
@@ -153,10 +153,10 @@ fn absolute_path_kind_status<'a>(
                 FsFetch::Failed => FsFetch::Failed,
             };
         }
-        let fold = opencode_kit::path::windows(trimmed);
+        let fold = quati_kit::path::windows(trimmed);
         match crate::data::fetch_live_dir_status(srv, loc, parent).await {
             FsFetch::Ok(entries) => FsFetch::Ok(entries.into_iter().find_map(|(p, is_dir)| {
-                let base = opencode_kit::path::basename(&p);
+                let base = quati_kit::path::basename(&p);
                 (base == name || (fold && base.eq_ignore_ascii_case(name)))
                     .then_some(if is_dir { PathKind::Directory } else { PathKind::File })
             })),
@@ -255,8 +255,8 @@ async fn exact_workspace_entry(
     if crate::data::is_machine_file(target) {
         return FsFetch::Ok(machine_file_exists(srv, target).await.then(|| (target.to_owned(), PathKind::File)));
     }
-    let parent = opencode_kit::path::parent(target);
-    let fold = opencode_kit::path::windows(dir);
+    let parent = quati_kit::path::parent(target);
+    let fold = quati_kit::path::windows(dir);
     let key = parent_cache_key(parent, fold);
     if missing.contains(&key) {
         return FsFetch::MissingPath;
@@ -305,8 +305,8 @@ fn check_code_path_status<'a>(
         if crate::data::is_machine_file(target) {
             return FsFetch::Ok(machine_file_exists(srv, target).await);
         }
-        let parent = opencode_kit::path::parent(target);
-        let fold = opencode_kit::path::windows(dir);
+        let parent = quati_kit::path::parent(target);
+        let fold = quati_kit::path::windows(dir);
         let key = parent_cache_key(parent, fold);
         if missing.contains(&key) {
             return FsFetch::MissingPath;
@@ -332,7 +332,7 @@ fn check_code_path_status<'a>(
 #[inline(never)]
 fn machine_file_exists<'a>(srv: &'a Server, path: &'a str) -> BoxFuture<'a, bool> {
     Box::pin(async move {
-        let Some(target) = opencode_kit::machine_path::split_file(path) else { return false };
+        let Some(target) = quati_kit::machine_path::split_file(path) else { return false };
         srv.machine_files(&target.directory)
             .await
             .is_ok_and(|entries| entries.iter().any(|(e, is_dir)| !is_dir && target.matches_entry(e)))
@@ -378,7 +378,7 @@ pub(super) async fn resolve_reply_path(
     }
     if !is_absolute_link(&path) {
         // Reject unrooted Windows drive-relative paths (`C:foo.json`) from workspace search.
-        if opencode_kit::path::is_absolute(&path) {
+        if quati_kit::path::is_absolute(&path) {
             return ResolveOutcome::Missing;
         }
         return match resolve_code_link_status(srv, dir, &path, missing).await {
@@ -388,7 +388,7 @@ pub(super) async fn resolve_reply_path(
                 ResolveOutcome::Found(ReplyMatch::Exact { outside: true })
             }
             FsFetch::Ok(Some(ResolvedCodeLink::File(entry) | ResolvedCodeLink::Directory(entry)))
-                if entry == path || (opencode_kit::path::windows(dir) && entry.eq_ignore_ascii_case(&path)) =>
+                if entry == path || (quati_kit::path::windows(dir) && entry.eq_ignore_ascii_case(&path)) =>
             {
                 ResolveOutcome::Found(ReplyMatch::Exact { outside: false })
             }
@@ -408,7 +408,7 @@ pub(super) async fn resolve_reply_path(
     }
     let dir_norm = dir.replace('\\', "/");
     let is_root = !dir_norm.is_empty()
-        && opencode_kit::path::same(opencode_kit::path::trim(&path), opencode_kit::path::trim(&dir_norm));
+        && quati_kit::path::same(quati_kit::path::trim(&path), quati_kit::path::trim(&dir_norm));
     let outside = dir_norm.is_empty() || (!is_root && crate::data::relative_path(&path, &dir_norm).is_none());
     ResolveOutcome::Found(ReplyMatch::Exact { outside })
 }

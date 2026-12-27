@@ -26,14 +26,14 @@ pub mod theme_picker;
 pub mod timeline;
 pub mod worktrees;
 
-use opencode_i18n::t;
-use opencode_ui::popup::{self, Menu, MenuButton as _, PopupHost};
+use quati_i18n::t;
+use quati_ui::popup::{self, Menu, MenuButton as _, PopupHost};
 use rune::{El, Icon, Key, KeyEvent, TextEdit, TextStyle, Tx, col, el, icon, row, rule, text};
 use rune_kit::{Select, TextInput};
 use rune_theme_opencode::icons as ic;
-use opencode_ui::focus::FocusExt;
-use opencode_ui::palette::{Pal, kit};
-use opencode_ui::style::{UI, UI_MED};
+use quati_ui::focus::FocusExt;
+use quati_ui::palette::{Pal, kit};
+use quati_ui::style::{UI, UI_MED};
 
 use crate::host::SettingsHost;
 
@@ -52,9 +52,9 @@ pub struct State {
     /// Per-server cached global agent models and visible subagents (`opencode#69420`).
     pub roles: roles::State,
     /// Active drag-to-toggle paint state on Settings > Models (`opencode#67754`).
-    pub models_paint: opencode_ui::model_paint::PaintTracker,
+    pub models_paint: quati_ui::model_paint::PaintTracker,
 
-    /// Whether the OpenCode Console workspace provider list is expanded on Providers.
+    /// Whether the Quati Console workspace provider list is expanded on Providers.
     pub console_expanded: bool,
     pub tab: ExtensionsTab,
     /// Server-wide Extensions page state (plugins, skills, Console sources, plugin update machine).
@@ -69,6 +69,8 @@ pub struct State {
     pub fonts: appearance::Fields,
     /// Appearance's theme picker popover with swatches and live preview (`opencode#67752`).
     pub theme_picker: theme_picker::State,
+    /// Quati: se a vitrine de temas mostra todos ([`crate::quati`]).
+    pub todos_os_temas: bool,
     /// About's wordmark, which scrambles each time the page shows.
     pub wordmark: about::Wordmark,
     /// About's third-party notices dialog state.
@@ -112,7 +114,9 @@ impl State {
 }
 
 /// `.settings-tab-title`: 15 on 20 at 640.
-pub const TITLE: TextStyle = TextStyle::new(15.0, 640.0).lh(20.0);
+pub const TITLE: TextStyle = TextStyle::new(24.0, 650.0).lh(30.0).tracking(-0.4);
+/// Quati: o título de uma parte da página.
+pub const SECAO: TextStyle = TextStyle::new(16.0, 620.0).lh(22.0).tracking(-0.15);
 /// The page's description, on the base 24 line.
 pub const DESCRIPTION: TextStyle = TextStyle::new(13.0, 440.0).lh(24.0);
 /// `.settings-section-title` and a list's names: 13 on 16 at 530.
@@ -167,7 +171,7 @@ pub fn show_page(host: &mut dyn SettingsHost, page: Page) {
             host.settings_pages_mut().fonts = fields;
             host.refresh_custom_themes();
             #[cfg(target_arch = "wasm32")]
-            opencode_ui::themes::retry_load();
+            quati_ui::themes::retry_load();
         }
         #[cfg(target_arch = "wasm32")]
         Page::About => about::request_brush_on_open(host.waker()),
@@ -240,7 +244,7 @@ pub fn header_with(p: &Pal, title: &str, description: &str, actions: Option<El>)
                 // `SettingsLayout` draws no description line for a page without one (a plugin's).
                 .children((!description.is_empty()).then(|| text(description.to_owned()).font(DESCRIPTION).color(p.muted).w_full().wrap())),
         )
-        .children(actions.map(|a| row().key("settings-tab-header-actions").h(20.0).gap(8.0).center_y().self_start().child(a)))
+        .children(actions.map(|a| row().key("settings-tab-header-actions").h(30.0).gap(8.0).center_y().self_start().child(a)))
 }
 
 /// [`header`] with an action centred on the title and description (`settings-tab-header--stacked`).
@@ -253,8 +257,8 @@ pub fn section(p: &Pal, key: &str, title: Option<&str>, content: El) -> El {
     col()
         .key(key.to_owned())
         .w_full()
-        .gap(16.0)
-        .children(title.map(|t| text(t.to_owned()).role("heading").level(2).font(NAME).color(p.text)))
+        .gap(8.0)
+        .children(title.map(|t| text(t.to_owned()).role("heading").level(2).font(SECAO).color(p.text)))
         .child(content)
 }
 
@@ -300,9 +304,9 @@ pub fn page_with(p: &Pal, key: &str, header: El, body: El, sectioned: bool) -> E
             col()
                 .key("settings-tab-header-band")
                 .w_full()
-                .pt(if crate::compact() { 12.0 } else { 48.0 })
+                .pt(if crate::compact() { 12.0 } else { 16.0 })
                 .fill(p.bg_base)
-                .sticky_top(0.0)
+                .sticky_top(if crate::compact() { 0.0 } else { crate::quati::TOPO })
                 .child(header)
                 .child(fade),
         )
@@ -476,7 +480,7 @@ pub(crate) fn filter_clear_face(p: &Pal, inset_right: bool) -> El {
 
 #[inline(never)]
 fn filter_input_face(p: &Pal, key: &str, placeholder: &str, edit: &TextEdit) -> El {
-    opencode_ui::style::field(edit, NAME_REGULAR).key(format!("{key}-input")).single_line().grow(1.0).shrink().min_w(0.0)
+    quati_ui::style::field(edit, NAME_REGULAR).key(format!("{key}-input")).single_line().grow(1.0).shrink().min_w(0.0)
         .color(p.text).placeholder(placeholder.to_owned(), p.faint).caret(p.text, p.selection)
         .selection_style(p.field_selection).label(placeholder.to_owned())
 }
@@ -666,17 +670,17 @@ pub fn tab_no_results(p: &Pal, key: &str, query: &str) -> El {
 /// `settings.search.empty`'s words, muted, around the query in quotes, which truncates.
 pub fn no_results_words(p: &Pal, query: &str) -> Vec<El> {
     let quoted = t!("settings.search.empty.query", query = query.trim());
-    opencode_i18n::parts(t!("settings.search.empty"))
+    quati_i18n::parts(t!("settings.search.empty"))
         .filter_map(|part| match part {
-            opencode_i18n::Part::Text(words) => (!words.trim().is_empty()).then(|| text(words.trim().to_owned()).font(NAME_REGULAR).color(p.muted)),
-            opencode_i18n::Part::Arg(_) => Some(text(quoted.clone()).font(NAME_REGULAR).color(p.text).truncate()),
+            quati_i18n::Part::Text(words) => (!words.trim().is_empty()).then(|| text(words.trim().to_owned()).font(NAME_REGULAR).color(p.muted)),
+            quati_i18n::Part::Arg(_) => Some(text(quoted.clone()).font(NAME_REGULAR).color(p.text).truncate()),
         })
         .collect()
 }
 
 /// Compact hash key for palette and readability state shared across Settings memos.
 pub(crate) fn pal_key(p: &Pal) -> (usize, u64, bool, bool, bool, u16) {
-    (p.theme, p.generation, p.dark, p.forced, p.readable, opencode_ui::readability::stamp())
+    (p.theme, p.generation, p.dark, p.forced, p.readable, quati_ui::readability::stamp())
 }
 
 /// Resolves the effective page rendered by [`view`], falling back to Models when Roles is disabled.

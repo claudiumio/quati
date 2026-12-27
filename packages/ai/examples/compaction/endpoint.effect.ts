@@ -1,6 +1,6 @@
 import { Effect } from "effect"
-import { AI, ai, Message } from "@opencode/ai/effect"
-import { openai } from "@opencode/ai/providers"
+import { AI, ai, Message } from "@quati/ai/effect"
+import { openai } from "@quati/ai/providers"
 
 // #region endpoint
 const request = ai.request({

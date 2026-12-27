@@ -1,12 +1,12 @@
 import { describe, expect } from "bun:test"
 import { Effect, Stream } from "effect"
-import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { Flag } from "@opencode/core/flag"
-import { Session } from "@opencode/core/session"
-import { Tool } from "@opencode/core/tool"
-import { TodoTool } from "@opencode/core/tool/plugin/todo"
-import { Document, Info, type Entry } from "@opencode/schema/config"
-import { ConfigExperimental } from "@opencode/schema/config/experimental"
+import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
+import { Flag } from "@quati/core/flag"
+import { Session } from "@quati/core/session"
+import { Tool } from "@quati/core/tool"
+import { TodoTool } from "@quati/core/tool/plugin/todo"
+import { Document, Info, type Entry } from "@quati/schema/config"
+import { ConfigExperimental } from "@quati/schema/config/experimental"
 import { testEffect } from "./lib/effect"
 import { permissionLayer } from "./lib/permission"
 import { executeTool, registerToolPlugin, toolDefinitions, toolIdentity, toolNodeReplacements } from "./lib/tool"
@@ -35,10 +35,10 @@ const names = (registry: Tool.Interface) =>
   toolDefinitions(registry).pipe(Effect.map((definitions) => definitions.map((definition) => definition.name)))
 
 describe("TodoTool", () => {
-  it.effect("is absent unless experimental.todo is enabled", () =>
+  it.effect("is on by default and absent when experimental.todo is off", () =>
     Effect.gen(function* () {
-      expect(yield* names(yield* setup(undefined))).not.toContain(TodoTool.name)
       expect(yield* names(yield* setup(new ConfigExperimental.Info({ todo: false })))).not.toContain(TodoTool.name)
+      expect(yield* names(yield* setup(undefined))).toContain(TodoTool.name)
     }),
   )
 

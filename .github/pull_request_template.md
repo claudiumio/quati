@@ -1,25 +1,10 @@
-### Issue for this PR
+### O que muda e por quê
 
-Closes #
+### Como você conferiu
 
-### Type of change
+### Telas
 
-- [ ] Bug fix
-- [ ] New feature
-- [ ] Refactor / code improvement
-- [ ] Documentation
+_Se mexe na interface, mostre antes e depois, no claro e no escuro._
 
-### What does this PR do?
-
-Please provide a description of the issue, the changes you made to fix it, and why they work. It is expected that you understand why your changes work and if you do not understand why at least say as much so a maintainer knows how much to value the PR.
-
-### How did you verify your code works?
-
-### Screenshots / recordings
-
-_If this is a UI change, please include a screenshot or recording._
-
-### Checklist
-
-- [ ] I have tested my changes locally
-- [ ] I have not included unrelated changes in this PR
+- [ ] Testei no meu computador
+- [ ] O PR trata de um assunto só

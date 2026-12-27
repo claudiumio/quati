@@ -14,7 +14,7 @@ use std::sync::OnceLock;
 #[cfg(not(target_arch = "wasm32"))]
 use std::time::Duration;
 
-use opencode_kernel::Slot;
+use quati_kernel::Slot;
 #[cfg(not(target_arch = "wasm32"))]
 use rune::machine::Effects;
 #[cfg(not(target_arch = "wasm32"))]
@@ -100,9 +100,9 @@ const WORDMARK_VIEW_W: f32 = 234.0;
 const WORDMARK_VIEW_H: f32 = 42.0;
 
 #[cfg(not(target_arch = "wasm32"))]
-fn wordmark_paths() -> &'static [Path; 5] {
-    static PARSED: OnceLock<[Path; 5]> = OnceLock::new();
-    PARSED.get_or_init(|| opencode_ui::quati::OUTLINES.map(Path::from_svg))
+fn wordmark_paths() -> &'static [Path] {
+    static PARSED: OnceLock<Vec<Path>> = OnceLock::new();
+    PARSED.get_or_init(|| quati_ui::quati::CORPO.iter().chain(&quati_ui::quati::ANEIS).map(|d| Path::from_svg(d)).collect())
 }
 
 /// Stroke-draw progress sub-phase while [`State::Hydrating`] is active.
@@ -260,7 +260,7 @@ fn step(state: &mut State, event: Event) -> Effects<Effect> {
     }
 }
 
-/// Per-window splash state stored in `opencode_kernel::StateSlots` (zero `struct App` fields).
+/// Per-window splash state stored in `quati_kernel::StateSlots` (zero `struct App` fields).
 #[cfg(not(target_arch = "wasm32"))]
 #[derive(Default)]
 pub(crate) struct Splash {
@@ -537,7 +537,7 @@ fn wordmark_rect(s: &App, cx: &Cx<App>, safe: [f32; 4]) -> ([f32; 2], [f32; 4]) 
     (main, [panel_x + stage_x as f32, panel_y + stage_y as f32, stage_w as f32, stage_h as f32])
 }
 
-/// Builds the 5-path outlined Quati wordmark trimmed to normalized `progress` (`0..=1`),
+/// Builds the outlined Quati wordmark trimmed to normalized `progress` (`0..=1`),
 /// matching SVG `pathLength="1"` (`wordmark.tsx:24-56`, `splash.css:1-14`) with a non-scaling `1.0`
 /// stroke (`Shape::view_box` preserves point stroke width).
 #[cfg(not(target_arch = "wasm32"))]

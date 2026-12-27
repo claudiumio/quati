@@ -2,26 +2,26 @@
 //!
 //! | What | macOS | Windows |
 //! | --- | --- | --- |
-//! | The app's database (`opencode.sqlite`: settings, windows, tabs, drafts, prompt history) | `~/Library/Application Support/rune-opencode` | `%APPDATA%\rune-opencode` |
-//! | Caches (Office fonts, updates) | `~/Library/Caches/rune-opencode` | `%LOCALAPPDATA%\rune-opencode\Cache` |
-//! | Motion log, historical `perf/` logs | `~/Library/Logs/opencode-rune` (`opencode-rune.stable`, `.beta`, `.pr-<N>`, `.debug` on those channels) | `%LOCALAPPDATA%\rune-opencode\Logs` |
-//! | Update downloads and records | `~/Library/Caches/<team bundle id>/Updates` | `%LOCALAPPDATA%\rune-opencode\Cache\Updates` |
-//! | Browser engine: installed versions, browser profiles (shared with every app with a browser pane) | `~/Library/Application Support/co.anomaly.opencode` | `%LOCALAPPDATA%\co.anomaly.opencode` |
+//! | The app's database (`quati.sqlite`: settings, windows, tabs, drafts, prompt history) | `~/Library/Application Support/rune-quati` | `%APPDATA%\rune-quati` |
+//! | Caches (Office fonts, updates) | `~/Library/Caches/rune-quati` | `%LOCALAPPDATA%\rune-quati\Cache` |
+//! | Motion log, historical `perf/` logs | `~/Library/Logs/quati-rune` (`quati-rune.stable`, `.beta`, `.pr-<N>`, `.debug` on those channels) | `%LOCALAPPDATA%\rune-quati\Logs` |
+//! | Update downloads and records | `~/Library/Caches/<team bundle id>/Updates` | `%LOCALAPPDATA%\rune-quati\Cache\Updates` |
+//! | Browser engine: installed versions, browser profiles (shared with every app with a browser pane) | `~/Library/Application Support/io.github.claudiumio.quati` | `%LOCALAPPDATA%\io.github.claudiumio.quati` |
 //!
-//! Linux follows XDG. The folder names differ from OpenCode Desktop's (`ai.opencode.desktop*`),
+//! Linux follows XDG. The folder names differ from Quati Desktop's (`io.github.claudiumio.quati*`),
 //! so the two apps never share files. `RUNE_DIRS_ROOT=<root>` moves every folder this app writes
 //! under `<root>` for an isolated run.
 //!
-//! A debug build keeps its own folders, `rune-opencode.debug` in place of `rune-opencode`, unless
+//! A debug build keeps its own folders, `rune-quati.debug` in place of `rune-quati`, unless
 //! `RUNE_DIRS_ROOT` places them: a development or harness run never reads or writes the profile a
-//! release build keeps, as OpenCode Desktop's unpackaged runs keep `ai.opencode.desktop.dev`
+//! release build keeps, as Quati Desktop's unpackaged runs keep `io.github.claudiumio.quati.dev`
 //! apart from the release's (`packages/desktop/src/main/constants.ts`, `APP_ID`). A pull
-//! request's build (`anomaly.opencode-rune.pr.<N>`) keeps `rune-opencode.pr-<N>`, as each of
-//! OpenCode Desktop's channels has its own `userData`: installing, running or uninstalling one
-//! never touches another's profile (a `RUNE_DIRS_ROOT` run, apart already, keeps `rune-opencode`
-//! under its root). Stable and beta builds keep `rune-opencode.stable` and `rune-opencode.beta`
-//! (apps of their own beside dev's, as OpenCode Desktop's Dev, Beta and production apps are);
-//! dev keeps `rune-opencode`. The browser engine's folder stays shared.
+//! request's build (`io.github.claudiumio.quati-rune.pr.<N>`) keeps `rune-quati.pr-<N>`, as each of
+//! Quati Desktop's channels has its own `userData`: installing, running or uninstalling one
+//! never touches another's profile (a `RUNE_DIRS_ROOT` run, apart already, keeps `rune-quati`
+//! under its root). Stable and beta builds keep `rune-quati.stable` and `rune-quati.beta`
+//! (apps of their own beside dev's, as Quati Desktop's Dev, Beta and production apps are);
+//! dev keeps `rune-quati`. The browser engine's folder stays shared.
 
 use std::path::PathBuf;
 use std::sync::OnceLock;
@@ -38,7 +38,7 @@ pub(crate) fn app() -> Option<&'static AppDirs> {
     static DIRS: OnceLock<Option<AppDirs>> = OnceLock::new();
     DIRS.get_or_init(|| {
         let dirs = AppDirs::new(APP_ID)?;
-        // A `RUNE_DIRS_ROOT` run is apart already, and the harness seeds `rune-opencode` there.
+        // A `RUNE_DIRS_ROOT` run is apart already, and the harness seeds `rune-quati` there.
         if dirs.is_rooted() {
             return Some(dirs);
         }
@@ -47,23 +47,23 @@ pub(crate) fn app() -> Option<&'static AppDirs> {
     .as_ref()
 }
 
-/// A release build's folders' name: `rune-opencode`, or a pull request's build's own
-/// `rune-opencode.pr-<N>` (its bundle id, `anomaly.opencode-rune.pr.<N>`, is set at build time).
+/// A release build's folders' name: `rune-quati`, or a pull request's build's own
+/// `rune-quati.pr-<N>` (its bundle id, `io.github.claudiumio.quati-rune.pr.<N>`, is set at build time).
 fn release_id() -> &'static str {
     static ID: OnceLock<String> = OnceLock::new();
     ID.get_or_init(pr_id)
 }
 
 fn pr_id() -> String {
-    let pr = option_env!("OPENCODE_RUNE_BUNDLE_ID").and_then(|id| {
-        id.strip_prefix("ai.opencode.desktop.pr.")
-            .or_else(|| id.strip_prefix("anomaly.opencode-rune.pr."))
+    let pr = option_env!("QUATI_RUNE_BUNDLE_ID").and_then(|id| {
+        id.strip_prefix("io.github.claudiumio.quati.pr.")
+            .or_else(|| id.strip_prefix("io.github.claudiumio.quati-rune.pr."))
     });
     match pr {
         Some(n) if !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()) => format!("{APP_ID}.pr-{n}"),
         // Stable and beta are apps of their own beside dev's (`win_install::side_by_side`), each
-        // with its own `userData` as OpenCode Desktop's channels have; dev keeps `rune-opencode`.
-        _ => match option_env!("OPENCODE_RUNE_BUILD_CHANNEL") {
+        // with its own `userData` as Quati Desktop's channels have; dev keeps `rune-quati`.
+        _ => match option_env!("QUATI_RUNE_BUILD_CHANNEL") {
             Some(c @ ("stable" | "beta")) => format!("{APP_ID}.{c}"),
             _ => APP_ID.to_owned(),
         },
@@ -75,7 +75,7 @@ pub fn rooted() -> bool {
     app().is_some_and(AppDirs::is_rooted)
 }
 
-/// The app's database (`opencode.sqlite`) and the files it imported from, retired beside it.
+/// The app's database (`quati.sqlite`) and the files it imported from, retired beside it.
 pub fn data() -> Option<PathBuf> {
     Some(app()?.data().to_owned())
 }
@@ -99,7 +99,7 @@ pub fn cache() -> Option<PathBuf> {
 pub fn logs() -> Option<PathBuf> {
     let app = app()?;
     #[cfg(target_os = "macos")]
-    let logs = app.sibling(&format!("opencode-rune{}", app.id().strip_prefix(APP_ID).unwrap_or_default())).logs().to_owned();
+    let logs = app.sibling(&format!("quati-rune{}", app.id().strip_prefix(APP_ID).unwrap_or_default())).logs().to_owned();
     #[cfg(not(target_os = "macos"))]
     let logs = app.logs().to_owned();
     Some(logs)
@@ -112,15 +112,15 @@ pub fn motion_log() -> Option<PathBuf> {
 }
 
 /// Where the updater downloads a release and keeps its records: the team bundle's caches on
-/// macOS (`ai.opencode.desktop` on stable, `ai.opencode.desktop.dev` on dev, beta its own), the
+/// macOS (`io.github.claudiumio.quati` on stable, `io.github.claudiumio.quati.dev` on dev, beta its own), the
 /// app's cache folder elsewhere.
 pub fn updates() -> Option<PathBuf> {
     let app = app()?;
     #[cfg(target_os = "macos")]
     let cache = {
-        let bundle = match option_env!("OPENCODE_RUNE_BUILD_CHANNEL") {
-            Some("beta") => "anomaly.opencode-rune.beta",
-            _ => opencode_feature_updater::mac::TEAM_BUNDLE_ID,
+        let bundle = match option_env!("QUATI_RUNE_BUILD_CHANNEL") {
+            Some("beta") => "io.github.claudiumio.quati-rune.beta",
+            _ => quati_feature_updater::mac::TEAM_BUNDLE_ID,
         };
         app.sibling(bundle).cache().join("Updates")
     };
@@ -129,22 +129,22 @@ pub fn updates() -> Option<PathBuf> {
     Some(cache)
 }
 
-/// OpenCode Desktop's Electron `userData` folders in deterministic channel priority order
+/// Quati Desktop's Electron `userData` folders in deterministic channel priority order
 /// (`packages/desktop/src/main/identity.ts:12-31`):
-/// - `stable` release: strictly production (`ai.opencode.desktop`) — never cross-imports beta/dev.
-/// - `beta` release: strictly Beta (`ai.opencode.desktop.beta`).
-/// - `dev` / PR / debug / `RUNE_DIRS_ROOT`: Dev first (`ai.opencode.desktop.dev`), falling back
-///   to production (`ai.opencode.desktop`) only when Dev is confirmed absent (also matches
-///   `perf/launch.bench.ts`, which places its fixture under `config/ai.opencode.desktop`).
+/// - `stable` release: strictly production (`io.github.claudiumio.quati`) — never cross-imports beta/dev.
+/// - `beta` release: strictly Beta (`io.github.claudiumio.quati.beta`).
+/// - `dev` / PR / debug / `RUNE_DIRS_ROOT`: Dev first (`io.github.claudiumio.quati.dev`), falling back
+///   to production (`io.github.claudiumio.quati`) only when Dev is confirmed absent (also matches
+///   `perf/launch.bench.ts`, which places its fixture under `config/io.github.claudiumio.quati`).
 pub fn official() -> Vec<PathBuf> {
     let Some(app) = app() else { return Vec::new() };
     let names: &[&str] = if app.is_rooted() || cfg!(debug_assertions) {
-        &["ai.opencode.desktop.dev", "ai.opencode.desktop"]
+        &["io.github.claudiumio.quati.dev", "io.github.claudiumio.quati"]
     } else {
-        match option_env!("OPENCODE_RUNE_BUILD_CHANNEL") {
-            Some("stable") => &["ai.opencode.desktop"],
-            Some("beta") => &["ai.opencode.desktop.beta"],
-            _ => &["ai.opencode.desktop.dev", "ai.opencode.desktop"],
+        match option_env!("QUATI_RUNE_BUILD_CHANNEL") {
+            Some("stable") => &["io.github.claudiumio.quati"],
+            Some("beta") => &["io.github.claudiumio.quati.beta"],
+            _ => &["io.github.claudiumio.quati.dev", "io.github.claudiumio.quati"],
         }
     };
     names.iter().map(|n| app.sibling(n).config().to_owned()).collect()
@@ -154,7 +154,7 @@ pub fn official() -> Vec<PathBuf> {
 /// with every Rune app: beside this app's, so `RUNE_DIRS_ROOT` moves them too.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn engine() -> Option<AppDirs> {
-    Some(app()?.sibling("co.anomaly.opencode"))
+    Some(app()?.sibling("io.github.claudiumio.quati"))
 }
 
 /// The folder the Hex dictation app writes its endpoint file to.
@@ -186,10 +186,10 @@ impl App {
     /// `dir` on `server` with that server's home folder shown as `~`: this machine's (the
     /// fixture's, in a fixture run) for the app's own server, another's as it reported it
     /// (`servers::health::home`), else the folder as it is (`previewPath`, `tab-nav.tsx:146-155`).
-    pub(crate) fn tilde(&self, server: &opencode_kit::servers::ServerKey, dir: &str) -> String {
+    pub(crate) fn tilde(&self, server: &quati_kit::servers::ServerKey, dir: &str) -> String {
         if crate::servers::runtime::is_local_sidecar(server) {
-            return opencode_kit::path::tilde(dir, &self.home);
+            return quati_kit::path::tilde(dir, &self.home);
         }
-        crate::servers::health::home(server).map_or_else(|| dir.to_owned(), |home| opencode_kit::path::tilde(dir, &home))
+        crate::servers::health::home(server).map_or_else(|| dir.to_owned(), |home| quati_kit::path::tilde(dir, &home))
     }
 }

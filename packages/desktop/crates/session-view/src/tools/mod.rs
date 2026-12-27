@@ -27,7 +27,7 @@ pub(crate) mod save;
 pub mod script;
 mod trigger_inner;
 
-use opencode_kit::model::{ToolPayload, ToolStatus, ToolSummary};
+use quati_kit::model::{ToolPayload, ToolStatus, ToolSummary};
 use rune::{El, col};
 
 use crate::TimelineHost;

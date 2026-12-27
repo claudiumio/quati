@@ -12,7 +12,7 @@
 
 use std::collections::HashMap;
 
-use opencode_kit::model::{Message, Transcript};
+use quati_kit::model::{Message, Transcript};
 use rune::Tx;
 use rune::machine::Effects;
 use rune_knobs::Knobs;

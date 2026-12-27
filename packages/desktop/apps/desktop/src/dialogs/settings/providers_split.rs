@@ -1,8 +1,8 @@
 //! Lazy WebAssembly code-splitting boundary (`#[rune::split("settings_providers")]`) for
-//! `opencode-feature-settings`' Providers page (`pages::providers` view, removal confirmation
+//! `quati-feature-settings`' Providers page (`pages::providers` view, removal confirmation
 //! modal, and account-action effects).
 //!
-//! `opencode-feature-settings` has no `build.rs` check-cfg for `rune_wasm_split`, so its
+//! `quati-feature-settings` has no `build.rs` check-cfg for `rune_wasm_split`, so its
 //! `pages::providers::split_bridge` compiles under `target_arch = "wasm32"`. Unsplit `wasm32`
 //! builds install both `ProvidersCoreOps` and live hooks synchronously via [`install_eager`]
 //! before Frame 0; split `wasm32` builds install `ProvidersCoreOps` synchronously from the
@@ -20,7 +20,7 @@
 #[cfg(all(target_arch = "wasm32", not(rune_wasm_split)))]
 #[inline]
 pub(super) fn install_eager() {
-    use opencode_feature_settings::pages::providers::split_bridge;
+    use quati_feature_settings::pages::providers::split_bridge;
 
     split_bridge::install_core_ops(split_bridge::build_core_for::<crate::App>());
     split_bridge::install_for::<crate::App>();
@@ -31,9 +31,9 @@ pub(super) use imp::{on_close, on_settings_closed, poll_if_pending, setup_waker}
 
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
 mod imp {
-    use opencode_feature_settings::pages::Page;
-    use opencode_feature_settings::pages::providers::split_bridge::{self, LoadState};
-    use opencode_kernel::Slot;
+    use quati_feature_settings::pages::Page;
+    use quati_feature_settings::pages::providers::split_bridge::{self, LoadState};
+    use quati_kernel::Slot;
     use rune::tracked::Paused;
     use rune::{Tx, WakeKey, Waker};
 
@@ -56,7 +56,7 @@ mod imp {
 
         #[allow(unused_braces)]
         mod loader {
-            use opencode_feature_settings::pages::providers::split_bridge::{
+            use quati_feature_settings::pages::providers::split_bridge::{
                 ProvidersCoreOps, build_core_for,
             };
 
@@ -72,7 +72,7 @@ mod imp {
         pub(super) fn install_when_loaded() {
             if !split_bridge::has_core_ops()
                 && rune::split::is_chunk_loaded("settings")
-                && let Some(Ok(ops)) = opencode_kit::async_task::try_block_on_ready(
+                && let Some(Ok(ops)) = quati_kit::async_task::try_block_on_ready(
                     loader::load_settings_providers_core_ops(),
                 )
             {

@@ -1,5 +1,5 @@
-//! Read-only, channel-aware Electron OpenCode (`ai.opencode.desktop*`) browser cookie discovery
-//! and silent per-OS decryption (`Partitions/opencode-browser`).
+//! Read-only, channel-aware Electron Quati (`io.github.claudiumio.quati*`) browser cookie discovery
+//! and silent per-OS decryption (`Partitions/quati-browser`).
 //!
 //! Safety invariants:
 //! - Strictly read-only: never writes to, locks, or creates files inside Electron's `userData`
@@ -27,10 +27,10 @@ use super::database::SnapshotScratch;
 use super::{CookieRead, ImportFailure, PROBE_COOKIE_HOST, PROBE_COOKIE_NAME};
 use crate::protocol::WireCookie;
 
-/// Electron's persistent in-app browser partition folder (`PARTITION = "persist:opencode-browser"`).
-pub const ELECTRON_PARTITION_DIR: &str = "opencode-browser";
+/// Electron's persistent in-app browser partition folder (`PARTITION = "persist:quati-browser"`).
+pub const ELECTRON_PARTITION_DIR: &str = "quati-browser";
 
-/// Electron OpenCode channel derived from its `userData` folder name.
+/// Electron Quati channel derived from its `userData` folder name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ElectronChannel {
     Stable,
@@ -41,14 +41,14 @@ pub enum ElectronChannel {
 impl ElectronChannel {
     pub fn from_user_data_dir(user_data: &Path) -> Self {
         match user_data.file_name().and_then(|n| n.to_str()) {
-            Some("ai.opencode.desktop.beta") => Self::Beta,
-            Some("ai.opencode.desktop.dev") => Self::Dev,
+            Some("io.github.claudiumio.quati.beta") => Self::Beta,
+            Some("io.github.claudiumio.quati.dev") => Self::Dev,
             _ => Self::Stable,
         }
     }
 }
 
-/// A discovered Electron OpenCode browser partition holding a cookie SQLite database.
+/// A discovered Electron Quati browser partition holding a cookie SQLite database.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ElectronCookieSource {
     pub user_data: PathBuf,
@@ -65,7 +65,7 @@ pub enum SilentElectronRead {
         source_dir: PathBuf,
         read: CookieRead,
     },
-    /// No Electron `Partitions/opencode-browser` cookie database exists in any candidate folder.
+    /// No Electron `Partitions/quati-browser` cookie database exists in any candidate folder.
     NoSource,
     /// OS key store denied non-interactive access or lacked the item (e.g. macOS
     /// `errSecInteractionNotAllowed` / `errSecItemNotFound`, missing `Local State` DPAPI key, or
@@ -79,13 +79,13 @@ pub enum SilentElectronRead {
     Failed(ImportFailure),
 }
 
-/// True when `(host, name)` identifies OpenCode's internal startup persistence probe cookie.
+/// True when `(host, name)` identifies Quati's internal startup persistence probe cookie.
 pub(super) fn is_probe_cookie_row(host: &str, name: &str) -> bool {
     host.trim_start_matches('.').eq_ignore_ascii_case(PROBE_COOKIE_HOST)
         && name == PROBE_COOKIE_NAME
 }
 
-/// True when `cookie` is OpenCode's internal startup persistence probe cookie.
+/// True when `cookie` is Quati's internal startup persistence probe cookie.
 pub(super) fn is_probe_cookie(cookie: &WireCookie) -> bool {
     is_probe_cookie_row(&cookie.host, &cookie.name)
 }
@@ -110,7 +110,7 @@ pub fn find_partition_cookie_db(partition_dir: &Path) -> Option<PathBuf> {
 
 /// Discovers the first Electron `userData` folder in `official_dirs` (caller-supplied channel
 /// priority order, e.g. `dirs::official()`) that contains a non-symlink
-/// `Partitions/opencode-browser` cookie database.
+/// `Partitions/quati-browser` cookie database.
 pub fn discover_electron_source(official_dirs: &[PathBuf]) -> Option<ElectronCookieSource> {
     for user_data in official_dirs {
         let partition_dir = user_data.join("Partitions").join(ELECTRON_PARTITION_DIR);
@@ -126,25 +126,25 @@ pub fn discover_electron_source(official_dirs: &[PathBuf]) -> Option<ElectronCoo
     None
 }
 
-/// Channel-appropriate macOS login Keychain `(service, account)` pairs for Electron OpenCode.
-/// `<Name> Key` comes first because Electron's Safe Storage item stores `acct = "OpenCode Key"`
-/// (verified via metadata-only `security find-generic-password -s "OpenCode Safe Storage"`).
+/// Channel-appropriate macOS login Keychain `(service, account)` pairs for Electron Quati.
+/// `<Name> Key` comes first because Electron's Safe Storage item stores `acct = "Quati Key"`
+/// (verified via metadata-only `security find-generic-password -s "Quati Safe Storage"`).
 #[cfg(target_os = "macos")]
 pub(super) fn macos_keychain_candidates(channel: ElectronChannel) -> &'static [(&'static str, &'static str)] {
     match channel {
         ElectronChannel::Stable => &[
-            ("OpenCode Safe Storage", "OpenCode Key"),
-            ("OpenCode Safe Storage", "OpenCode"),
+            ("Quati Safe Storage", "Quati Key"),
+            ("Quati Safe Storage", "Quati"),
         ],
         ElectronChannel::Beta => &[
-            ("OpenCode Beta Safe Storage", "OpenCode Beta Key"),
-            ("OpenCode Beta Safe Storage", "OpenCode Beta"),
-            ("OpenCode Beta Safe Storage", "OpenCode"),
+            ("Quati Beta Safe Storage", "Quati Beta Key"),
+            ("Quati Beta Safe Storage", "Quati Beta"),
+            ("Quati Beta Safe Storage", "Quati"),
         ],
         ElectronChannel::Dev => &[
-            ("OpenCode Dev Safe Storage", "OpenCode Dev Key"),
-            ("OpenCode Dev Safe Storage", "OpenCode Dev"),
-            ("OpenCode Dev Safe Storage", "OpenCode"),
+            ("Quati Dev Safe Storage", "Quati Dev Key"),
+            ("Quati Dev Safe Storage", "Quati Dev"),
+            ("Quati Dev Safe Storage", "Quati"),
         ],
     }
 }
@@ -154,48 +154,48 @@ pub(super) fn macos_keychain_candidates(channel: ElectronChannel) -> &'static [(
 pub(super) fn linux_keyring_candidates(channel: ElectronChannel) -> &'static [&'static str] {
     match channel {
         ElectronChannel::Stable => &[
-            "OpenCode Safe Storage",
-            "OpenCode",
-            "opencode",
+            "Quati Safe Storage",
+            "Quati",
+            "quati",
             "Chromium Safe Storage",
             "chromium",
         ],
         ElectronChannel::Beta => &[
-            "OpenCode Beta Safe Storage",
-            "OpenCode Beta",
-            "opencode-beta",
+            "Quati Beta Safe Storage",
+            "Quati Beta",
+            "quati-beta",
             "Chromium Safe Storage",
             "chromium",
         ],
         ElectronChannel::Dev => &[
-            "OpenCode Dev Safe Storage",
-            "OpenCode Dev",
-            "opencode-dev",
+            "Quati Dev Safe Storage",
+            "Quati Dev",
+            "quati-dev",
             "Chromium Safe Storage",
             "chromium",
         ],
     }
 }
 
-/// Channel-appropriate Linux KDE Wallet `(folder, entry)` candidates for Electron OpenCode.
+/// Channel-appropriate Linux KDE Wallet `(folder, entry)` candidates for Electron Quati.
 #[cfg(not(any(windows, target_os = "macos")))]
 pub(super) fn linux_kwallet_candidates(channel: ElectronChannel) -> &'static [(&'static str, &'static str)] {
     match channel {
         ElectronChannel::Stable => &[
-            ("OpenCode Keys", "OpenCode Safe Storage"),
-            ("Chromium Keys", "OpenCode Safe Storage"),
+            ("Quati Keys", "Quati Safe Storage"),
+            ("Chromium Keys", "Quati Safe Storage"),
             ("Chromium Keys", "Chromium Safe Storage"),
         ],
         ElectronChannel::Beta => &[
-            ("OpenCode Beta Keys", "OpenCode Beta Safe Storage"),
-            ("Chromium Keys", "OpenCode Beta Safe Storage"),
-            ("OpenCode Keys", "OpenCode Safe Storage"),
+            ("Quati Beta Keys", "Quati Beta Safe Storage"),
+            ("Chromium Keys", "Quati Beta Safe Storage"),
+            ("Quati Keys", "Quati Safe Storage"),
             ("Chromium Keys", "Chromium Safe Storage"),
         ],
         ElectronChannel::Dev => &[
-            ("OpenCode Dev Keys", "OpenCode Dev Safe Storage"),
-            ("Chromium Keys", "OpenCode Dev Safe Storage"),
-            ("OpenCode Keys", "OpenCode Safe Storage"),
+            ("Quati Dev Keys", "Quati Dev Safe Storage"),
+            ("Chromium Keys", "Quati Dev Safe Storage"),
+            ("Quati Keys", "Quati Safe Storage"),
             ("Chromium Keys", "Chromium Safe Storage"),
         ],
     }

@@ -48,7 +48,7 @@ struct PendingGoalSettlement {
     is_empty: bool,
 }
 
-/// Thread-safe, untracked completion queue delivering background `opencode.goal/get` outcomes
+/// Thread-safe, untracked completion queue delivering background `quati.goal/get` outcomes
 /// into `GoalDormancy` during `poll_plugins` or `goal_needs_wake` with zero redraw-forcing jobs.
 #[derive(Default)]
 pub(crate) struct GoalSettlementQueue {
@@ -249,8 +249,8 @@ impl GoalDormancy {
     }
 }
 
-/// Invalidation epoch of `GoalDormancy` (bumped on `rpc.opencode.goal.changed`, reconnects, server
-/// switches, non-null goals, and resets) so stale `opencode.goal/get` replies never win.
+/// Invalidation epoch of `GoalDormancy` (bumped on `rpc.quati.goal.changed`, reconnects, server
+/// switches, non-null goals, and resets) so stale `quati.goal/get` replies never win.
 pub(crate) fn goal_epoch(app: &App) -> u64 {
     rune::Tracked::untracked(&app.plugins).dormant.active.goal_epoch.get()
 }
@@ -288,12 +288,12 @@ fn push_unique(ids: &mut Vec<String>, id: &str) {
     }
 }
 
-/// Clones this window's thread-safe background `opencode.goal/get` settlement queue.
+/// Clones this window's thread-safe background `quati.goal/get` settlement queue.
 pub(crate) fn goal_settlement_queue(app: &App) -> Arc<GoalSettlementQueue> {
     Arc::clone(&rune::Tracked::untracked(&app.plugins).dormant.active.goal_empty.borrow().queue)
 }
 
-/// Drains any background `opencode.goal/get` outcomes into `GoalDormancy` without touching
+/// Drains any background `quati.goal/get` outcomes into `GoalDormancy` without touching
 /// tracked cells or forcing a redraw.
 pub(crate) fn drain_goal_settlements(app: &App) {
     let queue = {
@@ -332,7 +332,7 @@ pub(crate) fn goal_needs_wake(app: &App, session: &str) -> bool {
     !empty.is_confirmed_empty(srv, session, *app.clock)
 }
 
-/// Records a settled `opencode.goal/get` RPC outcome at once (no 45 s active-sleep sweep wait),
+/// Records a settled `quati.goal/get` RPC outcome at once (no 45 s active-sleep sweep wait),
 /// keeping the `reconnect::down` gate, active-server scope, TTL, caps, and epoch guard.
 fn note_goal_settled(
     app: &App,
@@ -526,9 +526,9 @@ pub(super) fn note_goal_slept(app: &App) {
     goal_step(rune::Tracked::untracked(&app.plugins).as_ref(), event);
 }
 
-/// Discards pre-reconnect buffered `rpc.opencode.goal.changed` events for `server`, clears cached
+/// Discards pre-reconnect buffered `rpc.quati.goal.changed` events for `server`, clears cached
 /// no-goal entries for `server`, and wakes dormant `goal` when a session on `server` is active.
-pub(crate) fn invalidate_goal_server(app: &App, server: &opencode_kit::servers::ServerKey) {
+pub(crate) fn invalidate_goal_server(app: &App, server: &quati_kit::servers::ServerKey) {
     let srv = server_id_str(server);
     let plugins = rune::Tracked::untracked(&app.plugins);
     bump_goal_epoch_host(plugins);
@@ -536,7 +536,7 @@ pub(crate) fn invalidate_goal_server(app: &App, server: &opencode_kit::servers::
         asleep
             .events
             .borrow_mut()
-            .retain(|(s, ty, _)| !(s == srv && ty == "rpc.opencode.goal.changed"));
+            .retain(|(s, ty, _)| !(s == srv && ty == "rpc.quati.goal.changed"));
     }
     goal_step(plugins, GoalEvent::InvalidateServer { server_id: srv });
     if plugins.dormant.asleep.contains_key("goal")
@@ -615,7 +615,7 @@ pub(super) fn has_visible_composer_pill(
     i: usize,
     id: &str,
     session: &str,
-    record: &opencode_plugin_runtime::dormant::Record,
+    record: &quati_plugin_runtime::dormant::Record,
 ) -> bool {
     if !record.window.get("composer_pills").is_some_and(|es| !es.is_empty()) {
         return false;
@@ -673,7 +673,7 @@ fn usage_should_wake_on_execution(app: &App) -> bool {
 
 /// Buffers server event `(server_id, ty, data)` in `dormant.catch_up[id]` for a deferred plugin
 /// still queued in `boot.later()` (bounded to `MAX_DEFERRED_EVENTS`), so a live event that wakes
-/// the plugin (such as `rpc.opencode.goal.changed`) is delivered once it starts.
+/// the plugin (such as `rpc.quati.goal.changed`) is delivered once it starts.
 pub(crate) fn buffer_deferred_event(
     app: &mut App,
     id: &str,
@@ -693,11 +693,11 @@ pub(crate) fn buffer_deferred_event(
     entry.push((server_id.to_owned(), ty.to_owned(), std::sync::Arc::clone(data)));
 }
 
-/// Handles dormant wake and invalidation triggers for `rpc.opencode.goal.changed`,
+/// Handles dormant wake and invalidation triggers for `rpc.quati.goal.changed`,
 /// `session.execution.succeeded`, and credential/integration changes.
 pub(crate) fn on_server_event(app: &mut App, srv: &str, ty: &str, data: &serde_json::Value) {
     match ty {
-        "rpc.opencode.goal.changed" => {
+        "rpc.quati.goal.changed" => {
             let payload = event_payload(data);
             let sid = payload.get("sessionID").and_then(serde_json::Value::as_str);
             let is_null_goal = matches!(payload.get("goal"), Some(serde_json::Value::Null));

@@ -1,9 +1,10 @@
 export * as AgentPlugin from "./agent.js"
 
-import { define } from "@opencode/plugin/effect/plugin"
+import { define } from "@quati/plugin/effect/plugin"
 import { Effect, Stream } from "effect"
 import { Agent } from "../agent.js"
 import { Flag } from "../flag.js"
+import { Global } from "@quati/util/global"
 
 const PROMPT_EXPLORE = `You are a file search specialist. You excel at thoroughly navigating and exploring codebases.
 
@@ -51,9 +52,10 @@ Rules:
 - If the conversation ends with an imperative statement or request to the user (e.g. "Now please run the command and paste the console output"), always include that exact request in the summary`
 
 export const Plugin = define({
-  id: "opencode.agent",
+  id: "quati.agent",
   effect: Effect.fn(function* (ctx) {
     const flags = yield* Flag.Service
+    const pastas = Agent.pastasDoQuati(yield* Global.Service)
     yield* flags.changes().pipe(
       Stream.filter((keys) => keys.has("full_codemode")),
       Stream.runForEach(() => ctx.agent.reload()),
@@ -64,7 +66,7 @@ export const Plugin = define({
         item.name = Agent.Name.make("Build")
         item.description = "The default agent. Executes tools based on configured permissions."
         item.mode = "primary"
-        item.permissions.push({ action: "question", resource: "*", effect: "allow" })
+        item.permissions.push(...pastas, { action: "question", resource: "*", effect: "allow" })
       })
 
       editor.update(Agent.ID.make("general"), (item) => {
@@ -72,7 +74,7 @@ export const Plugin = define({
         item.description =
           "General-purpose agent for researching complex questions and executing multi-step tasks. Use this agent to execute multiple units of work in parallel."
         item.mode = "subagent"
-        item.permissions.push({ action: "question", resource: "*", effect: "deny" })
+        item.permissions.push(...pastas, { action: "question", resource: "*", effect: "deny" })
       })
 
       editor.update(Agent.ID.make("explore"), (item) => {
@@ -83,17 +85,18 @@ export const Plugin = define({
         item.mode = "subagent"
         item.permissions.push(
           { action: "*", resource: "*", effect: "deny" },
-          { action: "shell", resource: "*", effect: "allow" },
+          { action: "shell", resource: "*", effect: "ask" },
           { action: "grep", resource: "*", effect: "allow" },
           { action: "glob", resource: "*", effect: "allow" },
-          { action: "webfetch", resource: "*", effect: "allow" },
-          { action: "websearch", resource: "*", effect: "allow" },
+          { action: "webfetch", resource: "*", effect: "ask" },
+          { action: "websearch", resource: "*", effect: "ask" },
           { action: "read", resource: "*", effect: "allow" },
           { action: "read", resource: "*.env", effect: "ask" },
           { action: "read", resource: "*.env.*", effect: "ask" },
           { action: "read", resource: "*.env.example", effect: "allow" },
           { action: "subagent", resource: "*", effect: "deny" },
-          { action: "external_directory", resource: "*", effect: "allow" },
+          { action: "external_directory", resource: "*", effect: "ask" },
+          ...pastas,
         )
         // Only full Code Mode, where scripts reach files and the web through this same policy. Without it explore keeps
         // its direct tools and no `execute`.
@@ -105,6 +108,7 @@ export const Plugin = define({
         item.name = Agent.Name.make("Compaction")
         item.mode = "primary"
         item.hidden = true
+        item.permissions.push(...pastas)
       })
 
       editor.update(Agent.ID.make("title"), (item) => {

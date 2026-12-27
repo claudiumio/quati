@@ -6,12 +6,12 @@
 
 use std::rc::Rc;
 
-use opencode_kit::client::Server;
-use opencode_kit::model::ModelRef;
-use opencode_plugin_runtime::bindings::{
+use quati_kit::client::Server;
+use quati_kit::model::ModelRef;
+use quati_plugin_runtime::bindings::{
     Bytes, Encoded, HostHandle, TypedCompleter, services::workspace as binding,
 };
-use opencode_plugin_spec as spec;
+use quati_plugin_spec as spec;
 use rune::{Tx, Waker};
 
 use super::fs_net_host::{
