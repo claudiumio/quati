@@ -180,7 +180,7 @@ const liveModelConfig = JSON.stringify({
           type: "realtime",
           family: "gpt-live",
           realtime: { protocol: "openai-live", transports: ["webrtc"] },
-          settings: { baseURL: "https://opencode.ai/inference/openai/v1" },
+          settings: { baseURL: "https://models.example.com/v1", apiKey: "test-key" },
           capabilities: { tools: true, input: ["text", "audio"], output: ["text", "audio"] },
         },
       },
@@ -239,48 +239,18 @@ const mockConsoleHttp = (consoleConfig: unknown) =>
     }),
   )
 
-it.live("discovers private realtime models from Console config with empty user overrides and from project config via directory header", () =>
+it.live("discovers private realtime models from project config via directory header", () =>
   Effect.gen(function* () {
-    const prevQuati = process.env.OPENCODE_API_KEY
     const prevOpenai = process.env.OPENAI_API_KEY
-    process.env.OPENCODE_API_KEY = "test-quati-key"
     process.env.OPENAI_API_KEY = "test-openai-key"
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {
-        if (prevQuati === undefined) delete process.env.OPENCODE_API_KEY
-        else process.env.OPENCODE_API_KEY = prevQuati
         if (prevOpenai === undefined) delete process.env.OPENAI_API_KEY
         else process.env.OPENAI_API_KEY = prevOpenai
       }),
     )
 
-    // 1. Console /api/v2/config supplies realtime metadata; user global config and project overrides are both empty.
-    const tmpConsole = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("quati-voice-console-")))
-    const emptyGlobalConsole = path.join(tmpConsole.path, "global")
-    yield* Effect.promise(() => fs.mkdir(emptyGlobalConsole, { recursive: true }))
-    const consoleHandler = yield* ServerFetch.make(
-      {
-        database: { path: ":memory:" },
-        config: { directory: emptyGlobalConsole },
-        fs: { filewatcher: false },
-        models: { fetch: false },
-      },
-      { overrides: [mockConsoleHttp(JSON.parse(liveModelConfig))] },
-    )
-    const fromConsole = yield* waitForVoiceModel(consoleHandler, "quati/jeff-live")
-    expect(fromConsole).toEqual({
-      default: "quati/jeff-live",
-      match: {
-        model: "quati/jeff-live",
-        name: "Jeff Live",
-        engine: "openai-live",
-        provider: "quati",
-        transports: ["webrtc"],
-        available: true,
-      },
-    })
-
-    // 2. Console and global config have no realtime models; project .quati/quati.json defines one.
+    // Global config has no realtime models; project .quati/quati.json defines one.
     const tmpProject = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("quati-voice-project-")))
     const emptyGlobal = path.join(tmpProject.path, "global")
     const workspace = path.join(tmpProject.path, "workspace")

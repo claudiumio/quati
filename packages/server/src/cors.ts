@@ -1,7 +1,5 @@
 import { Context } from "effect"
 
-const quatiOrigin = /^https:\/\/([a-z0-9-]+\.)*quati\.ai$/
-
 export type CorsOptions = { readonly cors?: ReadonlyArray<string> }
 
 export const CorsConfig = Context.Reference<CorsOptions | undefined>("@quati/ServerCorsConfig", {
@@ -15,7 +13,6 @@ export function isAllowedCorsOrigin(input: string | undefined, opts?: CorsOption
   if (input.startsWith("oc://renderer")) return true
   if (input === "tauri://localhost" || input === "http://tauri.localhost" || input === "https://tauri.localhost")
     return true
-  if (quatiOrigin.test(input)) return true
   return opts?.cors?.includes(input) ?? false
 }
 

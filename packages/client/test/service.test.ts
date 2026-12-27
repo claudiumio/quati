@@ -462,7 +462,7 @@ test.skipIf(process.platform === "win32")("points an illegal instruction at the 
   await expect(
     // A shell, not the Bun fixture: Bun's crash handler intercepts SIGILL.
     run(ensure({ file: fixture.registration, version: "test", command: ["sh", "-c", "kill -ILL $$"] })),
-  ).rejects.toThrow(/terminated by SIGILL\. .*#illegal-instruction-at-startup/)
+  ).rejects.toThrow(/terminated by SIGILL\. .*CPU may be too old/)
 })
 
 test("reports a slow contender that eventually fails", async () => {
