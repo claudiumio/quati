@@ -474,7 +474,7 @@ describe("WebSearchTool registration", () => {
         .pipe(Effect.flip)
       expect(toSessionError(error)).toEqual({
         type: "tool.execution",
-        message: "No web search provider is configured. Connect a provider or set a search API key (https://opencode.ai/docs/websearch).",
+        message: "No web search provider is configured. Connect one in Settings or set a search API key such as EXA_API_KEY or TAVILY_API_KEY.",
       })
     }),
   )
@@ -505,28 +505,12 @@ describe("WebSearchTool registration", () => {
       const fixture = yield* setup
       const registry = fixture.registry
       const tools = yield* registry.snapshot()
-      yield* fixture.websearch.transform((editor) =>
-        editor.add({
-          id: WebSearch.ID.make("quati"),
-          name: "Quati Web Search",
-          execute: () => Effect.fail(fixture.error),
-        }),
-      )
-
       yield* Effect.forEach(
         [
           { provider: "exa", status: 402, message: "Web search request failed (HTTP 402)" },
-          {
-            provider: "quati",
-            status: 402,
-            message:
-              "Quati Web Search requires payment (HTTP 402). Check workspace credits in Console → Settings → Billing or choose another websearch.provider.",
-          },
           { provider: "exa", status: 403, message: "Web search request failed (HTTP 403)" },
           { provider: "exa", status: 429, message: "Web search rate limited (HTTP 429)" },
           { provider: "exa", status: 401, message: "Web search authentication failed (HTTP 401)" },
-          { provider: "quati", status: 401, message: "Web search authentication failed (HTTP 401)" },
-          { provider: "quati", status: 429, message: "Web search rate limited (HTTP 429)" },
         ],
         ({ provider, status, message }, index) =>
           Effect.gen(function* () {

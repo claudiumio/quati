@@ -686,7 +686,7 @@ describe("ConfigProviderPlugin.Plugin", () => {
         npm: "@quati/ai/providers/google-vertex",
         options: { project: "my-project", location: "europe-west4" },
         models: {
-          chat: { provider: { npm: "@quati-ai/ai/providers/google-vertex/mistral" } },
+          chat: { provider: { npm: "@quati/ai/providers/google-vertex/mistral" } },
         },
       },
       native: {

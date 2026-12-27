@@ -339,8 +339,8 @@ describe("PluginSupervisor", () => {
     }),
   )
 
-  for (const targets of [["quati.config.policy", "quati.provider.quati", "quati.config.agent"], ["*"]]) {
-    it.effect(`keeps policy enforcement and the Console connection through plugin removals: ${targets}`, () =>
+  for (const targets of [["quati.config.policy", "quati.config.agent"], ["*"]]) {
+    it.effect(`keeps policy enforcement through plugin removals: ${targets}`, () =>
       Effect.gen(function* () {
         source.operations = targets.map((target) => ({ type: "remove", target }))
         const directory = yield* tmpdirScoped()
@@ -355,7 +355,6 @@ describe("PluginSupervisor", () => {
         )
         const status = (id: string) => inventory.find((plugin) => plugin.id === id)?.state.status
         expect(status("quati.config.policy")).toBe("active")
-        expect(status("quati.provider.quati")).toBe("active")
         // Removals still apply to everything else, including instance and builtin plugins.
         expect(status("quati.config.agent")).toBeUndefined()
         expect(inventory.some((plugin) => plugin.id === id)).toBe(targets[0] !== "*")

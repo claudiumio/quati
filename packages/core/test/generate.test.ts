@@ -349,11 +349,6 @@ describe("image and decision generation", () => {
       package: "@quati/ai/providers/openrouter/decisions",
     }),
     Info.make({
-      ...Info.default(Provider.ID.make("quati"), ID.make("eleven-v4-turbo")),
-      type: "speech",
-      package: "@quati/ai/providers/quati/speech",
-    }),
-    Info.make({
       ...Info.default(Provider.ID.make("lmstudio"), ID.make("openjev")),
       type: "decision",
       package: "@quati/ai/providers/openai-compatible/decisions",
@@ -678,39 +673,6 @@ describe("image and decision generation", () => {
         headers: { authorization: "Bearer console-token" },
       })
       expect(requests[0]?.body).toStrictEqual({ model: "gpt-image-2.5-sunburst", prompt: "A black circle" })
-    }),
-  )
-
-  mediaIt.effect("streams speech from Quati's speech API as it's made", () =>
-    Effect.gen(function* () {
-      requests.length = 0
-      const generate = yield* Generate.Service
-      const audio = yield* generate.speech({
-        model: ref("quati", "eleven-v4-turbo"),
-        text: "Hola [laughs]",
-        voice: "A3b5TePKEPlJ2JbL6n1c",
-        speed: 1.1,
-      })
-      expect(audio.mime).toBe("audio/mpeg")
-      const chunks = Array.from(yield* Stream.runCollect(audio.stream))
-      expect(Buffer.concat(chunks).toString("base64")).toBe("SUQzBAU=")
-      expect(requests[0]?.body).toMatchObject({
-        model: "eleven-v4-turbo",
-        input: "Hola [laughs]",
-        voice: "A3b5TePKEPlJ2JbL6n1c",
-        speed: 1.1,
-        stream_format: "sse",
-      })
-    }),
-  )
-
-  mediaIt.effect("fails a speech request the provider refuses before any audio streams", () =>
-    Effect.gen(function* () {
-      const generate = yield* Generate.Service
-      const error = yield* generate
-        .speech({ model: ref("quati", "eleven-v4-turbo"), text: "Hola", voice: "missing" })
-        .pipe(Effect.flip)
-      expect(error).toMatchObject({ _tag: "Generate.ProviderRequestError", status: 404 })
     }),
   )
 

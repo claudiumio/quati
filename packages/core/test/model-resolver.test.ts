@@ -2152,17 +2152,10 @@ describe("ModelResolver", () => {
     }),
   )
 
-  it.effect("defaults quati and opencode-go models on https opencode.ai hosts to gzip", () =>
+  it.effect("defaults opencode-go models on https opencode.ai hosts to gzip", () =>
     withEnv({ QUATI_DISABLE_GZIP: undefined }, () =>
       Effect.gen(function* () {
         const go = Provider.ID.make("opencode-go")
-        const hosted = yield* ModelResolver.fromCatalogModel(
-          model("@quati/ai/providers/openai-compatible", {
-            providerID: Provider.ID.make("quati"),
-            modelID: "chat",
-            settings: { baseURL: "https://opencode.ai/inference/openai/v1", apiKey: "secret" },
-          }),
-        )
         const goHosted = yield* ModelResolver.fromCatalogModel(
           model("@quati/ai/providers/openai-compatible", {
             providerID: go,
@@ -2170,30 +2163,29 @@ describe("ModelResolver", () => {
             settings: { baseURL: "https://dev.opencode.ai/inference/go/openai/v1", apiKey: "secret" },
           }),
         )
-        expect(hosted.options?.http?.encoding).toBe("gzip")
         expect(goHosted.options?.http?.encoding).toBe("gzip")
       }),
     ),
   )
 
-  it.effect("skips default gzip for non-quati hosts, variant proxies, and other providers", () =>
+  it.effect("skips default gzip for other hosts, variant proxies, and other providers", () =>
     withEnv({ QUATI_DISABLE_GZIP: undefined }, () =>
       Effect.gen(function* () {
         const localModel = yield* ModelResolver.fromCatalogModel(
           model("@quati/ai/providers/openai-compatible", {
-            providerID: Provider.ID.make("quati"),
+            providerID: Provider.ID.make("opencode-go"),
             settings: { baseURL: "http://127.0.0.1:8080/v1", apiKey: "secret" },
           }),
         )
         const insecureHost = yield* ModelResolver.fromCatalogModel(
           model("@quati/ai/providers/openai-compatible", {
-            providerID: Provider.ID.make("quati"),
+            providerID: Provider.ID.make("opencode-go"),
             settings: { baseURL: "http://opencode.ai/inference/openai/v1", apiKey: "secret" },
           }),
         )
         const variantProxy = yield* ModelResolver.resolveModel(
           model("@quati/ai/providers/openai-compatible", {
-            providerID: Provider.ID.make("quati"),
+            providerID: Provider.ID.make("opencode-go"),
             settings: { baseURL: "https://opencode.ai/inference/openai/v1", apiKey: "secret" },
             variants: [
               {
@@ -2208,15 +2200,15 @@ describe("ModelResolver", () => {
         )
         const canonicalHosted = yield* ModelResolver.fromCatalogModel(
           model("@quati/ai/providers/openai-compatible", {
-            providerID: Provider.ID.make("my-zen"),
-            canonical: Provider.ID.make("quati"),
+            providerID: Provider.ID.make("my-go"),
+            canonical: Provider.ID.make("opencode-go"),
             settings: { baseURL: "https://opencode.ai/inference/openai/v1", apiKey: "secret" },
           }),
         )
         const canonicalProxy = yield* ModelResolver.fromCatalogModel(
           model("@quati/ai/providers/openai-compatible", {
-            providerID: Provider.ID.make("my-zen"),
-            canonical: Provider.ID.make("quati"),
+            providerID: Provider.ID.make("my-go"),
+            canonical: Provider.ID.make("opencode-go"),
             settings: { baseURL: "https://proxy.internal/v1", apiKey: "secret" },
           }),
         )

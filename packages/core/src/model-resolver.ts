@@ -344,9 +344,7 @@ const capabilities = (base: LanguageModel["capabilities"], compatibility: Compat
 const ANTHROPIC_TARGETS = ["tools", "system", "messages"] as const
 const QWEN_TARGETS = ["system", "messages"] as const
 
-const gzipProviders = new Set<string>(["opencode-go"])
-
-const isQuatiHost = (value: string | undefined) => {
+const isGoHost = (value: string | undefined) => {
   if (!value || !URL.canParse(value)) return false
   const url = new URL(value)
   if (url.protocol !== "https:") return false
@@ -362,7 +360,7 @@ const defaultEncoding = (
   const explicit = Provider.encoding(configured)
   if (explicit !== undefined) return explicit
   if (["1", "true"].includes(globalThis.process?.env?.QUATI_DISABLE_GZIP?.toLowerCase() ?? "")) return undefined
-  return gzipProviders.has(resolved.canonical ?? resolved.providerID) && isQuatiHost(baseURL)
+  return (resolved.canonical ?? resolved.providerID) === "opencode-go" && isGoHost(baseURL)
     ? ("gzip" as const)
     : undefined
 }

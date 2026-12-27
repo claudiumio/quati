@@ -36,7 +36,7 @@ export function get(specifier: string | undefined): GeneratedProviderPackage | u
   return GENERATED_PROVIDER_PACKAGES[key]
 }
 
-/** Lazy module loader for a bundled `@quati/ai/providers/*` specifier (accepts old `@quati-ai/ai/` scope). */
+/** Lazy module loader for a bundled `@quati/ai/providers/*` specifier. */
 export function load(specifier: string): (() => Promise<unknown>) | undefined {
   return get(AISDKNative.packageName(specifier))?.load
 }

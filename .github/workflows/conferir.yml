@@ -29,6 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-bun
+      - run: sudo apt-get install -y -q ripgrep
       - name: Testes do servidor e dos modelos
         run: |
           git config --global user.email teste@quati.invalid && git config --global user.name Teste
@@ -44,4 +45,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-bun
+      # Baixa o Rust da versão do projeto antes, porque duas conferências ao mesmo tempo atropelam o download.
+      - run: cd packages/desktop && rustup toolchain install && cargo --version
       - run: bash packages/desktop/scripts/guardrails.sh

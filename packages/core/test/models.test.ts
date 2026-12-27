@@ -1487,6 +1487,7 @@ describe("ModelsDev Service", () => {
       yield* kv.set(metaKey, { updatedAt: Date.now(), digest, version: "unknown", etag: "old" })
       const state = yield* Ref.make<MockState>({ ...initialState, etag: "new" })
       const layer = AppNodeBuilder.build(LayerNode.group([ModelsDev.node, Bus.node]), [
+        ModelsDev.node.replace(ModelsDev.configured({ fetch: true })),
         KV.node.replace(Layer.succeed(KV.Service, kv)),
         LayerNodePlatform.httpClient.replace(Layer.succeed(HttpClient.HttpClient, makeMockClient(state))),
       ])
@@ -1552,7 +1553,7 @@ describe("ModelsDev Service", () => {
         Effect.provide(buildLayer(state, cache, { url: "", fetch: true, snapshot: false })),
       )
       expect((yield* Ref.get(state)).calls[0]?.url).toBe(
-        "https://models.opencode.ai/experimental/v2.0/api.json?type=chat,decision,image,video,realtime,embedding,transcription,speech&include=openai-codex,openai-chatgpt",
+        "https://models.dev/experimental/v2.0/api.json?type=chat,decision,image,video,realtime,embedding,transcription,speech&include=openai-codex,openai-chatgpt",
       )
     }),
   )

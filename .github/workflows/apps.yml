@@ -55,6 +55,8 @@ jobs:
           pipx install ziglang==0.16.0 >/dev/null 2>&1 || python3 -m pip install --user ziglang==0.16.0
           zig=$(pipx environment --value PIPX_LOCAL_VENVS)/ziglang
           dir=$(find "$zig" -type d -name ziglang -path '*site-packages*' | head -1)
+          # No Windows o caminho vem com "C:", e o ":" quebraria o PATH do bash.
+          if command -v cygpath >/dev/null; then dir=$(cygpath -u "$dir"); fi
           echo "zig em $dir"
           PATH="$dir:$PATH" cargo build --release --locked
 

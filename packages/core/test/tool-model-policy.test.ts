@@ -259,8 +259,8 @@ describe("SessionContext.select model tool policy", () => {
         const gptListings = codeModeListings(gpt.tools.codeModeCatalog!)
         expect(gptListings.map((entry) => entry.path)).toEqual([
           "alpha.search",
-          "quati.session_move",
           "patch",
+          "quati.session_move",
           "read",
           "shell",
           "websearch",
