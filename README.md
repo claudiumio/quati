@@ -118,6 +118,7 @@ O Quati não tem telemetria, conta nem serviço próprio. Sem você pedir, ele s
 | --- | --- |
 | Portas 11434, 1234 e 8000 do seu próprio computador | Para achar o Ollama, o LM Studio e o vLLM |
 | `github.com` | Uma vez, para baixar o [ripgrep](https://github.com/BurntSushi/ripgrep), se você não o tiver |
+| `github.com` e `raw.githubusercontent.com` | No terminal, para baixar as cores de código de algumas linguagens, quando aparecem |
 
 O resto depende de você: o provedor que conectou, a busca na internet, as páginas que o agente abre, os servidores
 MCP, os plugins, e o Bun, quando um plugin seu tem dependências. As conversas e as chaves ficam no seu computador.

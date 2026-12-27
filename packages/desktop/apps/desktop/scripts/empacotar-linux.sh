@@ -23,6 +23,7 @@ done
 install -Dm644 "$aqui/../assets/icon-prod/art-512.png" "$usr/share/icons/hicolor/512x512/apps/quati.png"
 install -Dm644 "$raiz/LICENSE" "$usr/share/doc/quati/LICENSE"
 install -Dm644 "$raiz/THIRD_PARTY_NOTICES.md" "$usr/share/doc/quati/THIRD_PARTY_NOTICES.md"
+[ -f "$raiz/AVISOS-SERVIDOR.txt" ] && install -Dm644 "$raiz/AVISOS-SERVIDOR.txt" "$usr/share/doc/quati/AVISOS-SERVIDOR.txt"
 mkdir -p "$usr/share/applications"
 cat > "$usr/share/applications/$id.desktop" <<FIM
 [Desktop Entry]

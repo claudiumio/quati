@@ -68,6 +68,11 @@ jobs:
           "$bin" --version
           echo "QUATI_CLI=$bin" >> "$GITHUB_ENV"
 
+      # Os avisos das bibliotecas do servidor saem do que foi instalado, e vão junto no pacote.
+      - name: Avisos de licença
+        run: |
+          bun script/avisos.ts packages/desktop/AVISOS-SERVIDOR.txt
+
       - name: App de Mac
         if: runner.os == 'macOS'
         env:
@@ -111,7 +116,7 @@ jobs:
           cp /d/alvo/release-thin/quati-desktop.exe "../../pronto/Quati Code/Quati Code.exe"
           cp "$QUATI_CLI" "../../pronto/Quati Code/quati-cli.exe"
           echo "$VERSAO" > "../../pronto/Quati Code/quati-cli.version"
-          cp LICENSE THIRD_PARTY_NOTICES.md "../../pronto/Quati Code/"
+          cp LICENSE THIRD_PARTY_NOTICES.md AVISOS-SERVIDOR.txt "../../pronto/Quati Code/"
       - name: Abrir no Windows e medir
         if: runner.os == 'Windows'
         shell: pwsh

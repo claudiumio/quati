@@ -53,7 +53,8 @@ chat.
 
 Quati has no telemetry, no account and no service of its own. On its own it only looks at ports 11434, 1234 and 8000 on
 your computer to find Ollama, LM Studio and vLLM, and downloads [ripgrep](https://github.com/BurntSushi/ripgrep) from
-GitHub once if you do not have it. Everything else depends on you: the provider you connect, web search, pages the agent
+GitHub once if you do not have it. The terminal also downloads syntax
+highlighting for some languages from GitHub when they show up. Everything else depends on you: the provider you connect, web search, pages the agent
 opens, MCP servers and plugins.
 
 Quati does **not** sandbox the agent. Permission requests help you follow what it does; they are not a security

@@ -743,6 +743,7 @@ if [ "${QUATI_RUNE_BUNDLE_ASSETS:-1}" = 1 ]; then
 fi
 cp "$ROOT/LICENSE" "$APP/Contents/Resources/LICENSE"
 cp "$ROOT/THIRD_PARTY_NOTICES.md" "$APP/Contents/Resources/THIRD_PARTY_NOTICES.md"
+if [ -f "$ROOT/AVISOS-SERVIDOR.txt" ]; then cp "$ROOT/AVISOS-SERVIDOR.txt" "$APP/Contents/Resources/"; fi
 
 ESC_NAME=$(xml_escape "$APP_NAME")
 ESC_PRODUCT=$(xml_escape "$PRODUCT_NAME")
