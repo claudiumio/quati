@@ -259,6 +259,11 @@ impl HostGate {
 }
 
 fn eval_host_gate(decision: Decision) -> HostGate {
+    // Quati: o atualizador herdado baixaria o opencode por cima do Quati. Fica desligado até termos
+    // o nosso; só um feed de teste explícito (`OptedIn`) passa.
+    if decision != Decision::OptedIn && decision.allowed() {
+        return HostGate::PackageManaged;
+    }
     if !decision.allowed() || decision == Decision::OptedIn {
         return HostGate::Policy(decision);
     }

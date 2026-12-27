@@ -22,10 +22,54 @@ fn write_if_changed(path: &Path, bytes: &[u8]) -> io::Result<()> {
     Ok(())
 }
 
+/// Textos que falam do opencode mesmo (o servidor, a conta, os planos, a marca registrada): estes
+/// prefixos de chave ficam como estão, e em todo o resto "OpenCode" vira "Quati".
+const KEEP: &[&str] = &[
+    "command.provider.connect.", "command.usage.", "desktop.cli.", "desktop.menu.documentation",
+    "dialog.model.unpaid.", "dialog.usageExceeded.", "error.chain.", "model.presets.account.",
+    "plugin.browser.settings.links.opencode", "plugin.browser.site.local.", "plugin.terminal.",
+    "provider.connect.console.", "provider.connect.opencode.", "provider.connect.remote.",
+    "rune.composer.needServer.", "rune.home.noServer.", "rune.plugins.", "rune.send.", "rune.sendFailed.",
+    "rune.sidecar.", "rune.stop.", "rune.storage.seed", "rune.tips.", "server.", "session.error.",
+    "session.go", "settings.about.description", "settings.about.trademark", "settings.about.website", "settings.extensions.console.",
+    "ui.sessionTurn.go", "usage.",
+];
+
+/// Copia `locales` para `to` com a marca trocada. Cada arquivo tem uma mensagem por linha.
+fn rebrand(from: &Path, to: &Path) -> io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    println!("cargo:rerun-if-changed={}", from.display());
+    for entry in std::fs::read_dir(from)? {
+        let path = entry?.path();
+        let target = to.join(path.file_name().unwrap_or_default());
+        if path.is_dir() {
+            rebrand(&path, &target)?;
+            continue;
+        }
+        println!("cargo:rerun-if-changed={}", path.display());
+        let text = std::fs::read_to_string(&path)?;
+        let mut done = String::with_capacity(text.len());
+        for line in text.split_inclusive('\n') {
+            match line.split_once("\": \"") {
+                Some((key, value)) if !KEEP.iter().any(|k| key.trim_start().trim_start_matches('"').starts_with(k)) => {
+                    done.push_str(key);
+                    done.push_str("\": \"");
+                    done.push_str(&value.replace("OpenCode", "Quati"));
+                }
+                _ => done.push_str(line),
+            }
+        }
+        write_if_changed(&target, done.as_bytes())?;
+    }
+    Ok(())
+}
+
 fn main() -> io::Result<()> {
     let out = PathBuf::from(std::env::var_os("OUT_DIR").unwrap_or_default());
     println!("cargo:rustc-check-cfg=cfg(bundle_assets)");
     println!("cargo:rerun-if-changed=build.rs");
+    let locales = out.join("locales");
+    rebrand(Path::new("locales"), &locales)?;
     println!("cargo:rerun-if-env-changed=OPENCODE_RUNE_BUNDLE_ASSETS");
     println!("cargo:rerun-if-env-changed=OPENCODE_RUNE_BUNDLE_I18N");
     println!("cargo:rerun-if-env-changed=OPENCODE_RUNE_BUILD_CHANNEL");
@@ -49,7 +93,7 @@ fn main() -> io::Result<()> {
         && ((is_macos_or_windows && (bundle_assets || bundle_i18n))
             || (is_linux && (packaged || bundle_assets || bundle_i18n) && !embed_i18n));
     if !bundled {
-        return rune_i18n::codegen::generate(Path::new("locales"), &out);
+        return rune_i18n::codegen::generate(&locales, &out);
     }
     // Packaged macOS (`apps/desktop/scripts/build-app.sh`), Windows
     // (`apps/installer/scripts/package.ps1`), and Linux (`apps/desktop/scripts/package-linux.sh`)
@@ -66,7 +110,7 @@ fn main() -> io::Result<()> {
     let generated = out.join("i18n");
     // Clear previous outputs first so dropped or renamed locales do not linger across rebuilds.
     std::fs::remove_dir_all(&generated).ok();
-    rune_i18n::codegen::generate_later(Path::new("locales"), &out)?;
+    rune_i18n::codegen::generate_later(&locales, &out)?;
 
     // In dev-only `OPENCODE_RUNE_BUNDLE_I18N=1` builds (never in `OPENCODE_RUNE_BUNDLE_ASSETS=1`
     // or packaged builds), expose `OUT_DIR/i18n` so binaries built with a split Cargo

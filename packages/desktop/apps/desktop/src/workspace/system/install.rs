@@ -332,11 +332,11 @@ fn data_free(exe: &Path) -> Result<(), String> {
 }
 
 /// The data folder an installed build keeps (`dirs::app`), from its id: a pull request's build,
-/// stable and beta their own, dev (and a local build) `rune-opencode`; every build
-/// `rune-opencode` under this run's `RUNE_DIRS_ROOT`.
+/// stable and beta their own, the Quati `quati`, so removing it never touches opencode's data;
+/// every build `quati` under this run's `RUNE_DIRS_ROOT`.
 fn folder_of(id: &str) -> String {
     if crate::dirs::rooted() {
-        return "rune-opencode".to_owned();
+        return "quati".to_owned();
     }
     if id == win_install::STABLE_ID || id == "anomaly.opencode-rune.stable" {
         return "rune-opencode.stable".to_owned();
@@ -350,7 +350,7 @@ fn folder_of(id: &str) -> String {
     {
         return format!("rune-opencode.pr-{n}");
     }
-    "rune-opencode".to_owned()
+    "quati".to_owned()
 }
 
 /// Refuses `root` unless it can be an install folder: absolute and below a drive's top, not one

@@ -29,6 +29,7 @@ pub mod popover;
 pub mod popup;
 pub mod portal;
 pub mod prompt_history;
+pub mod quati;
 pub mod readability;
 pub mod provider_mark;
 pub mod roll;

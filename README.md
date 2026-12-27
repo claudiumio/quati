@@ -17,7 +17,7 @@
 Começo do projeto, ainda sem instalador. O app desktop é escrito em Rust com
 [Rune](https://github.com/anomalyco/rune), e o que é nosso entra como plugin sempre que dá.
 
-- [ ] App com a marca do Quati
+- [x] App com a marca do Quati
 - [ ] Pull requests: lista por estado na barra lateral e tela completa com diff, comentários e checks
 - [ ] Gráficos no chat, agentes orquestrados por script com um worktree para cada, temas importados
 

@@ -51,3 +51,7 @@ LIBSQLITE3_FLAGS = "-USQLITE_ENABLE_FTS3 -USQLITE_ENABLE_FTS3_PARENTHESIS -USQLI
 # that dyld applied before `main`). That is 19 M instructions less before `main`, which run on
 # efficiency cores when the Dock starts the app.
 MACOSX_DEPLOYMENT_TARGET = "13.0"
+# Quati: a identidade do app (nome, id e esquema de URL). O build do opencode já lê estas variáveis.
+OPENCODE_RUNE_WINDOW_TITLE = "Quati"
+OPENCODE_RUNE_BUNDLE_ID = "io.github.claudiumio.quati"
+OPENCODE_RUNE_URL_SCHEME = "quati"

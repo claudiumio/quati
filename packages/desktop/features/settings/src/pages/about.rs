@@ -19,6 +19,7 @@ use opencode_i18n::t;
 use rune::{Cursor, El, Icon, Link, LinkPaint, TextStyle, Tx, WakeKey, col, el, icon, row, text};
 use opencode_ui::focus::FocusExt;
 use opencode_ui::palette::Pal;
+use opencode_ui::quati;
 use opencode_ui::virtual_key::{format_u64, with_stack_key_parts};
 
 pub use self::notices::NoticesState;
@@ -234,6 +235,7 @@ fn build_about_page(s: &dyn SettingsHost, p: &Pal, others: u32, parts: [El; 3], 
                 .w_full()
                 .items_center()
                 .gap(16.0)
+                .child(line("fork", t!("rune.settings.about.fork"), false))
                 .child(credit_line(p, "writers", t!("settings.about.writtenByNames", names = opencode_i18n::list(&writers)), &writer_links, wire_link))
                 .child(credit_line(p, "illustrators", t!("settings.about.illustratedByNames", names = opencode_i18n::list(&ILLUSTRATORS)), &illustrator_links, wire_link)),
         )
@@ -271,21 +273,10 @@ fn build_about_page(s: &dyn SettingsHost, p: &Pal, others: u32, parts: [El; 3], 
     col().key("settings-about").w_full().px(24.0).items_center().child(content)
 }
 
-/// The wordmark's letters, as `AnimatedWordmark` spells it: o p e n c o d e.
-const TARGET: [u8; 8] = [0, 1, 2, 3, 4, 0, 5, 2];
-/// The letters a scramble draws from: o, p, e, n, c, d.
-const CHOICES: u8 = 6;
-/// Each letter's rects in its 24 by 42 cell (`settings-about-letter-*`), `true` for its shadow.
-type LetterRect = (u8, u8, u8, u8, bool);
-
-const LETTERS: [&[LetterRect]; 6] = [
-    &[(0, 6, 24, 6, false), (0, 12, 6, 24, false), (18, 12, 6, 24, false), (6, 30, 12, 6, false), (6, 18, 12, 12, true)],
-    &[(0, 6, 24, 6, false), (0, 12, 6, 30, false), (18, 12, 6, 24, false), (6, 30, 12, 6, false), (6, 18, 12, 12, true)],
-    &[(0, 6, 24, 6, false), (0, 12, 6, 24, false), (18, 12, 6, 12, false), (6, 18, 12, 6, false), (6, 30, 18, 6, false), (6, 24, 18, 6, true)],
-    &[(0, 6, 18, 6, false), (0, 12, 6, 24, false), (18, 12, 6, 24, false), (6, 18, 12, 18, true)],
-    &[(0, 6, 24, 6, false), (0, 12, 6, 18, false), (0, 30, 24, 6, false), (6, 18, 18, 12, true)],
-    &[(0, 6, 18, 6, false), (18, 0, 6, 36, false), (0, 12, 6, 24, false), (6, 30, 12, 6, false), (6, 18, 12, 12, true)],
-];
+/// As letras da marca do Quati: q u a t i.
+const TARGET: [u8; 5] = [0, 1, 2, 3, 4];
+/// The letters a scramble draws from.
+const CHOICES: u8 = 5;
 /// A scramble's step (`tick * 75` ms).
 const TICK: f64 = 0.075;
 
@@ -297,7 +288,7 @@ static NEXT_ABOUT_WAKE_KEY: AtomicU64 = AtomicU64::new(0x0700_0A00_0000_0000);
 /// 6 to 13, then stays right. Under Reduce Motion it is spelled at once.
 #[derive(Clone)]
 pub struct Wordmark {
-    pub letters: [u8; 8],
+    pub letters: [u8; 5],
     scramble: Scramble,
     /// Interior-mutable so idle `poll` frames update the clock without dirtying `SETTINGS_PAGES`.
     clock: Cell<f64>,
@@ -312,7 +303,7 @@ pub struct Wordmark {
 enum Scramble {
     Still,
     Pending { since: f64 },
-    Running { start: f64, settles: [u8; 8], drawn: u8 },
+    Running { start: f64, settles: [u8; 5], drawn: u8 },
 }
 
 #[derive(Default)]
@@ -343,9 +334,9 @@ impl Wordmark {
         self.letters = TARGET;
     }
 
-    /// Formats the current 8 letters as a string (for diagnostic traces).
+    /// Formats the current letters as a string (for diagnostic traces).
     pub fn letters_string(&self) -> String {
-        const NAMES: [char; 6] = ['o', 'p', 'e', 'n', 'c', 'd'];
+        const NAMES: [char; 5] = ['q', 'u', 'a', 't', 'i'];
         self.letters.iter().map(|&l| NAMES[usize::from(l) % NAMES.len()]).collect()
     }
 
@@ -360,8 +351,8 @@ impl Wordmark {
             }
             Scramble::Pending { since } => {
                 let seed = now.to_bits();
-                let starts: [u8; 8] = std::array::from_fn(|_| pick(&mut next_unit, seed, CHOICES));
-                let settles: [u8; 8] = std::array::from_fn(|_| 6 + pick(&mut next_unit, seed, 8));
+                let starts: [u8; 5] = std::array::from_fn(|_| pick(&mut next_unit, seed, CHOICES));
+                let settles: [u8; 5] = std::array::from_fn(|_| 6 + pick(&mut next_unit, seed, 8));
                 self.letters = starts;
                 self.scramble = Scramble::Running { start: since, settles, drawn: 0 };
                 let fx = self.step(now, false, next_unit);
@@ -373,7 +364,7 @@ impl Wordmark {
                 let tick = tick.min(last);
                 let seed = now.to_bits();
                 for at in drawn + 1..=tick {
-                    for i in 0..8 {
+                    for i in 0..self.letters.len() {
                         self.letters[i] = if at >= settles[i] { TARGET[i] } else { pick(&mut next_unit, seed, CHOICES) };
                     }
                 }
@@ -630,13 +621,13 @@ mod brush_web {
 /// The wordmark spelling `letters`, `k` points a unit of its 234 by 42 grid, each letter 30 on.
 /// Matches `.settings-about-wordmark { width: 178px; height: 32px; }` (avoiding `42 * 178/234 = 31.95`
 /// flooring by 1 px at 1.5x scale).
-fn wordmark(letters: &[u8; 8], k: f32, stem: rune::Color, weak: rune::Color) -> El {
+fn wordmark(letters: &[u8; 5], k: f32, stem: rune::Color, weak: rune::Color) -> El {
     let mut logo = el().size((234.0 * k).round(), (42.0 * k).round()).dir(rune::Direction::Ltr).pixel_snap(false);
     let (mut ib, mut xb, mut yb, mut wb, mut hb) =
         ([0u8; 20], [0u8; 20], [0u8; 20], [0u8; 20], [0u8; 20]);
     for (i, &letter) in letters.iter().enumerate() {
         let idx = format_u64(i as u64, &mut ib);
-        for &(x, y, w, h, shadow) in LETTERS[usize::from(letter) % LETTERS.len()] {
+        for &(x, y, w, h, shadow) in quati::LETTERS[usize::from(letter) % quati::LETTERS.len()] {
             logo = logo.child(
                 with_stack_key_parts(
                     &[
@@ -653,7 +644,7 @@ fn wordmark(letters: &[u8; 8], k: f32, stem: rune::Color, weak: rune::Color) -> 
                     ],
                     |key| el().key(key),
                 )
-                .absolute((f32::from(x) + i as f32 * 30.0) * k, f32::from(y) * k)
+                .absolute((f32::from(x) + quati::OFFSETS[i]) * k, f32::from(y) * k)
                 .size(f32::from(w) * k, f32::from(h) * k)
                 .fill(if shadow { weak } else { stem }),
             );

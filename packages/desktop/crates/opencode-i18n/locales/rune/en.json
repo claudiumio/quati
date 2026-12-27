@@ -537,6 +537,7 @@
   "rune.session.status.waitingSubagent": "Waiting for subagent",
   "rune.session.status.waitingSubagents": "Waiting for subagents",
   "rune.session.untitled": "Untitled session",
+  "rune.settings.about.fork": "Quati is a fork of opencode and also builds on T3 Code. The credits below are opencode’s.",
   "rune.settings.developer.rewind.title": "Rewind",
   "rune.settings.developer.title": "Developer",
   "rune.settings.experimental.row.readability.description": "Narrower prose measure, calmer inline code, and tuned typography and table spacing.",

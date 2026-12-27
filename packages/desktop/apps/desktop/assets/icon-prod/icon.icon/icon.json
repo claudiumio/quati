@@ -1,10 +1,10 @@
 {
   "groups": [
     {
-      "name": "OpenCode",
+      "name": "Quati",
       "layers": [
         {
-          "name": "OpenCode",
+          "name": "Quati",
           "image-name": "icon.png",
           "glass": false
         }
