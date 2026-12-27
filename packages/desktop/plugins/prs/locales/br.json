@@ -48,5 +48,7 @@
   "merge": "Fazer merge",
   "mergePergunta": "Levar para {{para}} agora?",
   "cancelar": "Cancelar",
-  "falha.mandar": "O GitHub não aceitou."
+  "falha.mandar": "O GitHub não aceitou.",
+  "motivo.conferindo": "O GitHub ainda está conferindo",
+  "mudancasDemais": "São mudanças demais para mostrar aqui. Abra no GitHub."
 }

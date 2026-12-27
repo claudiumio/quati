@@ -17,13 +17,15 @@ function le(codigo) {
         return null;
     }
     if (bruto == null || !Array.isArray(bruto.series)) return null;
-    const series = bruto.series.slice(0, MAX_SERIES).map((s) => ({
+    // Cortar mostraria um gráfico incompleto sem avisar.
+    if (bruto.series.length > MAX_SERIES || bruto.series.some((s) => s?.values?.length > MAX_PONTOS)) return null;
+    const series = bruto.series.map((s) => ({
         nome: String(s?.name ?? ""),
-        valores: Array.isArray(s?.values) ? s.values.slice(0, MAX_PONTOS).map(numero) : [],
+        valores: Array.isArray(s?.values) ? s.values.map(numero) : [],
     }));
     // Um valor que não é número mudaria a leitura do gráfico inteiro.
     if (series.length === 0 || series.some((s) => s.valores.length === 0 || s.valores.includes(null))) return null;
-    const rotulos = Array.isArray(bruto.labels) ? bruto.labels.slice(0, MAX_PONTOS).map(String) : [];
+    const rotulos = Array.isArray(bruto.labels) ? bruto.labels.map(String) : [];
     return { tipo: bruto.kind === "line" ? "line" : "bar", titulo: String(bruto.title ?? ""), unidade: String(bruto.unit ?? ""), rotulos, series };
 }
 

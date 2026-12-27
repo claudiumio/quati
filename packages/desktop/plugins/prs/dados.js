@@ -35,6 +35,8 @@ function grupo(pr) {
     if (pr.reviewDecision === "CHANGES_REQUESTED") return { id: "bloqueados", motivo: "mudancas" };
     if (c.rodando > 0) return { id: "esperando", motivo: "rodando", n: c.rodando };
     if (pr.reviewDecision === "REVIEW_REQUIRED") return { id: "esperando", motivo: "revisao" };
+    // Logo depois de um commit, o GitHub ainda não sabe se dá para juntar.
+    if (pr.mergeable === "UNKNOWN" || pr.mergeStateStatus === "UNKNOWN") return { id: "esperando", motivo: "conferindo" };
     if (pr.mergeStateStatus === "BLOCKED") return { id: "esperando", motivo: "regra" };
     return { id: "prontos" };
 }

@@ -49,8 +49,7 @@ exports.lista = function (env, view, pasta, p) {
         if (grupos.length === 0) corpo.push(aviso(env, view, I18n.T("vazio")));
         for (const g of grupos) {
             corpo.push(ui.text(I18n.T(`grupo.${g.id}`), { key: `g-${g.id}`, size: 12, weight: 500, color: "text-weak", px: 8, pt: 8, pb: 2 }));
-            // Os mergeados são só para lembrar: os três últimos bastam.
-            for (const pr of g.id === "mergeados" ? g.prs.slice(0, 3) : g.prs) corpo.push(linha(env, view, pasta, pr));
+            for (const pr of g.prs) corpo.push(linha(env, view, pasta, pr));
         }
     }
     return ui.col({ key: "prs", w: "full", px: 4, py: 6 }, [
@@ -123,7 +122,7 @@ function listaDeChecks(env, view, pr) {
         ])));
 }
 
-exports.pr = function (env, view, chave, a) {
+exports.pr = function (env, view, a) {
     const { I18n } = env;
     const { pr } = a;
     const g = dados.grupo(pr);
@@ -150,7 +149,7 @@ exports.pr = function (env, view, chave, a) {
             ]),
             ui.row({ gap: 8, align: "center", pt: 4 }, [
                 ui.segmented({
-                    value: a.aba, showLabels: true, onChange: view.Handler((qual) => env.aba(chave, qual)),
+                    value: a.aba, showLabels: true, onChange: view.Handler((e) => env.aba(a, e.value)),
                     items: [
                         { id: "conversa", label: I18n.T("aba.conversa") },
                         { id: "mudancas", label: I18n.T("aba.mudancas") },

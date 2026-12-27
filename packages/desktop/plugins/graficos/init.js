@@ -31,7 +31,7 @@ module.exports = plugin.defineWindow((ctx) => {
             ]);
             return ui.col({
                 key: "grafico", w: "full", pad: 16, gap: 12, radius: 12, border: "border-weak", role: "img",
-                label: `${g.titulo || I18n.T("grafico")}. ${g.series[0].valores.map((_, n) => ponto(g, n)).join("; ")}`,
+                label: `${g.titulo || I18n.T("grafico")}. ${Array.from({ length: Math.max(...g.series.map((s) => s.valores.length)) }, (_, n) => ponto(g, n)).join("; ")}`,
             }, [
                 ui.row({ gap: 12, align: "center", minH: 20 }, [
                     ui.text(g.titulo || I18n.T("grafico"), { size: 14, weight: 600, color: "text-strong", truncate: true }),

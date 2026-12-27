@@ -22,7 +22,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const changed = ctx.CreateSignal();
     const ligado = ctx.GetService("Store").Value("ligado", false);
     const projetos = {}; // pasta -> { estado, prs, falha, dito, quando }
-    const abertos = {}; // pasta#numero -> { pr, diff, falha, aba }
+    let aberto = null; // o PR na tela: { pasta, pr, diff, completo, falha, aba }
     let atual = "";
     let fechado = false;
 
@@ -34,21 +34,23 @@ module.exports = plugin.defineWindow((ctx) => {
         if (p.lendo) return;
         p.lendo = true;
         changed.Fire();
-        const saida = await gh(pasta, ["pr", "list", "--state", "all", "--limit", "40", "--json", dados.LISTA]);
+        // Separados, para os mergeados não tomarem o lugar dos abertos.
+        const lista = (estado, quantos) => gh(pasta, ["pr", "list", "--state", estado, "--limit", String(quantos), "--json", dados.LISTA]);
+        const [saida, mergeados] = await Promise.all([lista("open", 100), lista("merged", 3)]);
         p.lendo = false;
         p.quando = System.Now();
         p.falha = saida.ok ? null : dados.falha(saida);
         p.dito = dito(saida);
-        if (saida.ok) p.prs = JSON.parse(saida.stdout);
+        if (saida.ok) p.prs = [...JSON.parse(saida.stdout), ...(mergeados.ok ? JSON.parse(mergeados.stdout) : [])];
         changed.Fire();
     }
 
     async function abre(pasta, pr) {
-        const chave = `${pasta}#${pr.number}`;
-        const a = (abertos[chave] = { aba: "conversa", ...abertos[chave], pasta, pr, confirma: false, erro: null });
+        aberto?.diff?.Close();
+        aberto = { pasta, pr, aba: "conversa", completo: false, confirma: false };
         editor.SetText("");
-        Dialog.Open("pr", { chave });
-        await detalha(a);
+        Dialog.Open("pr");
+        await detalha(aberto);
     }
 
     async function detalha(a) {
@@ -57,17 +59,28 @@ module.exports = plugin.defineWindow((ctx) => {
             gh(pasta, ["pr", "view", String(pr.number), "--json", dados.DETALHE]),
             gh(pasta, ["pr", "diff", String(pr.number)]),
         ]);
+        // A pessoa já abriu outro PR.
+        if (a !== aberto) return;
         a.falha = detalhe.ok ? null : dito(detalhe);
         if (detalhe.ok) a.pr = JSON.parse(detalhe.stdout);
         a.completo = detalhe.ok;
-        if (patch.ok) a.diff = Diff.FromPatch(patch.stdout);
-        else a.semDiff = dito(patch);
+        a.diff?.Close();
+        a.diff = null;
+        a.semDiff = dito(patch);
+        if (patch.ok) {
+            try {
+                a.diff = Diff.FromPatch(patch.stdout);
+            } catch {
+                // O app abre até 64 arquivos.
+                a.semDiff = I18n.T("mudancasDemais");
+            }
+        }
         changed.Fire();
     }
 
     // Comenta ou faz merge e lê tudo de novo. O texto só sai do campo depois que o GitHub aceitou.
     async function manda(a, args, stdin) {
-        if (a.mandando) return false;
+        if (a.mandando) return;
         a.mandando = true;
         a.erro = null;
         changed.Fire();
@@ -75,9 +88,9 @@ module.exports = plugin.defineWindow((ctx) => {
         a.mandando = false;
         a.confirma = false;
         a.erro = saida.ok ? null : dito(saida) || I18n.T("falha.mandar");
+        if (saida.ok && a === aberto && editor.Text().trim() === stdin) editor.SetText("");
         changed.Fire();
         if (saida.ok) await Promise.all([detalha(a), le(a.pasta)]);
-        return saida.ok;
     }
 
     const env = {
@@ -94,9 +107,7 @@ module.exports = plugin.defineWindow((ctx) => {
         },
         comenta(a) {
             const texto = editor.Text().trim();
-            if (texto) task.spawn(async () => {
-                if (await manda(a, ["pr", "comment", String(a.pr.number), "--body-file", "-"], texto)) editor.SetText("");
-            });
+            if (texto) task.spawn(() => manda(a, ["pr", "comment", String(a.pr.number), "--body-file", "-"], texto));
         },
         confirma(a, sim) {
             a.confirma = sim;
@@ -105,11 +116,15 @@ module.exports = plugin.defineWindow((ctx) => {
         merge: (a) => task.spawn(async () => {
             // Do jeito que o repositório prefere, e só se ninguém mandou commit depois do que está na tela.
             const repo = await gh(a.pasta, ["repo", "view", "--json", "viewerDefaultMergeMethod"]);
-            const jeito = repo.ok ? JSON.parse(repo.stdout).viewerDefaultMergeMethod.toLowerCase() : "merge";
+            if (!repo.ok) {
+                a.erro = dito(repo) || I18n.T("falha.mandar");
+                return changed.Fire();
+            }
+            const jeito = JSON.parse(repo.stdout).viewerDefaultMergeMethod.toLowerCase();
             await manda(a, ["pr", "merge", String(a.pr.number), `--${jeito}`, "--match-head-commit", a.pr.headRefOid]);
         }),
-        aba(chave, { value: qual }) {
-            abertos[chave].aba = qual;
+        aba(a, qual) {
+            a.aba = qual;
             changed.Fire();
         },
     };
@@ -164,10 +179,7 @@ module.exports = plugin.defineWindow((ctx) => {
     ctx.AddDialog({
         id: "pr",
         size: "x-large",
-        render(view, props) {
-            const chave = props.data?.chave;
-            return abertos[chave] ? tela().pr(env, view, chave, abertos[chave]) : null;
-        },
+        render: (view) => (aberto ? tela().pr(env, view, aberto) : null),
     });
 
     ctx.AddCommand({
