@@ -3,7 +3,7 @@
 # Primeiro no terminal, depois no app, com pedido de permissão. Guarda conversas e telas em PASTA.
 #   conferir-modelo.sh PASTA [MODELO]
 set -uo pipefail
-saida=$(mkdir -p "$1" && cd "$1" && pwd) modelo=${2:-qwen3:4b}
+saida=$(mkdir -p "$1" && cd "$1" && pwd) modelo=${2:-granite4:micro}
 sudo systemctl stop ollama 2>/dev/null
 OLLAMA_CONTEXT_LENGTH=32768 OLLAMA_KEEP_ALIVE=2h ollama serve > "$saida/ollama.log" 2>&1 &
 sleep 5
@@ -34,6 +34,7 @@ projeto "$casa/terminal"
 (cd "$casa/terminal" && limpo timeout 1500 quati run --auto --model "ollama/$modelo" "$pedido") < /dev/null > "$saida/terminal.txt" 2>&1
 echo "saiu com $?" >> "$saida/terminal.txt"; tail -40 "$saida/terminal.txt"
 resultado "$casa/terminal" terminal
+command -v quati-desktop > /dev/null || { grep -E "prompt eval|eval time" "$saida/ollama.log" | tail -6; exit 0; }
 
 echo "== app =="
 projeto "$casa/app"
@@ -42,8 +43,8 @@ sleep 1; export DISPLAY=:78
 limpo quati-desktop "quati://open-project?directory=$casa/app" --size 1280x800 --language br > "$saida/app.log" 2>&1 & pid=$!
 tela() { import -window root "$saida/app-$1.png"; }
 sleep 20; tela 01-abrir
-xdotool mousemove 812 447 click 1; sleep 5; tela 02-projeto
-xdotool mousemove 600 700 click 1; sleep 1; xdotool type --delay 15 "$pedido"; sleep 1; xdotool key Return
+xdotool mousemove 812 487 click 1; sleep 5; tela 02-projeto
+xdotool mousemove 600 396 click 1; sleep 1; xdotool type --delay 15 "$pedido"; sleep 1; xdotool key Return
 sleep 5; tela 03-pedido
 pediu=0
 for i in $(seq 1 100); do

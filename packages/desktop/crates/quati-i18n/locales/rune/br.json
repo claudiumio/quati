@@ -875,5 +875,6 @@
   "rune.quati.conectar.achada": "Usar a chave que achei neste computador ({{nome}})",
   "rune.quati.plano.conta": "{{feitos}} de {{total}}",
   "rune.quati.plano.seguindo": "Seguindo o plano",
-  "rune.quati.plano.feito": "Fiz tudo do plano"
+  "rune.quati.plano.feito": "Fiz tudo do plano",
+  "rune.quati.erro.demora": "O modelo demorou demais para responder."
 }

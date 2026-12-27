@@ -98,7 +98,7 @@ describe("LMStudioPlugin", () => {
             name: "LM Studio",
             activation: "enabled",
             package: "@quati/ai/providers/openai-compatible",
-            settings: { baseURL: `${server.url.origin}/v1`, provider: "lmstudio", apiKey: "" },
+            settings: { baseURL: `${server.url.origin}/v1`, provider: "lmstudio", apiKey: "", headerTimeout: false, chunkTimeout: false },
           })
           expect((yield* providers.available()).map((provider) => provider.id)).toContain(providerID)
           expect(gemma).toMatchObject({
@@ -226,6 +226,8 @@ describe("LMStudioPlugin", () => {
               baseURL,
               provider: "lmstudio",
               apiKey: "secret",
+              headerTimeout: false,
+              chunkTimeout: false,
             })
 
             requests.splice(0)

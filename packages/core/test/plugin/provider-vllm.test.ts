@@ -81,7 +81,7 @@ describe("VLLMPlugin", () => {
             id: providerID,
             name: "vLLM",
             package: "@quati/ai/providers/openai-compatible",
-            settings: { baseURL: `${server.url.origin}/v1`, provider: "vllm", apiKey: "" },
+            settings: { baseURL: `${server.url.origin}/v1`, provider: "vllm", apiKey: "", headerTimeout: false, chunkTimeout: false },
             activation: "enabled",
           })
           expect((yield* providers.available()).map((provider) => provider.id)).toContain(providerID)
@@ -359,6 +359,8 @@ describe("VLLMPlugin", () => {
               baseURL,
               provider: "vllm",
               apiKey: "secret",
+              headerTimeout: false,
+              chunkTimeout: false,
             })
 
             requests.splice(0)

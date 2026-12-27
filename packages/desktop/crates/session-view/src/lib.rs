@@ -21,6 +21,7 @@ pub mod copied;
 pub mod diagram;
 pub mod disclosure;
 mod erro;
+pub use erro::no_idioma as erro_no_idioma;
 pub mod experiments;
 pub mod dock;
 pub mod fold;

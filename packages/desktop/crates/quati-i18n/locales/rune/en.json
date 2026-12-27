@@ -963,5 +963,6 @@
   "rune.quati.conectar.achada": "Use the key I found on this computer ({{nome}})",
   "rune.quati.plano.conta": "{{feitos}} of {{total}}",
   "rune.quati.plano.seguindo": "Following the plan",
-  "rune.quati.plano.feito": "I did the whole plan"
+  "rune.quati.plano.feito": "I did the whole plan",
+  "rune.quati.erro.demora": "The model took too long to answer."
 }

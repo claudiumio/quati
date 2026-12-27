@@ -72,6 +72,9 @@ export function createLocalProviderPlugin<Discovered>(input: {
               baseURL: source.current.baseURL,
               provider: input.providerID,
               apiKey: source.current.apiKey ?? "",
+              // Um computador comum pode levar mais de cinco minutos para ler o primeiro pedido.
+              headerTimeout: false,
+              chunkTimeout: false,
             }
             if (!loaded.connected) provider.integrationID = undefined
           })

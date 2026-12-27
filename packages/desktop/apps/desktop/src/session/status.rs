@@ -98,7 +98,7 @@ fn uma_linha(s: &str) -> String { s.split_whitespace().collect::<Vec<_>>().join(
 fn acabou(turno: &[Message], esperou: i64) -> Option<Linha> {
     let ultimo = passos(turno).next_back()?;
     if let Some(erro) = ultimo.error() {
-        return Some(Linha { tom: Tom::Ruim, rodando: false, ..linha(t!("rune.quati.status.travei"), uma_linha(erro), Pose::Parado) });
+        return Some(Linha { tom: Tom::Ruim, rodando: false, ..linha(t!("rune.quati.status.travei"), uma_linha(&session_view::erro_no_idioma(erro.to_owned())), Pose::Parado) });
     }
     let fim = ultimo.completed.get()?;
     let inicio = passos(turno).next()?.created;

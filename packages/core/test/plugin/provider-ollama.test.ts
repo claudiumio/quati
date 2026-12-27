@@ -92,7 +92,7 @@ describe("OllamaPlugin", () => {
             name: "Ollama",
             activation: "enabled",
             package: "@quati/ai/providers/openai-compatible",
-            settings: { baseURL: `${server.url.origin}/v1`, provider: "ollama", apiKey: "" },
+            settings: { baseURL: `${server.url.origin}/v1`, provider: "ollama", apiKey: "", headerTimeout: false, chunkTimeout: false },
           })
           expect(model).toMatchObject({
             modelID: "gemma3:4b",
@@ -225,6 +225,8 @@ describe("OllamaPlugin", () => {
               baseURL,
               provider: "ollama",
               apiKey: "secret",
+              headerTimeout: false,
+              chunkTimeout: false,
             })
 
             requests.splice(0)
