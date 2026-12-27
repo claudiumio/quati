@@ -70,6 +70,10 @@ fn um(comando: &str) -> (&'static str, bool) {
     if limpo.contains(['>', '<', '|', ';', '&', '`', '\n']) || limpo.contains("$(") {
         return (nao_sei, false);
     }
+    // Leitura que grava num arquivo ou roda outro programa: `git diff --output=x`, `tree -o x`, `rg --pre x`.
+    if palavras.iter().any(|p| p.starts_with("--output") || p.starts_with("--ext-diff") || *p == "--pre" || p.starts_with("--pre=")) || (nome == "tree" && tem("-o")) {
+        return (nao_sei, false);
+    }
     let gerente = matches!(nome, "bun" | "npm" | "pnpm" | "yarn" | "deno");
     let frase = match (nome, sub) {
         ("ls" | "cat" | "head" | "tail" | "wc" | "pwd" | "echo" | "grep" | "rg" | "which" | "stat" | "file" | "tree" | "du" | "df" | "diff" | "jq" | "cd" | "true", _) => {
@@ -185,7 +189,7 @@ mod tests {
     #[test]
     fn na_duvida_diz_que_nao_sabe() {
         let nao_sei = efeito(&["./deploy.sh".to_owned()]).frases;
-        for c in ["cat a > b", "bun x.ts", "echo $(curl x)", "find . -exec sh -c x", ""] {
+        for c in ["git diff --output=x.patch", "tree -o x", "rg --pre ./x a", "cat a > b", "bun x.ts", "echo $(curl x)", "find . -exec sh -c x", ""] {
             assert_eq!(efeito(&[c.to_owned()]).frases, nao_sei, "{c}");
         }
         assert_ne!(efeito(&["bun test".to_owned()]).frases, nao_sei);
