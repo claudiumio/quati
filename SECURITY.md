@@ -1,6 +1,6 @@
 # Segurança
 
-O Quati é um fork do opencode e herda o servidor e o modelo de ameaças dele, descrito abaixo.
+O Quati parte do código do opencode e herda o servidor e o modelo de ameaças dele, descrito abaixo.
 
 **Achou uma falha?** Não abra uma issue pública. Use
 [Report a vulnerability](https://github.com/claudiumio/quati/security/advisories/new) neste repositório.

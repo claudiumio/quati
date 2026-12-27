@@ -4,10 +4,12 @@
 
 <p align="center"><strong>Português</strong> | <a href="README.en.md">English</a></p>
 
-> **Créditos.** O Quati é um fork do [opencode](https://github.com/anomalyco/opencode), da Anomaly,
-> e se baseia também no [T3 Code](https://github.com/pingdotgg/t3code), da T3 Tools Inc., para a tela
-> de pull requests, os visuais no chat e a organização de threads que ainda vão entrar. Os dois são MIT,
-> e os avisos de copyright estão em [LICENSE](LICENSE) e [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+> **Créditos.** O Quati foi feito em cima do [opencode](https://github.com/anomalyco/opencode), da
+> Anomaly: ele parte do código da versão 2.6.7, e quase tudo aqui foi escrito pelos
+> [autores do opencode](https://github.com/anomalyco/opencode/graphs/contributors). Ele se baseia também
+> no [T3 Code](https://github.com/pingdotgg/t3code), da T3 Tools Inc., para a tela de pull requests, os
+> visuais no chat e a organização de threads que ainda vão entrar. Os dois são MIT, e os avisos de
+> copyright estão em [LICENSE](LICENSE) e [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 >
 > O Quati é um projeto independente e não oficial. Não é feito, mantido nem endossado pela Anomaly,
 > pela equipe do opencode ou pela T3 Tools, Inc.
