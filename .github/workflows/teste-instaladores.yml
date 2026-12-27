@@ -9,8 +9,7 @@ jobs:
         with: { sparse-checkout: packages/desktop/apps/desktop }
       - run: |
           cd packages/desktop/apps/desktop; mkdir -p telas x; cp assets/icon-prod/icon.icns x/a.icns
-          defaults read com.apple.finder 2>/dev/null | head -40; defaults read com.apple.universalaccess 2>/dev/null | head -20
-          hdiutil create -size 20m -fs HFS+ -volname "Teste E" -type UDRW -ov e.dmg >/dev/null
+          hdiutil create -size 20m -fs HFS+ -volname "Teste E" -type UDIF -ov e.dmg >/dev/null
           v=$(hdiutil attach e.dmg | sed -n 's,.*\(/Volumes/.*\),\1,p'); mkdir "$v/.background"; cp instalador/fundo.png "$v/.background/f.png"; cp x/a.icns "$v/"
           osascript <<'A' || echo "applescript falhou"
           tell application "Finder"
