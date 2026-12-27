@@ -618,6 +618,35 @@ describe("LocationServiceMap", () => {
     ),
   )
 
+  it.live("waits for a local model that has not been discovered yet", () =>
+    tmpdirScoped().pipe(
+      Effect.flatMap((dir) =>
+        Effect.gen(function* () {
+          const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
+          const info = Model.Info.default(Provider.ID.make("ollama"), Model.ID.make("local"))
+          const session = Session.Info.make({
+            id: Session.ID.make("ses_local_model"),
+            projectID: Project.ID.global,
+            title: "test",
+            model: { id: info.id, providerID: info.providerID },
+            cost: Money.USD.zero,
+            tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
+            time: { created: DateTime.makeUnsafe(0), updated: DateTime.makeUnsafe(0) },
+            location,
+          })
+          let reads = 0
+          const selected = yield* Effect.gen(function* () {
+            const models = yield* SessionRunnerModel.Service
+            return yield* models.select(session, () => Effect.sync(() => (++reads < 3 ? [] : [info])))
+          }).pipe(Effect.provide(LocationServiceMap.Service.get(location)))
+
+          expect(selected.info.id).toBe(info.id)
+          expect(reads).toBe(3)
+        }),
+      ),
+    ),
+  )
+
   it.live("explains replacements for unavailable legacy provider models", () =>
     tmpdirScoped().pipe(
       Effect.flatMap((dir) =>

@@ -968,5 +968,6 @@
   "rune.quati.diff.iguais.one": "{{count}} unchanged line",
   "rune.quati.diff.iguais.other": "{{count}} unchanged lines",
   "rune.quati.diff.naoAbriu": "Couldn't load this diff",
-  "rune.quati.diff.reabra": "Close it and open it again to retry."
+  "rune.quati.diff.reabra": "Close it and open it again to retry.",
+  "rune.quati.erro.semModelo": "I couldn't find the model {{modelo}}. If it runs on your computer, check that its server is open."
 }
