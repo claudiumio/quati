@@ -30,8 +30,8 @@ tela mac
   ps -axo pid,rss,command | awk '/Quati Code.app|quati-cli|quati serve|\/cli\//&&!/awk/{printf "%d MB  %s\n",$2/1024,substr($0,index($0,$3),110)}'
   footprint "$pid" 2>/dev/null | grep -m1 -i footprint || true
 } | tee "$telas/memoria.txt"
-pgrep -fl 'serve --service' || { echo "o servidor não subiu" >&2; tail -50 "$telas/app.log" >&2; exit 1; }
+pgrep -fl 'quati[^ /]* serve --service' || { echo "o servidor não subiu" >&2; tail -50 "$telas/app.log" >&2; exit 1; }
 kill "$pid"; sleep 5
-echo "depois de fechar:"; pgrep -fl 'serve --service' || echo "nenhum servidor"
+echo "depois de fechar:"; pgrep -fl 'quati[^ /]* serve --service' || echo "nenhum servidor"
 rm -rf "$app"
-pkill -f 'serve --service' || true
+pkill -f 'quati[^ /]* serve --service' || true

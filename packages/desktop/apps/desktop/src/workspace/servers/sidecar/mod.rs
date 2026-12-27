@@ -14,6 +14,7 @@
 #![deny(unsafe_code)]
 
 mod cli;
+mod failure;
 pub mod host;
 mod probe;
 mod process;
@@ -35,6 +36,7 @@ use quati_kit::servers::HttpBase;
 use quati_servers::sidecar::{self as machine, ConnectMode, Effect, Event, ReplyId};
 use rune::machine::Attempt;
 
+pub use failure::failure;
 use host::SidecarHost;
 pub(crate) use version_notice::VERSION_NOTICE;
 
@@ -499,6 +501,7 @@ fn dispatch_with(m: &Manager, event: Event, meta: DispatchMeta) {
     let (cancel, resolved_tokens) = {
         let mut inner = m.inner.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let mut published_now = false;
+        failure::record(&event);
         let fx = machine::step(&mut inner.state, event);
         for effect in fx {
             match effect {
@@ -732,12 +735,12 @@ fn ensure_service(mode: ConnectMode, policy: VersionPolicy, disposed: &AtomicBoo
     command.push("serve".into());
     command.push("--service".into());
     if isolated {
-        // 0x0c0c = 3084 (background-service.ts:67): fixed port prevents two isolated servers
+        // Fixed port, unlike anomalyco/opencode's 3084 (background-service.ts:67), prevents two isolated servers
         // from booting against the same database.
         command.push("--hostname".into());
         command.push("0.0.0.0".into());
         command.push("--port".into());
-        command.push(0x0c0c_u16.to_string());
+        command.push(31_449_u16.to_string());
     }
 
     let run = |req_version: Option<&str>| {

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Monta o release em rascunho de uma tag, com os instaladores e os checksums. Rodar de novo troca os arquivos.
+# Monta o release em rascunho de uma tag, com os instaladores e os checksums. Rodar de novo troca os arquivos, até publicar.
 #   release-rascunho.sh TAG PASTA
 set -euo pipefail
 tag=$1 versao=${1#v}
@@ -25,4 +25,5 @@ if ! gh release view "$tag" > /dev/null 2>&1; then
   previa=(); [[ $versao == *-* ]] && previa=(--prerelease)
   gh release create "$tag" --draft --verify-tag "${previa[@]}" --title "Quati Code $versao" --notes-file "$notas"
 fi
+[ "$(gh release view "$tag" --json isDraft -q .isDraft)" = true ] || { echo "$tag já foi publicado: os arquivos não mudam mais" >&2; exit 1; }
 gh release upload "$tag" --clobber -- *

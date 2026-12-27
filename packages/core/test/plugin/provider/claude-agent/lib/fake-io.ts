@@ -13,7 +13,6 @@ export function make(input: {
   return {
     spawn: input.claude.spawn,
     which: () => EXECUTABLE,
-    installer: { shown: "fake install", command: ["false"] },
     env: () => input.env ?? {},
     sessionExists: async () => true,
     fork: input.claude.fork,

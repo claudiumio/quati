@@ -52,27 +52,21 @@ the latest green run and download the artifact for your system.
 If the app says that its server closed on every start, the likely cause is an old processor: on Intel and AMD the server
 needs AVX2, found in Intel Core since 2013 and in AMD since 2015.
 
-With your Claude account, pick **Anthropic › Claude Agent** and **Sign in with my Claude plan**. Quati uses
-[Claude Code](https://code.claude.com/docs/en/overview), Anthropic's official program. If you don't have it, Quati shows the
-installer's command and runs it only after your yes. You sign in on Anthropic's page and Claude Code keeps the sign-in:
-Quati never sees your password or reads the credential. Every command still goes through Quati's permission requests.
-What Anthropic allows on your plan applies. Quati names itself `quati` to Claude Code; to change that, set
-`CLAUDE_CODE_ENTRYPOINT` in the `env` of Claude Code's settings.
-
 With Ollama, keep it open and Quati finds your models. Agents need a model that can use tools and a larger context:
 `OLLAMA_CONTEXT_LENGTH=32768 ollama serve`.
 
 ## What works and what does not
 
-**Works:** chat, read, edit, run commands, permission requests, diff review, API key providers, local models, your Claude account through Claude Code, projects,
-sessions in your own sections, each in its own worktree if you want, terminals, skills, MCP servers, JavaScript plugins, code mode, themes.
+**Works:** chat, line and bar charts in the chat, read, edit, run commands, permission requests, diff review, API key providers, local models, projects,
+sessions in your own sections, each in its own worktree if you want, terminals, skills, MCP servers, JavaScript plugins,
+code mode, themes, and the project's pull requests by state, with the conversation, changes, checks, comments and merge
+(through your own [`gh`](https://cli.github.com), once you turn it on).
 
 **Not yet:** signed builds, automatic updates, signing in with a GitHub Copilot or
 ChatGPT subscription, in-app browser, Office preview, SSH, WSL, phone
 pairing, and Portuguese in the terminal version.
 
-**Next:** pull requests in the sidebar, several agents on one job, charts in the
-chat.
+**Next:** several agents on one job, diagrams and pages in the chat.
 
 ## What it asks first
 

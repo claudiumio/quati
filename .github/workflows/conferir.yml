@@ -37,17 +37,29 @@ jobs:
           for p in core ai schema protocol util plugin codemode; do
             echo "::group::$p"; bun run --cwd "packages/$p" test || { falhou=1; echo "::error::testes de $p"; }; echo "::endgroup::"
           done
+          echo "::group::cli"
+          (cd packages/cli && bun test --timeout 30000 test/service.test.ts test/service-config.test.ts test/service-lifecycle.test.ts) || { falhou=1; echo "::error::testes de cli"; }
+          echo "::endgroup::"
           exit $falhou
 
   app:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    # Para o teste da tela de PRs ler os deste repositório.
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+      statuses: read
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-bun
       # Baixa o Rust da versão do projeto antes, porque duas conferências ao mesmo tempo atropelam o download.
       - run: cd packages/desktop && rustup toolchain install && cargo --version
       - run: bash packages/desktop/scripts/guardrails.sh
+      - run: for p in prs graficos; do (cd packages/desktop/plugins/$p && bun test) || exit 1; done
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Testes do app
         run: |
           sudo apt-get update -q

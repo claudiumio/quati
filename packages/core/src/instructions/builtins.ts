@@ -57,6 +57,17 @@ const layer = Layer.effect(
                   ["The environment you are running in is now:", environment].join("\n"),
               },
             }),
+            // Só o app desenha: no terminal, o bloco apareceria como JSON.
+            Instructions.make({
+              key: Instructions.Key.make("core/chart"),
+              codec: Schema.toCodecJson(Schema.String),
+              read: Effect.sync(() => (process.env.QUATI_CLIENT === "desktop" ? chart : Instructions.removed)),
+              render: {
+                initial: (guide) => guide,
+                changed: (_previous, guide) => guide,
+                removed: () => "`chart` blocks are no longer drawn.",
+              },
+            }),
             Instructions.make({
               key: Instructions.Key.make("core/temp-dir"),
               codec: Schema.toCodecJson(Schema.String),
@@ -102,6 +113,12 @@ function environment(
     ])
   return box([`  Working directory: ${cwd.path}`, `  Platform: ${local.platform}`])
 }
+
+const chart = [
+  "When a trend or comparison is easier to see than to read, you can draw it: write a fenced code block with the language `chart` and this JSON.",
+  '{"kind": "bar" | "line", "title": "...", "unit": "...", "labels": ["..."], "series": [{"name": "...", "values": [1, 2]}]}',
+  "Use only real numbers you have, and still say the takeaway in words.",
+].join("\n")
 
 const box = (lines: ReadonlyArray<string>) => ["<env>", ...lines, "</env>"].join("\n")
 

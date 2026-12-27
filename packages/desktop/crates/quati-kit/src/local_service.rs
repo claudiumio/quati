@@ -197,7 +197,7 @@ fn discover_with_service(default: &Server, explicit_env_url: bool, svc: Option<L
     // Official Desktop resolves its own server from `<state>/quati/service.json`
     // (`packages/desktop/src/main/service/background-service.ts:48-86,130-153`,
     // `packages/client/src/service-probe.ts:39-90`), never preferring an unauthenticated or 401
-    // server on `:4096` ahead of a registered service that answers with its credentials.
+    // server on `:31429` ahead of a registered service that answers with its credentials.
     let reg = svc.as_ref().map(|s| candidate_for_service(s, default.media_refs));
     // Each address is tried once. Where nothing listens a try costs its whole 250 ms on Windows
     // (`Server::reachable`), and each address was tried twice here and once more by the caller:
@@ -239,7 +239,7 @@ pub fn registered(default: &Server) -> Option<Server> {
 
 /// Resolves the app's own local Quati server when `--server` was not passed: prefers a
 /// registered background service in `service.json` when it answers `/api/info`, falls back to
-/// `http://127.0.0.1:4096` (with `QUATI_SERVER_PASSWORD` if set) only when no registration
+/// `http://127.0.0.1:31429` (with `QUATI_SERVER_PASSWORD` if set) only when no registration
 /// answers, and re-reads `service.json` even if an earlier probe moved to another port.
 pub fn discover_local_server(default: &Server) -> Server {
     discover_local_reach(default, None).0

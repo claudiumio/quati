@@ -68,13 +68,13 @@ export type OAuthAuthorization = {
 } & (
   | {
       readonly mode: "auto"
-      readonly callback: Effect.Effect<Credential.OAuth | Credential.External, unknown>
+      readonly callback: Effect.Effect<Credential.OAuth, unknown>
       /** Hands `callback` the redirect URL a user pasted, for when the browser cannot reach this machine. */
       readonly submit?: (redirect: string) => Effect.Effect<void, unknown>
     }
   | {
       readonly mode: "code"
-      readonly callback: (code: string) => Effect.Effect<Credential.OAuth | Credential.External, unknown>
+      readonly callback: (code: string) => Effect.Effect<Credential.OAuth, unknown>
     }
 )
 
@@ -580,10 +580,7 @@ const layer = Layer.effect(
       yield* SynchronizedRef.update(ref, (current) => new Map(current).set(attemptID, terminal))
     })
 
-    const settle = Effect.fnUntraced(function* (
-      attemptID: AttemptID,
-      exit: Exit.Exit<Credential.OAuth | Credential.External, unknown>,
-    ) {
+    const settle = Effect.fnUntraced(function* (attemptID: AttemptID, exit: Exit.Exit<Credential.OAuth, unknown>) {
       const attempt = yield* claim(attempts, attemptID, exit)
       if (!attempt || Exit.isFailure(exit)) return
       yield* Effect.gen(function* () {
@@ -603,7 +600,7 @@ const layer = Layer.effect(
             integrationID,
             label:
               attempt.label ??
-              (exit.value.type === "oauth" ? implementation?.label?.(exit.value) : undefined) ??
+              implementation?.label?.(exit.value) ??
               previous.find((credential) => Credential.isInvalidated(credential.value))?.label,
             value: exit.value,
           })

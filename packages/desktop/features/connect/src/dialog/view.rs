@@ -2,7 +2,7 @@
 
 use quati_kit::integration::MethodKind;
 
-use super::{AccountAction, CONSOLE, ClaudePhase, Dialog, Step, claude_checking, claude_signing_in};
+use super::{AccountAction, CONSOLE, ClaudePhase, Dialog, Step, claude_checking};
 use crate::machine::{self as conn, Screen, State as Conn};
 
 /// Which frame the step uses: the searchable list, the models, the accounts, or a provider step.
@@ -50,7 +50,6 @@ pub fn body(d: &Dialog) -> Body {
             Body::Accounts { can_add, identity }
         }
         _ if matches!(p.step.connect(), Some(Conn::Failed(..))) => Body::Screen(Screen::Failed),
-        Step::Claude { connect, .. } if claude_signing_in(connect) => Body::Screen(conn::screen(connect)),
         Step::Claude { phase, connect, .. } => Body::Claude {
             checking: claude_checking(phase, connect),
             can_check: !matches!(connect, Conn::Loading { .. }),

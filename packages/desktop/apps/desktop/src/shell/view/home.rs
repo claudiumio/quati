@@ -582,8 +582,18 @@ fn no_server_home(s: &App, p: &Pal) -> El {
         (None, crate::Source::Live { server, .. }) => server.base.as_str(),
         (None, crate::Source::Fixture) => quati_kit::client::DEFAULT_SERVER,
     };
-    // Only the local default is a server to start; any other address is one to reach.
-    let local = addr == quati_kit::client::DEFAULT_SERVER;
+    #[cfg(not(target_arch = "wasm32"))]
+    let failure = crate::servers::sidecar::failure();
+    #[cfg(target_arch = "wasm32")]
+    let failure: Option<String> = None;
+    // Only the app's own server is one to start; any other address is one to reach.
+    let local = failure.is_some() || addr == quati_kit::client::DEFAULT_SERVER;
+    let show_command = local && failure.is_none();
+    let description = match failure {
+        Some(error) => t!("rune.sidecar.startFailed", error = error),
+        None if local => t!("rune.home.noServer.description").to_owned(),
+        None => t!("rune.home.noServer.remoteDescription", address = addr),
+    };
     let checking = crate::launch::checking(s);
     let copy_key = "no-server-copy";
     let cmd_row = row()
@@ -665,13 +675,10 @@ fn no_server_home(s: &App, p: &Pal) -> El {
                 .gap(6.0)
                 .child(text(if local { t!("rune.home.noServer.title") } else { t!("rune.home.noServer.remoteTitle") }).font(H2).color(p.text))
                 .child(
-                    text(if local { t!("rune.home.noServer.description").to_owned() } else { t!("rune.home.noServer.remoteDescription", address = addr) })
-                        .font(PROMPT)
-                        .color(p.muted)
-                        .wrap(),
+                    text(description).font(PROMPT).color(p.muted).wrap().max_lines(12),
                 ),
         )
-        .children(local.then_some(cmd_row))
+        .children(show_command.then_some(cmd_row))
         .child(row().w_full().flex_wrap().gap(8.0).center_y().child(retry).children(add_server).children(disable_local));
 
     // `connect-server`: a plain `overflow: auto` box's bar (`servers/connect/screen.css:5-7`).

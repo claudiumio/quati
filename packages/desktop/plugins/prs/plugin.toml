@@ -1,0 +1,10 @@
+#:schema ../plugin.schema.json
+id = "prs"
+name = "Pull requests"
+version = "0.1.0"
+contract = "1.15"
+description = "The project's pull requests in the sidebar, by state, and a screen for each one, read with the GitHub CLI"
+
+[[stores]]
+name = "ligado"
+scope = "global"

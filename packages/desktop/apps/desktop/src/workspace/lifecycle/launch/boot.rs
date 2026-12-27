@@ -218,7 +218,7 @@ const fn ic09_span(icns: &[u8]) -> (usize, usize) {
 #[cfg(all(target_os = "macos", not(bundle_assets)))]
 const fn slice_ic09<const N: usize>(icns: &[u8], start: usize) -> [u8; N] { let mut out = [0u8; N]; out.copy_from_slice(icns.split_at(start).1.split_at(N).0); out }
 
-/// Initial server target: `--server` if passed, otherwise `:4096` (plus `service.json` discovery
+/// Initial server target: `--server` if passed, otherwise `:31429` (plus `service.json` discovery
 /// immediately when `on_ready` won't run, such as `--live --snap`).
 pub fn initial_server() -> Server {
     let explicit = crate::arg("--server");

@@ -15,8 +15,6 @@ export interface Interface {
   // Undefined uses the SDK's own spawn
   readonly spawn?: Options["spawnClaudeCodeProcess"]
   readonly which: () => string | undefined
-  // Anthropic's own installer: the command as their site writes it, and how to run it
-  readonly installer: { readonly shown: string; readonly command: readonly [string, ...string[]] }
   // Before our isolation settings
   readonly env: () => Record<string, string | undefined>
   readonly sessionExists: (sessionID: string, configDir?: string) => Promise<boolean>
@@ -30,23 +28,6 @@ export const real: Interface = {
   // The installer's folder, which a terminal opened before the install, or an app, does not have in PATH
   which: () =>
     process.env.QUATI_CLAUDE_PATH || which("claude", undefined, path.join(os.homedir(), ".local", "bin")) || undefined,
-  installer:
-    process.platform === "win32"
-      ? {
-          shown: "irm https://claude.ai/install.ps1 | iex",
-          command: [
-            "powershell.exe",
-            "-NoProfile",
-            "-ExecutionPolicy",
-            "Bypass",
-            "-Command",
-            "irm https://claude.ai/install.ps1 | iex",
-          ],
-        }
-      : {
-          shown: "curl -fsSL https://claude.ai/install.sh | bash",
-          command: ["bash", "-c", "set -o pipefail; curl -fsSL https://claude.ai/install.sh | bash"],
-        },
   env: () => process.env,
   sessionExists: async (sessionID, configDir) => {
     if (configDir) {

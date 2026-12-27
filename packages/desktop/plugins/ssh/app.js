@@ -410,7 +410,7 @@ module.exports = plugin.defineApp((ctx) => {
         await health(attempt, http);
     }
 
-    const bootstrap = createBootstrap({ Http, Server, isActive: (a) => Boolean(conns[a]), ssh, tunnel, fail });
+    const bootstrap = createBootstrap({ ssh, tunnel, fail });
 
     async function connect(id, attempt, config) {
         const cacheSecrets = App.Platform === "windows";

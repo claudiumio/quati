@@ -14,7 +14,7 @@ use self::claude::claude;
 use self::connect::{connect_transition, models};
 use crate::machine::{self as conn, Effect as ConnEffect, Event as ConnEvent, State as Conn};
 
-pub use self::claude::{claude_checking, claude_signing_in};
+pub use self::claude::claude_checking;
 pub use self::view::{Body, Frame, body, frame};
 
 /// The Quati Console account is the `quati` integration.
@@ -138,8 +138,7 @@ pub enum Event {
     RemoveRequested(String),
     AccountSettled { session: u32, attempt: u32 },
     ActivateRequested(String),
-    /// Connects Claude Agent by the method at that index of its catalog.
-    ClaudeCheck { method: usize, replacing: Vec<String> },
+    ClaudeCheck { replacing: Vec<String> },
     ClaudeStatus { problem: bool, models: bool },
     ClaudeTimedOut { session: u32, check: u32 },
     ClaudeConfirmed { session: u32, check: u32, problem: bool, has_models: bool },
@@ -311,7 +310,6 @@ pub fn back_target(d: &Dialog) -> Option<BackTarget> {
         Step::Models => None,
         Step::Accounts { .. } => picker,
         Step::NoModels { .. } => Some(BackTarget::Methods),
-        Step::Claude { connect, .. } if claude_signing_in(connect) => Some(BackTarget::Methods),
         Step::Claude { back, .. } => {
             if *back == ReturnTo::Accounts && p.accounts.count > 0 {
                 Some(BackTarget::Accounts)
@@ -342,7 +340,6 @@ fn back(d: &Dialog, p: &Provider) -> Transition {
     let effects = wrap(d.session, &p.id, effects);
     let step = match target {
         BackTarget::Accounts => Step::Accounts { action: AccountAction::Idle, connect: next },
-        _ if p.id == CLAUDE => fresh(CLAUDE, p.step.back(), next),
         _ => Step::Connect {
             back: if matches!(p.step, Step::Accounts { .. }) { ReturnTo::Picker } else { p.step.back() },
             copied: None,

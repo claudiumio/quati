@@ -806,12 +806,12 @@ function methodImplementation(input: IntegrationMethodRegistration): Integration
             if (authorization.mode === "auto") {
               return {
                 ...authorization,
-                callback: authorization.callback.pipe(Effect.map(signedIn)),
+                callback: authorization.callback.pipe(Effect.map(credential)),
               }
             }
             return {
               ...authorization,
-              callback: (code: string) => authorization.callback(code).pipe(Effect.map(signedIn)),
+              callback: (code: string) => authorization.callback(code).pipe(Effect.map(credential)),
             }
           }),
         ),
@@ -850,11 +850,6 @@ function connectionInfo(
     | IntegrationConnection.EnvInfo,
 ): IntegrationConnection.Info {
   return connection.type === "credential" ? { ...connection, id: Credential.ID.make(connection.id) } : connection
-}
-
-// A sign-in that another program keeps, such as Claude Code's, leaves only a reference here.
-function signedIn(value: Credential.OAuth | Credential.External) {
-  return value.type === "oauth" ? credential(value) : Credential.External.make(value)
 }
 
 function credential(value: Credential.OAuth) {

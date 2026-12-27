@@ -5,7 +5,6 @@
 
 pub(crate) mod accounts;
 mod auth;
-mod claude;
 mod form;
 pub mod models;
 
@@ -134,20 +133,16 @@ pub fn body<H: ConnectHost + 'static>(s: &H, p: &Pal, frame: Frame) -> El {
     let content = match kind {
         Body::Models => return col(),
         Body::Accounts { can_add, identity } => accounts::view(s, p, can_add, identity.as_deref()),
-        Body::Claude { checking, can_check, timed_out } => claude::view(s, p, checking, can_check, timed_out),
+        Body::Claude { checking, can_check, timed_out } => claude(s, p, checking, can_check, timed_out),
         Body::NoModels { pending, refreshing } => no_models::<H>(p, pending, refreshing),
         Body::ConsoleSignIn { copied } => col().px(8.0).child(console_sign_in(s, p, copied)),
         Body::ConsoleStart { sign_in, api_key } => console_start::<H>(p, sign_in, api_key),
         Body::ConsoleKey { sign_in } => auth::console_key(s, p, sign_in),
-        Body::Screen(Screen::Busy) => {
-            let words = claude::busy(current(s)).unwrap_or(quati_i18n::t!("provider.connect.status.inProgress"));
-            col().px(8.0).child(ui::status_row(p, "connect-busy", words))
-        }
+        Body::Screen(Screen::Busy) => col().px(8.0).child(ui::status_row(p, "connect-busy", quati_i18n::t!("provider.connect.status.inProgress"))),
         Body::Screen(Screen::EnvironmentOnly) => col().px(8.0).child(text(quati_i18n::t!("dialog.provider.environmentOnly")).font(BODY).color(p.muted)),
         Body::Screen(Screen::Methods) => methods(s, p),
-        Body::Screen(Screen::Form) if claude::installs(current(s)) => claude::install(s, p),
         Body::Screen(Screen::Form) => form::view(s, p),
-        Body::Screen(Screen::Failed) => col().px(8.0).child(failed(s, p, console, provider.id == dialog::CLAUDE)),
+        Body::Screen(Screen::Failed) => col().px(8.0).child(failed(s, p, console)),
         Body::Screen(Screen::Command) => auth::command(s, p),
         Body::Screen(Screen::Key) => auth::key(s, p),
         Body::Screen(Screen::Code) => auth::code(s, p),
@@ -185,11 +180,6 @@ pub(crate) fn titulo(m: &quati_kit::integration::Method) -> String {
     let id = m.id.as_deref().unwrap_or("");
     if let Some(nome) = id.strip_prefix("env:").or((id == "aws-ambiente").then_some("AWS")) {
         return quati_i18n::t!("rune.quati.conectar.achada", nome = nome);
-    }
-    match id {
-        claude::SUBSCRIPTION => return "Claude".into(),
-        claude::CONSOLE => return "Anthropic Console".into(),
-        _ => {}
     }
     let title = m.title();
     if title == "API key" { quati_i18n::t!("provider.connect.method.apiKey").to_owned() } else { title }
@@ -231,9 +221,8 @@ fn methods<H: ConnectHost + 'static>(s: &H, p: &Pal) -> El {
 }
 
 /// `ErrorRow` (`dialog.tsx:903-916`, `#63829`): ban sign, error message, right-aligned retry.
-fn failed<H: ConnectHost + 'static>(s: &H, p: &Pal, console: bool, claude: bool) -> El {
+fn failed<H: ConnectHost + 'static>(s: &H, p: &Pal, console: bool) -> El {
     let error = match current(s) {
-        Conn::Failed(_, e, _) if claude => claude::words(e),
         Conn::Failed(_, e, _) => e.clone(),
         _ => String::new(),
     };
@@ -246,12 +235,12 @@ fn failed<H: ConnectHost + 'static>(s: &H, p: &Pal, console: bool, claude: bool)
         .on_press(|s: &mut H, tx: &mut Tx| input(s, Input::Retry, tx))
         .build(&kit(p))
         .key("connect-retry");
-    build_failed_layout(p, console || claude, error, retry)
+    build_failed_layout(p, console, error, retry)
 }
 
 #[inline(never)]
-fn build_failed_layout(p: &Pal, whole: bool, error: String, retry: El) -> El {
-    let words = if whole { error } else { quati_i18n::t!("provider.connect.status.failed", error = error) };
+fn build_failed_layout(p: &Pal, console: bool, error: String, retry: El) -> El {
+    let words = if console { error } else { quati_i18n::t!("provider.connect.status.failed", error = error) };
     col()
         .key("connect-failed")
         .gap(20.0)
@@ -418,4 +407,81 @@ fn build_no_models_layout(p: &Pal, pending: bool, open_again: Option<El>, refres
                 .child(step_text(p, about.into())),
         )
         .child(actions)
+}
+
+/// The server speaks English; what it says about Claude Code, in the app's words.
+fn claude_words(message: &str) -> String {
+    // Another account's folder needs its own command, which only the server's message has.
+    if message.contains("CLAUDE_CONFIG_DIR") {
+        return message.to_owned();
+    }
+    let known = [
+        ("Claude Code is not installed", quati_i18n::t!("rune.quati.claude.falta")),
+        ("Claude Code is not logged in", quati_i18n::t!("rune.quati.claude.semLogin")),
+        ("is too old", quati_i18n::t!("rune.quati.claude.antigo")),
+    ];
+    known.iter().find(|(start, _)| message.contains(start)).map_or_else(|| message.to_owned(), |(_, words)| (*words).to_owned())
+}
+
+#[inline(never)]
+fn claude_setup_info(s: &dyn ConnectHost, timed_out: bool) -> (Option<String>, bool, String) {
+    let problem = catalog::dialog_integration_of(s, dialog::CLAUDE)
+        .and_then(|i| i.accounts().first().and_then(|a| a.status.clone()));
+    let words = problem
+        .as_ref()
+        .map(|st| claude_words(&st.message))
+        .or_else(|| timed_out.then(|| quati_i18n::t!("provider.connect.claudeAgent.timeout").to_owned()));
+    let again = crate::accounts_of(s, dialog::CLAUDE).count > 0;
+    let url = problem.and_then(|st| st.url).unwrap_or_else(|| "https://code.claude.com/docs/en/setup".into());
+    (words, again, url)
+}
+
+#[inline(never)]
+fn build_claude_layout(p: &Pal, words: Option<String>, cmd_field: El, install: El, primary: El) -> El {
+    let mut e = col().key("claude-agent-setup").px(8.0).gap(20.0)
+        .child(step_text(p, quati_i18n::t!("provider.connect.claudeAgent.description").into()));
+    if let Some(w) = words {
+        e = e.child(
+            row().gap(8.0)
+                .child(icon(&ic::CIRCLE_BAN_SIGN, 14.0).color(p.danger).mt(3.0))
+                .child(text(w).role("alert").font(BODY).color(p.text).wrap().grow(1.0).shrink()),
+        );
+    }
+    e.child(cmd_field).child(ui::step_actions().child(install).child(primary))
+}
+
+fn claude<H: ConnectHost + 'static>(s: &H, p: &Pal, checking: bool, can_check: bool, timed_out: bool) -> El {
+    let (words, again, url) = claude_setup_info(s, timed_out);
+    let cmd_field = auth::copy_field::<H>(
+        p, "claude-command", None, Some(quati_i18n::t!("provider.connect.claudeAgent.signIn.command")), None, "claude auth login".into(),
+    );
+    let install = ui::button(quati_i18n::t!("provider.connect.claudeAgent.install"), ButtonVariant::Ghost)
+        .on_press(move |s: &mut H, tx: &mut Tx| open_url(s, &url, tx))
+        .build(&kit(p));
+    let primary = if checking {
+        auth::wait_button(p, quati_i18n::t!("provider.connect.claudeAgent.checking")).key("claude-checking")
+    } else {
+        let submit_label = if again {
+            quati_i18n::t!("provider.connect.claudeAgent.checkAgain")
+        } else {
+            quati_i18n::t!("provider.connect.claudeAgent.connect")
+        };
+        quati_ui::widgets::not_allowed(
+            ui::button(submit_label, ButtonVariant::Submit)
+                .disabled(!can_check)
+                .on_press(|s: &mut H, tx: &mut Tx| trigger_claude_check(s, tx))
+                .build(&kit(p))
+                .key("connect-submit"),
+            !can_check,
+        )
+    };
+    build_claude_layout(p, words, cmd_field, install, primary)
+}
+
+fn trigger_claude_check(host: &mut dyn ConnectHost, tx: &mut Tx) {
+    tx.instant();
+    let replacing = catalog::dialog_integration_of(host, dialog::CLAUDE)
+        .map(|i| i.accounts().iter().map(|a| a.id.clone()).collect())
+        .unwrap_or_default();
+    crate::connect_event(host, Event::ClaudeCheck { replacing }, tx);
 }

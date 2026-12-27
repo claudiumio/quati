@@ -57,6 +57,6 @@ done
 tela 06-fim
 echo "app: pediu permissão $pediu vez(es)" | tee -a "$saida/resultado.txt"
 resultado "$casa/app" app
-kill $pid $x 2>/dev/null; pkill -f 'serve --service'; pkill ollama
+kill $pid $x 2>/dev/null; pkill -f 'quati[^ /]* serve --service'; pkill ollama
 cat "$saida/resultado.txt"
 grep -q "terminal: consertou" "$saida/resultado.txt" && grep -q "app: consertou" "$saida/resultado.txt"

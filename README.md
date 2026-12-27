@@ -102,13 +102,6 @@ AMD. Se o seu é mais novo do que isso, [conte para a gente](https://github.com/
    computador, ele oferece, e só usa se você escolher.
 2. Abra a pasta do projeto e diga o que quer.
 
-**Com a sua conta do Claude**, escolha **Anthropic › Claude Agent** e **Entrar com a assinatura do Claude**. O Quati usa o
-[Claude Code](https://code.claude.com/docs/en/overview), o programa oficial da Anthropic. Se você não o tiver, o Quati mostra o
-comando do instalador e só roda depois do seu ok. O login acontece na página da Anthropic e fica guardado no Claude Code:
-o Quati não vê a sua senha nem lê a credencial. Mesmo assim, cada comando passa pelos pedidos de permissão do Quati.
-Vale o que a Anthropic permite no seu plano. O Quati se apresenta ao Claude Code como `quati`; para trocar, defina
-`CLAUDE_CODE_ENTRYPOINT` no `env` das configurações do Claude Code.
-
 **Com o Ollama**, deixe-o aberto: o Quati acha os modelos sozinho. Um agente precisa de um modelo que saiba usar
 ferramentas e de mais contexto do que o Ollama dá por padrão:
 
@@ -124,7 +117,10 @@ Pelo terminal, o comando é `quati`. Ele vem no `.deb` do Linux.
 **Funciona**
 
 - Conversar, ler, editar, rodar comandos, pedir permissão, ver e revisar o diff.
-- Conectar provedores por chave de API, modelos locais e a conta do Claude, pelo Claude Code.
+- Pull requests do projeto separados em prontos, bloqueados, esperando e mergeados, com conversa, mudanças e checks. Dá
+  para comentar e fazer merge. Usa o [`gh`](https://cli.github.com) que você já tem, e só depois que você liga.
+- Gráficos de linha e de barra na conversa, quando o modelo tem números para mostrar.
+- Conectar provedores por chave de API e modelos locais.
 - Várias sessões por projeto, em seções suas, cada uma no seu worktree se você quiser (**Preferências > Worktree**).
 - Projetos, terminais, skills, servidores MCP, plugins em JavaScript e modo de código.
 - Temas, esforço de raciocínio, preço e contexto na escolha do modelo, português e inglês.
@@ -138,9 +134,8 @@ Pelo terminal, o comando é `quati`. Ele vem no `.deb` do Linux.
 
 **A seguir**
 
-- [ ] Pull requests na barra lateral: abertos, em revisão, bloqueados e mergeados, com diff, comentários e checks.
 - [ ] Vários agentes no mesmo trabalho, sem um pisar no arquivo do outro.
-- [ ] Gráficos e outros visuais na conversa.
+- [ ] Outros visuais na conversa, como diagramas e páginas.
 
 ## O que ele pergunta antes
 
