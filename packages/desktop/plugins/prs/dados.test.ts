@@ -14,6 +14,7 @@ test("separa por estado, com o motivo", () => {
     n: 1,
   })
   expect(dados.grupo(pr({ statusCheckRollup: [{ status: "IN_PROGRESS", conclusion: "" }] })).motivo).toBe("rodando")
+  expect(dados.grupo(pr({ mergeable: "UNKNOWN" }))).toEqual({ id: "esperando", motivo: "conferindo" })
   expect(dados.grupo(pr({ reviewDecision: "REVIEW_REQUIRED" })).id).toBe("esperando")
 })
 
@@ -37,7 +38,8 @@ test.skipIf(!process.env.GH_TOKEN)("o gh de verdade devolve o que a tela lê", (
     return JSON.parse(saida.stdout.toString())
   }
   const prs = gh("pr", "list", "--state", "all", "--limit", "40", "--json", dados.LISTA)
-  expect(dados.agrupa(prs).length).toBeGreaterThan(0)
+  // Num fork novo não há PR nenhum.
+  if (prs.length === 0) return
   const pr = gh("pr", "view", String(prs[0].number), "--json", dados.DETALHE)
   expect(pr.baseRefName).toBeString()
   expect(dados.checks(pr).todos.every((c: { nome: string }) => c.nome !== "check")).toBe(true)

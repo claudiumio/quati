@@ -48,5 +48,7 @@
   "merge": "Merge",
   "mergePergunta": "Merge into {{para}} now?",
   "cancelar": "Cancel",
-  "falha.mandar": "GitHub didn't accept it."
+  "falha.mandar": "GitHub didn't accept it.",
+  "motivo.conferindo": "GitHub is still checking",
+  "mudancasDemais": "Too many changes to show here. Open it on GitHub."
 }
