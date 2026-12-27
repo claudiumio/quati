@@ -3,7 +3,7 @@ export * as SessionRunnerModel from "./model.js"
 import { makeLocationNode } from "@quati/util/effect/app-node"
 import type { LanguageModel } from "@quati/ai/effect"
 import { Model } from "@quati/schema/model"
-import { Context, Effect, Layer, Schema } from "effect"
+import { Context, Effect, Layer, Schedule, Schema } from "effect"
 import type { SessionRequestKind } from "@quati/plugin/effect/session"
 import { Agent } from "../../agent.js"
 import { Identity } from "../../identity.js"
@@ -83,6 +83,8 @@ export const resolved = (
   transport: options.transport,
 })
 
+const LOCAIS: ReadonlySet<string> = new Set(["ollama", "lmstudio", "vllm"])
+
 const layer = Layer.effect(
   Service,
   Effect.gen(function* () {
@@ -102,7 +104,14 @@ const layer = Layer.effect(
           Effect.map((models) => models.find((model) => model.providerID === ref.providerID && model.id === ref.id)),
         )
       if (session.model) {
-        const info = yield* find(session.model)
+        const info = yield* find(session.model).pipe(
+          // Os modelos locais só entram na lista depois que o servidor deles responde, e a primeira pergunta pode chegar antes.
+          Effect.repeat({
+            until: (found) => found !== undefined || !LOCAIS.has(session.model?.providerID ?? ""),
+            schedule: Schedule.spaced("250 millis"),
+            times: 20,
+          }),
+        )
         if (info) return { info, variant: session.model.variant }
         // A provider that uses an identity has no models while it is signed out, so it asks for the sign-in, as chat does.
         const named = (yield* providers.get(session.model.providerID))?.experimental?.identity

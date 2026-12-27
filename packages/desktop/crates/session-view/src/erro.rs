@@ -42,6 +42,9 @@ pub fn no_idioma(message: String) -> String {
     if message.starts_with("Timed out waiting for ") {
         return quati_i18n::t!("rune.quati.erro.demora").to_owned();
     }
+    if let Some(modelo) = message.strip_prefix("Model unavailable: ").filter(|m| !m.contains(' ')) {
+        return quati_i18n::t!("rune.quati.erro.semModelo", modelo = modelo);
+    }
     match message.strip_prefix("Can't reach ").and_then(|m| m.split_once(". Check the network connection.")) {
         Some((host, _)) => quati_i18n::t!("rune.quati.erro.semRede", host = host),
         None => message,
