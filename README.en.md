@@ -41,13 +41,13 @@ With Ollama, keep it open and Quati finds your models. Agents need a model that 
 ## What works and what does not
 
 **Works:** chat, read, edit, run commands, permission requests, diff review, API key providers, local models, projects,
-sessions, terminals, skills, MCP servers, JavaScript plugins, code mode, themes.
+sessions in your own sections, each in its own worktree if you want, terminals, skills, MCP servers, JavaScript plugins, code mode, themes.
 
 **Not yet:** signed builds, installers for macOS and Windows, automatic updates, signing in with a GitHub Copilot or
 ChatGPT subscription, in-app browser, Office preview, SSH, WSL, phone
 pairing, and Portuguese in the terminal version.
 
-**Next:** pull requests in the sidebar, grouped threads with a worktree each, several agents on one job, charts in the
+**Next:** pull requests in the sidebar, several agents on one job, charts in the
 chat.
 
 ## Privacy

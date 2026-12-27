@@ -94,7 +94,8 @@ Pelo terminal, o comando é `quati`.
 
 - Conversar, ler, editar, rodar comandos, pedir permissão, ver e revisar o diff.
 - Conectar provedores por chave de API e modelos locais.
-- Projetos, várias sessões, terminais, skills, servidores MCP, plugins em JavaScript e modo de código.
+- Várias sessões por projeto, em seções suas, cada uma no seu worktree se você quiser (**Preferências > Worktree**).
+- Projetos, terminais, skills, servidores MCP, plugins em JavaScript e modo de código.
 - Temas, esforço de raciocínio, preço e contexto na escolha do modelo, português e inglês.
 
 **Ainda não**
@@ -107,7 +108,6 @@ Pelo terminal, o comando é `quati`.
 **A seguir**
 
 - [ ] Pull requests na barra lateral: abertos, em revisão, bloqueados e mergeados, com diff, comentários e checks.
-- [ ] Threads em grupos, cada uma no seu worktree.
 - [ ] Vários agentes no mesmo trabalho, sem um pisar no arquivo do outro.
 - [ ] Gráficos e outros visuais na conversa.
 
