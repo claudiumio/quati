@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Monta o .deb e o .tar.gz do Quati Code para Linux.
+# Monta o .deb, o .tar.gz e, em x64, o .AppImage do Quati Code para Linux.
 #   empacotar-linux.sh APP SERVIDOR SAIDA VERSAO
 # APP é o target/<perfil>/quati-desktop, compilado com QUATI_RUNE_EMBED_I18N=1. SERVIDOR é o binário `quati`.
 set -euo pipefail
@@ -38,6 +38,20 @@ Terminal=false
 MimeType=x-scheme-handler/quati;
 FIM
 tar -C "$obra" --owner=0 --group=0 --transform "s,^usr,quati-code-$versao," -czf "$saida/quati-code-$versao-linux-$nome.tar.gz" usr
+if [ "$nome" = x64 ]; then
+  # Um arquivo só, que abre em qualquer distribuição. As duas ferramentas vêm presas a uma versão e conferidas.
+  baixar() { curl -fsSL --retry 3 -o "$obra/$1" "$2" && echo "$3  $obra/$1" | sha256sum -c --quiet; }
+  baixar appimagetool https://github.com/AppImage/appimagetool/releases/download/1.9.0/appimagetool-x86_64.AppImage \
+    46fdd785094c7f6e545b61afcfb0f3d98d8eab243f644b4b17698c01d06083d1
+  baixar runtime https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64 \
+    2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
+  chmod +x "$obra/appimagetool"
+  mkdir "$obra/AppDir" && cp -a "$usr" "$obra/AppDir/usr"
+  ln -s usr/bin/quati-desktop "$obra/AppDir/AppRun"
+  cp "$usr/share/applications/$id.desktop" "$usr/share/icons/hicolor/256x256/apps/quati.png" "$obra/AppDir/"
+  ARCH=x86_64 "$obra/appimagetool" --appimage-extract-and-run --no-appstream --runtime-file "$obra/runtime" \
+    "$obra/AppDir" "$saida/quati-code-$versao-linux-$nome.AppImage"
+fi
 mkdir "$obra/DEBIAN"
 cat > "$obra/DEBIAN/control" <<FIM
 Package: quati-code

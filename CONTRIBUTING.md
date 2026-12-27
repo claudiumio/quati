@@ -29,3 +29,19 @@ git commit -m "chore: trazer o opencode v2.7.0"
 Nas versões seguintes, ligue também o commit que trouxe a última, antes do merge:
 `git replace --graft <commit> <commit>^ v2.7.0`. O `git replace` vale só no seu clone: não envie
 `refs/replace` nem os commits do opencode para cá.
+
+## Lançar uma versão
+
+1. Com a `main` verde, crie a tag: `git tag v0.1.0 && git push origin v0.1.0`. Uma tag como `v0.2.0-beta.1` sai marcada
+   como prévia.
+2. O workflow **Apps** compila tudo, testa os instaladores e monta um release em rascunho, com o `SHA256SUMS`.
+3. Em **Releases**, leia o rascunho, baixe e abra o do seu sistema, e clique em **Publish release**.
+
+Os apps saem sem assinatura paga até estes segredos existirem em **Settings › Secrets and variables › Actions**. O
+workflow só os lê numa tag:
+
+| Segredo | O que é |
+| --- | --- |
+| `MAC_CERTIFICADO`, `MAC_CERTIFICADO_SENHA` | O certificado "Developer ID Application" em `.p12`, em base64, e a senha dele. Pede a conta paga do Apple Developer Program. |
+| `APPLE_ID`, `APPLE_TIME`, `APPLE_SENHA` | A conta da Apple, o Team ID e uma senha de app, para a Apple reconhecer o `.dmg`. |
+| `WINDOWS_CERTIFICADO`, `WINDOWS_CERTIFICADO_SENHA` | Um certificado de assinatura de código em `.pfx`, em base64, e a senha dele. |
