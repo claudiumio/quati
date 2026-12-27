@@ -5,23 +5,95 @@
   </picture>
 </h1>
 
-<p align="center">A Brazilian, open source coding agent.</p>
+<p align="center">A Brazilian, open source coding agent with its own desktop app.</p>
 
 <p align="center"><a href="README.md">Português</a> | <strong>English</strong></p>
 
-> **Credits.** Quati is built on [opencode](https://github.com/anomalyco/opencode) by Anomaly: it starts
-> from the source of version 2.6.7, and almost everything here was written by the
-> [opencode authors](https://github.com/anomalyco/opencode/graphs/contributors). It also builds on
-> [T3 Code](https://github.com/pingdotgg/t3code) by T3 Tools Inc. for the pull request screen, in-chat
-> visuals and thread organisation still to come. Both projects are MIT licensed; their copyright notices
-> are in [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
->
-> Quati is an independent, unofficial project. It is not affiliated with, endorsed by, or maintained
-> by Anomaly, the opencode team or T3 Tools, Inc.
+<p align="center">
+  <img src=".github/assets/tela-pedido-claro.png" alt="Quati read a file, edited another and asks, in Portuguese, whether it can run bun test" width="820">
+</p>
 
-Early days. There is no installer yet, the app has only been run on Linux, and it still needs
-`opencode` installed as its server. For now it does what opencode does, under its own name. The
-Portuguese [README](README.md) has the full status and how to run from source.
+Open a project, say what you want, and Quati reads the code, edits the files and runs the commands. It speaks
+Portuguese and English, and asks before doing anything you have not allowed. Bring your own API key, or use a model on
+your own computer through [Ollama](https://ollama.com) or LM Studio. There is no Quati account and no server of ours in
+the middle.
+
+> [!WARNING]
+> This is the first version. Use it on projects under git, and read the diff before you trust it.
+
+The screenshots are of the real app, recorded with a scripted test model.
+
+## Install
+
+There is no download page yet. Packages come from GitHub Actions, which needs a GitHub account: open
+[Actions › Apps](https://github.com/claudiumio/quati/actions/workflows/apps.yml), pick the latest green run and download
+the artifact for your system.
+
+- **macOS (Apple silicon, 12 or newer).** The app is not signed with a paid Apple certificate, so macOS blocks the first
+  launch. Move **Quati Code** to **Applications**, open it once, then go to **System Settings › Privacy & Security** and
+  click **Open Anyway**. Or run `xattr -dr com.apple.quarantine "/Applications/Quati Code.app"`.
+- **Linux (x64).** `sudo apt install ./quati-code_*.deb`, or unpack the `.tar.gz` and run what is in `bin/`.
+- **Windows (x64).** Unpack the folder and open **Quati Code.exe**. It is unsigned: choose **More info › Run anyway**.
+
+With Ollama, keep it open and Quati finds your models. Agents need a model that can use tools and a larger context:
+`OLLAMA_CONTEXT_LENGTH=32768 ollama serve`.
+
+## What works and what does not
+
+**Works:** chat, read, edit, run commands, permission requests, diff review, API key providers, local models, projects,
+sessions, terminals, skills, MCP servers, JavaScript plugins, code mode, themes.
+
+**Not yet:** signed builds, installers for macOS and Windows, automatic updates, signing in with a GitHub Copilot or
+ChatGPT subscription, in-app browser, Office preview, SSH, WSL and phone pairing.
+
+**Next:** pull requests in the sidebar, grouped threads with a worktree each, several agents on one job, charts in the
+chat.
+
+## Privacy
+
+Quati has no telemetry, no account and no service of its own. On its own it only looks at ports 11434, 1234 and 8000 on
+your computer to find Ollama, LM Studio and vLLM, and downloads [ripgrep](https://github.com/BurntSushi/ripgrep) from
+GitHub once if you do not have it. Everything else depends on you: the provider you connect, web search, pages the agent
+opens, MCP servers and plugins.
+
+Quati does **not** sandbox the agent. Permission requests help you follow what it does; they are not a security
+boundary. Use a container or a virtual machine if you need one.
+
+## Build
+
+You need [Rust](https://rustup.rs), [Bun](https://bun.sh) and [Zig 0.16](https://ziglang.org/download/).
+
+```sh
+bun install
+script/rodar.sh
+```
+
+On Linux, install the libraries listed in [apps.yml](.github/workflows/apps.yml) first.
+
+## Credits
+
+Quati Code is a project by [Claudio](https://github.com/claudiumio): a coding agent made in Brazil, in Portuguese from
+the start, and open for anyone to use, change and improve. A quati (coati) is a Brazilian animal that lives in bands,
+sniffs everything and carries a ringed tail. It is the one walking on screen while the agent works.
+
+It did not start from zero:
+
+- **[opencode](https://github.com/anomalyco/opencode)** by Anomaly (MIT). Quati began as a fork of version 2.6.7. The
+  server, the tools and much of the app were written by the
+  [opencode authors](https://github.com/anomalyco/opencode/graphs/contributors).
+- **[Rune](https://github.com/anomalyco/rune)** and **[PsychoScript](https://github.com/anomalyco/psychoscript)**, also
+  by Anomaly (MIT). Rune draws the app and PsychoScript runs the plugins. This repository keeps a pinned copy of both.
+- **[T3 Code](https://github.com/pingdotgg/t3code)** by T3 Tools Inc. (MIT), an inspiration for the pull request screen,
+  in-chat visuals and thread organisation.
+- **[OpenTUI](https://github.com/anomalyco/opentui)**, also by Anomaly (MIT), in the terminal version.
+- **[Ghostty](https://github.com/ghostty-org/ghostty)** (MIT) in the terminals, **[models.dev](https://models.dev)** (MIT)
+  for models and prices, **[Instrument Sans](https://github.com/Instrument/instrument-sans)** and
+  **[Spline Sans Mono](https://github.com/SorkinType/SplineSansMono)** (OFL 1.1) for the type.
+
+Copyright notices and the other libraries are in [LICENSE](LICENSE), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+and [packages/desktop/THIRD_PARTY_NOTICES.md](packages/desktop/THIRD_PARTY_NOTICES.md).
+
+Quati is independent. It is not made, maintained or endorsed by Anomaly, the opencode team or T3 Tools Inc.
 
 ## License
 

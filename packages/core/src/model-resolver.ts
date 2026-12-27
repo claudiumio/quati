@@ -1,5 +1,6 @@
 export * as ModelResolver from "./model-resolver.js"
 
+import { OpencodeGo } from "./opencode-go.js"
 import { makeLocationNode } from "@quati/util/effect/app-node"
 import {
   ai,
@@ -344,14 +345,6 @@ const capabilities = (base: LanguageModel["capabilities"], compatibility: Compat
 const ANTHROPIC_TARGETS = ["tools", "system", "messages"] as const
 const QWEN_TARGETS = ["system", "messages"] as const
 
-const isGoHost = (value: string | undefined) => {
-  if (!value || !URL.canParse(value)) return false
-  const url = new URL(value)
-  if (url.protocol !== "https:") return false
-  const host = url.hostname.toLowerCase()
-  return host === "opencode.ai" || host.endsWith(".opencode.ai")
-}
-
 const defaultEncoding = (
   resolved: RuntimeInfo,
   configured: Readonly<Record<string, unknown>>,
@@ -360,7 +353,7 @@ const defaultEncoding = (
   const explicit = Provider.encoding(configured)
   if (explicit !== undefined) return explicit
   if (["1", "true"].includes(globalThis.process?.env?.QUATI_DISABLE_GZIP?.toLowerCase() ?? "")) return undefined
-  return (resolved.canonical ?? resolved.providerID) === "opencode-go" && isGoHost(baseURL)
+  return (resolved.canonical ?? resolved.providerID) === "opencode-go" && OpencodeGo.isHost(baseURL)
     ? ("gzip" as const)
     : undefined
 }

@@ -6,7 +6,7 @@ import { render, useTerminalDimensions } from "@opentui/solid"
 import { QUATI_VERSION } from "../version"
 import "@quati/tui/component/spinner-renderable"
 import { SPINNER_FRAMES } from "@quati/tui/component/spinner"
-import { go } from "@quati/tui/logo"
+import { marca } from "@quati/tui/logo"
 import { setTimeout } from "node:timers/promises"
 import {
   batch,
@@ -187,7 +187,7 @@ const colors = {
   text: RGBA.fromHex("#eeeeee"),
 }
 
-const monogram = go.right.slice(1)
+const monogram = marca
 const sweepBlend = 8
 const textDim = RGBA.fromHex("#4c4c4c")
 const rampSteps = 32

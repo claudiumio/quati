@@ -9,28 +9,23 @@ Se a falha também existe no opencode, avise também a
 
 O Quati é um projeto pequeno e em começo, sem prazo garantido de resposta.
 
-## Threat Model
+## O que esperar
 
-### Overview
+O Quati roda no seu computador e dá a um agente de IA ferramentas de verdade: comandos, arquivos e internet.
 
-OpenCode is an AI-powered coding assistant that runs locally on your machine. It provides an agent system with access to powerful tools including shell execution, file operations, and web access.
+- **Não há isolamento.** O pedido de permissão serve para você acompanhar o que o agente faz. Não é uma barreira de
+  segurança. Para isolar, rode o Quati num contêiner ou numa máquina virtual.
+- **O servidor é local e tem senha.** O app fala com um servidor que escuta só neste computador, com uma senha criada na
+  primeira vez. Se você abrir o servidor para a rede, a segurança do acesso fica por sua conta.
+- **Chaves de API ficam no seu computador**, na pasta de dados do Quati. Uma chave achada numa variável de ambiente só é
+  usada depois que você escolhe.
+- **O pacote não é assinado.** Baixe só deste repositório.
 
-### No Sandbox
+## O que não conta como falha
 
-OpenCode does **not** sandbox the agent. The permission system exists as a UX feature to help users stay aware of what actions the agent is taking - it prompts for confirmation before executing commands, writing files, etc. However, it is not designed to provide security isolation.
-
-If you need true isolation, run OpenCode inside a Docker container or VM.
-
-### Server Mode
-
-Server mode is opt-in only. When enabled, set `OPENCODE_SERVER_PASSWORD` to require HTTP Basic Auth. Without this, the server runs unauthenticated (with a warning). It is the end user's responsibility to secure the server - any functionality it provides is not a vulnerability.
-
-### Out of Scope
-
-| Category                        | Rationale                                                               |
-| ------------------------------- | ----------------------------------------------------------------------- |
-| **Server access when opted-in** | If you enable server mode, API access is expected behavior              |
-| **Sandbox escapes**             | The permission system is not a sandbox (see above)                      |
-| **LLM provider data handling**  | Data sent to your configured LLM provider is governed by their policies |
-| **MCP server behavior**         | External MCP servers you configure are outside our trust boundary       |
-| **Malicious config files**      | Users control their own config; modifying it is not an attack vector    |
+| Caso | Por quê |
+| --- | --- |
+| Sair do pedido de permissão | Ele não é um isolamento |
+| O que o provedor do modelo faz com os dados | Vale a política do provedor que você escolheu |
+| Servidores MCP e plugins de terceiros | Você escolhe em quais confiar |
+| Arquivos de configuração maliciosos | Quem edita a configuração já controla a conta |

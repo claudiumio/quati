@@ -1,19 +1,14 @@
-name: 🚀 Feature Request
-description: Suggest an idea, feature, or enhancement
-title: "[FEATURE]:"
-
+name: Ideia
+description: Sugira algo novo ou uma melhoria
+labels: [enhancement]
 body:
-  - type: checkboxes
-    id: verified
-    attributes:
-      label: Feature hasn't been suggested before.
-      options:
-        - label: I have verified this feature I'm about to request hasn't been suggested before.
-          required: true
-
   - type: textarea
+    id: ideia
     attributes:
-      label: Describe the enhancement you want to request
-      description: What do you want to change or add? What are the benefits of implementing this? Try to be detailed so we can understand your request better :)
+      label: O que você quer fazer e não consegue hoje?
     validations:
       required: true
+  - type: textarea
+    id: como
+    attributes:
+      label: Como você imagina que funcione?

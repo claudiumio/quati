@@ -1,6 +1,6 @@
 # Architecture
 
-`packages/desktop` (Quati Rune inside `anomalyco/opencode`) uses **progressive disclosure** in its folder layout so contributors and agents can ship features without navigating core internals. All paths below are relative to `packages/desktop/`.
+`packages/desktop` (Quati Rune) uses **progressive disclosure** in its folder layout so contributors and agents can ship features without navigating core internals. All paths below are relative to `packages/desktop/`.
 
 ## 1. Progressive-Disclosure Layout
 

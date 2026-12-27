@@ -28,6 +28,7 @@ import type { Agent } from "@quati/schema/agent"
 import type { Model } from "@quati/schema/model"
 import type { Project } from "@quati/schema/project"
 import type { Content } from "@quati/schema/tool"
+import { OpencodeGo } from "../opencode-go.js"
 import { Cause, Context, Effect, Layer, Option, Result, Stream } from "effect"
 import { HttpClientRequest, HttpClientResponse } from "effect/http"
 import { makeLocationNode } from "@quati/util/effect/app-node"
@@ -545,6 +546,7 @@ export const layer = Layer.effect(
             "X-Session-Id": affinity,
             ...(session.parentID ? { "x-parent-session-id": session.parentID } : {}),
             "x-quati-session": affinity,
+            ...OpencodeGo.headers(model.model.api.baseURL, affinity),
           },
           fetch: model.fetch,
         },

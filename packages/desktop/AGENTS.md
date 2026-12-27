@@ -1,6 +1,6 @@
 # Quati (Rune) (`packages/desktop`)
 
-`packages/desktop` in `anomalyco/opencode` houses **Quati (Rune)** (`apps/desktop`, `apps/web`, `apps/installer`) and the shared Rust crates (`crates/*`) that any Rune app can embed by git dependency (`git = "https://github.com/anomalyco/opencode"`). All paths below are relative to `packages/desktop/`, and all Cargo and `scripts/*` commands run with `packages/desktop` as the working directory.
+`packages/desktop` houses **Quati (Rune)** (`apps/desktop`, `apps/web`, `apps/installer`) and the shared Rust crates (`crates/*`) that any Rune app can embed by git dependency (`git = "https://github.com/anomalyco/opencode"`). All paths below are relative to `packages/desktop/`, and all Cargo and `scripts/*` commands run with `packages/desktop` as the working directory.
 
 ## Layout (Progressive Disclosure)
 
@@ -43,7 +43,7 @@ Small tests beside the code, only where a mistake would cost someone something: 
 
 ## Official app
 
-`packages/desktop` is now the Quati desktop and WebGPU browser client in `anomalyco/opencode`, replacing the former SolidJS/Electron `packages/app`, `packages/gui-plugins`, `packages/session-ui`, and legacy `packages/desktop` (while shared web tokens, icons, and UI primitives remain in `packages/ui`).
+`packages/desktop` is now the Quati desktop and WebGPU browser client, replacing the former SolidJS/Electron `packages/app`, `packages/gui-plugins`, `packages/session-ui`, and legacy `packages/desktop` (while shared web tokens, icons, and UI primitives remain in `packages/ui`).
 
 - **Match shared conventions:** when behaviour or styling intersects with shared web tokens/icons or established Quati UX, check `packages/ui` and existing Rune behaviour first.
 - **Historical parity citations:** existing source comments and `scripts/cursor-allow.txt` entries cite `packages/ui/...` and pre-`#70567` `packages/app/...` / `packages/gui-plugins/...` paths for behaviour and cursor justification; keep those citations intact when maintaining `scripts/cursor-allow.txt`.

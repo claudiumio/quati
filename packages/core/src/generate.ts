@@ -25,6 +25,7 @@ import type {
   SpeechRequest,
   VideoRequest,
 } from "@quati/schema/generate"
+import { OpencodeGo } from "./opencode-go.js"
 import { Money } from "@quati/schema/money"
 import { SessionID } from "@quati/schema/session-id"
 import { absurd, Context, Effect, Exit, Layer, Option, Result, Schema, Scope, Sink, Stream } from "effect"
@@ -37,6 +38,12 @@ import { Integration } from "./integration.js"
 import { ModelResolver } from "./model-resolver.js"
 import { Model } from "./model.js"
 import { ModelRetry } from "./model-retry.js"
+
+// Gateways exigem um id de sessão mesmo num pedido avulso; nenhuma sessão é guardada.
+const sessionHeaders = (baseURL: string | undefined) => {
+  const id = SessionID.create()
+  return { "x-quati-session": id, ...OpencodeGo.headers(baseURL, id) }
+}
 
 export interface TextInput {
   readonly prompt: string
@@ -179,8 +186,7 @@ export const text = Effect.fn("Generate.text")(function* (
     model: model.model,
     prompt: input.prompt,
     system: input.system,
-    // Gateways require session attribution even for a stateless call; no Session is stored.
-    http: { headers: { "x-quati-session": SessionID.create() }, fetch: model.fetch },
+    http: { headers: sessionHeaders(model.model.api.baseURL), fetch: model.fetch },
     tools:
       input.output === undefined
         ? []
@@ -426,8 +432,7 @@ export const layer = Layer.effect(
                   },
                 }
               : {}),
-            // Gateways require session attribution even for a stateless call; no Session is stored.
-            http: { headers: { "x-quati-session": SessionID.create() }, fetch: resolved.fetch },
+            http: { headers: sessionHeaders(resolved.model.api.baseURL), fetch: resolved.fetch },
           }),
         )
         .pipe(
