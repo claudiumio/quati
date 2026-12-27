@@ -152,7 +152,10 @@ pub(in crate::plugin_host) fn live_titlebar_pills_impl(app: &App, p: &Pal, verti
         }
         let Some(script) = pl.adopted_script() else { continue };
         let vm = script.vm_id();
+        // Quem já desenha na barra lateral não repete lá o botão da barra de título.
+        let na_lateral = vertical && c.slots.iter().any(|s| s.spec.at.as_str().starts_with("sidebar."));
         drop(c);
+        if na_lateral { continue; }
         for idx in 0..count {
             let Some((key, always)) = pl.half.contribs.borrow().titlebar_items.get(idx).map(|t| (t.key, t.spec.always_in_titlebar == Some(true))) else { continue };
             if always_only && !always { continue; }

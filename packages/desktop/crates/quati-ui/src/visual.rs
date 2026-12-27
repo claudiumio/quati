@@ -34,6 +34,11 @@ pub fn moldura(p: &Pal) -> Pal {
     m
 }
 
+/// O tema que os plugins usam dentro da moldura: como ela é preta sempre, o escuro.
+pub fn moldura_dos_plugins(p: &Pal) -> Pal {
+    if nosso(p) { *crate::palette::pal(true) } else { *p }
+}
+
 /// A forma do logo numa caixa: três cantos redondos e o de baixo à direita reto, onde o "q" desce.
 pub fn cantos(r: f32) -> [f32; 4] {
     [r, r, 0.0, r]

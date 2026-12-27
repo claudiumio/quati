@@ -370,17 +370,17 @@ pub fn message_menu_slots(app: &App, p: &Pal, session: &str, message: &str, role
 
 /// Plugins' `sidebar.section` slot content in the left navigation sidebar.
 pub fn sidebar_section_slots(app: &App, p: &Pal) -> Vec<El> {
-    context_slots(app, p, SlotName::SidebarSection)
+    context_slots(app, &quati_ui::visual::moldura_dos_plugins(p), SlotName::SidebarSection)
 }
 
 /// Plugins' `sidebar.header` compact action slot content in the left navigation sidebar header.
 pub fn sidebar_header_slots(app: &App, p: &Pal) -> Vec<El> {
-    context_slots(app, p, SlotName::SidebarHeader)
+    context_slots(app, &quati_ui::visual::moldura_dos_plugins(p), SlotName::SidebarHeader)
 }
 
 /// Plugins' `sidebar.footer` slot content below the session list in the left navigation sidebar.
 pub fn sidebar_footer_slots(app: &App, p: &Pal) -> Vec<El> {
-    context_slots(app, p, SlotName::SidebarFooter)
+    context_slots(app, &quati_ui::visual::moldura_dos_plugins(p), SlotName::SidebarFooter)
 }
 
 /// Plugins' `window.overlay` full-window overlays drawn below modals/lightboxes.
