@@ -364,6 +364,12 @@ fn diff_label(label: DiffLabel<'_>) -> Option<String> {
         DiffLabel::ModeChanged => quati_i18n::t!("rune.diff.modeChanged").to_owned(),
         DiffLabel::EmptyFile => quati_i18n::t!("rune.diff.empty").to_owned(),
         DiffLabel::NoChanges => quati_i18n::t!("plugin.review.noChanges").to_owned(),
+        DiffLabel::UnmodifiedLines(n) | DiffLabel::UnchangedLines(n) => quati_i18n::plural!("rune.quati.diff.iguais", n),
+        DiffLabel::ShowAllLines(n) => quati_i18n::t!("rune.diff.showHidden", count = n),
+        DiffLabel::FileStatus(FileStatus::Added) => quati_i18n::t!("rune.quati.diff.novo").to_owned(),
+        DiffLabel::FileStatus(FileStatus::Deleted) => quati_i18n::t!("rune.quati.diff.apagado").to_owned(),
+        DiffLabel::FileStatus(FileStatus::Renamed) => quati_i18n::t!("rune.quati.diff.renomeado").to_owned(),
+        DiffLabel::FileStatus(FileStatus::Copied) => quati_i18n::t!("rune.quati.diff.copiado").to_owned(),
         _ => return None,
     })
 }
