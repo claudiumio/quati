@@ -175,6 +175,16 @@ fn body_outer(console: bool, frame: Frame, inner: El) -> El {
     col().key("connect-body").w_full().grow(1.0).shrink().min_h(0.0).px(px).pb(pb).child(inner)
 }
 
+/// O nome da forma de conectar, no idioma do app. A chave achada no computador (`core/src/achadas.ts`) vem com o nome da variável no id.
+fn titulo(m: &quati_kit::integration::Method) -> String {
+    let id = m.id.as_deref().unwrap_or("");
+    if let Some(nome) = id.strip_prefix("env:").or((id == "aws-ambiente").then_some("AWS")) {
+        return quati_i18n::t!("rune.quati.conectar.achada", nome = nome);
+    }
+    let title = m.title();
+    if title == "API key" { quati_i18n::t!("provider.connect.method.apiKey").to_owned() } else { title }
+}
+
 fn method_icon(kind: MethodKind) -> &'static rune::Icon {
     match kind {
         MethodKind::Oauth => &ic::SELECT_ELEMENT,
@@ -205,7 +215,7 @@ fn methods<H: ConnectHost + 'static>(s: &H, p: &Pal) -> El {
     let list = conn::catalog(current(s)).map(|c| c.methods.clone()).unwrap_or_default();
     let description = quati_i18n::t!("provider.connect.methods.description", provider = crate::provider_name(s, &provider_id(s)));
     let rows = list.into_iter().enumerate().map(|(at, m)| {
-        method_row_face(p, at, m.title(), m.kind).on_press(move |s: &mut H, tx: &mut Tx| input(s, Input::MethodSelected(at), tx))
+        method_row_face(p, at, titulo(&m), m.kind).on_press(move |s: &mut H, tx: &mut Tx| input(s, Input::MethodSelected(at), tx))
     }).collect();
     methods_frame(p, description, rows)
 }

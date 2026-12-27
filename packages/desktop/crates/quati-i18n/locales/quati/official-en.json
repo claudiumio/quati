@@ -1,3 +1,10 @@
 {
-  "settings.about.typeset": "Typeset in Instrument Sans and Spline Sans Mono"
+  "settings.about.typeset": "Typeset in Instrument Sans and Spline Sans Mono",
+  "ui.promptInput.placeholder.normal": "What should I do? {{slash}} for commands, {{at}} for files",
+  "ui.promptInput.placeholder.followUp": "Go ahead, I'll read it when I'm done. {{slash}} for commands, {{at}} for files",
+  "prompt.toast.modelAgentRequired.title": "Connect me to a model first",
+  "prompt.toast.modelAgentRequired.description": "Click Select model or Connect a provider.",
+  "ui.sessionTurn.retry.attemptWaiting.one": "Trying again in {{count}} s",
+  "ui.sessionTurn.retry.attemptWaiting.other": "Trying again in {{count}} s",
+  "ui.sessionTurn.retry.attemptRetryingNow": "Trying again now"
 }

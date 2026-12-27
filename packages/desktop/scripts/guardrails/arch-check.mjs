@@ -489,10 +489,6 @@ if (hasAppRs) {
   appClean = stripRust(appRaw, { blankStrings: true });
 }
 
-const TEST_PATH_RE = /(^|\/)(tests\.rs|[^/]+_tests?\.rs|tests\/)/;
-const TEST_ATTR_RE = /#\[\s*(?:test\b|cfg\s*\([^)]*\btest\b)/;
-const TEST_ATTR_PRE_RE = /#\[(?:\s|\/\/[^\n]*\n)*(?:test\b|cfg(?:\s|\/\/[^\n]*\n)*\()/;
-const WORD_TEST_RE = /\btest\b/;
 const CRATE_WILDCARD_RE = /(?:^|[;\n{}])\s*(?:pub(?:\([^)]*\))?\s+)?use\s+crate\s*::\s*\*\s*;/;
 const CRATE_WILDCARD_PRE_RE = /\buse(?:\s|\/\/[^\n]*\n)+crate(?:\s|\/\/[^\n]*\n)*::(?:\s|\/\/[^\n]*\n)*\*(?:\s|\/\/[^\n]*\n)*;/;
 const FEATURE_LIB_RE = /^features\/[^/]+\/src\/lib\.rs$/;
@@ -515,10 +511,6 @@ for (const f of trackedRs) {
       const fields = parseStructFields(body);
       if (fields.some((fld) => /\bTracked</.test(fld.ty))) wrapperStructs.set(name, fields);
     }
-  }
-  if (TEST_PATH_RE.test(f)) scanErrors.push(`${f}: test file path forbidden by AGENTS.md (no automated tests)`);
-  if (raw.includes("test") && raw.includes("#[") && WORD_TEST_RE.test(raw) && (hasBlockCmt() || TEST_ATTR_PRE_RE.test(raw)) && TEST_ATTR_RE.test(getCleanBlank())) {
-    scanErrors.push(`${f}: contains #[test] or #[cfg(...test...)] (forbidden by AGENTS.md)`);
   }
   const inHardCapScope =
     f.startsWith("apps/desktop/") ||

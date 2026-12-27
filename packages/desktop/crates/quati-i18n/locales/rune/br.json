@@ -860,5 +860,17 @@
   "rune.quati.permissao.sempreWeb": "Sempre permitir buscas na internet",
   "rune.quati.acoes.falhas.one": "{{count}} falhou",
   "rune.quati.acoes.falhas.other": "{{count}} falharam",
-  "rune.quati.acoes.naoEditei": "Não consegui editar"
+  "rune.quati.acoes.naoEditei": "Não consegui editar",
+  "rune.quati.comeco.titulo": "Para começar, me ligue a um modelo",
+  "rune.quati.comeco.texto": "Use a sua chave de qualquer provedor da lista.",
+  "rune.quati.comeco.conectar": "Conectar um provedor",
+  "rune.quati.comeco.local": "Usa Ollama ou LM Studio? Deixe aberto, que eu acho os modelos sozinho.",
+  "rune.quati.erro.chave": "O provedor não aceitou a sua chave",
+  "rune.quati.erro.limite": "O provedor pediu para eu esperar",
+  "rune.quati.erro.saldo": "Acabou o saldo ou a cota neste provedor",
+  "rune.quati.erro.conexao": "Não consegui falar com o modelo",
+  "rune.quati.erro.modelo": "O modelo respondeu com um erro",
+  "rune.quati.erro.salvo": "O que eu fiz até aqui está salvo. Mande uma mensagem para eu tentar de novo.",
+  "rune.quati.erro.semRede": "Não alcancei {{host}}. Veja a sua internet.",
+  "rune.quati.conectar.achada": "Usar a chave que achei neste computador ({{nome}})"
 }

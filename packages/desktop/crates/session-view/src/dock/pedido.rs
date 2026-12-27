@@ -126,7 +126,7 @@ pub(super) fn botao(p: &Pal, chave: &str, rotulo: &str, codigo: Option<&str>, te
         Peso::Leve => b,
     };
     if !vivo {
-        return b.opacity(0.5).disabled(true).focusable(false).hit().cursor(rune::Cursor::NotAllowed);
+        return b.opacity(0.5).disabled(true).focusable(false);
     }
     let b = b.focus_default(p);
     if peso == Peso::Principal { b.hover(p.v2.contrast_hover).press(p.v2.contrast_pressed) } else { b.hover(p.hover).press(p.pressed) }

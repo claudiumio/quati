@@ -42,5 +42,13 @@
   "ui.timeline.activity.startedSubagents.other": "chamei {{count}} ajudantes",
   "ui.timeline.activity.finishedSubagents.other": "terminei com {{count}} ajudantes",
   "ui.timeline.activity.stoppedSubagents.other": "parei {{count}} ajudantes",
-  "ui.permission.allowAlways": "Sempre permitir"
+  "ui.permission.allowAlways": "Sempre permitir",
+  "ui.promptInput.placeholder.normal": "O que eu faço? {{slash}} para comandos, {{at}} para arquivos",
+  "ui.promptInput.placeholder.followUp": "Pode mandar, eu leio quando acabar. {{slash}} para comandos, {{at}} para arquivos",
+  "prompt.toast.modelAgentRequired.title": "Me ligue a um modelo primeiro",
+  "prompt.toast.modelAgentRequired.description": "Clique em Selecionar modelo ou em Conectar um provedor.",
+  "ui.sessionTurn.retry.attemptWaiting.many": "Tento de novo em {{count}} s",
+  "ui.sessionTurn.retry.attemptWaiting.one": "Tento de novo em {{count}} s",
+  "ui.sessionTurn.retry.attemptWaiting.other": "Tento de novo em {{count}} s",
+  "ui.sessionTurn.retry.attemptRetryingNow": "Tentando de novo agora"
 }

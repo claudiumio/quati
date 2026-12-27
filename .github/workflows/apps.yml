@@ -28,7 +28,7 @@ jobs:
         include:
           - { nome: mac-arm64, maquina: macos-15 }
           - { nome: linux-x64, maquina: ubuntu-22.04 }
-          - { nome: windows-x64, maquina: windows-2025 }
+          - { nome: windows-x64, maquina: windows-2022 }
     defaults:
       run:
         shell: bash

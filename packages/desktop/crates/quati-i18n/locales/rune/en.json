@@ -948,5 +948,17 @@
   "rune.quati.permissao.sempreWeb": "Always allow web searches",
   "rune.quati.acoes.falhas.one": "{{count}} failed",
   "rune.quati.acoes.falhas.other": "{{count}} failed",
-  "rune.quati.acoes.naoEditei": "Couldn't edit"
+  "rune.quati.acoes.naoEditei": "Couldn't edit",
+  "rune.quati.comeco.titulo": "To start, connect me to a model",
+  "rune.quati.comeco.texto": "Use your key from any provider on the list.",
+  "rune.quati.comeco.conectar": "Connect a provider",
+  "rune.quati.comeco.local": "Using Ollama or LM Studio? Keep it open and I'll find your models by myself.",
+  "rune.quati.erro.chave": "The provider didn't accept your key",
+  "rune.quati.erro.limite": "The provider asked me to wait",
+  "rune.quati.erro.saldo": "You're out of credit or quota with this provider",
+  "rune.quati.erro.conexao": "I couldn't reach the model",
+  "rune.quati.erro.modelo": "The model answered with an error",
+  "rune.quati.erro.salvo": "What I've done so far is saved. Send a message and I'll try again.",
+  "rune.quati.erro.semRede": "I can't reach {{host}}. Check your internet.",
+  "rune.quati.conectar.achada": "Use the key I found on this computer ({{nome}})"
 }

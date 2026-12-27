@@ -1,8 +1,7 @@
 //! Unpaid free-model picker (`packages/app/src/providers/models/unpaid.tsx`, `#64927`).
 //!
 //! Shown instead of the full model dialog when the user has no paid provider connected: lists
-//! available free models (if any) above a card grid of popular providers (Quati, OpenAI,
-//! Anthropic, Google, GitHub Copilot) and a link to view all providers in the Connect dialog.
+//! available free models (if any) above a card grid of popular providers and a link to view all providers in the Connect dialog.
 
 use quati_i18n::t;
 use quati_kit::model::Model;
@@ -22,14 +21,13 @@ use crate::{ConnectHost, Modal, ModalEvent};
 /// Header title (`dialog.tsx` / `unpaid.tsx:87`): `15px`, `530`, `-0.13px`.
 const TITLE: TextStyle = TextStyle::new(15.0, 530.0).lh(16.0).tracking(-0.13);
 
-/// Featured provider order (`unpaid.tsx:19`): Quati, then top providers. Go connects through
-/// the Quati connection, so it is not featured (`#65466`).
+/// Os provedores em destaque. O Ollama e o LM Studio entram sozinhos quando estão abertos.
 const FEATURED: [(&str, &str); 5] = [
-    ("quati", "Quati"),
-    ("openai", "OpenAI"),
     ("anthropic", "Anthropic"),
+    ("openai", "OpenAI"),
     ("google", "Google"),
-    ("github-copilot", "GitHub Copilot"),
+    ("openrouter", "OpenRouter"),
+    ("deepseek", "DeepSeek"),
 ];
 
 enum Target {

@@ -14,6 +14,8 @@ use quati_kit::model::{
 };
 use rune::{El, Link, LinkPaint, LocalTime, Span, Tx, col, icon, row, text};
 
+use quati_ui::focus::FocusExt as _;
+
 use crate::TimelineHost;
 use crate::palette::Pal;
 use crate::style::{UI, readable};
@@ -459,15 +461,53 @@ pub(crate) fn step_error_impl<S: TimelineHost>(s: &S, p: &Pal, failure: Option<&
         });
         return status_line::<S>(p, words, action.into_iter().collect());
     }
-    let message = unwrap_error(failure.map_or(fallback, |f| f.message.as_str()));
-    row().key("error").w_full().gap(8.0).role("alert").label(message.clone()).child(mark(p)).child(titled(p, &message))
+    let message = no_idioma(unwrap_error(failure.map_or(fallback, |f| f.message.as_str())));
+    let kind = failure.map_or("", |f| f.kind.as_str());
+    if !kind.starts_with("provider.") {
+        return row().key("error").w_full().gap(8.0).role("alert").label(message.clone()).child(mark(p)).child(titled(p, &message));
+    }
+    let titulo = match kind {
+        "provider.auth" => quati_i18n::t!("rune.quati.erro.chave"),
+        "provider.rate-limit" => quati_i18n::t!("rune.quati.erro.limite"),
+        "provider.quota" => quati_i18n::t!("rune.quati.erro.saldo"),
+        "provider.transport" | "provider.timeout" => quati_i18n::t!("rune.quati.erro.conexao"),
+        _ => quati_i18n::t!("rune.quati.erro.modelo"),
+    };
+    let salvo = quati_i18n::t!("rune.quati.erro.salvo");
+    let trocar = s.can_switch_model().then(|| {
+        let nome = quati_i18n::t!("ui.sessionTurn.budgetLimit.switchModel");
+        row().key("error-switch").role("button").label_static(nome).h(32.0).px(12.0).mt(4.0).center_y().radius(8.0)
+            .focus_default(p).box_shadow(Pal::ring_in(p.border)).hover(p.hover).press(p.pressed)
+            .on_press(|s: &mut S, tx: &mut Tx| {
+                tx.instant();
+                s.switch_model(tx);
+            })
+            .child(text(nome).font(UI).color(p.text))
+    });
+    let linha = |chave: &'static str, dito: String, cor| readable(p, text(dito).key(chave).font(UI).color(cor).wrap().w_full());
+    row().key("error").w_full().px(16.0).py(14.0).gap(10.0).radius(12.0).box_shadow(Pal::ring_in(p.border))
+        .role("alert").label(format!("{titulo}. {message} {salvo}"))
+        .child(mark(p).mt(2.0))
+        .child(col().key("error-body").grow(1.0).shrink().min_w(0.0).gap(4.0).items_start()
+            .child(text(titulo).key("title").font(rune::TextStyle::new(15.0, 600.0).lh(22.0)).color(p.text).wrap())
+            .child(linha("message", message, p.muted))
+            .child(linha("saved", salvo.to_owned(), p.muted))
+            .children(trocar))
+}
+
+/// A falha de rede vem do servidor em inglês; aqui ela sai no idioma do app. As mensagens do provedor ficam como vieram.
+fn no_idioma(message: String) -> String {
+    match message.strip_prefix("Can't reach ").and_then(|m| m.split_once(". Check the network connection.")) {
+        Some((host, _)) => quati_i18n::t!("rune.quati.erro.semRede", host = host),
+        None => message,
+    }
 }
 
 fn retry_copy_secs(r: &Retry, secs: i64) -> (String, String) {
     let message = if r.message.contains("exceeded your current quota") && r.message.contains("gemini") {
         quati_i18n::t!("ui.sessionTurn.retry.geminiHot").to_owned()
     } else {
-        unwrap_error(&r.message)
+        no_idioma(unwrap_error(&r.message))
     };
     let info = if secs > 0 {
         quati_i18n::plural!("ui.sessionTurn.retry.attemptWaiting", secs, attempt = r.attempt)
