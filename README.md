@@ -34,21 +34,27 @@ português, em primeira pessoa, e pergunta antes de rodar um comando, abrir a in
 
 ## Instalar
 
-Ainda não há uma página de downloads. Por enquanto, os pacotes saem do GitHub Actions, e baixar pede uma conta no
-GitHub:
+Baixe o arquivo do seu sistema na [página de versões](https://github.com/claudiumio/quati/releases):
 
-1. Abra [Actions › Apps](https://github.com/claudiumio/quati/actions/workflows/apps.yml?query=branch%3Amain+is%3Asuccess) e a execução mais
-   recente.
-2. Em **Artifacts**, baixe o do seu sistema: `quati-code-mac-arm64`, `quati-code-linux-x64` ou
-   `quati-code-windows-x64`.
+| Sistema | Arquivo |
+| --- | --- |
+| Mac com Apple silicon (M1 ou mais novo) | `quati-code-*-mac-arm64.dmg` |
+| Mac com Intel | `quati-code-*-mac-x64.dmg` |
+| Windows 10 ou 11 | `quati-code-*-windows-x64.exe` |
+| Debian, Ubuntu e parecidos | `quati-code-*-linux-x64.deb` |
+| Outras distribuições de Linux | `quati-code-*-linux-x64.AppImage` ou `.tar.gz` |
 
-### macOS (Apple silicon, 12 ou mais novo)
+Se ainda não houver nenhuma versão lá, os mesmos arquivos saem do GitHub Actions, e baixar pede uma conta no GitHub:
+abra [Actions › Apps](https://github.com/claudiumio/quati/actions/workflows/apps.yml?query=branch%3Amain+is%3Asuccess), a
+execução mais recente, e pegue o do seu sistema em **Artifacts**.
 
-O app ainda não tem a assinatura paga da Apple, então o macOS bloqueia a primeira abertura.
+### macOS (13 ou mais novo)
 
-1. Descompacte e arraste **Quati Code** para **Aplicativos**.
-2. Abra o app. O macOS avisa que não pôde verificar. Clique em **OK**, sem mover para o Lixo.
-3. Vá em **Ajustes do Sistema › Privacidade e Segurança**, desça até o aviso do Quati Code e clique em
+Abra o `.dmg` e arraste **Quati Code** para **Aplicativos**. O app ainda não tem a assinatura paga da Apple, então o
+macOS bloqueia a primeira abertura:
+
+1. Abra o app. O macOS avisa que não pôde verificar. Clique em **OK**, sem mover para o Lixo.
+2. Vá em **Ajustes do Sistema › Privacidade e Segurança**, desça até o aviso do Quati Code e clique em
    **Abrir Mesmo Assim**.
 
 Se preferir o Terminal, isto faz o mesmo:
@@ -57,20 +63,38 @@ Se preferir o Terminal, isto faz o mesmo:
 xattr -dr com.apple.quarantine "/Applications/Quati Code.app"
 ```
 
+Para desinstalar, feche o app e mova-o para o Lixo.
+
+### Windows (10 ou mais novo, x64)
+
+Abra o instalador. Ele também não é assinado: no aviso do SmartScreen, clique em **Mais informações** e em **Executar
+assim mesmo**. Não pede senha de administrador e põe o Quati Code no menu Iniciar.
+
+Para desinstalar, use **Configurações › Aplicativos**. As conversas e as configurações ficam em `%APPDATA%\quati.stable`
+e em `%USERPROFILE%\.local\share\quati`.
+
 ### Linux (x64)
 
 No Debian, no Ubuntu e parecidos:
 
 ```sh
-sudo apt install ./quati-code_*.deb
+sudo apt install ./quati-code-*-linux-x64.deb
 ```
 
-Nos outros, descompacte o `.tar.gz` e rode o que está em `bin/`.
+Nas outras distribuições, o `.AppImage` abre sem instalar:
 
-### Windows (x64)
+```sh
+chmod +x quati-code-*-linux-x64.AppImage
+./quati-code-*-linux-x64.AppImage
+```
 
-Descompacte a pasta e abra **Quati Code.exe**. O app não é assinado: no aviso do SmartScreen, clique em
-**Mais informações** e em **Executar assim mesmo**.
+Ou descompacte o `.tar.gz` e rode o que está em `bin/`. Para desinstalar o `.deb`, `sudo apt remove quati-code`.
+
+### Se o servidor não abrir
+
+O app avisa quando o servidor do Quati fecha logo ao abrir. Se isso acontecer sempre num computador antigo, a causa
+provável é o processador: em Intel e AMD, o servidor precisa de AVX2, que existe desde 2013 nos Intel Core e 2015 nos
+AMD. Se o seu é mais novo do que isso, [conte para a gente](https://github.com/claudiumio/quati/issues).
 
 ## Primeiros passos
 
@@ -86,7 +110,7 @@ ollama pull qwen3:8b
 OLLAMA_CONTEXT_LENGTH=32768 ollama serve
 ```
 
-Pelo terminal, o comando é `quati`.
+Pelo terminal, o comando é `quati`. Ele vem no `.deb` do Linux.
 
 ## O que funciona e o que falta
 
@@ -100,7 +124,7 @@ Pelo terminal, o comando é `quati`.
 
 **Ainda não**
 
-- Assinatura e instalador para Mac e Windows, e atualização automática.
+- Assinatura da Apple e da Microsoft, e atualização automática.
 - Entrar com a conta de assinatura do GitHub Copilot, do ChatGPT e parecidos. Use uma chave de API.
 - Navegador dentro do app, prévia de Office, SSH, WSL e pareamento com o celular.
 - Terminal em português: por enquanto, só o app fala a nossa língua.

@@ -25,15 +25,32 @@ The screenshots are of the real app, recorded with a scripted test model.
 
 ## Install
 
-There is no download page yet. Packages come from GitHub Actions, which needs a GitHub account: open
-[Actions › Apps](https://github.com/claudiumio/quati/actions/workflows/apps.yml?query=branch%3Amain+is%3Asuccess), pick the latest green run and download
-the artifact for your system.
+Download the file for your system from [Releases](https://github.com/claudiumio/quati/releases):
 
-- **macOS (Apple silicon, 12 or newer).** The app is not signed with a paid Apple certificate, so macOS blocks the first
-  launch. Move **Quati Code** to **Applications**, open it once, then go to **System Settings › Privacy & Security** and
-  click **Open Anyway**. Or run `xattr -dr com.apple.quarantine "/Applications/Quati Code.app"`.
-- **Linux (x64).** `sudo apt install ./quati-code_*.deb`, or unpack the `.tar.gz` and run what is in `bin/`.
-- **Windows (x64).** Unpack the folder and open **Quati Code.exe**. It is unsigned: choose **More info › Run anyway**.
+| System | File |
+| --- | --- |
+| Mac with Apple silicon | `quati-code-*-mac-arm64.dmg` |
+| Mac with Intel | `quati-code-*-mac-x64.dmg` |
+| Windows 10 or 11 | `quati-code-*-windows-x64.exe` |
+| Debian, Ubuntu and similar | `quati-code-*-linux-x64.deb` |
+| Other Linux distributions | `quati-code-*-linux-x64.AppImage` or `.tar.gz` |
+
+If there is no release yet, the same files come from GitHub Actions, which needs a GitHub account: open
+[Actions › Apps](https://github.com/claudiumio/quati/actions/workflows/apps.yml?query=branch%3Amain+is%3Asuccess), pick
+the latest green run and download the artifact for your system.
+
+- **macOS (13 or newer).** Open the `.dmg` and drag **Quati Code** to **Applications**. The app is not signed with a paid
+  Apple certificate, so macOS blocks the first launch: open it once, then go to **System Settings › Privacy & Security**
+  and click **Open Anyway**. Or run `xattr -dr com.apple.quarantine "/Applications/Quati Code.app"`. To uninstall, quit
+  the app and move it to the Trash.
+- **Windows (10 or newer, x64).** Run the installer. It is unsigned: choose **More info › Run anyway**. It needs no
+  administrator password and adds Quati Code to the Start menu. Uninstall it from **Settings › Apps**; your
+  conversations and settings stay.
+- **Linux (x64).** `sudo apt install ./quati-code-*-linux-x64.deb`, or make the `.AppImage` executable and run it, or
+  unpack the `.tar.gz` and run what is in `bin/`.
+
+If the app says that its server closed on every start, the likely cause is an old processor: on Intel and AMD the server
+needs AVX2, found in Intel Core since 2013 and in AMD since 2015.
 
 With Ollama, keep it open and Quati finds your models. Agents need a model that can use tools and a larger context:
 `OLLAMA_CONTEXT_LENGTH=32768 ollama serve`.
@@ -43,7 +60,7 @@ With Ollama, keep it open and Quati finds your models. Agents need a model that 
 **Works:** chat, read, edit, run commands, permission requests, diff review, API key providers, local models, projects,
 sessions in your own sections, each in its own worktree if you want, terminals, skills, MCP servers, JavaScript plugins, code mode, themes.
 
-**Not yet:** signed builds, installers for macOS and Windows, automatic updates, signing in with a GitHub Copilot or
+**Not yet:** signed builds, automatic updates, signing in with a GitHub Copilot or
 ChatGPT subscription, in-app browser, Office preview, SSH, WSL, phone
 pairing, and Portuguese in the terminal version.
 

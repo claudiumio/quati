@@ -1,9 +1,11 @@
-# Compila o Quati Code para Mac, Linux e Windows. Os arquivos ficam na página da execução, em "Artifacts".
-# Nada é publicado daqui: sem release, sem assinatura e sem loja.
+# Compila o Quati Code para Mac, Linux e Windows, monta os instaladores e testa cada um: instala, abre e desinstala.
+# Os arquivos ficam na página da execução, em "Artifacts". Uma tag "v1.2.3" também monta um release em rascunho, com os
+# instaladores e os checksums. Publicar o rascunho é um clique de uma pessoa.
 name: Apps
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 concurrency:
@@ -12,11 +14,8 @@ concurrency:
 permissions:
   contents: read
 env:
-  VERSAO: 0.1.0
   CARGO_TERM_COLOR: never
   QUATI_CHANNEL: latest
-  QUATI_VERSION: 0.1.0
-  QUATI_RUNE_VERSION: 0.1.0
   QUATI_RUNE_BUILD_CHANNEL: stable
 
 jobs:
@@ -29,6 +28,7 @@ jobs:
       matrix:
         include:
           - { nome: mac-arm64, maquina: macos-15 }
+          - { nome: mac-x64, maquina: macos-15-intel }
           - { nome: linux-x64, maquina: ubuntu-22.04 }
           - { nome: windows-x64, maquina: windows-2022 }
     defaults:
@@ -37,11 +37,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-bun
+      # A tag v1.2.3 dá a versão 1.2.3. Fora de uma tag, vale a próxima.
+      - name: Versão
+        run: |
+          versao=0.1.0
+          if [ "$GITHUB_REF_TYPE" = tag ]; then versao=${GITHUB_REF_NAME#v}; fi
+          [[ $versao =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "a tag precisa ser como v1.2.3" >&2; exit 1; }
+          for nome in VERSAO QUATI_VERSION QUATI_RUNE_VERSION; do echo "$nome=$versao" >> "$GITHUB_ENV"; done
       - name: Bibliotecas do Linux
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q pkg-config libasound2-dev libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libx11-xcb-dev libdbus-1-dev
+          sudo apt-get install -y -q pkg-config libasound2-dev libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libx11-xcb-dev libdbus-1-dev desktop-file-utils
       - uses: actions/cache@v4
         with:
           path: |
@@ -86,13 +93,19 @@ jobs:
           mkdir -p saida pronto
           packages/desktop/apps/desktop/scripts/build-app.sh "$PWD/saida"
           strip -x "saida/Quati Code.app/Contents/MacOS/Quati" 2>/dev/null || true
-          codesign --force --sign - "saida/Quati Code.app"
-          codesign --verify --deep --strict "saida/Quati Code.app"
           du -sh "saida/Quati Code.app" "saida/Quati Code.app/Contents/MacOS" "saida/Quati Code.app/Contents/Resources"
-          ditto -c -k --keepParent "saida/Quati Code.app" "pronto/quati-code-$VERSAO-mac-arm64.zip"
-      - name: Abrir no Mac e medir
+      - name: Instalador de Mac
         if: runner.os == 'macOS'
-        run: script/conferir-mac.sh "saida/Quati Code.app" telas
+        env:
+          MAC_CERTIFICADO: ${{ github.ref_type == 'tag' && secrets.MAC_CERTIFICADO || '' }}
+          MAC_CERTIFICADO_SENHA: ${{ github.ref_type == 'tag' && secrets.MAC_CERTIFICADO_SENHA || '' }}
+          APPLE_ID: ${{ github.ref_type == 'tag' && secrets.APPLE_ID || '' }}
+          APPLE_TIME: ${{ github.ref_type == 'tag' && secrets.APPLE_TIME || '' }}
+          APPLE_SENHA: ${{ github.ref_type == 'tag' && secrets.APPLE_SENHA || '' }}
+        run: packages/desktop/apps/desktop/scripts/empacotar-mac.sh "saida/Quati Code.app" pronto "quati-code-$VERSAO-${{ matrix.nome }}"
+      - name: Instalar, abrir e desinstalar no Mac
+        if: runner.os == 'macOS'
+        run: script/conferir-mac.sh pronto/*.dmg telas
 
       - name: App de Linux
         if: runner.os == 'Linux'
@@ -102,7 +115,7 @@ jobs:
         run: |
           cargo build --profile release-thin --locked -p quati-desktop --no-default-features --features embed-plugins,knobs,perf-monitor
           apps/desktop/scripts/empacotar-linux.sh target/release-thin/quati-desktop "$QUATI_CLI" ../../pronto "$VERSAO"
-      - name: Abrir no Linux e medir
+      - name: Instalar, abrir e desinstalar no Linux
         if: runner.os == 'Linux'
         run: script/conferir-linux.sh pronto telas
 
@@ -114,15 +127,22 @@ jobs:
           CARGO_TARGET_DIR: D:\alvo
         run: |
           cargo build --profile release-thin --locked -p quati-desktop --no-default-features --features embed-plugins,knobs,perf-monitor
-          mkdir -p "../../pronto/Quati Code"
-          cp /d/alvo/release-thin/quati-desktop.exe "../../pronto/Quati Code/Quati Code.exe"
-          cp "$QUATI_CLI" "../../pronto/Quati Code/quati-cli.exe"
-          echo "$VERSAO" > "../../pronto/Quati Code/quati-cli.version"
-          cp LICENSE THIRD_PARTY_NOTICES.md AVISOS-SERVIDOR.txt "../../pronto/Quati Code/"
-      - name: Abrir no Windows e medir
+          pasta="../../saida/Quati Code" && mkdir -p "$pasta"
+          cp /d/alvo/release-thin/quati-desktop.exe "$pasta/Quati Code.exe"
+          cp "$QUATI_CLI" "$pasta/quati-cli.exe"
+          echo "$VERSAO" > "$pasta/quati-cli.version"
+          cp LICENSE THIRD_PARTY_NOTICES.md AVISOS-SERVIDOR.txt "$pasta/"
+      - name: Instalador de Windows
         if: runner.os == 'Windows'
         shell: pwsh
-        run: script/conferir-windows.ps1 "pronto\Quati Code\Quati Code.exe" telas
+        env:
+          WINDOWS_CERTIFICADO: ${{ github.ref_type == 'tag' && secrets.WINDOWS_CERTIFICADO || '' }}
+          WINDOWS_CERTIFICADO_SENHA: ${{ github.ref_type == 'tag' && secrets.WINDOWS_CERTIFICADO_SENHA || '' }}
+        run: packages/desktop/apps/desktop/scripts/empacotar-windows.ps1 "saida\Quati Code" pronto "quati-code-$env:VERSAO-windows-x64" $env:VERSAO
+      - name: Instalar, abrir e desinstalar no Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: script/conferir-windows.ps1 (Get-Item pronto\*.exe).FullName telas
 
       - uses: actions/upload-artifact@v4
         with:
@@ -142,7 +162,7 @@ jobs:
 
       # O modelo é pequeno e nem sempre acerta, então um erro dele não derruba a versão. O resultado fica em "modelo-linux".
       - name: Conversar com um modelo de verdade (Ollama)
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && github.ref_type != 'tag'
         continue-on-error: true
         timeout-minutes: 60
         run: |
@@ -157,3 +177,22 @@ jobs:
           name: modelo-linux
           path: modelo
           if-no-files-found: ignore
+
+  rascunho:
+    name: Release em rascunho
+    if: github.ref_type == 'tag'
+    needs: app
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: quati-code-*
+          path: pacotes
+          merge-multiple: true
+      - run: script/release-rascunho.sh "$GITHUB_REF_NAME" pacotes
