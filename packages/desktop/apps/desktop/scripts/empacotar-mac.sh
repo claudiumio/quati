@@ -30,8 +30,7 @@ fi
 assinar() { codesign --force --options runtime $tempo --sign "$identidade" "$@"; }
 # O servidor e o app geram código na memória (JavaScript), e isso precisa estar declarado.
 direitos=$aqui/../browser-engine/entitlements.plist
-find "$app/Contents/MacOS" "$app/Contents/Frameworks" -type f ! -name "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")" 2>/dev/null |
-  while read -r f; do assinar "$f"; done
+while read -r biblioteca; do assinar "$biblioteca"; done < <(find "$app/Contents" -path '*/Frameworks/*' -type f)
 assinar --entitlements "$direitos" "$app/Contents/Resources/quati-cli"
 assinar --entitlements "$direitos" "$app"
 codesign --verify --deep --strict "$app"
