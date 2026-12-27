@@ -10,6 +10,9 @@ const CORES = ["accent", "#EE6C1F", "#0B93B5", "#DB3F88", "#1F9D5B", "#B98500"];
 
 module.exports = plugin.defineWindow((ctx) => {
     const I18n = ctx.GetService("I18n");
+    const mudou = ctx.CreateSignal();
+    /** @type {{ quadro: string, ponto?: number }} */
+    let mira = { quadro: "" }; // o ponto debaixo do mouse, um só em todos os gráficos
 
     const valor = (g, v) => `${I18n.Number(v)}${g.unidade && ` ${g.unidade}`}`;
     const ponto = (g, i) => `${g.rotulos[i] ?? i + 1}: ${g.series.map((s) => `${g.series.length > 1 ? `${s.nome} ` : ""}${s.valores[i] == null ? "–" : valor(g, s.valores[i])}`).join(", ")}`;
@@ -17,12 +20,17 @@ module.exports = plugin.defineWindow((ctx) => {
     ctx.AddCodeBlock({
         id: "chart",
         languages: ["chart"],
-        render(_view, props) {
+        render(view, props) {
             const g = dados.le(props.code);
             if (!g) return props.streaming ? ui.text(I18n.T("desenhando"), { size: 13, color: "text-weak" }) : null;
             const quadro = (series, cor, key) => ui.chart({
                 key, kind: g.tipo, w: "full", height: 200, labels: g.rotulos,
                 series: series.map((s, n) => ({ name: s.nome, values: s.valores, color: CORES[cor + n] })),
+                hoveredIndex: mira.quadro === key + props.code ? mira.ponto : undefined,
+                onHover: view.Handler((e) => {
+                    mira = { quadro: key + props.code, ponto: e.index ?? undefined };
+                    mudou.Fire();
+                }),
             });
             // Linhas dividem o mesmo quadro; barras de séries diferentes ficam uma embaixo da outra, na mesma ordem.
             const quadros = g.tipo === "line" ? [quadro(g.series, 0, "linhas")] : g.series.flatMap((s, n) => [

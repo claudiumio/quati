@@ -13,6 +13,7 @@ const VALE = 60; // segundos até ler de novo
 module.exports = plugin.defineWindow((ctx) => {
     const I18n = ctx.GetService("I18n");
     const App = ctx.GetService("App");
+    const Server = ctx.GetService("Server");
     const Popover = ctx.GetService("Popover");
     const Process = ctx.GetService("Process");
     const Dialog = ctx.GetService("Dialog");
@@ -55,10 +56,7 @@ module.exports = plugin.defineWindow((ctx) => {
 
     async function detalha(a) {
         const { pasta, pr } = a;
-        const [detalhe, patch] = await Promise.all([
-            gh(pasta, ["pr", "view", String(pr.number), "--json", dados.DETALHE]),
-            gh(pasta, ["pr", "diff", String(pr.number)]),
-        ]);
+        const detalhe = await gh(pasta, ["pr", "view", String(pr.number), "--json", dados.DETALHE]);
         // A pessoa já abriu outro PR.
         if (a !== aberto) return;
         a.falha = detalhe.ok ? null : dito(detalhe);
@@ -66,8 +64,14 @@ module.exports = plugin.defineWindow((ctx) => {
         a.completo = detalhe.ok;
         a.diff?.Close();
         a.diff = null;
+        a.semDiff = "";
+        changed.Fire();
+        // Depois dos detalhes: se entrar um commit no meio, o diff já mostra o novo e o GitHub recusa o merge do antigo.
+        const patch = await gh(pasta, ["pr", "diff", String(pr.number)]);
+        if (a !== aberto) return;
         a.semDiff = dito(patch);
         if (patch.ok) {
+            a.diff?.Close();
             try {
                 a.diff = Diff.FromPatch(patch.stdout);
             } catch {
@@ -139,8 +143,11 @@ module.exports = plugin.defineWindow((ctx) => {
     })();
     ctx.Disposing.Connect(() => (fechado = true));
 
-    // A pasta que está na tela; ao trocar de projeto, lê os PRs dele.
-    function olha(pasta) {
+    // A pasta que está na tela; ao trocar de projeto, lê os PRs dele. O gh roda aqui, então um projeto de outro
+    // servidor fica de fora: a mesma pasta neste computador pode ser outro repositório.
+    /** @param {{ directory?: string }} onde */
+    function olha({ directory }) {
+        const pasta = Server.IsLocal() ? directory || "" : "";
         if (pasta !== atual) {
             atual = pasta;
             if (pasta && ligado.Get() && !projetos[pasta]) task.defer(() => task.spawn(() => le(pasta)));
@@ -153,7 +160,7 @@ module.exports = plugin.defineWindow((ctx) => {
         id: "lista",
         at: "sidebar.footer",
         render(view, props) {
-            const pasta = olha(props.directory || "");
+            const pasta = olha(props);
             return !pasta || semRepo(pasta) ? null : tela().lista(env, view, pasta, projetos[pasta]);
         },
     });
@@ -162,7 +169,7 @@ module.exports = plugin.defineWindow((ctx) => {
     ctx.AddTitlebarItem({
         id: "botao",
         show() {
-            const pasta = olha(App.Route().directory || "");
+            const pasta = olha(App.Route());
             if (!pasta || semRepo(pasta)) return null;
             return { label: I18n.T("curto"), title: I18n.T("titulo"), icon: "pr", pressed: Popover.IsOpen("lista") };
         },
