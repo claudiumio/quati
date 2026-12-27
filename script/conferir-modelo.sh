@@ -27,7 +27,7 @@ limpo() { env -i HOME="$casa" USER="$USER" XDG_RUNTIME_DIR="$casa/rt" PATH="$(di
 resultado() { # pasta nome
   (cd "$1" && git diff > "$saida/$2.diff"; if bun test > "$saida/$2-testes.txt" 2>&1; then echo "$2: consertou o erro, os testes passam"; else echo "$2: os testes ainda falham"; fi) | tee -a "$saida/resultado.txt"
 }
-pedido="The test in src/total.test.ts fails. Read src/total.ts, fix the bug with the edit tool, then run: bun test"
+pedido="The test in src/total.test.ts fails. Read src/total.ts, fix the bug with the edit tool, then use the shell tool to run: bun test"
 
 echo "== terminal =="
 projeto "$casa/terminal"
