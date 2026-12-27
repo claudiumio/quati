@@ -9,14 +9,38 @@ jobs:
         with: { sparse-checkout: packages/desktop/apps/desktop }
       - run: |
           cd packages/desktop/apps/desktop; A="Quati Code.app"; mkdir -p "$A/Contents/Resources" "$A/Contents/MacOS" telas; cp assets/icon-prod/icon.icns "$A/Contents/Resources/"
-          faz() { sed "$2" instalador/dmg.py > instalador/$1.py; pipx run --spec dmgbuild==1.6.5 dmgbuild -s instalador/$1.py -D app="$A" -D aqui=instalador "Quati $1" $1.dmg >/dev/null
-            v=$(hdiutil attach $1.dmg | sed -n 's,.*\(/Volumes/.*\),\1,p'); open "$v"; sleep 5; screencapture -x telas/$1-1.png; osascript -e 'tell application "Finder" to close every window'; sleep 2; open "$v"; sleep 5; screencapture -x telas/$1-2.png;  osascript -e 'tell application "Finder" to close every window'
-            pipx run --spec ds_store python - "$v" <<'P' || true
+          cat > ver.py <<'P'
           import sys
           from ds_store import DSStore
           with DSStore.open(sys.argv[1]+'/.DS_Store','r') as d:
-            for e in d: print(e.filename,e.code,str(e.value)[:300])
+            for e in d: print(e.filename,e.code,str(e.value))
           P
-          }
-          faz A ""; faz B 's/^format.*/format = "UDZO"\nfilesystem = "HFS+"/'
+          ver() { echo "=== $1"; open "$1"; sleep 5; screencapture -x "telas/$2.png"; osascript -e 'tell application "Finder" to close every window'; pipx run --spec ds_store python ver.py "$1" || true; ls -la "$1"; }
+          faz() { v=$(hdiutil attach $1 | sed -n 's,.*\(/Volumes/.*\),\1,p'); ver "$v" $2; }
+          pipx run --spec dmgbuild==1.6.5 dmgbuild -s instalador/dmg.py -D app="$A" -D aqui=instalador "Quati A" A.dmg >/dev/null; faz A.dmg A
+          # F: sem o marcador novo, só o alias
+          hdiutil create -size 20m -fs HFS+ -volname "Quati G" -type UDIF -ov g.dmg >/dev/null
+          v=$(hdiutil attach g.dmg | sed -n 's,.*\(/Volumes/.*\),\1,p'); mkdir "$v/.background"; cp instalador/fundo.png "$v/.background/f.png"; cp -R "$A" "$v/"; ln -s /Applications "$v/Applications"
+          osascript <<'S'
+          tell application "Finder"
+            tell disk "Quati G"
+              open
+              set current view of container window to icon view
+              set toolbar visible of container window to false
+              set statusbar visible of container window to false
+              set the bounds of container window to {200, 160, 840, 560}
+              set o to the icon view options of container window
+              set arrangement of o to not arranged
+              set icon size of o to 112
+              set background picture of o to file ".background:f.png"
+              set position of item "Quati Code.app" of container window to {150, 195}
+              set position of item "Applications" of container window to {490, 195}
+              close
+              open
+              delay 2
+              close
+            end tell
+          end tell
+          S
+          sync; sleep 2; hdiutil detach "$v"; hdiutil convert g.dmg -format ULMO -o G.dmg >/dev/null; rm g.dmg; faz G2.dmg G || true; ls *.dmg; faz G.dmg G
           for t in telas/*.png; do sips -Z 700 "$t" >/dev/null; echo "TELA $t"; base64 < "$t" | tr -d '\n'; echo; done
