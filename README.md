@@ -102,6 +102,7 @@ Pelo terminal, o comando é `quati`.
 - Assinatura e instalador para Mac e Windows, e atualização automática.
 - Entrar com a conta de assinatura do GitHub Copilot, do ChatGPT e parecidos. Use uma chave de API.
 - Navegador dentro do app, prévia de Office, SSH, WSL e pareamento com o celular.
+- Terminal em português: por enquanto, só o app fala a nossa língua.
 
 **A seguir**
 

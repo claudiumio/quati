@@ -602,6 +602,7 @@ const Root = Spec.make(typeof QUATI_CLI_NAME === "string" ? QUATI_CLI_NAME : "qu
     }),
     Spec.make("pair", {
       description: "Print one-time links to connect a browser or app",
+      hidden: true,
       params: {
         url: serverURLFlag("Use an external HTTP(S) server URL in pairing links"),
       },
