@@ -43,7 +43,7 @@ export const Plugin = define({
           path: AbsolutePath.make("skill://quati/SKILL.md"),
           // With quati:// fetch, its API section points there instead of the `quati api` command.
           content: api
-            ? QuatiContent.replace(/## \[API\][^]*?(?=## \[Client\])/, `${apiContent}\n`)
+            ? QuatiContent.replace(/## API\n[^]*?(?=\n## )/, `${apiContent}\n`)
             : QuatiContent,
         }),
         api ? files : undefined,

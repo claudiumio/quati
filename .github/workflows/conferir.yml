@@ -50,5 +50,6 @@ jobs:
       - run: bash packages/desktop/scripts/guardrails.sh
       - name: Testes do app
         run: |
+          sudo apt-get update -q
           sudo apt-get install -y -q pkg-config libasound2-dev libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libx11-xcb-dev libdbus-1-dev
           cd packages/desktop && cargo test --locked -p session-view --lib
