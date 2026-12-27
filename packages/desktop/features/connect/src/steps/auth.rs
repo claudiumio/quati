@@ -348,7 +348,7 @@ fn code_step_frame(p: &Pal, name: &str, notice: Option<El>, form: El) -> El {
 pub(super) fn code<H: ConnectHost + 'static>(s: &H, p: &Pal) -> El {
     let c = current(s);
     let name = crate::provider_name(s, &provider_id(s));
-    let method = conn::method(c).map(|m| m.title()).unwrap_or_default();
+    let method = conn::method(c).map(super::titulo).unwrap_or_default();
     let browser_btn = matches!(conn::signin(c), Some(conn::Signin::Code { .. })).then(|| open_browser::<H>(p));
     let form = entry_form(
         s, p, quati_i18n::t!("provider.connect.oauth.code.label", method = method),

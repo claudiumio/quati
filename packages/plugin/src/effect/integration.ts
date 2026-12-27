@@ -56,7 +56,7 @@ export type IntegrationOAuthAuthorization = {
 } & (
   | {
       readonly mode: "auto"
-      readonly callback: Effect.Effect<Credential.OAuth, unknown>
+      readonly callback: Effect.Effect<Credential.OAuth | Credential.External, unknown>
       /**
        * Accepts the redirect URL a user pasted when the browser could not reach this machine, and settles `callback`
        * with it. Check the URL's `state` as the browser path does; a failure rejects only this paste.
@@ -65,7 +65,7 @@ export type IntegrationOAuthAuthorization = {
     }
   | {
       readonly mode: "code"
-      readonly callback: (code: string) => Effect.Effect<Credential.OAuth, unknown>
+      readonly callback: (code: string) => Effect.Effect<Credential.OAuth | Credential.External, unknown>
     }
 )
 export type IntegrationOAuthMethodRegistration = {

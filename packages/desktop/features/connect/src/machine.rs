@@ -288,6 +288,8 @@ fn selected(state: &State, event: Event, catalog: Rc<Catalog>, at: u32) -> Trans
         },
         State::Submitting(s, signin) => match event {
             Event::SubmitSucceeded { .. } => refresh(s, signin.clone()),
+            // The server drops the attempt with the code it refused, so a new code needs a new sign-in.
+            Event::SubmitFailed { error, .. } if matches!(signin, Signin::Code { .. }) => (State::Failed(s.clone(), error, Retry::Start), vec![]),
             Event::SubmitFailed { error, .. } => (State::Entering(s.clone(), signin.clone(), Some(EntryError::rejected(error))), vec![]),
             _ => same(state, vec![]),
         },

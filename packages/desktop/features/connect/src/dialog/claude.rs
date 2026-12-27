@@ -3,18 +3,19 @@
 use super::connect::finish;
 use super::{ClaudePhase, Dialog, Effect, Event, Provider, ReturnTo, Step, Transition, with_step, wrap};
 use crate::machine::{self as conn, Event as ConnEvent, State as Conn};
+use quati_kit::integration::MethodKind;
 
 pub(super) fn claude(d: &Dialog, p: &Provider, back: ReturnTo, phase: &ClaudePhase, connect: &Conn, e: Event) -> Transition {
     let set = |phase: ClaudePhase, effects: Vec<Effect>| (with_step(d, p, Step::Claude { back, phase, connect: connect.clone() }), effects);
     let same = (d.clone(), vec![]);
     match e {
         // Connecting again is what makes the server check `claude` again.
-        Event::ClaudeCheck { replacing } => {
+        Event::ClaudeCheck { method, replacing } => {
             if claude_checking(phase, connect) || matches!(connect, Conn::Loading { .. }) {
                 return same;
             }
             let check = d.attempt + 1;
-            let (next, effects) = conn::transition(connect, ConnEvent::MethodSelected(0));
+            let (next, effects) = conn::transition(connect, ConnEvent::MethodSelected(method));
             if next == *connect {
                 return same;
             }
@@ -46,6 +47,11 @@ pub(super) fn claude(d: &Dialog, p: &Provider, back: ReturnTo, phase: &ClaudePha
         }
         _ => same,
     }
+}
+
+/// The sign-in started here is on screen: its question, its page or its failure.
+pub fn claude_signing_in(connect: &Conn) -> bool {
+    conn::method(connect).is_some_and(|m| m.kind == MethodKind::Oauth) && !matches!(connect, Conn::Refreshing(..) | Conn::Connected(..))
 }
 
 pub fn claude_checking(phase: &ClaudePhase, connect: &Conn) -> bool {

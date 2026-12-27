@@ -144,6 +144,16 @@ jobs:
         shell: pwsh
         run: script/conferir-windows.ps1 (Get-Item pronto\*.exe).FullName telas
 
+      # Sem conta nenhuma: o Claude Code de verdade fala com uma API de mentira nesta máquina.
+      - name: Conectar o Claude
+        run: |
+          case "$RUNNER_OS" in
+            macOS) cli="saida/Quati Code.app/Contents/Resources/quati-cli" ;;
+            Windows) cli="saida/Quati Code/quati-cli.exe" ;;
+            *) cli=$QUATI_CLI ;;
+          esac
+          bun script/conferir-claude.ts "$cli"
+
       - uses: actions/upload-artifact@v4
         with:
           name: quati-code-${{ matrix.nome }}

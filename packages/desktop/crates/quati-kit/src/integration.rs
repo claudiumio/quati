@@ -487,11 +487,11 @@ impl Server {
         self.call("POST", &Self::connect_path(id, "external", dir), Some(body)).await.map(|_| ())
     }
 
-    /// Starts a browser sign-in (`connect/oauth`).
+    /// Starts a browser sign-in (`connect/oauth`). Claude Agent's can install Claude Code first, which takes minutes.
     pub async fn oauth_connect(&self, id: &str, dir: Option<&str>, method: &str, answer: Option<&Value>) -> Result<Authorization, String> {
         let mut body = json!({ "methodID": method });
         if let Some(a) = answer { body["answer"] = a.clone(); }
-        self.call("POST", &Self::connect_path(id, "oauth", dir), Some(body)).await.map(|v| parse_authorization(&v))
+        self.call_within("POST", &Self::connect_path(id, "oauth", dir), Some(body), Duration::from_secs(660)).await.map(|v| parse_authorization(&v))
     }
 
     pub async fn oauth_status(&self, id: &str, attempt: &str, dir: Option<&str>) -> Result<AttemptStatus, String> {
@@ -500,7 +500,7 @@ impl Server {
 
     /// Finishes a sign-in with the code the browser gave (`…/complete`).
     pub async fn oauth_complete(&self, id: &str, attempt: &str, dir: Option<&str>, code: &str) -> Result<(), String> {
-        self.call("POST", &Self::connect_path(id, &format!("oauth/{}/complete", encode_component(attempt)), dir), Some(json!({ "code": code }))).await.map(|_| ())
+        self.call_within("POST", &Self::connect_path(id, &format!("oauth/{}/complete", encode_component(attempt)), dir), Some(json!({ "code": code })), Duration::from_secs(90)).await.map(|_| ())
     }
 
     pub async fn oauth_cancel(&self, id: &str, attempt: &str, dir: Option<&str>) -> Result<(), String> {

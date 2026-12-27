@@ -2,6 +2,7 @@ export * as ClaudeQueryOptions from "./query-options.js"
 
 import type { LanguageModelV3FunctionTool } from "@ai-sdk/provider"
 import type { Options } from "@anthropic-ai/claude-agent-sdk"
+import { readFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { ToolHooks } from "../tools/hooks.js"
@@ -26,9 +27,7 @@ const ISOLATION_ENV = {
   // Quati changes the system prompt and tools mid-session (agent switches, instruction edits). Without this,
   // Claude Code replays thinking bound to the old prompt and the API rejects the request.
   CLAUDE_CODE_POLISHED_DEWDROP: "drop",
-  // The SDK's default `sdk-ts` label uses the 5-hour plan limit about 1.8x faster (anthropics/claude-code#97074)
-  CLAUDE_CODE_ENTRYPOINT: "quati",
-  // Claude Code turns its scratchpad off only for sdk-* entrypoints, so the label above turns it back on;
+  // Claude Code turns its scratchpad off only for sdk-* entrypoints, so our label (see entrypoint) turns it back on;
   // disable it explicitly so Claude uses Quati's temporary directory instruction instead.
   CLAUDE_CODE_DISABLE_ARTIFACT: "1",
   // Skips OAuth, so the subscription would not be used
@@ -37,6 +36,24 @@ const ISOLATION_ENV = {
   CLAUDE_CODE_EFFORT_LEVEL: undefined,
   // Caps every Quati tool call, which would fail subagents and permission prompts that run longer
   MCP_TOOL_TIMEOUT: undefined,
+}
+
+// How Quati names itself to Claude Code. The provider's `entrypoint` setting, or CLAUDE_CODE_ENTRYPOINT in the `env` of
+// Claude Code's own settings, changes it. Claude Code reads the label only from its process, so we apply the latter.
+// The SDK's default `sdk-ts` label uses the 5-hour plan limit about 1.8x faster (anthropics/claude-code#97074)
+export function entrypoint(
+  env: Readonly<Record<string, string | undefined>>,
+  connection?: Readonly<Record<string, string>>,
+) {
+  if (connection?.CLAUDE_CODE_ENTRYPOINT) return connection.CLAUDE_CODE_ENTRYPOINT
+  try {
+    const file = path.join(env.CLAUDE_CONFIG_DIR ?? path.join(os.homedir(), ".claude"), "settings.json")
+    const value = JSON.parse(readFileSync(file, "utf8"))?.env?.CLAUDE_CODE_ENTRYPOINT
+    if (typeof value === "string" && value) return value
+  } catch {
+    // No settings, or ones Claude Code itself will complain about
+  }
+  return "quati"
 }
 
 export function connectionEnv(connection: {
@@ -49,6 +66,7 @@ export function connectionEnv(connection: {
   if (typeof settings.baseURL === "string") env.ANTHROPIC_BASE_URL = settings.baseURL
   if (typeof settings.apiKey === "string") env.ANTHROPIC_API_KEY = settings.apiKey
   if (typeof settings.authToken === "string") env.ANTHROPIC_AUTH_TOKEN = settings.authToken
+  if (typeof settings.entrypoint === "string") env.CLAUDE_CODE_ENTRYPOINT = settings.entrypoint
   if (typeof settings.headerTimeout === "number") env.API_TIMEOUT_MS = String(settings.headerTimeout)
   if (typeof settings.chunkTimeout === "number") env.CLAUDE_STREAM_IDLE_TIMEOUT_MS = String(settings.chunkTimeout)
   // ClaudeAccounts picks the folder for each request. The login check and model list use the first.
@@ -92,10 +110,11 @@ export function base(input: {
   io: ClaudeIO.Interface
   connection?: Readonly<Record<string, string>>
 }): Options {
+  const env = { ...input.io.env(), ...input.connection }
   return {
     pathToClaudeCodeExecutable: input.executable,
     spawnClaudeCodeProcess: input.io.spawn,
-    env: { ...input.io.env(), ...input.connection, ...ISOLATION_ENV },
+    env: { ...env, ...ISOLATION_ENV, CLAUDE_CODE_ENTRYPOINT: entrypoint(env, input.connection) },
     settingSources: [],
     settings: { disableAllHooks: true },
     // Without summaries, Quati has no reasoning text to display

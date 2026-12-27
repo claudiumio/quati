@@ -394,27 +394,12 @@ export function integrationHost(integration: Integration.Interface): Plugin.Cont
                         if (authorization.mode === "auto") {
                           return {
                             ...authorization,
-                            callback: authorization.callback.pipe(
-                              Effect.map((credential) =>
-                                Credential.OAuth.make({
-                                  ...credential,
-                                  methodID: Integration.MethodID.make(credential.methodID),
-                                }),
-                              ),
-                            ),
+                            callback: authorization.callback.pipe(Effect.map(signedIn)),
                           }
                         }
                         return {
                           ...authorization,
-                          callback: (code: string) =>
-                            authorization.callback(code).pipe(
-                              Effect.map((credential) =>
-                                Credential.OAuth.make({
-                                  ...credential,
-                                  methodID: Integration.MethodID.make(credential.methodID),
-                                }),
-                              ),
-                            ),
+                          callback: (code: string) => authorization.callback(code).pipe(Effect.map(signedIn)),
                         }
                       }),
                     ),
@@ -550,4 +535,8 @@ function events(source: () => EventSource) {
   const subscribe = (input?: { readonly types?: ReadonlyArray<string> }): EventSource =>
     source().pipe(Stream.filter((event) => !input?.types?.length || input.types.includes(event.type)))
   return subscribe as Plugin.Context["event"]["subscribe"]
+}
+
+function signedIn(credential: Credential.OAuth | Credential.External) {
+  return credential.type === "oauth" ? Credential.OAuth.make(credential) : Credential.External.make(credential)
 }
