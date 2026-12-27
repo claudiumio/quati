@@ -1,0 +1,14 @@
+[package]
+name = "rune-staging"
+version = "0.0.1"
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Per-frame GPU uploads through reused staging memory, shared by Rune's renderers."
+
+[dependencies]
+rune-core = { workspace = true }
+rune-gpu = { workspace = true }
+
+[lints]
+workspace = true
