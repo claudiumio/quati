@@ -5,7 +5,7 @@
 set -euo pipefail
 pacotes=$(realpath "$1")
 mkdir -p "$2" && telas=$(realpath "$2")
-sudo apt-get install -y -q "$(ls "$pacotes"/*.deb)" xvfb xdotool imagemagick mesa-vulkan-drivers libxkbcommon-x11-0 desktop-file-utils > /dev/null
+sudo apt-get install -y -q "$(ls "$pacotes"/*.deb)" xvfb xdotool imagemagick mesa-vulkan-drivers libxkbcommon-x11-0 > /dev/null
 Xvfb :77 -screen 0 1280x800x24 > /dev/null 2>&1 & x=$!
 trap 'kill $x; pkill -f "serve --service" || true' EXIT
 sleep 1

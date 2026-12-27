@@ -20,6 +20,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           gh run download 52104813832 -n quati-code-linux-x64 -D baixado
+          sudo apt-get install -y -q desktop-file-utils >/dev/null
           mkdir x && tar -C x --strip-components=1 -xzf baixado/*.tar.gz
           packages/desktop/apps/desktop/scripts/empacotar-linux.sh x/bin/quati-desktop x/share/quati/quati-cli pronto $VERSAO
       - run: script/conferir-linux.sh pronto telas
