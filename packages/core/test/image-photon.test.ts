@@ -177,6 +177,20 @@ describe("Image.Photon", () => {
     }),
   )
 
+  // The compiled binary embeds the wasm and names it here; the package's own path only exists on the build machine.
+  test("loads the wasm from the path the compiled binary sets", async () => {
+    const child = Bun.spawn(
+      [
+        process.execPath,
+        "-e",
+        'globalThis.__QUATI_PHOTON_WASM_PATH = "/embedded/photon.wasm"; await import("@silvia-odwyer/photon-node")',
+      ],
+      { cwd: import.meta.dir, stdout: "ignore", stderr: "pipe" },
+    )
+    expect(await new Response(child.stderr).text()).toContain("/embedded/photon.wasm")
+    expect(await child.exited).not.toBe(0)
+  })
+
   test("an idle worker does not keep the process alive", async () => {
     expect(await exitLag("resize")).toBeLessThan(3_000)
   }, 30_000)
