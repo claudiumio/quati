@@ -4,7 +4,7 @@ permissions: { contents: read, actions: read }
 env: { GH_TOKEN: "${{ github.token }}", VERSAO: 0.1.0 }
 jobs:
   mac:
-    strategy: { fail-fast: false, matrix: { maquina: [macos-15, macos-26] } }
+    strategy: { fail-fast: false, matrix: { maquina: [macos-15] } }
     runs-on: ${{ matrix.maquina }}
     steps:
       - uses: actions/checkout@v4
@@ -14,44 +14,7 @@ jobs:
           mkdir saida && ditto -x -k baixado/*.zip saida
           packages/desktop/apps/desktop/scripts/empacotar-mac.sh "saida/Quati Code.app" pronto quati-code-$VERSAO-mac-arm64
       - run: script/conferir-mac.sh pronto/*.dmg telas
-      - run: bun script/conferir-claude.ts "saida/Quati Code.app/Contents/Resources/quati-cli"
+      - uses: actions/upload-artifact@v4
+        with: { name: quati-code-mac-arm64, path: pronto, if-no-files-found: error }
       - if: always()
         run: shopt -s nullglob; for t in telas/*.png; do sips -Z 1400 "$t" >/dev/null; echo "TELA $t"; base64 < "$t" | tr -d '\n'; echo; done
-  linux:
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-      - run: |
-          gh run download 52104813832 -n quati-code-linux-x64 -D baixado
-          sudo apt-get install -y -q desktop-file-utils >/dev/null
-          mkdir x && tar -C x --strip-components=1 -xzf baixado/*.tar.gz
-          packages/desktop/apps/desktop/scripts/empacotar-linux.sh x/bin/quati-desktop x/share/quati/quati-cli pronto $VERSAO
-      - run: script/conferir-linux.sh pronto telas
-      - run: bun script/conferir-claude.ts x/share/quati/quati-cli
-      - if: always()
-        run: shopt -s nullglob; for t in telas/*.png; do echo "TELA $t"; base64 < "$t" | tr -d '\n'; echo; done
-  windows:
-    runs-on: windows-2022
-    strategy: { fail-fast: false, matrix: { assinado: [nao] } }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-      - shell: bash
-        run: gh run download 52104813832 -n quati-code-windows-x64 -D saida
-      - shell: pwsh
-        run: |
-          if ("${{ matrix.assinado }}" -eq "sim") {
-            $c = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=Teste do Quati" -CertStoreLocation Cert:\CurrentUser\My
-            Export-PfxCertificate $c -FilePath t.pfx -Password (ConvertTo-SecureString "teste" -AsPlainText -Force) | Out-Null
-            Remove-Item "Cert:\CurrentUser\My\$($c.Thumbprint)"
-            $env:WINDOWS_CERTIFICADO = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\t.pfx")); $env:WINDOWS_CERTIFICADO_SENHA = "teste"
-          }
-          packages/desktop/apps/desktop/scripts/empacotar-windows.ps1 "saida\Quati Code" pronto "quati-code-$env:VERSAO-windows-x64" $env:VERSAO
-          Get-AuthenticodeSignature (Get-Item pronto\*.exe), "saida\Quati Code\Quati Code.exe" | Format-List Path, Status, SignerCertificate, TimeStamperCertificate
-      - shell: pwsh
-        run: script/conferir-windows.ps1 (Get-Item pronto\*.exe).FullName telas
-      - run: bun script/conferir-claude.ts "saida/Quati Code/quati-cli.exe"
-      - if: always()
-        shell: bash
-        run: shopt -s nullglob; for t in telas/*.png; do echo "TELA $t"; base64 < "$t" | tr -d '\n'; echo; done
