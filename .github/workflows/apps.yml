@@ -103,6 +103,9 @@ jobs:
           APPLE_TIME: ${{ github.ref_type == 'tag' && secrets.APPLE_TIME || '' }}
           APPLE_SENHA: ${{ github.ref_type == 'tag' && secrets.APPLE_SENHA || '' }}
         run: packages/desktop/apps/desktop/scripts/empacotar-mac.sh "saida/Quati Code.app" pronto "quati-code-$VERSAO-${{ matrix.nome }}"
+      # Daqui em diante o opencode de verdade fica aberto, para o app ser testado ao lado dele.
+      - name: Quati e opencode ao mesmo tempo
+        run: script/conferir-opencode.sh ligar "$QUATI_CLI"
       - name: Instalar, abrir e desinstalar no Mac
         if: runner.os == 'macOS'
         run: script/conferir-mac.sh pronto/*.dmg telas
@@ -143,6 +146,8 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: script/conferir-windows.ps1 (Get-Item pronto\*.exe).FullName telas
+      - name: O opencode continuou aberto
+        run: script/conferir-opencode.sh depois
 
       - uses: actions/upload-artifact@v4
         with:

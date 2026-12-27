@@ -37,6 +37,9 @@ jobs:
           for p in core ai schema protocol util plugin codemode; do
             echo "::group::$p"; bun run --cwd "packages/$p" test || { falhou=1; echo "::error::testes de $p"; }; echo "::endgroup::"
           done
+          echo "::group::cli"
+          (cd packages/cli && bun test --timeout 30000 test/service.test.ts test/service-config.test.ts test/service-lifecycle.test.ts) || { falhou=1; echo "::error::testes de cli"; }
+          echo "::endgroup::"
           exit $falhou
 
   app:

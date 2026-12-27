@@ -324,35 +324,9 @@ module.exports = plugin.defineApp((ctx) => {
         });
     }
 
-    async function installCli(distro, attempt) {
-        const script = runtime.installScript(Server.Version() || "");
-        if (!script) {
-            dispatch({ type: "job.failed", distro, attempt, message: I18n.T("error.installQuati") });
-            return;
-        }
-        // Stop any running shared WSL service before replacing the binary so `cli.installed`
-        // starts the upgraded service cleanly.
-        const [found] = await wsl(runtime.sh(runtime.DISCOVER_SCRIPT, distro), runtime.TIMEOUT);
-        const existing = found && found.ok ? runtime.firstLine(found.stdout) : null;
-        if (existing) {
-            await wsl(runtime.sh(runtime.stopServiceScript(existing), distro), runtime.TIMEOUT);
-        }
-        const [out, err] = await wsl(runtime.inDistro(["bash", "-lc", script], distro), runtime.INSTALL_TIMEOUT);
-        const failed = out ? runtime.failed(out, I18n.T("error.installQuati")) : err;
-        if (failed) {
-            dispatch({ type: "job.failed", distro, attempt, message: failed });
-            return;
-        }
-        const [check, checkErr] = await inspectCli(distro);
-        if (!check) {
-            dispatch({ type: "job.failed", distro, attempt, message: checkErr || "" });
-            return;
-        }
-        if (check.error == null) {
-            dispatch({ type: "cli.installed", distro, attempt, check });
-            return;
-        }
-        dispatch({ type: "job.failed", distro, attempt, message: check.error, check });
+    // Quati has no published installer for WSL yet, and the one this came with installs anomalyco/opencode.
+    function installCli(distro, attempt) {
+        dispatch({ type: "job.failed", distro, attempt, message: I18n.T("error.installQuati") });
     }
 
     // ---- Sidecars (`sidecar.ts`) ------------------------------------------------------------
@@ -673,7 +647,7 @@ module.exports = plugin.defineApp((ctx) => {
             });
         } else if (t === "install-cli") {
             task.spawn(async () => {
-                await installCli(effect.distro, effect.attempt);
+                installCli(effect.distro, effect.attempt);
             });
         }
     }

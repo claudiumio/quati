@@ -7,7 +7,7 @@ import { mkdir, rename, rmdir } from "node:fs/promises"
 import path from "node:path"
 
 const fora =
-  /^(LICENSE|THIRD_PARTY_NOTICES\.md|README|CONTRIBUTING|SECURITY|\.github\/|patches\/|script\/nosso-nome\.ts|bun\.lock|packages\/core\/src\/(models-dev\/snapshot\.txt|provider-packages\.generated\.ts)|packages\/desktop\/(vendor|quati)\/)|(^|\/)(LICENSE|THIRD_PARTY_NOTICES\.md)$/
+  /^(LICENSE|THIRD_PARTY_NOTICES\.md|README|CONTRIBUTING|SECURITY|\.github\/|patches\/|script\/(nosso-nome\.ts|conferir-opencode\.sh)|bun\.lock|packages\/core\/src\/(models-dev\/snapshot\.txt|provider-packages\.generated\.ts)|packages\/desktop\/(vendor|quati)\/)|(^|\/)(LICENSE|THIRD_PARTY_NOTICES\.md)$/
 // O que continua com o nome: o provedor opencode-go, endereços, o binário @opencode/pty, o tema do Rune
 // que o app importa, um campo do catálogo do models.dev e as referências aos pull requests de origem.
 const terceiros =

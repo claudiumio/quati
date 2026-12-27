@@ -14,7 +14,7 @@ it.live("keeps the managed service's tab layout and separates remote base paths"
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
     const state = yield* fs.makeTempDirectoryScoped({ prefix: "quati-tab-state-" })
-    const local = "http://127.0.0.1:49374"
+    const local = "http://127.0.0.1:31439"
     yield* fs.writeFileString(path.join(state, ServiceConfig.filename("dev")), JSON.stringify({ url: local, pid: 1 }))
     yield* Effect.gen(function* () {
       expect(yield* ServiceConfig.storageKey(local + "/", "dev")).toBeUndefined()

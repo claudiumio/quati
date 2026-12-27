@@ -27,6 +27,11 @@ export type Options = {
   readonly cors?: readonly string[]
 }
 
+class PortTakenError extends Schema.TaggedError<PortTakenError>()("ServerProcess.PortTakenError", {
+  message: Schema.String,
+  cause: Schema.Defect(),
+}) {}
+
 // The process effect lives until server shutdown; tracing it would parent every request to one process-lifetime trace.
 export const run = Effect.fnUntraced(function* (options: Options) {
   return yield* processEffect(options).pipe(
@@ -68,11 +73,19 @@ const processEffect = Effect.fnUntraced(function* (options: Options) {
       const registrationFile = options.mode === "service" ? yield* ServiceConfig.registrationFile() : undefined
       const config = options.mode === "service" ? yield* ServiceConfig.read() : {}
       const hostname = options.hostname ?? config.hostname ?? "127.0.0.1"
-      const port = options.port ?? config.port ?? (options.mode === "service" ? ServiceConfig.defaultPort() : undefined)
+      const chosenPort = options.port ?? config.port
+      const ports: readonly (number | undefined)[] =
+        chosenPort === undefined && options.mode === "service" ? ServiceConfig.defaultPorts() : [chosenPort]
       const findIncumbent =
-        registrationFile !== undefined && port !== undefined
-          ? Service.incumbent({ file: registrationFile, url: serviceURL(hostname, port) })
-          : undefined
+        registrationFile === undefined
+          ? undefined
+          : Effect.gen(function* () {
+              // On default ports only the registration says which one the running service has. Asking the others would
+              // send the service password to whatever program holds them.
+              const port = chosenPort ?? (yield* ServiceConfig.registeredPort(registrationFile))
+              if (port === undefined || !ports.includes(port)) return undefined
+              return yield* Service.incumbent({ file: registrationFile, url: serviceURL(hostname, port) })
+            })
       if (findIncumbent !== undefined && (yield* findIncumbent) !== undefined) return
       // Older Desktop builds launch the service without its saved environment. This covers variables read at runtime;
       // startup-only ones such as NODE_EXTRA_CA_CERTS must already be in the spawn environment.
@@ -96,114 +109,124 @@ const processEffect = Effect.fnUntraced(function* (options: Options) {
       if (!password) return yield* Effect.fail(new Error("Missing server password"))
       const instanceID = randomUUID()
       const transform = yield* WebUi.handler()
-      const launch = start(
-        {
-          app: {
-            name: process.env.QUATI_CLIENT ?? QUATI_ARTIFACT,
-            version: QUATI_VERSION,
-            channel: QUATI_CHANNEL,
-          },
-          hostname,
-          port,
-          cors: options.cors ?? config.cors,
-          password,
-          pty: { handoff },
-          simulation: truthy(process.env.QUATI_SIMULATE),
-          database: {
-            path: databasePath(global.data),
-          },
-          models: {
-            url: process.env.QUATI_MODELS_URL,
-            file: process.env.QUATI_MODELS_PATH,
-            fetch: Boolean(process.env.QUATI_MODELS_URL) && !truthy(process.env.QUATI_DISABLE_MODELS_FETCH),
-          },
-          config: {
-            directory: process.env.QUATI_CONFIG_DIR,
-            project: !truthy(
-              process.env.QUATI_CONFIG_PROJECT_DISABLE ?? process.env.QUATI_DISABLE_PROJECT_CONFIG,
-            ),
-            // Config reads .claude only for skills; CLAUDE.md is gated under instructions.
-            claude: !(
-              truthy(process.env.QUATI_DISABLE_CLAUDE_CODE) ||
-              truthy(process.env.QUATI_DISABLE_CLAUDE_CODE_SKILLS)
-            ),
-            file: process.env.QUATI_CONFIG,
-            content: process.env.QUATI_CONFIG_CONTENT,
-          },
-          instructions: {
-            claude: !(
-              truthy(process.env.QUATI_DISABLE_CLAUDE_CODE) ||
-              truthy(process.env.QUATI_DISABLE_CLAUDE_CODE_PROMPT)
-            ),
-          },
-          windows: {
-            gitbash: process.env.QUATI_GIT_BASH_PATH,
-          },
-          fs: {
-            filewatcher: !truthy(process.env.QUATI_FILEWATCHER_DISABLE ?? process.env.QUATI_DISABLE_FILEWATCHER),
-            fff:
-              process.env.QUATI_DISABLE_FFF === undefined
-                ? process.platform !== "win32"
-                : !truthy(process.env.QUATI_DISABLE_FFF),
-          },
-        },
-        registrationFile === undefined
-          ? undefined
-          : {
-              onListen: (address, shutdown) =>
-                Effect.gen(function* () {
-                  if (!config.password) yield* ServiceConfig.password(password)
-                  const registrationInterval = process.env.QUATI_TEST_HOME
-                    ? Number(process.env.QUATI_SERVICE_REGISTRATION_INTERVAL_MS)
-                    : Number.NaN
-                  return yield* ServiceRegistration.register({
-                    address,
-                    password,
-                    id: instanceID,
-                    file: registrationFile,
-                    shutdown,
-                    checkInterval:
-                      Number.isFinite(registrationInterval) && registrationInterval > 0
-                        ? registrationInterval
-                        : undefined,
-                  })
-                }),
+      const launch = (port: number | undefined) =>
+        start(
+          {
+            app: {
+              name: process.env.QUATI_CLIENT ?? QUATI_ARTIFACT,
+              version: QUATI_VERSION,
+              channel: QUATI_CHANNEL,
             },
-        transform,
-        () => [],
-      )
-      const server = yield* launch.pipe(
-        Effect.catch((error) => {
-          if (findIncumbent === undefined || !addressInUse(error)) return Effect.fail(error)
-          return Effect.gen(function* () {
-            const bindTimeout = process.env.QUATI_TEST_HOME
-              ? Number(process.env.QUATI_SERVICE_BIND_TIMEOUT_MS)
-              : Number.NaN
-            const deadline = Date.now() + (Number.isFinite(bindTimeout) && bindTimeout > 0 ? bindTimeout : 15_000)
-            while (Date.now() < deadline) {
-              const found = yield* findIncumbent.pipe(Effect.timeoutOption(deadline - Date.now()))
-              if (Option.isSome(found) && found.value !== undefined) return
-              yield* Effect.sleep("100 millis")
-              if (Date.now() >= deadline) break
-              // Failed binds close their scope; a successful bind may take longer than this window to boot.
-              const server = yield* launch.pipe(Effect.catchIf(addressInUse, () => Effect.void))
-              if (server !== undefined) return server
-            }
-            const owner = port === undefined ? undefined : yield* PortOwner.describe(port, hostname)
-            const range =
-              port === undefined || owner !== undefined ? undefined : yield* PortOwner.reserved(port, hostname)
-            return yield* Effect.fail(
-              new Error(
-                range === undefined
-                  ? `Managed service port ${port} on ${hostname} is already in use by ${owner ?? "another process"}. ` +
-                    PortOwner.remedy(owner)
-                  : `Managed service port ${port} on ${hostname} is in a range Windows reserves (${range}). ` +
-                    "Configure another port with `quati service set port <port>` and start the service again.",
-                { cause: error },
+            hostname,
+            port,
+            cors: options.cors ?? config.cors,
+            password,
+            pty: { handoff },
+            simulation: truthy(process.env.QUATI_SIMULATE),
+            database: {
+              path: databasePath(global.data),
+            },
+            models: {
+              url: process.env.QUATI_MODELS_URL,
+              file: process.env.QUATI_MODELS_PATH,
+              fetch: Boolean(process.env.QUATI_MODELS_URL) && !truthy(process.env.QUATI_DISABLE_MODELS_FETCH),
+            },
+            config: {
+              directory: process.env.QUATI_CONFIG_DIR,
+              project: !truthy(process.env.QUATI_CONFIG_PROJECT_DISABLE ?? process.env.QUATI_DISABLE_PROJECT_CONFIG),
+              // Config reads .claude only for skills; CLAUDE.md is gated under instructions.
+              claude: !(
+                truthy(process.env.QUATI_DISABLE_CLAUDE_CODE) || truthy(process.env.QUATI_DISABLE_CLAUDE_CODE_SKILLS)
               ),
-            )
-          })
-        }),
+              file: process.env.QUATI_CONFIG,
+              content: process.env.QUATI_CONFIG_CONTENT,
+            },
+            instructions: {
+              claude: !(
+                truthy(process.env.QUATI_DISABLE_CLAUDE_CODE) || truthy(process.env.QUATI_DISABLE_CLAUDE_CODE_PROMPT)
+              ),
+            },
+            windows: {
+              gitbash: process.env.QUATI_GIT_BASH_PATH,
+            },
+            fs: {
+              filewatcher: !truthy(process.env.QUATI_FILEWATCHER_DISABLE ?? process.env.QUATI_DISABLE_FILEWATCHER),
+              fff:
+                process.env.QUATI_DISABLE_FFF === undefined
+                  ? process.platform !== "win32"
+                  : !truthy(process.env.QUATI_DISABLE_FFF),
+            },
+          },
+          registrationFile === undefined
+            ? undefined
+            : {
+                onListen: (address, shutdown) =>
+                  Effect.gen(function* () {
+                    if (!config.password) yield* ServiceConfig.password(password)
+                    const registrationInterval = process.env.QUATI_TEST_HOME
+                      ? Number(process.env.QUATI_SERVICE_REGISTRATION_INTERVAL_MS)
+                      : Number.NaN
+                    return yield* ServiceRegistration.register({
+                      address,
+                      password,
+                      id: instanceID,
+                      file: registrationFile,
+                      shutdown,
+                      checkInterval:
+                        Number.isFinite(registrationInterval) && registrationInterval > 0
+                          ? registrationInterval
+                          : undefined,
+                    })
+                  }),
+              },
+          transform,
+          () => [],
+        )
+      // Undefined means another service process already runs, so this one has nothing to do.
+      const bind = (port: number | undefined) =>
+        launch(port).pipe(
+          Effect.catch((error) => {
+            if (findIncumbent === undefined || !addressInUse(error)) return Effect.fail(error)
+            return Effect.gen(function* () {
+              const bindTimeout = process.env.QUATI_TEST_HOME
+                ? Number(process.env.QUATI_SERVICE_BIND_TIMEOUT_MS)
+                : Number.NaN
+              // A chosen port is worth waiting for; a default one has another to fall back to.
+              const patience = chosenPort === undefined ? 5_000 : 15_000
+              const deadline = Date.now() + (Number.isFinite(bindTimeout) && bindTimeout > 0 ? bindTimeout : patience)
+              while (Date.now() < deadline) {
+                const found = yield* findIncumbent.pipe(Effect.timeoutOption(deadline - Date.now()))
+                if (Option.isSome(found) && found.value !== undefined) return
+                yield* Effect.sleep("100 millis")
+                if (Date.now() >= deadline) break
+                // Failed binds close their scope; a successful bind may take longer than this window to boot.
+                const server = yield* launch(port).pipe(Effect.catchIf(addressInUse, () => Effect.void))
+                if (server !== undefined) return server
+              }
+              const owner = port === undefined ? undefined : yield* PortOwner.describe(port, hostname)
+              const range =
+                port === undefined || owner !== undefined ? undefined : yield* PortOwner.reserved(port, hostname)
+              return yield* new PortTakenError({
+                message:
+                  range === undefined
+                    ? `Managed service port ${port} on ${hostname} is already in use by ${owner ?? "another process"}. ` +
+                      PortOwner.remedy(owner)
+                    : `Managed service port ${port} on ${hostname} is in a range Windows reserves (${range}). ` +
+                      "Configure another port with `quati service set port <port>` and start the service again.",
+                cause: error,
+              })
+            })
+          }),
+        )
+      const server = yield* ports.slice(1).reduce(
+        (attempt, port) =>
+          attempt.pipe(
+            Effect.catchIf(
+              (error) => error instanceof PortTakenError,
+              (error) => Effect.logWarning(error.message).pipe(Effect.andThen(bind(port))),
+            ),
+          ),
+        bind(ports[0]),
       )
       if (server === undefined) return
       const url = HttpServer.formatAddress(server.address)

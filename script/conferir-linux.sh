@@ -7,7 +7,7 @@ pacotes=$(realpath "$1")
 mkdir -p "$2" && telas=$(realpath "$2")
 sudo apt-get install -y -q "$(ls "$pacotes"/*.deb)" xvfb xdotool imagemagick mesa-vulkan-drivers libxkbcommon-x11-0 > /dev/null
 Xvfb :77 -screen 0 1280x800x24 > /dev/null 2>&1 & x=$!
-trap 'kill $x; pkill -f "serve --service" || true' EXIT
+trap 'kill $x; pkill -f "quati[^ /]* serve --service" || true' EXIT
 sleep 1
 
 abrir() { # NOME COMANDO...
@@ -19,8 +19,8 @@ abrir() { # NOME COMANDO...
   kill -0 "$pid" || { echo "o app fechou sozinho" >&2; tail -50 "$telas/$nome.log" >&2; exit 1; }
   DISPLAY=:77 import -window root "$telas/$nome.png"
   ps -eo pid,rss,args | awk '/quati/&&!/awk|conferir/{printf "%d MB  %s\n",$2/1024,substr($0,index($0,$3),110)}' | tee "$telas/$nome-memoria.txt"
-  pgrep -f 'serve --service' > /dev/null || { echo "o servidor não subiu" >&2; tail -50 "$telas/$nome.log" >&2; exit 1; }
-  kill "$pid"; sleep 2; pkill -f 'serve --service' || true
+  pgrep -f 'quati[^ /]* serve --service' > /dev/null || { echo "o servidor não subiu" >&2; tail -50 "$telas/$nome.log" >&2; exit 1; }
+  kill "$pid"; sleep 2; pkill -f 'quati[^ /]* serve --service' || true
 }
 
 quati --version && quati-desktop --version
