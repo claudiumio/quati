@@ -42,12 +42,21 @@ jobs:
   app:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    # Para o teste da tela de PRs ler os deste repositório.
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+      statuses: read
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-bun
       # Baixa o Rust da versão do projeto antes, porque duas conferências ao mesmo tempo atropelam o download.
       - run: cd packages/desktop && rustup toolchain install && cargo --version
       - run: bash packages/desktop/scripts/guardrails.sh
+      - run: cd packages/desktop/plugins/prs && bun test
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Testes do app
         run: |
           sudo apt-get update -q

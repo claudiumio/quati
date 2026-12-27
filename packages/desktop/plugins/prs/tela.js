@@ -75,13 +75,36 @@ function fala(env, quem, verbo, quando, texto, chave) {
     ]);
 }
 
-function conversa(env, a) {
+function campo(env, view, a) {
+    return ui.col({ key: "campo", gap: 8, px: 20, pb: 16 }, [
+        ui.field({ key: "comentario", w: "full", editor: env.editor, multiline: true, minH: 56, placeholder: env.I18n.T("escreva"), readOnly: !!a.mandando, onSubmit: view.Handler(() => env.comenta(a)) }),
+        ui.row({ justify: "end" }, [ui.button({ text: env.I18n.T("comentar"), size: "small", variant: "primary", disabled: !!a.mandando, onPress: view.Handler(() => env.comenta(a)) })]),
+    ]);
+}
+
+// Merge muda a branch de todo mundo: o primeiro clique só pergunta.
+function merge(env, view, a) {
+    const { I18n } = env;
+    const { pr } = a;
+    if (dados.grupo(pr).id !== "prontos" || !a.completo) return null;
+    if (!a.confirma) return ui.button({ text: I18n.T("merge"), icon: "merge", size: "small", onPress: view.Handler(() => env.confirma(a, true)) });
+    return ui.row({ gap: 6, align: "center" }, [
+        ui.text(I18n.T("mergePergunta", { para: pr.baseRefName }), { size: 13, color: "text-base", noWrap: true }),
+        ui.button({ text: I18n.T("cancelar"), size: "small", variant: "ghost", disabled: !!a.mandando, onPress: view.Handler(() => env.confirma(a, false)) }),
+        ui.button({ text: I18n.T("merge"), size: "small", variant: "primary", disabled: !!a.mandando, onPress: view.Handler(() => { env.merge(a); }) }),
+    ]);
+}
+
+function conversa(env, view, a) {
     const { pr } = a;
     const itens = [fala(env, pr.author?.login || "?", "", pr.createdAt || pr.updatedAt, pr.body || env.I18n.T("semDescricao"), "descricao")];
     dados.conversa(pr).forEach((c, i) => {
         itens.push(fala(env, c.quem, env.I18n.T(c.veredito ? `veredito.${c.veredito}` : "comentou"), c.quando, c.texto, `fala-${i}`));
     });
-    return ui.col({ key: "conversa", gap: 12, px: 20, pb: 20, scrollY: true, grow: 1, minH: 0 }, itens);
+    return ui.col({ key: "conversa", grow: 1, minH: 0, gap: 12 }, [
+        ui.col({ key: "falas", gap: 12, px: 20, pb: 4, scrollY: true, grow: 1, minH: 0 }, itens),
+        campo(env, view, a),
+    ]);
 }
 
 function listaDeChecks(env, view, pr) {
@@ -111,7 +134,7 @@ exports.pr = function (env, view, chave, a) {
     else if (a.aba === "mudancas") {
         corpo = a.diff ? ui.box({ key: "mudancas", grow: 1, minH: 0 }, [ui.diffView({ diff: a.diff, mode: "unified", list: true, h: "full" })])
             : ui.text(a.semDiff || I18n.T("lendo"), { px: 20, color: "text-weak" });
-    } else corpo = a.completo ? conversa(env, a) : ui.text(I18n.T("lendo"), { px: 20, color: "text-weak" });
+    } else corpo = a.completo ? conversa(env, view, a) : ui.text(I18n.T("lendo"), { px: 20, color: "text-weak" });
     return ui.col({ key: "pr", h: "full", gap: 14 }, [
         ui.col({ px: 20, pt: 18, gap: 8 }, [
             ui.row({ gap: 8, align: "center", pr: 32 }, [
@@ -135,8 +158,10 @@ exports.pr = function (env, view, chave, a) {
                     ],
                 }),
                 ui.spacer(),
+                merge(env, view, a),
                 ui.button({ text: I18n.T("abrir"), icon: "square-arrow-top-right", size: "small", onPress: view.Handler(() => env.abrirNoGitHub(pr.url)) }),
             ]),
+            a.erro ? ui.text(a.erro, { size: 13, color: "status-danger", wrap: true }) : null,
         ]),
         corpo,
     ]);

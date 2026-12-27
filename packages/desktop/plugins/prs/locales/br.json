@@ -42,5 +42,11 @@
   "veredito.DISMISSED": "teve a revisão descartada",
   "veredito.PENDING": "ainda está revisando",
   "comentou": "comentou",
-  "cabecalho": "{{quem}} quer levar {{de}} para {{para}}"
+  "cabecalho": "{{quem}} quer levar {{de}} para {{para}}",
+  "escreva": "Escreva um comentário",
+  "comentar": "Comentar",
+  "merge": "Fazer merge",
+  "mergePergunta": "Levar para {{para}} agora?",
+  "cancelar": "Cancelar",
+  "falha.mandar": "O GitHub não aceitou."
 }

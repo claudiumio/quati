@@ -42,5 +42,11 @@
   "veredito.DISMISSED": "had the review dismissed",
   "veredito.PENDING": "is still reviewing",
   "comentou": "commented",
-  "cabecalho": "{{quem}} wants to merge {{de}} into {{para}}"
+  "cabecalho": "{{quem}} wants to merge {{de}} into {{para}}",
+  "escreva": "Write a comment",
+  "comentar": "Comment",
+  "merge": "Merge",
+  "mergePergunta": "Merge into {{para}} now?",
+  "cancelar": "Cancel",
+  "falha.mandar": "GitHub didn't accept it."
 }

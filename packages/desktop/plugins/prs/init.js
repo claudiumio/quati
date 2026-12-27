@@ -1,5 +1,5 @@
 // Os pull requests do projeto na barra lateral, por estado, e uma tela para cada um. Quem fala com o GitHub é o gh
-// da pessoa, e só depois que ela liga. Por enquanto só lê: comentar, revisar e fazer merge continuam no GitHub.
+// da pessoa, e só depois que ela liga. Comentar e fazer merge só com o clique dela; revisar continua no GitHub.
 
 const plugin = require("@quati/plugin");
 const ui = require("@quati/ui");
@@ -18,6 +18,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const Dialog = ctx.GetService("Dialog");
     const System = ctx.GetService("System");
     const Diff = ctx.GetService("Diff");
+    const editor = ctx.CreateEditor();
     const changed = ctx.CreateSignal();
     const ligado = ctx.GetService("Store").Value("ligado", false);
     const projetos = {}; // pasta -> { estado, prs, falha, dito, quando }
@@ -25,7 +26,7 @@ module.exports = plugin.defineWindow((ctx) => {
     let atual = "";
     let fechado = false;
 
-    const gh = (pasta, args) => Process.RunAsync({ program: "gh", args, cwd: pasta, timeout: 30, env: { GH_PROMPT_DISABLED: "1", NO_COLOR: "1" } });
+    const gh = (pasta, args, stdin) => Process.RunAsync({ program: "gh", args, stdin, cwd: pasta, timeout: 30, env: { GH_PROMPT_DISABLED: "1", NO_COLOR: "1" } });
     const dito = (saida) => (saida.stderr || saida.error || "").split("\n")[0].slice(0, 160);
 
     async function le(pasta) {
@@ -44,8 +45,14 @@ module.exports = plugin.defineWindow((ctx) => {
 
     async function abre(pasta, pr) {
         const chave = `${pasta}#${pr.number}`;
-        const a = (abertos[chave] = { pr, aba: "conversa", ...abertos[chave] });
+        const a = (abertos[chave] = { aba: "conversa", ...abertos[chave], pasta, pr, confirma: false, erro: null });
+        editor.SetText("");
         Dialog.Open("pr", { chave });
+        await detalha(a);
+    }
+
+    async function detalha(a) {
+        const { pasta, pr } = a;
         const [detalhe, patch] = await Promise.all([
             gh(pasta, ["pr", "view", String(pr.number), "--json", dados.DETALHE]),
             gh(pasta, ["pr", "diff", String(pr.number)]),
@@ -58,8 +65,24 @@ module.exports = plugin.defineWindow((ctx) => {
         changed.Fire();
     }
 
+    // Comenta ou faz merge e lê tudo de novo. O texto só sai do campo depois que o GitHub aceitou.
+    async function manda(a, args, stdin) {
+        if (a.mandando) return false;
+        a.mandando = true;
+        a.erro = null;
+        changed.Fire();
+        const saida = await gh(a.pasta, args, stdin);
+        a.mandando = false;
+        a.confirma = false;
+        a.erro = saida.ok ? null : dito(saida) || I18n.T("falha.mandar");
+        changed.Fire();
+        if (saida.ok) await Promise.all([detalha(a), le(a.pasta)]);
+        return saida.ok;
+    }
+
     const env = {
         I18n,
+        editor,
         ligado,
         abre,
         le,
@@ -69,6 +92,22 @@ module.exports = plugin.defineWindow((ctx) => {
             if (sim && atual) task.spawn(() => le(atual));
             changed.Fire();
         },
+        comenta(a) {
+            const texto = editor.Text().trim();
+            if (texto) task.spawn(async () => {
+                if (await manda(a, ["pr", "comment", String(a.pr.number), "--body-file", "-"], texto)) editor.SetText("");
+            });
+        },
+        confirma(a, sim) {
+            a.confirma = sim;
+            changed.Fire();
+        },
+        merge: (a) => task.spawn(async () => {
+            // Do jeito que o repositório prefere, e só se ninguém mandou commit depois do que está na tela.
+            const repo = await gh(a.pasta, ["repo", "view", "--json", "viewerDefaultMergeMethod"]);
+            const jeito = repo.ok ? JSON.parse(repo.stdout).viewerDefaultMergeMethod.toLowerCase() : "merge";
+            await manda(a, ["pr", "merge", String(a.pr.number), `--${jeito}`, "--match-head-commit", a.pr.headRefOid]);
+        }),
         aba(chave, { value: qual }) {
             abertos[chave].aba = qual;
             changed.Fire();

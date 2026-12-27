@@ -1,7 +1,7 @@
 // O que o gh devolve, lido para a tela. Sem interface aqui, para dar para testar sozinho.
 
 const LISTA = "number,title,state,isDraft,mergeable,mergeStateStatus,reviewDecision,statusCheckRollup,author,headRefName,createdAt,updatedAt,url,additions,deletions";
-const DETALHE = `${LISTA},body,baseRefName,changedFiles,comments,reviews`;
+const DETALHE = `${LISTA},headRefOid,body,baseRefName,changedFiles,comments,reviews`;
 
 // Do que pede atenção para o que já acabou.
 const GRUPOS = ["prontos", "bloqueados", "esperando", "rascunhos", "mergeados"];
