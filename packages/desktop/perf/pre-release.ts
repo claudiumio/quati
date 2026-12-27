@@ -12,8 +12,8 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpath
 import { cpus, homedir, release, tmpdir, totalmem } from "node:os"
 import path from "node:path"
 
-export const DEFAULT_REPO = "anomalyco/opencode"
-export const DEFAULT_FILES_BASE = "https://opencode.ai/files/bin"
+export const DEFAULT_REPO = "claudiumio/quati"
+export const DEFAULT_FILES_BASE = "https://github.com/claudiumio/quati/releases/download"
 export const DEFAULT_REMOTE_SCRIPT = "packages/desktop/perf/pre-release.ts"
 export const DEFAULT_SUITE = ["binary-size", "update-restart", "launch", "interactions", "interactions-headless", "streaming"] as const
 export const HEADLESS_SUITE = ["binary-size", "update-restart", "interactions-headless"] as const

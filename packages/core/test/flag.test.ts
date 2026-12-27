@@ -36,7 +36,7 @@ const every = (
   local: Flag.State = { enabled: false, source: "default" },
 ): Record<Flag.Key, Flag.State> => ({
   ...Record.map(ConfigFlag.registry, () => state),
-  todo: { enabled: false, source: "default" },
+  todo: state.source === "default" ? { enabled: true, source: "default" } : state,
   model_speeds: { enabled: false, source: "default" },
   quati_api: local,
 })
@@ -53,7 +53,7 @@ describe("Flag.resolve", () => {
     )
   })
 
-  test.each(["todo", "model_speeds"] as const)(
+  test.each(["model_speeds"] as const)(
     "%s is opt-in only: on only when named in QUATI_FLAGS or experimental.%s",
     (key) => {
       expect(Flag.resolve({ entries: [], channel: "dev", overrides: "all" })[key]).toEqual({

@@ -8,7 +8,7 @@ export const wildcard = "all"
  * named explicitly in `experimental.<key>` or `QUATI_FLAGS`. Read a flag with Core's `Flag.enabled("<key>")`.
  */
 export const registry = {
-  todo: "Enable the experimental todowrite tool. Off by default in every build, including local and dev; opt in with QUATI_FLAGS=todo or experimental.todo: true.",
+  todo: "Give the agent a plan it keeps up to date, shown over the message box. On by default in every build; turn it off with QUATI_FLAGS=-todo or experimental.todo: false.",
   media_blob: "Store new session media once in a deduplicated blob table instead of inline in every message row.",
   session_asset:
     "List the images, videos, audio and documents a session shows at GET /api/experimental/session/:sessionID/asset, from a server-side index that session.asset.* events keep current.",
@@ -59,7 +59,10 @@ export type Key = keyof typeof registry
 /** Flags the server reports to clients at `GET /api/experimental/flag`, so they can adapt their UI. */
 export const ui: readonly Key[] = ["full_codemode", "mcp_apps", "sidebar_multi_select", "no_project"]
 
-export const optInOnly: ReadonlySet<Key> = new Set(["todo", "model_speeds"])
+export const optInOnly: ReadonlySet<Key> = new Set(["model_speeds"])
+
+/** Ligadas em qualquer versão. O plano do agente faz parte da tela da conversa. */
+export const alwaysOn: ReadonlySet<Key> = new Set(["todo"])
 
 /** Flags that stay off outside local and dev builds, whatever `QUATI_FLAGS` or config say. */
 export const localOnly: ReadonlySet<Key> = new Set(["quati_api"])

@@ -960,5 +960,8 @@
   "rune.quati.erro.modelo": "The model answered with an error",
   "rune.quati.erro.salvo": "What I've done so far is saved. Send a message and I'll try again.",
   "rune.quati.erro.semRede": "I can't reach {{host}}. Check your internet.",
-  "rune.quati.conectar.achada": "Use the key I found on this computer ({{nome}})"
+  "rune.quati.conectar.achada": "Use the key I found on this computer ({{nome}})",
+  "rune.quati.plano.conta": "{{feitos}} of {{total}}",
+  "rune.quati.plano.seguindo": "Following the plan",
+  "rune.quati.plano.feito": "I did the whole plan"
 }

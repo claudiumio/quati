@@ -1092,7 +1092,7 @@
   "settings.about.trademark": "Quati ialah tanda dagangan berdaftar Anomaly Innovations, Inc.",
   "settings.about.typeset": "Set taip dalam Inter dan OpenMono",
   "settings.about.version": "Versi {{version}}",
-  "settings.about.website": "www.opencode.ai",
+  "settings.about.website": "github.com/claudiumio/quati",
   "settings.about.writtenByNames": "Ditulis oleh {{names}}",
   "settings.appearance.description": "Sesuaikan tema dan fon",
   "settings.appearance.row.reduceMotion.description": "Kurangkan animasi atau ikut sistem anda",

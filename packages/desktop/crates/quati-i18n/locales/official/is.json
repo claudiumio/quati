@@ -1093,7 +1093,7 @@
   "settings.about.trademark": "Quati er skráð vörumerki Anomaly Innovations, Inc.",
   "settings.about.typeset": "Tegund í Inter og OpenMono",
   "settings.about.version": "Útgáfa {{version}}",
-  "settings.about.website": "www.opencode.ai",
+  "settings.about.website": "github.com/claudiumio/quati",
   "settings.about.writtenByNames": "Skrifað af {{names}}",
   "settings.appearance.description": "Sérsníddu þema og leturgerðir",
   "settings.appearance.row.reduceMotion.description": "Draga úr hreyfimyndum eða fylgja kerfinu",

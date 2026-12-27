@@ -11,7 +11,6 @@
  * the provider's API. APIs the provider doesn't serve at its own base URL are skipped.
  */
 import path from "node:path"
-import { syncCatalogs } from "../../ai-rs/script/sync-catalog.ts"
 
 // models.dev provider -> `sdk.opencodeai` entrypoint -> [API name, base URL the provider sends that API to].
 const PROVIDERS: Record<string, Record<string, readonly [string, string]>> = {
@@ -19,14 +18,6 @@ const PROVIDERS: Record<string, Record<string, readonly [string, string]>> = {
   openai: {
     "@quati/ai/providers/openai/responses": ["responses", "https://api.openai.com/v1"],
     "@quati/ai/providers/openai/chat": ["chat-completions", "https://api.openai.com/v1"],
-  },
-  quati: {
-    "@quati/ai/providers/openai-compatible": ["chat-completions", "https://opencode.ai/inference/openai/v1"],
-    "@quati/ai/providers/anthropic": ["messages", "https://opencode.ai/inference/anthropic/v1"],
-    "@quati/ai/providers/openai/responses": ["responses", "https://opencode.ai/inference/openai/v1"],
-    "@quati/ai/providers/google": ["generate-content", "https://opencode.ai/inference/google/v1beta"],
-    "@quati/ai/providers/google/interactions": ["interactions", "https://opencode.ai/inference/google/v1beta"],
-    "@quati/ai/providers/mistral": ["mistral-chat", "https://opencode.ai/inference/openai/v1"],
   },
 }
 
@@ -187,7 +178,6 @@ for (const [provider, entrypoints] of Object.entries(PROVIDERS)) {
   await Bun.write(path.join(import.meta.dir, `../src/providers/catalog/${provider}.json`), `{\n${body}\n}\n`)
 }
 
-await syncCatalogs({ providers: Object.keys(PROVIDERS) })
 
 function definition(model: ParsedModel, api: ParsedApi, name: string) {
   return defined({

@@ -1092,7 +1092,7 @@
   "settings.about.trademark": "Quati on ettevõtte Anomaly Innovations, Inc. registreeritud kaubamärk.",
   "settings.about.typeset": "Sisestatud Inter ja OpenMono",
   "settings.about.version": "Versioon {{version}}",
-  "settings.about.website": "www.opencode.ai",
+  "settings.about.website": "github.com/claudiumio/quati",
   "settings.about.writtenByNames": "Kirjutas {{names}}",
   "settings.appearance.description": "Kohandage teemat ja fonte",
   "settings.appearance.row.reduceMotion.description": "Vähenda animatsioone või järgi süsteemi seadet",

@@ -1092,7 +1092,7 @@
   "settings.about.trademark": "Quati เป็นเครื่องหมายการค้าจดทะเบียนของ Anomaly Innovations, Inc.",
   "settings.about.typeset": "เรียงพิมพ์ใน Inter และ OpenMono",
   "settings.about.version": "เวอร์ชัน {{version}}",
-  "settings.about.website": "www.opencode.ai",
+  "settings.about.website": "github.com/claudiumio/quati",
   "settings.about.writtenByNames": "เขียนโดย {{names}}",
   "settings.appearance.description": "ปรับแต่งธีมและแบบอักษร",
   "settings.appearance.row.reduceMotion.description": "ลดภาพเคลื่อนไหวหรือใช้ตามระบบ",

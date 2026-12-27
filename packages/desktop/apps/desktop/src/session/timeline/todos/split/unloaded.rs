@@ -29,22 +29,22 @@ use crate::todos::{Status, Todo};
 use crate::{App, widgets};
 
 const PILL_TEXT_MAX: f32 = 260.0;
-const RING: &str = r#"<circle cx="8" cy="8" r="6.5" stroke="currentColor"/>"#;
+const RING: &str = r#"<rect x="1.5" y="1.5" width="13" height="13" rx="2" stroke="currentColor"/>"#;
 static PENDING: Icon = Icon { name: "todo-pending", view: 16.0, body: RING };
 static IN_PROGRESS: Icon = Icon {
     name: "todo-in-progress",
     view: 16.0,
-    body: r#"<circle cx="8" cy="8" r="6.5" stroke="currentColor"/><path d="M8 4a4 4 0 0 0 0 8V4Z" fill="currentColor"/>"#,
+    body: r#"<rect x="1.5" y="1.5" width="13" height="13" rx="2" stroke="currentColor"/><path d="M5 5h6v6H5z" fill="currentColor"/>"#,
 };
 static COMPLETED: Icon = Icon {
     name: "todo-completed",
     view: 16.0,
-    body: r#"<circle cx="8" cy="8" r="6.5" stroke="currentColor"/><circle cx="8" cy="8" r="4" fill="currentColor"/>"#,
+    body: r##"<path d="M3 1h10a2 2 0 0 1 2 2v12H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2Zm8.2 3.9L7 9.6 4.9 7.7l-.9 1 3.1 2.8 5.1-5.7Z" fill="currentColor" fill-rule="evenodd"/>"##,
 };
 static CANCELLED: Icon = Icon {
     name: "todo-cancelled",
     view: 16.0,
-    body: r#"<circle cx="8" cy="8" r="6.5" stroke="currentColor"/><path d="M3.5 12.5 12.5 3.5" stroke="currentColor"/>"#,
+    body: r#"<rect x="1.5" y="1.5" width="13" height="13" rx="2" stroke="currentColor"/><path d="M3.5 12.5 12.5 3.5" stroke="currentColor"/>"#,
 };
 const BADGE: TextStyle = TextStyle::new(11.0, 530.0).lh(11.0).tracking(0.05).features("\"tnum\"");
 
@@ -216,8 +216,8 @@ pub(super) fn has_active_todos(s: &App, id: &str) -> bool {
 fn pill_glyph(p: &Pal, status: Status) -> El {
     let (shape, color) = match status {
         Status::Pending => (&PENDING, p.icon_faint),
-        Status::InProgress => (&IN_PROGRESS, p.warning),
-        Status::Completed => (&COMPLETED, p.icon_muted),
+        Status::InProgress => (&IN_PROGRESS, p.v2.icon_accent),
+        Status::Completed => (&COMPLETED, p.v2.icon_accent),
         Status::Cancelled => (&CANCELLED, p.icon_faint),
     };
     el().key("todo-glyph")
@@ -263,6 +263,13 @@ pub(super) fn pill(s: &App, p: &Pal, id: &str) -> Option<El> {
                 .max_w(PILL_TEXT_MAX)
                 .shrink()
                 .min_w(0.0),
+        )
+        .child(
+            text(t!("rune.quati.plano.conta", feitos = todos.iter().filter(|item| item.finished()).count(), total = todos.len()))
+                .key(format!("todo-count-{id}"))
+                .font(UI)
+                .color(p.muted)
+                .nowrap(),
         );
     if more > 0 {
         let hairline = Shadow { spread: 0.5, color: p.border, inset: true, ..Shadow::default() };

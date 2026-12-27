@@ -1092,7 +1092,7 @@
   "settings.about.trademark": "Quati-ը Anomaly Innovations, Inc.-ի գրանցված ապրանքային նշանն է։",
   "settings.about.typeset": "Շարված է Inter և OpenMono տառատեսակներով",
   "settings.about.version": "Տարբերակ {{version}}",
-  "settings.about.website": "www.opencode.ai",
+  "settings.about.website": "github.com/claudiumio/quati",
   "settings.about.writtenByNames": "Գրել է՝ {{names}}",
   "settings.appearance.description": "Կարգավորեք թեման և տառատեսակները",
   "settings.appearance.row.reduceMotion.description": "Նվազեցնել անիմացիաները կամ հետևել համակարգին",

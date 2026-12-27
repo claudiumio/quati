@@ -1092,7 +1092,7 @@
   "settings.about.trademark": "Quati是Anomaly Innovations, Inc.的注册商标。",
   "settings.about.typeset": "Inter和OpenMono中的排版",
   "settings.about.version": "版本{{version}}",
-  "settings.about.website": "www.opencode.ai",
+  "settings.about.website": "github.com/claudiumio/quati",
   "settings.about.writtenByNames": "作者：{{names}}",
   "settings.appearance.description": "自定义主题和字体",
   "settings.appearance.row.reduceMotion.description": "减弱动画效果，或跟随系统设置",

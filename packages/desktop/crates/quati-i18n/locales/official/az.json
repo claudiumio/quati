@@ -1092,7 +1092,7 @@
   "settings.about.trademark": "Quati, Anomaly Innovations, Inc. şirkətinin qeydiyyatdan keçmiş ticarət nişanıdır.",
   "settings.about.typeset": "Inter və OpenMono şriftləri ilə tərtib olunub",
   "settings.about.version": "Versiya {{version}}",
-  "settings.about.website": "www.opencode.ai",
+  "settings.about.website": "github.com/claudiumio/quati",
   "settings.about.writtenByNames": "Müəllif: {{names}}",
   "settings.appearance.description": "Mövzunu və şriftləri fərdiləşdirin",
   "settings.appearance.row.reduceMotion.description": "Animasiyaları azaldın və ya sisteminizə uyğunlaşdırın",

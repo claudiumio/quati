@@ -1172,7 +1172,7 @@
   "settings.about.trademark": "⁨Quati⁩ علامة تجارية مسجلة لشركة ⁨Anomaly Innovations, Inc.⁩",
   "settings.about.typeset": "منضّد بخطي ⁨Inter⁩ و⁨OpenMono⁩",
   "settings.about.version": "الإصدار ⁨{{version}}⁩",
-  "settings.about.website": "⁨www.opencode.ai⁩",
+  "settings.about.website": "⁨github.com/claudiumio/quati⁩",
   "settings.about.writtenByNames": "كتبه ⁨{{names}}⁩",
   "settings.appearance.description": "تخصيص السمة والخطوط",
   "settings.appearance.row.reduceMotion.description": "تقليل الرسوم المتحركة أو مطابقة إعداد النظام",

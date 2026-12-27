@@ -535,42 +535,6 @@ const asset = Media.url("https://files.example.com/report.pdf", {
 await ai.write(asset, "./report.pdf") // also ai.bytes(asset), ai.base64(asset), ai.dataUrl(asset), ai.chunks(asset), ai.materialize(asset)
 ```
 
-## Quati
-
-`quati()` is Quati's pay-as-you-go API, authenticated with `OPENCODE_API_KEY`. A [bundled](#bundled-models) model
-uses the API models.dev recommends for it; any other model defaults to Chat Completions. Name another API with `{ api }`.
-Each API reaches its own Quati endpoint with the auth header it expects.
-
-```ts
-import { quati } from "@quati/ai/providers"
-
-const provider = quati({ apiKey: process.env.OPENCODE_API_KEY })
-
-provider.model("kimi-k3") // chat-completions
-provider.model("claude-opus-5-5") // messages, from its bundled entry
-provider.model("claude-opus-4-7", { api: "messages" })
-provider.model("gpt-5.5", { api: "responses" })
-provider.model("gemini-3.5-flash", { api: "generate-content" }) // or "interactions"
-provider.image("gpt-image-2", { api: "openai-images" }) // or "google-images", "interactions-images", "xai-images"
-provider.video("grok-imagine-video-1.5", { api: "xai-video" }) // or "google-interactions-video", "minimax-video", "seedance-video"
-provider.embedding("bge-m3")
-provider.transcription("gpt-transcribe")
-provider.decision("jev-1.14") // or { api: "openai-decisions" }
-```
-
-| API                                                                                                            | Endpoint                                        |
-| -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| `chat-completions`, `responses`, `mistral-chat`                                                                | `https://opencode.ai/inference/openai/v1`       |
-| `openai-images`, `openai-embeddings`, `openai-transcription`, `openai-decisions`                               | `https://opencode.ai/inference/openai/v1`       |
-| `messages`                                                                                                     | `https://opencode.ai/inference/anthropic/v1`    |
-| `generate-content`, `interactions`, `google-images`, `interactions-images`, `google-interactions-video` | `https://opencode.ai/inference/google/v1beta`   |
-| `xai-images`, `xai-video`                                                                                      | `https://opencode.ai/inference/xai/v1`          |
-| `minimax-video`                                                                                                | `https://opencode.ai/inference/minimax`         |
-| `seedance-video`                                                                                               | `https://opencode.ai/inference/byteplus/api/v3` |
-| `system-one`                                                                                                   | `https://opencode.ai/inference/systemone/v1`    |
-
-Each model's [models.dev](https://models.dev) entry lists the APIs it serves.
-
 ## Venice AI
 
 `venice()` provides native Chat Completions with streaming tools and reasoning. `venice().model(id)` selects
@@ -2282,7 +2246,7 @@ const gateway = cloudflareAIGateway({ accountId, gatewayApiKey: process.env.CLOU
 
 For a provider that needs no key, such as a local server, pass `apiKey: false`: the package skips the environment lookup and sends no auth header (Amazon Bedrock and Google Vertex keep their own auth).
 
-Included LLM providers: OpenAI, Anthropic, Google (Gemini), Google Vertex, Amazon Bedrock (Converse and Mantle), Azure OpenAI, Alibaba, Baseten, Cerebras, Cohere, Cloudflare AI Gateway, Cloudflare Workers AI, DeepInfra, DeepSeek, DigitalOcean, Fireworks, Groq, Meta, MiniMax, Mistral, Moonshot, OpenRouter, TogetherAI, Venice, Vercel AI Gateway, xAI, Z.ai, and Z.ai Coding Plan. TypeSafe AI exposes decision models only. Quati serves every API format its models use (see [Quati](#quati)). Generic Chat Completions, Responses, and Anthropic Messages-compatible entrypoints support custom endpoints.
+Included LLM providers: OpenAI, Anthropic, Google (Gemini), Google Vertex, Amazon Bedrock (Converse and Mantle), Azure OpenAI, Alibaba, Baseten, Cerebras, Cohere, Cloudflare AI Gateway, Cloudflare Workers AI, DeepInfra, DeepSeek, DigitalOcean, Fireworks, Groq, Meta, MiniMax, Mistral, Moonshot, OpenRouter, TogetherAI, Venice, Vercel AI Gateway, xAI, Z.ai, and Z.ai Coding Plan. TypeSafe AI exposes decision models only. Generic Chat Completions, Responses, and Anthropic Messages-compatible entrypoints support custom endpoints.
 
 Each named provider owns its module, endpoint and authentication. Providers with the same wire format share the protocol module's API:
 
@@ -2396,7 +2360,7 @@ const defined = quati().model("claude-opus-5-5", { api: "messages", limits: { co
 const fresh = quati().model("claude-opus-6", { api: "messages" }) // not bundled yet
 ```
 
-`bun run catalog [path-or-url]` (or `bun script/catalog.ts [path-or-url]`) regenerates `src/providers/catalog/*.json` and syncs the Rust copies in `packages/ai-rs/crates/quati-ai/catalog/*.json` from models.dev's v2 catalog.
+`bun run catalog [path-or-url]` (or `bun script/catalog.ts [path-or-url]`) regenerates `src/providers/catalog/*.json` from models.dev's v2 catalog.
 
 ## Provider options & HTTP overlays
 

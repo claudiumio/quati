@@ -1092,7 +1092,7 @@
   "settings.about.trademark": "Quati là nhãn hiệu đã đăng ký của Anomaly Innovations, Inc.",
   "settings.about.typeset": "Bộ sắp chữ trong Inter và OpenMono",
   "settings.about.version": "Phiên bản {{version}}",
-  "settings.about.website": "www.opencode.ai",
+  "settings.about.website": "github.com/claudiumio/quati",
   "settings.about.writtenByNames": "Được viết bởi {{names}}",
   "settings.appearance.description": "Tùy chỉnh chủ đề và phông chữ",
   "settings.appearance.row.reduceMotion.description": "Giảm hiệu ứng động hoặc theo hệ thống",

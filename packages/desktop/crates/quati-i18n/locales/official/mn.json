@@ -1092,7 +1092,7 @@
   "settings.about.trademark": "Quati нь Anomaly Innovations, Inc.-ийн бүртгэлтэй барааны тэмдэг юм.",
   "settings.about.typeset": "Inter болон OpenMono үсгийн хэвээр өрсөн",
   "settings.about.version": "Хувилбар {{version}}",
-  "settings.about.website": "www.opencode.ai",
+  "settings.about.website": "github.com/claudiumio/quati",
   "settings.about.writtenByNames": "Бичсэн: {{names}}",
   "settings.appearance.description": "Загвар болон фонтыг өөрчлөх",
   "settings.appearance.row.reduceMotion.description": "Хөдөлгөөнт эффектийг багасгах эсвэл системийн тохиргоог дагах",

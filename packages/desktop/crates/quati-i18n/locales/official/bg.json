@@ -1092,7 +1092,7 @@
   "settings.about.trademark": "Quati е регистрирана търговска марка на Anomaly Innovations, Inc.",
   "settings.about.typeset": "Набор в Inter и OpenMono",
   "settings.about.version": "Версия {{version}}",
-  "settings.about.website": "www.opencode.ai",
+  "settings.about.website": "github.com/claudiumio/quati",
   "settings.about.writtenByNames": "Написано от {{names}}",
   "settings.appearance.description": "Персонализирайте темата и шрифтовете",
   "settings.appearance.row.reduceMotion.description": "Намаляване на анимациите или следване на системата",

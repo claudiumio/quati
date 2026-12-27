@@ -1112,7 +1112,7 @@
   "settings.about.trademark": "Quati је регистровани заштитни знак Anomaly Innovations, Inc.",
   "settings.about.typeset": "Откуцано у Inter и OpenMono",
   "settings.about.version": "Верзија {{version}}",
-  "settings.about.website": "www.opencode.ai",
+  "settings.about.website": "github.com/claudiumio/quati",
   "settings.about.writtenByNames": "Написао {{names}}",
   "settings.appearance.description": "Прилагодите тему и фонтове",
   "settings.appearance.row.reduceMotion.description": "Смањите анимације или пратите системско подешавање",

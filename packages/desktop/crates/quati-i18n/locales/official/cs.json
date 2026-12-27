@@ -1132,7 +1132,7 @@
   "settings.about.trademark": "Quati je registrovaná ochranná známka společnosti Anomaly Innovations, Inc.",
   "settings.about.typeset": "Typová sada v Inter a OpenMono",
   "settings.about.version": "Verze {{version}}",
-  "settings.about.website": "www.opencode.ai",
+  "settings.about.website": "github.com/claudiumio/quati",
   "settings.about.writtenByNames": "Napsal {{names}}",
   "settings.appearance.description": "Přizpůsobte si motiv a písma",
   "settings.appearance.row.reduceMotion.description": "Omezit animace nebo se řídit nastavením systému",

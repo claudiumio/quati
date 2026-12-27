@@ -1093,7 +1093,7 @@
   "settings.about.trademark": "A Quati a Anomaly Innovations, Inc. bejegyzett védjegye.",
   "settings.about.typeset": "Betűkészlet Inter és OpenMono nyelven",
   "settings.about.version": "{{version}} verzió",
-  "settings.about.website": "www.opencode.ai",
+  "settings.about.website": "github.com/claudiumio/quati",
   "settings.about.writtenByNames": "Írta: {{names}}",
   "settings.appearance.description": "A téma és a betűtípusok testreszabása",
   "settings.appearance.row.reduceMotion.description": "Animációk csökkentése vagy a rendszerbeállítás követése",

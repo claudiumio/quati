@@ -1092,7 +1092,7 @@
   "settings.about.trademark": "Quati ເປັນເຄື່ອງໝາຍການຄ້າທີ່ຈົດທະບຽນຂອງ Anomaly Innovations, Inc.",
   "settings.about.typeset": "Typeset ໃນ Inter ແລະ OpenMono",
   "settings.about.version": "ລຸ້ນ {{version}}",
-  "settings.about.website": "www.opencode.ai",
+  "settings.about.website": "github.com/claudiumio/quati",
   "settings.about.writtenByNames": "ຂຽນໂດຍ {{names}}",
   "settings.appearance.description": "ປັບແຕ່ງຫົວຂໍ້ ແລະຟອນ",
   "settings.appearance.row.reduceMotion.description": "ຫຼຸດອະນິເມຊັນ ຫຼືໃຫ້ກົງກັບລະບົບຂອງທ່ານ",
