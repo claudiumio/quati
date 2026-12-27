@@ -2,6 +2,8 @@
 # Nada é publicado daqui: sem release, sem assinatura e sem loja.
 name: Apps
 on:
+  push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 concurrency:

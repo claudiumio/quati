@@ -26,7 +26,7 @@ The screenshots are of the real app, recorded with a scripted test model.
 ## Install
 
 There is no download page yet. Packages come from GitHub Actions, which needs a GitHub account: open
-[Actions › Apps](https://github.com/claudiumio/quati/actions/workflows/apps.yml), pick the latest green run and download
+[Actions › Apps](https://github.com/claudiumio/quati/actions/workflows/apps.yml?query=branch%3Amain+is%3Asuccess), pick the latest green run and download
 the artifact for your system.
 
 - **macOS (Apple silicon, 12 or newer).** The app is not signed with a paid Apple certificate, so macOS blocks the first

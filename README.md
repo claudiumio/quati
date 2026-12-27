@@ -37,7 +37,7 @@ português, em primeira pessoa, e pergunta antes de rodar um comando, abrir a in
 Ainda não há uma página de downloads. Por enquanto, os pacotes saem do GitHub Actions, e baixar pede uma conta no
 GitHub:
 
-1. Abra [Actions › Apps](https://github.com/claudiumio/quati/actions/workflows/apps.yml) e a execução verde mais
+1. Abra [Actions › Apps](https://github.com/claudiumio/quati/actions/workflows/apps.yml?query=branch%3Amain+is%3Asuccess) e a execução mais
    recente.
 2. Em **Artifacts**, baixe o do seu sistema: `quati-code-mac-arm64`, `quati-code-linux-x64` ou
    `quati-code-windows-x64`.
