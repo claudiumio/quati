@@ -17,10 +17,13 @@ jobs:
           P
           ver() { echo "=== $1"; open "$1"; sleep 5; screencapture -x "telas/$2.png"; osascript -e 'tell application "Finder" to close every window'; pipx run --spec ds_store python ver.py "$1" || true; ls -la "$1"; }
           faz() { v=$(hdiutil attach $1 | sed -n 's,.*\(/Volumes/.*\),\1,p'); ver "$v" $2; }
-          pipx run --spec dmgbuild==1.6.5 dmgbuild -s instalador/dmg.py -D app="$A" -D aqui=instalador "Quati A" A.dmg >/dev/null; faz A.dmg A
+          python3 -m venv /tmp/v; /tmp/v/bin/pip -q install dmgbuild==1.6.5
+          C=$(/tmp/v/bin/python -c 'import dmgbuild.core as c;print(c.__file__)'); sed -n '640,660p;775,800p' $C
+          sed -i '' 's/if background_bmk:/if False:/' $C
+          /tmp/v/bin/dmgbuild -s instalador/dmg.py -D app="$A" -D aqui=instalador "Quati H" H.dmg >/dev/null; faz H.dmg H
           # F: sem o marcador novo, só o alias
-          hdiutil create -size 20m -fs HFS+ -volname "Quati G" -type UDIF -ov g.dmg >/dev/null
-          v=$(hdiutil attach g.dmg | sed -n 's,.*\(/Volumes/.*\),\1,p'); mkdir "$v/.background"; cp instalador/fundo.png "$v/.background/f.png"; cp -R "$A" "$v/"; ln -s /Applications "$v/Applications"
+          hdiutil create -size 20m -fs HFS+ -volname "Quati G" -type UDIF -ov rw.dmg >/dev/null
+          v=$(hdiutil attach rw.dmg | sed -n 's,.*\(/Volumes/.*\),\1,p'); mkdir "$v/.background"; cp instalador/fundo.png "$v/.background/f.png"; cp -R "$A" "$v/"; ln -s /Applications "$v/Applications"
           osascript <<'S'
           tell application "Finder"
             tell disk "Quati G"
@@ -42,5 +45,5 @@ jobs:
             end tell
           end tell
           S
-          sync; sleep 2; hdiutil detach "$v"; hdiutil convert g.dmg -format ULMO -o G.dmg >/dev/null; rm g.dmg; faz G2.dmg G || true; ls *.dmg; faz G.dmg G
+          sync; sleep 2; hdiutil detach "$v"; hdiutil convert rw.dmg -format ULMO -o G.dmg >/dev/null; rm rw.dmg; faz G.dmg G
           for t in telas/*.png; do sips -Z 700 "$t" >/dev/null; echo "TELA $t"; base64 < "$t" | tr -d '\n'; echo; done
