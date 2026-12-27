@@ -881,5 +881,9 @@
   "rune.quati.diff.iguais.other": "{{count}} linhas iguais",
   "rune.quati.diff.naoAbriu": "Não consegui abrir este diff",
   "rune.quati.diff.reabra": "Feche e abra de novo para eu tentar outra vez.",
-  "rune.quati.erro.semModelo": "Não achei o modelo {{modelo}}. Se ele roda no seu computador, veja se o servidor dele está aberto."
+  "rune.quati.erro.semModelo": "Não achei o modelo {{modelo}}. Se ele roda no seu computador, veja se o servidor dele está aberto.",
+  "rune.quati.diff.novo": "Novo",
+  "rune.quati.diff.apagado": "Apagado",
+  "rune.quati.diff.renomeado": "Renomeado",
+  "rune.quati.diff.copiado": "Copiado"
 }
