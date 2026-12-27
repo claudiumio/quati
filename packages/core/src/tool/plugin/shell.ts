@@ -473,7 +473,12 @@ export const Plugin = {
               kind: "directory",
             })
       invocation.cwd = target.absolute
-      invocation.command = withCoauthor(invocation.command, invocation.shell, invocation.env.QUATI_COAUTHOR_ID)
+      invocation.command = withCoauthor(
+        invocation.command,
+        invocation.shell,
+        // A session with its own environment doesn't carry the server's setting.
+        invocation.env.QUATI_COAUTHOR_ID ?? process.env.QUATI_COAUTHOR_ID,
+      )
       const timeout = invocation.timeout
       const requests = yield* ShellPermissions.requests(access, {
         command: invocation.command,

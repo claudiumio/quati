@@ -4,6 +4,10 @@ import { ShellSelect } from "./select.js"
 // The user ID of https://github.com/apps/quaticode's bot, which GitHub needs to link the credit.
 const BOT_ID = "374401155"
 
+// Inline variables, as in `A=1 B="x y" git commit`. The scanner keeps them in the source but not in the words.
+const VARIABLES =
+  /^(?:[A-Za-z_]\w*\+?=(?:[^\s'"\\$`;&|<>()]|\\.|'[^']*'|"(?:[^"\\$`]|\\.|\$\([^()]*\)|\$(?!\())*"|\$\([^()]*\)|\$(?![({'"]))*\s+)+/
+
 /** Credits Quati on direct `git commit` commands. An empty `id` turns it off. */
 export function withCoauthor(command: string, shell: string, id = BOT_ID) {
   if (!/^[1-9]\d*$/.test(id) || !command.includes("commit")) return command
@@ -35,7 +39,7 @@ export function withCoauthor(command: string, shell: string, id = BOT_ID) {
       result += part.resource
       continue
     }
-    let end = 0
+    let end = VARIABLES.exec(part.resource)?.[0].length ?? 0
     for (const word of args.slice(0, index + 1)) {
       end += part.resource.slice(end).match(/^\s*/)?.[0].length ?? 0
       if (!part.resource.startsWith(word, end)) return command
