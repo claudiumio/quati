@@ -54,7 +54,7 @@ jobs:
       # Baixa o Rust da versão do projeto antes, porque duas conferências ao mesmo tempo atropelam o download.
       - run: cd packages/desktop && rustup toolchain install && cargo --version
       - run: bash packages/desktop/scripts/guardrails.sh
-      - run: cd packages/desktop/plugins/prs && bun test
+      - run: for p in prs graficos; do (cd packages/desktop/plugins/$p && bun test) || exit 1; done
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Testes do app
