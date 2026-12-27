@@ -110,6 +110,23 @@ describe("Ripgrep", () => {
     ),
   )
 
+  it.live("greps env files only when one is named", () =>
+    withTempDir((tmp) =>
+      Effect.gen(function* () {
+        for (const name of [".env", "prod.env", ".env.local", "a.ts"])
+          yield* Effect.promise(() => fs.writeFile(path.join(tmp.path, name), "needle\n"))
+        const environment = yield* Environment.Service
+        const ripgrep = yield* Ripgrep.Service
+        const input = { environment, cwd: tmp.path, pattern: "needle", limit: 10 }
+        for (const include of [undefined, ".env*", "*"])
+          expect((yield* ripgrep.grep({ ...input, include })).map((match) => match.entry.path)).toEqual(
+            include === ".env*" ? [] : [RelativePath.make("a.ts")],
+          )
+        expect(yield* ripgrep.grep({ ...input, file: ".env" })).toHaveLength(1)
+      }),
+    ),
+  )
+
   it.live("greps lines that are not valid UTF-8", () =>
     withTempDir((tmp) =>
       Effect.gen(function* () {

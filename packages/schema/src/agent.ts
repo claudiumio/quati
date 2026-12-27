@@ -32,9 +32,10 @@ export const Info = Schema.Struct({
    * sends both texts exactly as written: `selected` while the agent is selected, `unselected` once when the session
    * switches away.
    */
-  instructions: Schema.Union([Schema.String, Schema.Struct({ selected: Schema.String, unselected: Schema.String })]).pipe(
-    optional,
-  ),
+  instructions: Schema.Union([
+    Schema.String,
+    Schema.Struct({ selected: Schema.String, unselected: Schema.String }),
+  ]).pipe(optional),
   description: Schema.String.pipe(optional),
   mode: Schema.Literals(["subagent", "primary", "all"]),
   hidden: Schema.Boolean,
@@ -52,11 +53,29 @@ export const Info = Schema.Struct({
           request: { settings: {}, headers: {}, body: {} },
           mode: "primary",
           hidden: false,
+          // Dentro do projeto, o agente lê, procura e edita. O resto pergunta: comando, internet, pasta de fora, MCP e
+          // qualquer ferramenta que não esteja aqui.
           permissions: [
-            { action: "*", resource: "*", effect: "allow" },
+            { action: "*", resource: "*", effect: "ask" },
+            ...[
+              "read",
+              "grep",
+              "glob",
+              "edit",
+              "skill",
+              "subagent",
+              "execute",
+              "question",
+              "todowrite",
+              "quati_models",
+            ].map((action) => ({ action, resource: "*", effect: "allow" }) as const),
             { action: "read", resource: "*.env", effect: "ask" },
             { action: "read", resource: "*.env.*", effect: "ask" },
             { action: "read", resource: "*.env.example", effect: "allow" },
+            // Estes arquivos mudam as próprias regras ou rodam código, então editar um deles pergunta.
+            ...["quati.json", "quati.jsonc", ".quati/*", ".agents/*", ".claude/*", ".git/*"].flatMap((resource) =>
+              [resource, `*/${resource}`].map((resource) => ({ action: "edit", resource, effect: "ask" }) as const),
+            ),
           ],
         }) satisfies Info,
     })),

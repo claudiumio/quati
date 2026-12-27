@@ -5,6 +5,8 @@ import { Array, Context, Effect, Layer, Types } from "effect"
 import { Agent } from "@quati/schema/agent"
 import { Bus } from "./bus.js"
 import { State } from "./state.js"
+import type { Global } from "@quati/util/global"
+import path from "node:path"
 
 export const ID = Agent.ID
 export type ID = typeof ID.Type
@@ -23,6 +25,15 @@ export interface Selection {
   readonly id: ID
   readonly info: Info | undefined
 }
+
+/** Pastas do próprio Quati fora do projeto, como a saída longa de uma ferramenta e os planos: ler ali não pergunta. */
+export const pastasDoQuati = (global: Pick<Global.Interface, "data" | "home" | "tmp">) =>
+  [
+    path.join(global.data, "tool-output"),
+    path.join(global.data, "shell"),
+    path.join(global.home, ".quati", "plan"),
+    global.tmp,
+  ].map((pasta) => ({ action: "external_directory", resource: path.join(pasta, "*"), effect: "allow" }) as const)
 
 type Data = {
   agents: Map<ID, Types.DeepMutable<Info>>

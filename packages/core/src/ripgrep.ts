@@ -276,6 +276,9 @@ const layer = Layer.effect(
             ...(input.caseSensitive === false ? ["--ignore-case"] : []),
             ...(input.include ? [`--glob=${input.include}`] : []),
             "--glob=!**/.git/**",
+            // Reading these asks first. ripgrep still searches one passed as `file`.
+            "--glob=!**/*.env",
+            "--glob=!**/*.env.*",
             "--",
             input.pattern,
             input.file ?? ".",

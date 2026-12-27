@@ -293,6 +293,7 @@ describe("search tools", () => {
                 "grep",
                 "external_directory",
                 "grep",
+                "read",
               ])
               expect(assertions[0]?.resources).toEqual([path.join(outside.path, "*").replaceAll("\\", "/")])
               expect(assertions[2]?.resources).toEqual([path.join(outside.path, "*").replaceAll("\\", "/")])
