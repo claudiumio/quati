@@ -14,7 +14,9 @@ module.exports = plugin.defineWindow((ctx) => {
     /** @type {{ quadro: string, ponto?: number }} */
     let mira = { quadro: "" }; // o ponto debaixo do mouse, um só em todos os gráficos
 
-    const valor = (g, v) => `${I18n.Number(v)}${g.unidade && ` ${g.unidade}`}`;
+    // I18n.Number para na terceira casa e leria 0,0001 como 0.
+    const numero = (v) => (v && Math.abs(v) < 0.001 ? String(+v.toPrecision(3)) : I18n.Number(v));
+    const valor = (g, v) => `${numero(v)}${g.unidade && ` ${g.unidade}`}`;
     const ponto = (g, i) => `${g.rotulos[i] ?? i + 1}: ${g.series.map((s) => `${g.series.length > 1 ? `${s.nome} ` : ""}${s.valores[i] == null ? "–" : valor(g, s.valores[i])}`).join(", ")}`;
 
     ctx.AddCodeBlock({
