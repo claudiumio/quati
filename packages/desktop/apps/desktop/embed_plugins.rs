@@ -7,7 +7,7 @@
 /// Plugins que ficam fora de todas as versões por enquanto. Navegador e Office baixam um motor pronto dos servidores do
 /// opencode; atualizador, WSL e SSH instalam o opencode; o pareamento passa por um túnel deles. Cada um volta quando
 /// tiver a versão do Quati.
-const FORA: &[&str] = &["browser", "microsoft-office", "pairing", "ssh", "updater", "wsl"];
+const FORA: &[&str] = &["browser", "microsoft-office", "pairing", "ssh", "updater", "usage", "wsl"];
 const WASM_EXCLUDED_PLUGINS: &[&str] = &["browser", "pairing", "ssh", "updater", "wsl"];
 
 const FNV1A_64_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;

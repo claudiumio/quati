@@ -1,21 +1,12 @@
 # Quati
 
-This is an index of core Quati concepts. Before answering a question or
-editing config, fetch the linked page at <https://opencode.ai/docs/> and use it
-as the source of truth. Follow links from that page for detail, or fetch
-<https://opencode.ai/docs/llms.txt> to find the right page.
+This is an index of core Quati concepts. Quati has no documentation site yet,
+so check what you say against this machine: `quati <command> --help` for the
+terminal, `quati api get /openapi.json` for the server, and the source at
+<https://github.com/claudiumio/quati> for the rest. If none of them settles a
+question, say so instead of guessing.
 
-## Version policy
-
-Answer for Quati V2. Use <https://opencode.ai/docs/> for V2, and do not use
-web search when the V2 docs cover the question. Consult
-<https://opencode.ai/v1/docs/> (V1) only when the user asks about V1 or as
-migration input, and still produce V2 output unless they ask for V1.
-<https://opencode.ai/config.json> still accepts deprecated V1 fields; never
-recommend fields it marks deprecated. If V2 docs are missing or contradictory,
-say so instead of falling back to V1.
-
-## [CLI](https://opencode.ai/docs/cli)
+## CLI
 
 Terminal and TUI preferences (`run`, `mini`, themes, input, sessions, tabs,
 diffs, alerts, keybindings, terminal plugins, debugging) live in global
@@ -23,23 +14,17 @@ diffs, alerts, keybindings, terminal plugins, debugging) live in global
 There is no project-local CLI config. `QUATI_CLI_CONFIG_CONTENT` merges
 inline JSON over it. Most settings are also under `Ctrl+P` → **Open settings**.
 
-- [CLI settings](https://opencode.ai/docs/cli/config): terminal-only settings;
+- CLI settings: terminal-only settings;
   do not put these in `quati.json(c)`.
-- [Keybinds](https://opencode.ai/docs/cli/keybinds): configured under
+- Keybinds: configured under
   `keybinds` in `cli.json` (`keybinds.leader` for the leader key,
   `leader.timeout` for timing; values can be a string, string array, or object
   with `preventDefault`; disable with `"none"` or `false`). Never guess
   command IDs, defaults, or key syntax.
 
-## [Quati configuration](https://opencode.ai/docs/config)
+## Quati configuration
 
-Server and project configuration uses JSON or JSONC with the published schema:
-
-```jsonc
-{
-  "$schema": "https://opencode.ai/config.json",
-}
-```
+Server and project configuration uses JSON or JSONC.
 
 Global config lives at `~/.config/quati/quati.json(c)`. Project config
 lives in any directory as `quati.json(c)` or `.quati/quati.json(c)`.
@@ -57,10 +42,9 @@ reloads agents, commands, skills, MCP servers, and plugins on save (and the TUI
 watches `cli.json`). Use `/reload` to force a full reload. Don't tell the
 user to restart Quati after editing config.
 
-Preserve unrelated settings when editing, never guess field shapes, and keep
-`$schema` in examples without fetching it as a V2 reference.
+Preserve unrelated settings when editing, and never guess field shapes.
 
-## [MCP servers](https://opencode.ai/docs/mcp-servers)
+## MCP servers
 
 Configured under `mcp.servers`. Prefer the CLI so unrelated config is
 preserved; pass `--global` unless the user wants project-local config:
@@ -78,23 +62,14 @@ hidden). Report the server as awaiting sign-in until status confirms connected.
 Do not ask for or store an API key when OAuth is supported. For header-based
 auth, use `{env:MCP_API_KEY}` instead of inline secrets.
 
-## [V1 to V2 migration](https://opencode.ai/docs/migrate-v1)
-
-V1 config files and `.quati/` definitions remain compatible; only the
-server API and plugin API have breaking changes. Converting to native V2 config
-is optional. When asked to migrate, inspect the full config, preserve behavior
-and unrelated settings, and for plugins also follow the
-[plugins guide](https://opencode.ai/docs/build/plugins). If non-API V1
-functionality fails in V2, use the `report` skill to file a compatibility bug.
-
-## [Plugins](https://opencode.ai/docs/build/plugins)
+## Plugins
 
 Covers hooks, transforms, tools, plugin context, and package entrypoints. Also
-see [CLI plugins](https://opencode.ai/docs/build/plugins/cli) for TUI
-extensions and [RPC](https://opencode.ai/docs/build/plugins/rpc) for custom
+see CLI plugins for TUI
+extensions and RPC for custom
 methods and events shared across plugins or clients.
 
-## [Service](https://opencode.ai/docs/troubleshooting#check-the-background-service)
+## Service
 
 Clients such as the TUI connect to a shared background service that owns
 sessions, config, plugins, permissions, and tool execution. It starts
@@ -105,10 +80,9 @@ quati service restart
 quati service status
 ```
 
-## [API](https://opencode.ai/docs/build/api)
+## API
 
-The server exposes an HTTP API described at `/openapi.json` (and published at
-<https://opencode.ai/docs/openapi.json>).
+The server exposes an HTTP API described at `/openapi.json`.
 
 Use your built-in tools first (including `tools.quati.*` and other Code Mode
 namespaces in `search(...)`). Only fall back to `quati api` for things they
@@ -124,22 +98,7 @@ quati api get /api/example --header 'X-Example:value'
 Request bodies default to `Content-Type: application/json`. When connected to
 an explicit server, reuse its configured server and auth context.
 
-## [Client](https://opencode.ai/docs/build/client)
-
-`@quati/client` is the generated TypeScript HTTP client. The default
-entrypoint exposes Promise-based resource clients and async iterables for
-streams; `@quati/client/effect` exposes typed Effects, Streams, decoded
-schemas, and a `Service` API for managing the local background service from
-Node.
-
-## [SDK](https://opencode.ai/docs/build/sdk)
-
-Embeds Quati in-process without an HTTP listener. See the
-[Effect SDK](https://opencode.ai/docs/build/sdk/effect) and
-[Cloudflare Durable Objects SDK](https://opencode.ai/docs/build/sdk/cloudflare)
-guides.
-
-## [Troubleshooting](https://opencode.ai/docs/troubleshooting)
+## Troubleshooting
 
 First determine whether the problem is in the client, shared server, or one
 project:

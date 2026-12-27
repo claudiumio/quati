@@ -50,5 +50,14 @@
   "ui.sessionTurn.retry.attemptWaiting.many": "Tento de novo em {{count}} s",
   "ui.sessionTurn.retry.attemptWaiting.one": "Tento de novo em {{count}} s",
   "ui.sessionTurn.retry.attemptWaiting.other": "Tento de novo em {{count}} s",
-  "ui.sessionTurn.retry.attemptRetryingNow": "Tentando de novo agora"
+  "ui.sessionTurn.retry.attemptRetryingNow": "Tentando de novo agora",
+  "command.provider.connect.description": "Conecte um provedor de modelos com a sua chave",
+  "settings.about.copyright": "© colaboradores do Quati e do opencode",
+  "settings.about.trademark": "Projeto independente, sem ligação com a Anomaly.",
+  "settings.about.website": "github.com/claudiumio/quati",
+  "usage.section.console": "opencode Console",
+  "usage.signedOut.title": "Sem login no opencode Console",
+  "usage.signedOut.body": "Só quem assina o OpenCode Go usa isto.",
+  "settings.extensions.console.replaced": "Substitui o opencode Console",
+  "provider.connect.console.serviceKeyDescription": "Conecte usando uma chave de API de conta de serviço do opencode Console."
 }

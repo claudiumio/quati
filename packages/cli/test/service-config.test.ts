@@ -61,7 +61,6 @@ it.live("corrupt or unreadable service.json fails cleanly and is never overwritt
       const samples = [
         '{"hostname":"0.0.0.0","port":"4096","password":"keep-me","env":{"KEEP":"1"}}\n',
         '{"port": 4096,',
-        '{"remote":true,"port":"4096","password":"keep-me"}',
       ]
 
       yield* Effect.forEach(samples, (raw) =>
@@ -75,7 +74,6 @@ it.live("corrupt or unreadable service.json fails cleanly and is never overwritt
             [
               ServiceConfig.password(),
               ServiceConfig.set("port", "4097"),
-              ServiceConfig.set("remote", "true"),
               ServiceConfig.unset("port"),
             ],
             (write) =>

@@ -1,5 +1,4 @@
 import { NodeFileSystem } from "@effect/platform-node"
-import { validateRoutes } from "@opentunnel/client/effect"
 import { Service, type Info } from "@quati/client/effect/service"
 import { Global } from "@quati/util/global"
 import { QUATI_VERSION } from "../src/version"
@@ -92,83 +91,6 @@ test.concurrent.each([
   ).join("")
   expect(log).toContain(`args=${JSON.stringify(JSON.stringify(logged))}`)
   expect(log).not.toContain("not-in-log")
-})
-
-// Enabling remote creates a real tunnel, so only the paths that stay local are covered here.
-test("service remote accepts only booleans and persists across set and unset", async () => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "quati-service-remote-config-"))
-  const layer = Global.layerWith({ config: path.join(root, "config"), state: path.join(root, "state") })
-  const run = <A, E>(effect: Effect.Effect<A, E, Global.Service | FileSystem.FileSystem>) =>
-    Effect.runPromise(effect.pipe(Effect.provide(layer), Effect.provide(NodeFileSystem.layer)))
-  try {
-    expect(await run(ServiceConfig.get("remote"))).toBe("false")
-    await expect(run(ServiceConfig.set("remote", "on"))).rejects.toThrow("Remote must be true or false")
-    expect(await run(ServiceConfig.read())).toEqual({})
-    await run(ServiceConfig.set("remote", "false"))
-    expect(await run(ServiceConfig.read())).toEqual({})
-    expect(await run(ServiceConfig.get("remote"))).toBe("false")
-    await run(ServiceConfig.unset("remote"))
-    expect(await run(ServiceConfig.read())).toEqual({})
-  } finally {
-    await fs.rm(root, { recursive: true, force: true })
-  }
-})
-
-test("remote access route is random, stable once created, hidden, and forgotten when remote is turned off", async () => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "quati-service-remote-route-"))
-  const layer = Global.layerWith({ config: path.join(root, "config"), state: path.join(root, "state") })
-  const run = <A, E>(effect: Effect.Effect<A, E, Global.Service | FileSystem.FileSystem>) =>
-    Effect.runPromise(effect.pipe(Effect.provide(layer), Effect.provide(NodeFileSystem.layer)))
-  try {
-    const route = await run(ServiceConfig.remote())
-    // The SDK rejects invalid route names, which would keep the service from ever attaching.
-    expect(() => validateRoutes({ [route]: "127.0.0.1:4096" })).not.toThrow()
-    expect(route).toMatch(/^[0-9a-f]{16}$/)
-    expect(await run(ServiceConfig.read())).toEqual({ remote: { route } })
-    expect(await run(ServiceConfig.remote())).toBe(route)
-    expect(await run(ServiceConfig.get("remote"))).toBe("true")
-    expect(await run(ServiceConfig.get())).not.toContain(route)
-
-    await run(ServiceConfig.set("remote", "false"))
-    expect(await run(ServiceConfig.read())).toEqual({ remoteAccepted: true })
-    expect(await run(ServiceConfig.get("remote"))).toBe("false")
-    expect(await run(ServiceConfig.remote())).not.toBe(route)
-
-    await run(ServiceConfig.unset("remote"))
-    expect(await run(ServiceConfig.read())).toEqual({ remoteAccepted: true })
-  } finally {
-    await fs.rm(root, { recursive: true, force: true })
-  }
-})
-
-test("reading a config with remote access stored as a boolean repairs it in place and keeps other settings", async () => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "quati-service-remote-legacy-"))
-  const layer = Global.layerWith({ config: path.join(root, "config"), state: path.join(root, "state") })
-  const run = <A, E>(effect: Effect.Effect<A, E, Global.Service | FileSystem.FileSystem>) =>
-    Effect.runPromise(effect.pipe(Effect.provide(layer), Effect.provide(NodeFileSystem.layer)))
-  const file = path.join(root, "config", ServiceConfig.filename())
-  try {
-    await fs.mkdir(path.dirname(file), { recursive: true })
-
-    await Bun.write(file, JSON.stringify({ remote: true, password: "kept", env: { A: "1" } }))
-    const enabled = await run(ServiceConfig.read())
-    const route = enabled.remote?.route ?? ""
-    expect(route).toMatch(/^[0-9a-f]{16}$/)
-    expect(enabled).toEqual({ remote: { route }, password: "kept", env: { A: "1" } })
-    expect(await Bun.file(file).json()).toEqual(enabled)
-    expect(await run(ServiceConfig.read())).toEqual(enabled)
-
-    await Bun.write(file, JSON.stringify({ remote: false, password: "kept" }))
-    expect(await run(ServiceConfig.read())).toEqual({ password: "kept" })
-    expect(await Bun.file(file).json()).toEqual({ password: "kept" })
-
-    const current = JSON.stringify({ remote: { route: "0123456789abcdef" }, password: "kept" })
-    await Bun.write(file, current)
-    expect(await run(ServiceConfig.read())).toEqual({ remote: { route: "0123456789abcdef" }, password: "kept" })
-    expect(await Bun.file(file).text()).toBe(current)
-  } finally {
-    await fs.rm(root, { recursive: true, force: true })
-  }
 })
 
 test("local channel stores service config with the local service filename", async () => {
@@ -522,38 +444,6 @@ test.concurrent("concurrent service processes elect one server", async () => {
     await fs.rm(root, { recursive: true, force: true })
   }
 }, 120_000)
-
-test.concurrent("a policy that turns off remote access refuses it before the CLI changes anything", async () => {
-  const content = JSON.stringify({ policies: [{ action: "experimental.server.pair", resource: "*", effect: "deny" }] })
-  const service = await startManagedService("quati-service-remote-policy-", false, content)
-  try {
-    for (const args of [
-      ["pair", "--remote", "--yes"],
-      ["service", "set", "remote", "true"],
-    ]) {
-      const child = Bun.spawn([process.execPath, path.join(import.meta.dir, "../src/index.ts"), ...args], {
-        env: serviceEnv(service.root, content),
-        stdin: "ignore",
-        stdout: "pipe",
-        stderr: "pipe",
-      })
-      const [stdout, stderr, exitCode] = await Promise.all([
-        new Response(child.stdout).text(),
-        new Response(child.stderr).text(),
-        child.exited,
-      ])
-      expect(exitCode).not.toBe(0)
-      expect(stdout + stderr).toContain("Blocked by configuration policy: remote access is turned off")
-    }
-    const config = JSON.parse(
-      await fs.readFile(path.join(service.root, "config", "quati", "service-local.json"), "utf8"),
-    )
-    expect(config.remote).toBeUndefined()
-    expect(config.remoteAccepted).toBeUndefined()
-  } finally {
-    await stopManagedService(service)
-  }
-}, 45_000)
 
 test.concurrent("configured managed service port overrides the channel default", async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "quati-service-port-"))

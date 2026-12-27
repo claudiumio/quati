@@ -3,7 +3,6 @@ import { Schema } from "effect"
 import { CliFlag } from "../framework/flag"
 import { Spec } from "../framework/spec"
 import { inferServerURL, parseServerURL } from "../services/service-urls"
-import { Updater } from "../services/updater"
 
 export const PrintLogs = GlobalFlag.Setting("print-logs")({
   flag: Flag.Boolean("print-logs").pipe(
@@ -93,19 +92,8 @@ const Root = Spec.make(typeof QUATI_CLI_NAME === "string" ? QUATI_CLI_NAME : "qu
   },
   commands: [
     Spec.make("upgrade", {
-      description: "Upgrade Quati to the latest or a specific version",
+      description: "Show where to download the newest version of Quati",
       aliases: ["update"],
-      params: {
-        target: Argument.String("target").pipe(
-          Argument.withDescription("Version to upgrade to (with or without a leading v)"),
-          Argument.optional,
-        ),
-        method: Flag.Literals("method", Updater.methods).pipe(
-          Flag.withAlias("m"),
-          Flag.withDescription("Installation method to use"),
-          Flag.optional,
-        ),
-      },
     }),
     Spec.make("uninstall", {
       description: "Uninstall Quati, keeping session data, configuration, and state",
@@ -616,19 +604,6 @@ const Root = Spec.make(typeof QUATI_CLI_NAME === "string" ? QUATI_CLI_NAME : "qu
       description: "Print one-time links to connect a browser or app",
       params: {
         url: serverURLFlag("Use an external HTTP(S) server URL in pairing links"),
-        remote: Flag.Boolean("remote").pipe(
-          Flag.withDescription(
-            "Pair through the OpenTunnel remote address, enabling remote access if needed (exposes the server to the internet)",
-          ),
-          Flag.withDefault(false),
-        ),
-        yes: Flag.Boolean("yes").pipe(
-          Flag.withAlias("y"),
-          Flag.withDescription(
-            "Accept exposing the server to the internet when --remote enables remote access for the first time (required without an interactive terminal)",
-          ),
-          Flag.withDefault(false),
-        ),
       },
     }),
     Spec.make("serve", {

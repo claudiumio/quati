@@ -86,5 +86,6 @@
   "rune.command.prompt.submit": "Enviar prompt",
   "rune.settings.followUp.unbound": "Escolha se as mensagens seguintes vão para a fila ou orientam a resposta atual.",
   "rune.settings.shortcuts.promptNeedsModifier": "Use uma tecla modificadora, Enter ou uma tecla de função nos atalhos do prompt.",
-  "rune.activity.read": "Li"
+  "rune.activity.read": "Li",
+  "rune.sidecar.unsupportedCpuHint": ". Se isso acontecer sempre, este computador pode ser antigo demais para o Quati."
 }

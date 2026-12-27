@@ -6,5 +6,14 @@
   "prompt.toast.modelAgentRequired.description": "Click Select model or Connect a provider.",
   "ui.sessionTurn.retry.attemptWaiting.one": "Trying again in {{count}} s",
   "ui.sessionTurn.retry.attemptWaiting.other": "Trying again in {{count}} s",
-  "ui.sessionTurn.retry.attemptRetryingNow": "Trying again now"
+  "ui.sessionTurn.retry.attemptRetryingNow": "Trying again now",
+  "command.provider.connect.description": "Connect a model provider with your key",
+  "settings.about.copyright": "© Quati and opencode contributors",
+  "settings.about.trademark": "Independent project, not affiliated with Anomaly.",
+  "settings.about.website": "github.com/claudiumio/quati",
+  "usage.section.console": "opencode Console",
+  "usage.signedOut.title": "Not signed in to opencode Console",
+  "usage.signedOut.body": "Only OpenCode Go subscribers use this.",
+  "settings.extensions.console.replaced": "Replaces opencode Console",
+  "provider.connect.console.serviceKeyDescription": "Connect with a service account API key from opencode Console."
 }

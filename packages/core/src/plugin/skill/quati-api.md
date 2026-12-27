@@ -1,4 +1,4 @@
-## [API](https://opencode.ai/docs/build/api)
+## API
 
 Quati exposes an HTTP API from its server.
 

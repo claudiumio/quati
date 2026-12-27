@@ -45,22 +45,22 @@ pub const TRUST: &str = match option_env!("QUATI_OFFICE_ENGINE_TRUST") {
 
 const RELEASE_SOURCE: &str = match option_env!("QUATI_RUNE_BUILD_CHANNEL") {
     Some(ch) if matches!(ch.as_bytes(), b"stable" | b"latest") => {
-        "https://opencode.ai/update/api/latest/office-engine/quati"
+        ""
     }
     Some(ch) if matches!(ch.as_bytes(), b"dev") => {
-        "https://opencode.ai/update/api/dev/office-engine/quati"
+        ""
     }
     Some(ch) if matches!(ch.as_bytes(), b"beta") => "",
     None => {
         if cfg!(debug_assertions) {
-            "https://opencode.ai/update/api/dev/office-engine/quati"
+            ""
         } else {
             ""
         }
     }
     Some(ch) if matches!(ch.as_bytes(), b"" | b"local") => {
         if cfg!(debug_assertions) {
-            "https://opencode.ai/update/api/dev/office-engine/quati"
+            ""
         } else {
             ""
         }
