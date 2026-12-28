@@ -100,7 +100,7 @@ fn state_from_view(view: StateView) -> UpdaterState {
         phase: UpdaterPhase::parse(view.phase).unwrap_or(UpdaterPhase::Error),
         version: view.version,
         progress: view.progress,
-        notes: None,
+        notes: view.notes,
         error: view.error,
         stage: view.stage.and_then(|stage| UpdaterStage::parse(stage.as_str())),
         bytes_downloaded: view.bytes_downloaded.and_then(|b| i64::try_from(b).ok()),

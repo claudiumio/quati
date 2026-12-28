@@ -1,0 +1,65 @@
+{
+  "1": {
+    "title": "First usable Quati Code",
+    "body": "Quati becomes its own Portuguese-first coding agent: opens projects, connects to the model you choose, reads and edits files, asks before running commands, and shows the diff.",
+    "highlight": true
+  },
+  "2": {
+    "title": "Pull requests inside the app",
+    "body": "Shows the project's pull requests in the sidebar or top button, grouped as ready, blocked, waiting, draft or merged, with reasons, checks, conversation and merge.",
+    "highlight": true
+  },
+  "3": {
+    "title": "Charts in the conversation",
+    "body": "Draws line and bar charts from numbers in a response, using the active theme colors and showing each value on hover.",
+    "highlight": true
+  },
+  "4": {
+    "title": "Native installers",
+    "body": "Builds and tests real installers for macOS (.dmg), Windows (.exe) and Linux (.deb, .AppImage, .tar.gz), with checksums and a draft release per tag.",
+    "highlight": true
+  },
+  "7": {
+    "title": "Cookie dependency update",
+    "body": "Updates the browser engine's cookie crate to 0.18.4."
+  },
+  "9": {
+    "title": "Finds Claude Code and shows warnings in Portuguese",
+    "body": "Finds a locally installed Claude Code and shows its warnings in Portuguese; the in-app Claude login was removed.",
+    "highlight": true
+  },
+  "10": {
+    "title": "Own port for Quati",
+    "body": "Quati runs on port 31429 instead of sharing opencode's port, so both apps can run side by side.",
+    "highlight": true
+  },
+  "12": {
+    "title": "Quati as commit co-author",
+    "body": "Adds Co-authored-by: quaticode[bot] to commits created by the agent, while keeping the author and existing co-authors unchanged.",
+    "highlight": true
+  },
+  "13": {
+    "title": "Quatizinho app icon",
+    "body": "Replaces the Q icon with the quatizinho mascot across macOS, Windows, Linux, PWA and favicon.",
+    "highlight": true
+  },
+  "14": {
+    "title": "Security dependency updates",
+    "body": "Updates ws, glob and minimatch to versions that fix security vulnerabilities."
+  },
+  "15": {
+    "title": "One-key provider setup and better model reading",
+    "body": "Adds ready-to-use provider presets for Command Code, OpenDesign, OpenKodo and Verboo Code that only appear after connecting a key, and improves the model list reading.",
+    "highlight": true
+  },
+  "16": {
+    "title": "Open PRs from the conversation in the GitHub tab",
+    "body": "PR mentions and links show a PR summary beside the conversation; the GitHub tab supports search, filters, checks, diffs and comments.",
+    "highlight": true
+  },
+  "17": {
+    "title": "Automatic dev-channel updates",
+    "body": "Adds the dev channel: every merge to main builds Quati Dev for macOS, Linux and Windows, publishes it as the rolling dev pre-release, and serves a signed update manifest so dev installs update themselves.",
+    "highlight": true
+  }
+}

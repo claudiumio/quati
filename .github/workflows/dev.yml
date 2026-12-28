@@ -53,13 +53,24 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q pkg-config libasound2-dev libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libx11-xcb-dev libdbus-1-dev desktop-file-utils
-      - uses: actions/cache@v4
+      # Cacheia as dependências do Cargo entre merges (o registro e o target limpo pelo rust-cache).
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: runner.os != 'Windows'
         with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-          key: cargo-${{ runner.os }}-${{ hashFiles('packages/desktop/Cargo.lock', 'packages/process-daemon/Cargo.lock') }}
+          key: ${{ matrix.nome }}
+          cache-bin: false
+          workspaces: |
+            packages/desktop -> target
+            packages/process-daemon -> target
+      # No Windows o alvo do desktop fica em D:\alvo; o runner do GitHub usa D:\a\<repo>\<repo>.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: runner.os == 'Windows'
+        with:
+          key: ${{ matrix.nome }}
+          cache-bin: false
+          workspaces: |
+            packages/desktop -> ../../../../../alvo
+            packages/process-daemon -> target
 
       # O programa que segura os terminais usa a biblioteca do Ghostty, que se compila com o Zig 0.16.
       - name: Terminais (quati-pty)
@@ -97,7 +108,7 @@ jobs:
           packages/desktop/apps/desktop/scripts/build-app.sh "$PWD/saida"
           app="saida/Quati Dev.app"
           /usr/bin/ditto -c -k --keepParent "$app" "pronto/quati-dev-$VERSAO-${{ matrix.alvo }}.zip"
-          packages/desktop/apps/desktop/scripts/empacotar-mac.sh "$app" pronto "quati-dev-$VERSAO-${{ matrix.alvo }}" "Quati Dev"
+          bun packages/desktop/apps/desktop/scripts/empacotar-mac.ts "$app" pronto "quati-dev-$VERSAO-${{ matrix.alvo }}" "Quati Dev"
 
       - name: App e pacotes de Linux
         if: runner.os == 'Linux'
@@ -106,7 +117,7 @@ jobs:
           QUATI_RUNE_EMBED_I18N: 1
         run: |
           cargo build --profile release-thin --locked -p quati-desktop --no-default-features --features embed-plugins,knobs,perf-monitor
-          apps/desktop/scripts/empacotar-linux.sh target/release-thin/quati-desktop "$QUATI_CLI" ../../pronto "$VERSAO"
+          bun apps/desktop/scripts/empacotar-linux.ts target/release-thin/quati-desktop "$QUATI_CLI" ../../pronto "$VERSAO"
 
       - name: App, instalador e arquivos de Windows
         if: runner.os == 'Windows'
@@ -155,15 +166,27 @@ jobs:
         run: |
           echo "VERSAO=0.0.0-dev-${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
           echo "SEQUENCIA=$((GITHUB_RUN_NUMBER * 100 + ${GITHUB_RUN_ATTEMPT:-1}))" >> "$GITHUB_ENV"
+      - name: Notas internas do canal dev
+        env:
+          ANTES: ${{ github.event.before }}
+        run: bun script/release-notes.ts dev "$ANTES" "$GITHUB_SHA" dev-notes.md
       - name: Manifesto assinado
         run: |
           nota=$(printf '%s' "${COMMIT_MESSAGE:-}" | head -n 1 | cut -c1-120)
           notas="main @ ${GITHUB_SHA::7}${nota:+ - $nota}"
-          bun script/dev-manifest.ts pacotes dev.json "$VERSAO" "$SEQUENCIA" "$notas"
-      - name: Release rolante dev
+          bun script/dev-manifest.ts pacotes dev.json "$VERSAO" "$SEQUENCIA" "@dev-notes.md"
+      # O app dev se atualiza pelo manifesto; o release `dev` é só o bucket dos arquivos.
+      # Os arquivos versionados são os que o updater busca; as cópias de nome fixo são para a
+      # primeira instalação, sem versão no nome.
+      - name: Bucket do canal dev
         run: |
+          cp -l "pacotes/quati-dev-$VERSAO-macos-arm64.dmg" "pacotes/quati-dev-macos-arm64.dmg"
+          cp -l "pacotes/quati-dev-$VERSAO-macos-x64.dmg" "pacotes/quati-dev-macos-x64.dmg"
+          cp -l "pacotes/quati-dev-$VERSAO-windows-x64-setup.exe" "pacotes/quati-dev-windows-x64-setup.exe"
+          cp -l "pacotes/quati-dev-$VERSAO-linux-x64.deb" "pacotes/quati-dev-linux-x64.deb"
+          cp -l "pacotes/quati-dev-$VERSAO-linux-x64.AppImage" "pacotes/quati-dev-linux-x64.AppImage"
           if ! gh release view dev >/dev/null 2>&1; then
-            gh release create dev --prerelease --title "Quati Dev" --notes "Builds automáticos da main."
+            gh release create dev --prerelease --title "Quati Dev" --notes-file release-notes/dev.md
           fi
           gh release upload dev --clobber pacotes/*
       - name: Publicar manifesto no branch updates
@@ -181,11 +204,9 @@ jobs:
           git -C "$feed" add quati/desktop-rune/dev.json
           git -C "$feed" -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "dev: $VERSAO"
           git -C "$feed" push -q origin HEAD:refs/heads/updates
-      - name: Apagar artefatos de versões antigas
+      - name: Apagar artefatos que não são do build atual
         run: |
+          ls pacotes | sort -u > "$RUNNER_TEMP/atuais"
           gh release view dev --json assets -q '.assets[].name' | while read -r nome; do
-            case "$nome" in
-              *"-${VERSAO}-"*) ;;
-              *) gh release delete-asset dev "$nome" --yes >/dev/null 2>&1 || true ;;
-            esac
+            grep -Fxq "$nome" "$RUNNER_TEMP/atuais" || gh release delete-asset dev "$nome" --yes >/dev/null 2>&1 || true
           done

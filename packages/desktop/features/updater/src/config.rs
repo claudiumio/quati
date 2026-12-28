@@ -14,9 +14,12 @@ const DEV_SERVICE_URL: &str = "https://raw.githubusercontent.com/claudiumio/quat
 /// Ed25519 public key of the dev manifest signer (32-byte hex). Keep in sync with
 /// `script/dev-manifest.ts`; the private seed lives in the `QUATI_DEV_SIGNING_KEY` repository secret.
 const DEV_SIGNING_PUBLIC_KEY: &str = "7f1cc3a9d241727f1d4943607afc1fb28e24b328d15c216c784c113a367ac57e";
-use rune_update::feed::{AnomalyFeed, AnomalyProtocol, Feed, allowed_update_url, is_loopback_http};
+use rune_update::feed::{
+    AnomalyFeed, AnomalyProtocol, CheckCtx, Feed, FeedOutcome, VersionPolicy, allowed_update_url,
+    is_loopback_http,
+};
 use rune_update::hooks::{ExternalOpen, ProfileLease, UpdateHooks};
-use rune_update::model::{BuildChannel, Checksum};
+use rune_update::model::{BuildChannel, Checksum, UpdateError};
 use rune_update::trust::{MacTeamPolicy, SignatureMode, TrustPolicy, WindowsPublisherPolicy};
 
 #[cfg(target_os = "linux")]
@@ -399,7 +402,46 @@ pub(crate) fn build_feed(service: &str, feed_channel: &str) -> Arc<dyn Feed> {
     } else {
         AnomalyProtocol::Auto
     };
-    Arc::new(AnomalyFeed::new(service, "quati", artifact, feed_channel).with_protocol(protocol))
+    let inner: Arc<dyn Feed> = Arc::new(
+        AnomalyFeed::new(service, "quati", artifact, feed_channel).with_protocol(protocol),
+    );
+    Arc::new(NotesFeed { inner })
+}
+
+/// Forwards feed checks while remembering the latest offer's manifest notes for the update prompt.
+struct NotesFeed {
+    inner: Arc<dyn Feed>,
+}
+
+impl Feed for NotesFeed {
+    fn id(&self) -> &str {
+        self.inner.id()
+    }
+
+    fn check(&self, ctx: &CheckCtx<'_>) -> Result<FeedOutcome, UpdateError> {
+        let outcome = self.inner.check(ctx)?;
+        if let FeedOutcome::Available(candidate) = &outcome {
+            crate::state::record_offer_notes(
+                candidate.offer.version.clone(),
+                candidate.offer.notes.clone(),
+            );
+        }
+        Ok(outcome)
+    }
+
+    fn external_artifact_url(&self, ctx: &CheckCtx<'_>, target_slug: &str) -> Option<String> {
+        self.inner.external_artifact_url(ctx, target_slug)
+    }
+
+    fn with_channel(
+        &self,
+        channel: &str,
+        version_policy: VersionPolicy,
+    ) -> Option<Arc<dyn Feed>> {
+        self.inner
+            .with_channel(channel, version_policy)
+            .map(|inner| Arc::new(NotesFeed { inner }) as Arc<dyn Feed>)
+    }
 }
 
 /// Parses a raw `rune-update` apply-failure string (`"Could not install <ver>: <why>"` on

@@ -6,11 +6,12 @@ import { createReadStream } from "node:fs"
 import { stat } from "node:fs/promises"
 import path from "node:path"
 
-const [assetsDir, output, version, sequence, notes = ""] = process.argv.slice(2)
+const [assetsDir, output, version, sequence, notesArg = ""] = process.argv.slice(2)
 if (!assetsDir || !output || !version || !sequence) {
-  console.error("usage: bun script/dev-manifest.ts <assets-dir> <output> <version> <sequence> [notes]")
+  console.error("usage: bun script/dev-manifest.ts <assets-dir> <output> <version> <sequence> [notes|@notes-file]")
   process.exit(1)
 }
+const notes = notesArg.startsWith("@") ? await Bun.file(notesArg.slice(1)).text() : notesArg
 
 const sequenceNumber = Number(sequence)
 if (!Number.isSafeInteger(sequenceNumber) || sequenceNumber <= 0) {
