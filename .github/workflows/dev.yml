@@ -30,6 +30,13 @@ jobs:
     if: github.repository == 'claudiumio/quati'
     runs-on: ${{ matrix.maquina }}
     timeout-minutes: 200
+    env:
+      # O rust-cache sozinho não serve: 10 GB por repositório não cabem num target deste tamanho, então
+      # cada merge recompilava os 321 crates do app (23m52s no run 14, com a cache restaurando só 730 MB).
+      # O sccache guarda o objeto de cada crate no cache do GitHub e reaproveita o que não mudou.
+      RUSTC_WRAPPER: sccache
+      SCCACHE_GHA_ENABLED: "true"
+      SCCACHE_GHA_VERSION: dev-${{ matrix.nome }}
     strategy:
       fail-fast: false
       matrix:
@@ -45,6 +52,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-bun
+      - uses: mozilla-actions/sccache-action@d651010b8da762cde178750d8eda7b5febfe147a # v0.0.9
       - name: Versão
         run: |
           versao="0.0.0-dev-${GITHUB_RUN_NUMBER}"
@@ -102,7 +110,6 @@ jobs:
         env:
           QUATI_RUNE_PROFILE: release-quick
           QUATI_RUNE_LINK_ORDER: 0
-          RUSTC_WRAPPER: ""
           QUATI_RUNE_KEEP_SYMBOLS: 1
         run: |
           mkdir -p saida pronto
