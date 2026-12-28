@@ -2543,6 +2543,31 @@ describe("Config", () => {
     ),
   )
 
+  it.live("leaves a provider the project already configures out of the global config", () =>
+    Effect.acquireDisposable(Effect.promise(() => tmpdir())).pipe(
+      Effect.flatMap((tmp) => {
+        const global = path.join(tmp.path, "global")
+        const project = path.join(tmp.path, "project")
+        const models = { coder: { settings: { baseURL: "https://models.example/v1" } } }
+        return Effect.promise(async () => {
+          await fs.mkdir(project, { recursive: true })
+          await fs.writeFile(path.join(project, "quati.json"), JSON.stringify({ providers: { openkodo: { models } } }))
+        }).pipe(
+          Effect.andThen(
+            Effect.gen(function* () {
+              const config = yield* Config.Service
+              yield* config.ensureProvider!("openkodo")
+              expect(yield* Effect.promise(() => Bun.file(path.join(global, "quati.json")).exists())).toBe(false)
+              yield* config.ensureProvider!("verboo")
+              const saved = yield* Effect.promise(() => Bun.file(path.join(global, "quati.json")).json())
+              expect(Object.keys(saved.providers)).toEqual(["verboo"])
+            }).pipe(Effect.provide(testLayer(project, global))),
+          ),
+        )
+      }),
+    ),
+  )
+
   it.live("ignores null deletions for missing keys when updating an empty config", () =>
     Effect.acquireDisposable(Effect.promise(() => tmpdir())).pipe(
       Effect.flatMap((tmp) => {

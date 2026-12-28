@@ -569,6 +569,12 @@ export const layer = (options?: Options) =>
         function* (patch: Patch | string) {
           const preset = typeof patch === "string" ? providerPresets.get(patch) : undefined
           if (typeof patch === "string" && !preset) return
+          // A project's or an organization's own block already says where its models are, and the preset would merge into it.
+          if (
+            typeof patch === "string" &&
+            configs.some((entry) => entry.type === "document" && Object.hasOwn(entry.info.providers ?? {}, patch))
+          )
+            return
           const directory = initial.global ?? AbsolutePath.make(globalService.config)
           const candidates = ConfigDiscovery.names.map((name) => path.join(directory, name))
           const files = yield* Effect.filter(candidates, fs.isFile)
