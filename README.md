@@ -55,7 +55,10 @@ estável. Os arquivos ficam no bucket [dev](https://github.com/claudiumio/quati/
 notas por mudança: o app mostra o que mudou no próprio aviso de atualização. Para a primeira instalação, baixe o
 instalador em **Assets**.
 
-### macOS (13 ou mais novo)
+### macOS (Apple silicon, 13 ou mais novo)
+
+Macs com Intel ficaram de fora: a Apple encerrou o suporte a eles (macOS 26 foi a última versão para essas máquinas),
+então o app não é mais compilado para x64.
 
 Abra o `.dmg` e arraste **Quati Code** para **Aplicativos**. O app ainda não tem a assinatura paga da Apple, então o
 macOS bloqueia a primeira abertura:
@@ -100,8 +103,8 @@ Ou descompacte o `.tar.gz` e rode o que está em `bin/`. Para desinstalar o `.de
 ### Se o servidor não abrir
 
 O app avisa quando o servidor do Quati fecha logo ao abrir. Se isso acontecer sempre num computador antigo, a causa
-provável é o processador: em Intel e AMD, o servidor precisa de AVX2, que existe desde 2013 nos Intel Core e 2015 nos
-AMD. Se o seu é mais novo do que isso, [conte para a gente](https://github.com/claudiumio/quati/issues).
+provável é o processador: no Windows e no Linux x64, o servidor precisa de AVX2, que existe desde 2013 nos Intel
+Core e 2015 nos AMD. Se o seu é mais novo do que isso, [conte para a gente](https://github.com/claudiumio/quati/issues).
 
 ## Primeiros passos
 
@@ -125,12 +128,15 @@ Pelo terminal, o comando é `quati`. Ele vem no `.deb` do Linux.
 
 - Conversar, ler, editar, rodar comandos, pedir permissão, ver e revisar o diff.
 - Pull requests do projeto separados em prontos, bloqueados, esperando e mergeados, com conversa, mudanças e checks. Dá
-  para comentar e fazer merge. Usa o [`gh`](https://cli.github.com) que você já tem, e só depois que você liga.
+  para comentar e fazer merge. Usa o [`gh`](https://cli.github.com) que você já tem, e só depois que você liga. A barra
+  lateral é uma lista de threads, e a que tem PR mostra `#123` no fim da linha: clicar abre o PR na aba **GitHub**.
 - Gráficos de linha e de barra na conversa, quando o modelo tem números para mostrar.
 - Conectar provedores por chave de API e modelos locais.
 - Várias sessões por projeto, em seções suas, cada uma no seu worktree se você quiser (**Preferências > Worktree**).
-- Projetos, terminais, skills, servidores MCP, plugins em JavaScript e modo de código.
-- Temas, esforço de raciocínio, preço e contexto na escolha do modelo, português e inglês.
+- Projetos, terminais, skills, servidores MCP, plugins em JavaScript e modo de código completo, que já vem ligado: em
+  **Preferências** dá para deixar só MCP e plugins, ou desligar.
+- Temas, esforço de raciocínio, preço e contexto na escolha do modelo, e em quantos tokens a conversa compacta
+  (**Modelos**). Português e inglês.
 
 **Ainda não**
 
