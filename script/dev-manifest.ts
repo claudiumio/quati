@@ -1,14 +1,16 @@
 // Gera o manifesto `schema: 1` do canal dev a partir dos arquivos baixados dos jobs do workflow,
 // assinando cada alvo com Ed25519 (o app dev verifica a chave pública em DEV_SIGNING_PUBLIC_KEY).
-//   bun script/dev-manifest.ts PASTA_DE_ARQUIVOS SAIDA.json VERSAO SEQUENCIA NOTAS
+//   bun script/dev-manifest.ts PASTA_DE_ARQUIVOS SAIDA.json VERSAO SEQUENCIA NOTAS COMMIT
 import { createHash, createPrivateKey, createPublicKey, sign } from "node:crypto"
 import { createReadStream } from "node:fs"
 import { stat } from "node:fs/promises"
 import path from "node:path"
 
-const [assetsDir, output, version, sequence, notesArg = ""] = process.argv.slice(2)
-if (!assetsDir || !output || !version || !sequence) {
-  console.error("usage: bun script/dev-manifest.ts <assets-dir> <output> <version> <sequence> [notes|@notes-file]")
+const [assetsDir, output, version, sequence, notesArg, commitArg] = process.argv.slice(2)
+if (!assetsDir || !output || !version || !sequence || !notesArg || !commitArg) {
+  console.error(
+    "usage: bun script/dev-manifest.ts <assets-dir> <output> <version> <sequence> <notes|@notes-file> <commit>",
+  )
   process.exit(1)
 }
 const notes = notesArg.startsWith("@") ? await Bun.file(notesArg.slice(1)).text() : notesArg
@@ -59,6 +61,8 @@ const manifest = {
   artifact: "desktop-rune",
   channel: "dev",
   sequence: sequenceNumber,
+  // Where the notes of the next build start; see lastPublishedCommit in release-notes.ts.
+  commit: commitArg,
   release: {
     version,
     rollout_percent: 100,

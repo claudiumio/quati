@@ -57,7 +57,8 @@ async function stableNotes(tag: string, output: string) {
 }
 
 async function devNotes(before: string, head: string, output: string) {
-  const base = isZeroSha(before) ? await parentOf(head) : before
+  const published = await lastPublishedCommit()
+  const base = published || (isZeroSha(before) ? await parentOf(head) : before)
   const numbers = base
     ? await prNumbersFromCompare(base, head)
     : await mergedPrNumbersUntil(head)
@@ -75,6 +76,23 @@ async function devNotes(before: string, head: string, output: string) {
     ...(prs.length ? prList(prs) : []),
   ]
   await Bun.write(output, lines.join("\n"))
+}
+
+// Commit of the last build published on the dev channel, read from the manifest in `updates`.
+// The notes start there, not at the push's `before`: GitHub keeps a single pending run per
+// concurrency group, so every new merge cancels the previous queued run and the pull requests
+// merged while it waited would never appear in any note. Without a manifest yet, the caller's
+// `before` still applies.
+async function lastPublishedCommit() {
+  const result = gh(
+    ["gh", "api", "repos/" + repo + "/contents/quati/desktop-rune/dev.json?ref=updates", "--jq", ".content"],
+    false,
+  )
+  if (result.exitCode !== 0) return ""
+  const manifest = JSON.parse(
+    Buffer.from(result.stdout.toString(), "base64").toString("utf8"),
+  ) as { commit?: unknown }
+  return typeof manifest.commit === "string" ? manifest.commit : ""
 }
 
 async function previousTag(tag: string) {
