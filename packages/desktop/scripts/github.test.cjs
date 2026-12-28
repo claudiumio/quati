@@ -8,7 +8,8 @@ function desktop(patch = "+example") {
     const pins = new Map();
     const calls = [];
     const panels = [];
-    const signal = { Connect() {}, Fire() {}, Version() {} };
+    let version = 0;
+    const signal = { Connect() {}, Fire() { version++; }, Version: () => version };
     const session = { id: "a", serverId: "local", directory: "/project" };
     let enabled = false;
     const services = {
@@ -52,7 +53,7 @@ function desktop(patch = "+example") {
     const props = () => ({ sessionId: session.id, directory: session.directory, active: true, width: 480 });
     const header = () => ctx.slot.render(null, props())?.[0];
     const button = (key) => ctx.panel.render(null, props()).flat(Infinity).find((v) => v?.key === key);
-    return { tasks, calls, panels, session, ctx, header, button, opened, enable() { enabled = true; },
+    return { tasks, calls, panels, session, ctx, header, button, opened, signal, enable() { enabled = true; },
         flush: () => Promise.all(tasks.splice(0).map((fn) => fn())) };
 }
 
@@ -100,8 +101,17 @@ test("a virtual patch reaches the last hunk beyond 512 KiB and restores the read
     assert.deepEqual(text(12004), ["83", "12083", " same"]);
     assert.deepEqual(text(12005), ["\\ No newline at end of file"]);
     app.button("next-hunk").onPress();
+    list.onVisibleRows({ first: 0, last: 24 });
     assert.equal(app.button("patch-0").scrollToIndex, 12005);
-    list.onVisibleRows({ first: 11990, last: 12005 });
+    const before = app.signal.Version();
+    app.button("patch-0").onVisibleRows({ first: 11990, last: 12006 });
+    assert.equal(app.signal.Version(), before + 1);
+    assert.equal(app.button("patch-0").scrollToIndex, undefined);
+    app.button("patch-0").onVisibleRows({ first: 100, last: 124 });
+    assert.equal(app.signal.Version(), before + 1);
+    app.button("next-hunk").onPress();
+    assert.equal(app.button("patch-0").scrollToIndex, 12005);
+    app.button("patch-0").onVisibleRows({ first: 11990, last: 12006 });
     app.session.id = "b";
     assert.ok(app.button("search"));
     await app.flush();
@@ -110,6 +120,11 @@ test("a virtual patch reaches the last hunk beyond 512 KiB and restores the read
     assert.equal(app.tasks.length, 1);
     await app.flush();
     assert.equal(app.button("patch-0").scrollToIndex, 11990);
+    app.button("previous-hunk").onPress();
+    assert.equal(app.button("patch-0").scrollToIndex, 0);
+    app.button("patch-0").onVisibleRows({ first: 0, last: 24 });
+    assert.equal(app.button("patch-0").scrollToIndex, undefined);
+    app.button("patch-0").onVisibleRows({ first: 100, last: 124 });
     app.button("previous-hunk").onPress();
     assert.equal(app.button("patch-0").scrollToIndex, 0);
     assert.deepEqual(app.opened, []);

@@ -46,6 +46,7 @@ function row(diff, i) {
 function render(panel, index) {
     const diff = panel.diff;
     const { lines, hunks } = diff;
+    const requested = diff.target;
     function jump(direction) {
         const target = direction > 0 ? hunks.find((i) => i > diff.cursor) : hunks.findLast((i) => i < diff.cursor);
         if (target == null) return;
@@ -69,10 +70,15 @@ function render(panel, index) {
         ui.virtualList({
             key: `patch-${index}`, version: diff.version, w: "full", scrollY: !inline, h: inline ? undefined : Math.min(480, lines.length * 20),
             count: Math.ceil(lines.length / stride), estimatedRowHeight: 20 * stride,
-            scrollToIndex: inline ? undefined : Math.floor(diff.target / stride),
+            scrollToIndex: inline || requested == null ? undefined : Math.floor(requested / stride),
             onVisibleRows(event) {
                 diff.first = event.first * stride;
                 if (diff.cursor < diff.first || diff.cursor >= event.last * stride) diff.cursor = diff.first;
+                // Rune deduplicates scroll destinations until a render omits scrollToIndex.
+                if (!inline && requested != null && diff.target === requested) {
+                    diff.target = undefined;
+                    panel.changed.Fire();
+                }
             },
             renderRow(i) {
                 if (stride === 1) return row(diff, i);
