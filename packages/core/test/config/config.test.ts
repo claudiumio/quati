@@ -2104,9 +2104,17 @@ describe("Config", () => {
           yield* Effect.gen(function* () {
             const config = yield* Config.Service
             expect(Object.fromEntries(yield* config.unsetMcpEnv?.() ?? Effect.succeed(new Map()))).toEqual({
-              unset: ["QUATI_TEST_EMPTY", "QUATI_TEST_MISSING"],
-              replaced: [],
-              legacy: ["QUATI_TEST_MISSING"],
+              unset: {
+                names: ["QUATI_TEST_EMPTY", "QUATI_TEST_MISSING"],
+                headers: {
+                  QUATI_TEST_EMPTY: "Bearer {env:QUATI_TEST_EMPTY}",
+                  QUATI_TEST_MISSING: "Bearer {env:QUATI_TEST_MISSING}",
+                },
+              },
+              legacy: {
+                names: ["QUATI_TEST_MISSING"],
+                headers: { QUATI_TEST_MISSING: "Bearer {env:QUATI_TEST_MISSING}" },
+              },
             })
           }).pipe(Effect.provide(testLayer(tmp.path)))
         }),

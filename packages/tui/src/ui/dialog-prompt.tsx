@@ -1,4 +1,4 @@
-import { TextareaRenderable } from "@opentui/core"
+import { RGBA, TextareaRenderable } from "@opentui/core"
 import { Keymap } from "../context/keymap"
 import { useTheme } from "../context/theme"
 import { DialogButtons, DialogFooter, DialogHeader, DialogLayout, useDialog, type DialogSize } from "./dialog"
@@ -24,6 +24,8 @@ export type DialogPromptProps = {
   description?: () => JSX.Element
   placeholder?: string
   value?: string
+  /** Keeps what is typed off the screen, showing only its length. */
+  secret?: boolean
   busy?: boolean
   busyText?: string
   actions?: DialogPromptAction[]
@@ -38,6 +40,7 @@ export function DialogPrompt(props: DialogPromptProps) {
   const cursorStyle = useCursorStyle()
   const newDesigns = useNewDesigns()
   const [textareaTarget, setTextareaTarget] = createSignal<TextareaRenderable>()
+  const [length, setLength] = createSignal(0)
   let textarea: TextareaRenderable
 
   function confirm() {
@@ -50,6 +53,11 @@ export function DialogPrompt(props: DialogPromptProps) {
       textarea.setText(value)
       textarea.gotoLineEnd()
     },
+  }
+
+  const textColor = () => {
+    if (props.secret) return RGBA.fromInts(0, 0, 0, 0)
+    return props.busy ? theme.text.formfield.disabled : theme.text.formfield.base
   }
 
   const extraActions = () =>
@@ -166,11 +174,16 @@ export function DialogPrompt(props: DialogPromptProps) {
           initialValue={props.value}
           placeholder={props.placeholder ?? "Enter text"}
           placeholderColor={theme.text.muted}
-          textColor={props.busy ? theme.text.formfield.disabled : theme.text.formfield.base}
-          focusedTextColor={props.busy ? theme.text.formfield.disabled : theme.text.formfield.base}
+          textColor={textColor()}
+          focusedTextColor={textColor()}
+          selectable={!props.secret}
+          onContentChange={() => setLength(textarea.plainText.length)}
           cursorColor={props.busy ? theme.background.formfield.disabled : theme.text.base}
           cursorStyle={cursorStyle()}
         />
+        <Show when={props.secret && length() > 0}>
+          <text fg={theme.text.muted}>{`Hidden · ${length()} characters`}</text>
+        </Show>
         <Show when={props.busy}>
           <Spinner color={theme.text.muted}>{props.busyText ?? "Working…"}</Spinner>
         </Show>

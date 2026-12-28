@@ -141,7 +141,9 @@ export function DialogIntegration(
     if (!integration) return
     const members = integrationMembers(integration, list())
     const choices = connectChoices(members)
-    if (members.some((member) => credentialConnections(member).length)) {
+    // An MCP server that still asks to sign in refused its saved key, so go straight to entering another.
+    const retry = integration.metadata?.source === "mcp" && choices.every((choice) => choice.method.type === "key")
+    if (!retry && members.some((member) => credentialConnections(member).length)) {
       manageConnections(members, choices, location, dialog, props.onConnected)
       return
     }
@@ -633,6 +635,7 @@ function KeyMethod(props: {
     <DialogPrompt
       title={props.method.label ?? `Connect ${props.integration.name}`}
       placeholder="API key"
+      secret
       onConfirm={(key) => {
         if (!key) return
         void client.api.integration.connect

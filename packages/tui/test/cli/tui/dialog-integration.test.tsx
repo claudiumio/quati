@@ -60,6 +60,7 @@ test("skips hidden authentication fields and sends their defaults", async () => 
     await fixture.app.waitFor(() => fixture.app.renderer.currentFocusedEditor instanceof TextareaRenderable)
     expect(fixture.app.captureCharFrame()).not.toContain("Console URL")
     await fixture.app.mockInput.typeText("test-key")
+    await fixture.app.waitForFrame((frame) => frame.includes("Hidden · 8 characters"))
     fixture.app.mockInput.pressEnter()
     await fixture.app.waitFor(() => fixture.requests.length === 1)
     expect(fixture.requests).toEqual([

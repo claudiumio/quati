@@ -170,7 +170,7 @@ export interface Open extends Configuration {
   readonly permission?: Layer.Layer<Permission.Service>
   readonly directory?: string
   /** The unset variables config reports for each configured server. */
-  readonly unsetMcpEnv?: Record<string, ReadonlyArray<string>>
+  readonly unsetMcpEnv?: Record<string, Config.UnsetMcpEnv>
   readonly flags?: string
   /** Registers OAuth servers as integrations; a stub that accepts every registration by default, or the real one. */
   readonly integration?: Layer.Layer<Integration.Service> | "real"

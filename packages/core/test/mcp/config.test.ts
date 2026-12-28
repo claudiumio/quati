@@ -90,7 +90,10 @@ describe("MCP config", () => {
       const working = yield* serve({ era: "modern" })
       const place = yield* (yield* world).open({
         servers: { refused: remote(refusing.url), working: remote(working.url) },
-        unsetMcpEnv: { refused: ["API_KEY", "ORG"], working: ["OPTIONAL"] },
+        unsetMcpEnv: {
+          refused: { names: ["API_KEY", "ORG"], headers: {} },
+          working: { names: ["OPTIONAL"], headers: {} },
+        },
       })
       expect(yield* place.settled("refused")).toMatchObject({
         error: expect.stringMatching(/^Unset environment variable: API_KEY, ORG\. ./),
@@ -100,6 +103,36 @@ describe("MCP config", () => {
       // The runtime server doesn't use the configured one's variables.
       yield* place.mcp.add("refused", remote(refusing.url, { codemode: false }))
       expect(yield* place.settled("refused")).toMatchObject({ error: expect.not.stringContaining("API_KEY") })
+    }),
+  )
+
+  it.live("connects with a key saved for the variable a header references, and asks again once it is refused", () =>
+    Effect.gen(function* () {
+      const server = yield* serve({ era: "modern" })
+      const accepted = { key: 'k"1\\' }
+      server.intercept(async (request) =>
+        request.headers.get("x-api-key") === `Key ${accepted.key}` ? undefined : new Response(null, { status: 401 }),
+      )
+      const place = yield* (yield* world).open({
+        integration: "real",
+        servers: { box: remote(server.url, { headers: { "X-API-Key": "Key " } }) },
+        unsetMcpEnv: { box: { names: ["BOX_KEY"], headers: { "X-API-Key": "Key {env:BOX_KEY}" } } },
+      })
+      expect(yield* place.settled("box")).toMatchObject({ status: "needs_auth" })
+      const integrationID = (yield* place.mcp.servers())[0]?.integrationID
+      if (!integrationID) throw new Error("the server registered no integration")
+      expect((yield* place.integrations.get(integrationID))?.methods).toEqual([
+        { type: "key", label: `BOX_KEY for ${new URL(server.url).host}` },
+      ])
+
+      yield* place.run(place.integrations.connection.key({ integrationID, key: "wrong" }))
+      yield* until(
+        "the refusal",
+        place.status("box"),
+        (status) => status?.status === "needs_auth" && !status.error.includes("BOX_KEY"),
+      )
+      yield* place.run(place.integrations.connection.key({ integrationID, key: accepted.key }))
+      yield* until("the connect", place.status("box"), (status) => status?.status === "connected")
     }),
   )
 

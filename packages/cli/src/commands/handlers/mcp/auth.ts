@@ -1,6 +1,6 @@
 import { confirm, intro, log, outro } from "@clack/prompts"
 import { Effect, Option } from "effect"
-import { Quati, type IntegrationInfo, type IntegrationOAuthMethod, type McpServer } from "@quati/client"
+import { Quati, type IntegrationInfo, type McpServer } from "@quati/client"
 import { Commands } from "../../commands"
 import { Runtime } from "../../../framework/runtime"
 import { Service } from "@quati/client/effect/service"
@@ -8,7 +8,7 @@ import { ServerConnection } from "../../../services/server-connection"
 import { selectIntegration, type IntegrationChoice } from "../../../ui/integration-picker"
 import { handlePromptErrors, prompt, requireInteractive } from "../../../ui/prompt"
 import { answerForm } from "../auth/form"
-import { oauthLogin } from "../auth/login"
+import { keyLogin, oauthLogin } from "../auth/login"
 import { loadIntegrations, request } from "../auth/shared"
 
 const location = { directory: process.cwd() }
@@ -41,11 +41,8 @@ const authenticate = Effect.fn("cli.mcp.auth.run")(function* (name?: string) {
     ? server.integrationID
     : yield* prompt<string>(() => selectIntegration(choices, "MCP server"))
   const integration = integrations.find((item) => item.id === integrationID)
-  const method = integration?.methods.find(
-    (candidate): candidate is IntegrationOAuthMethod => candidate.type === "oauth",
-  )
-  if (!integration || !method)
-    return yield* Effect.fail(new Error(`MCP server "${name}" is not an OAuth-capable remote server`))
+  const method = integration?.methods.find((candidate) => candidate.type === "oauth" || candidate.type === "key")
+  if (!integration || !method) return yield* Effect.fail(new Error(`MCP server "${name}" offers no sign-in`))
 
   if (integration.connections.length > 0) {
     const status = servers.data.find((item) => item.integrationID === integration.id)?.status.status
@@ -65,7 +62,10 @@ const authenticate = Effect.fn("cli.mcp.auth.run")(function* (name?: string) {
   // keeps the active one's label, and the old ones are only removed once it is stored, so a failed
   // attempt keeps them.
   const previous = integration.connections.filter((connection) => connection.type === "credential")
-  yield* oauthLogin(client, integration, method, yield* answerForm(method.form), previous[0]?.label)
+  const answer = yield* answerForm(method.form)
+  yield* method.type === "key"
+    ? keyLogin(client, integration, method, answer)
+    : oauthLogin(client, integration, method, answer, previous[0]?.label)
   yield* Effect.forEach(
     previous,
     (connection) => request((signal) => client.credential.remove({ credentialID: connection.id }, { signal })),
@@ -90,7 +90,7 @@ export function mcpAuthChoices(servers: McpServer[], integrations: IntegrationIn
   return servers
     .flatMap((server) => {
       const integration = server.integrationID ? byID.get(server.integrationID) : undefined
-      if (!integration?.methods.some((method) => method.type === "oauth")) return []
+      if (!integration?.methods.some((method) => method.type === "oauth" || method.type === "key")) return []
       return [
         {
           value: integration.id,
