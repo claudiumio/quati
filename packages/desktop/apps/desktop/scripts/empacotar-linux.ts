@@ -119,21 +119,23 @@ MimeType=x-scheme-handler/quati;
 `,
   )
   const base = path.join(saida, `${pacote}-${versao}-linux-${nome}`)
-  requireOk(
-    command([
+  if (canal === "stable") {
+    requireOk(
+      command([
+        "tar",
+        "-C",
+        obra,
+        "--owner=0",
+        "--group=0",
+        "--transform",
+        `s,^usr,${pacote}-${versao},`,
+        "-czf",
+        `${base}.tar.gz`,
+        "usr",
+      ]),
       "tar",
-      "-C",
-      obra,
-      "--owner=0",
-      "--group=0",
-      "--transform",
-      `s,^usr,${pacote}-${versao},`,
-      "-czf",
-      `${base}.tar.gz`,
-      "usr",
-    ]),
-    "tar",
-  )
+    )
+  }
 
   if (nome === "x64") {
     extra = mkdtempSync(path.join(tmpdir(), "quati-linux-extra-"))
@@ -175,11 +177,12 @@ MimeType=x-scheme-handler/quati;
     )
   }
 
-  const debian = path.join(obra, "DEBIAN")
-  mkdirSync(debian)
-  writeFileSync(
-    path.join(debian, "control"),
-    `Package: ${pacote}
+  if (canal === "stable") {
+    const debian = path.join(obra, "DEBIAN")
+    mkdirSync(debian)
+    writeFileSync(
+      path.join(debian, "control"),
+      `Package: ${pacote}
 Version: ${versao.replaceAll("-", "~")}
 Architecture: ${arq}
 Maintainer: Claudio <275856367+claudiumio@users.noreply.github.com>
@@ -191,13 +194,14 @@ Description: ${nomeApp}, agente de código brasileiro e de código aberto
  Lê o seu projeto, faz as mudanças, roda os comandos que você permitir e
  mostra tudo o que fez.
 `,
-  )
-  const deb = `${base}.deb`
-  requireOk(command(["dpkg-deb", "-Zxz", "-z6", "--root-owner-group", "--build", obra, deb]), "dpkg-deb")
-  const fora = (await $`dpkg-deb --fsys-tarfile ${deb} | tar -t | grep -vE '^\./(usr/.*)?$' || true`.text()).trim()
-  if (fora) {
-    console.error(`o .deb instalaria fora de /usr: ${fora}`)
-    process.exit(1)
+    )
+    const deb = `${base}.deb`
+    requireOk(command(["dpkg-deb", "-Zxz", "-z6", "--root-owner-group", "--build", obra, deb]), "dpkg-deb")
+    const fora = (await $`dpkg-deb --fsys-tarfile ${deb} | tar -t | grep -vE '^\./(usr/.*)?$' || true`.text()).trim()
+    if (fora) {
+      console.error(`o .deb instalaria fora de /usr: ${fora}`)
+      process.exit(1)
+    }
   }
   requireOk(command(["ls", "-la", saida]), "ls")
 } finally {

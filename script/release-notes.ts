@@ -71,12 +71,6 @@ async function devNotes(before: string, head: string, output: string) {
       : [`This build contains no new merged pull requests since \`${base.slice(0, 7)}\`.`]),
     "",
     ...(prs.length ? prList(prs) : []),
-    "## Install",
-    "",
-    "Download the `quati-dev-*` installer for your platform from the assets below. See the [README](https://github.com/" +
-      repo +
-      "/blob/main/README.en.md#development-channel) for first-time install steps. Development builds are unsigned.",
-    "",
   ]
   await Bun.write(output, lines.join("\n"))
 }

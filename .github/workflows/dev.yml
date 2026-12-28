@@ -108,7 +108,6 @@ jobs:
           packages/desktop/apps/desktop/scripts/build-app.sh "$PWD/saida"
           app="saida/Quati Dev.app"
           /usr/bin/ditto -c -k --keepParent "$app" "pronto/quati-dev-$VERSAO-${{ matrix.alvo }}.zip"
-          bun packages/desktop/apps/desktop/scripts/empacotar-mac.ts "$app" pronto "quati-dev-$VERSAO-${{ matrix.alvo }}" "Quati Dev"
 
       - name: App e pacotes de Linux
         if: runner.os == 'Linux'
@@ -132,7 +131,7 @@ jobs:
           $stem = "../../pronto/quati-dev-${env:VERSAO}-windows-x64"
           Move-Item -Force "../../pronto/Quati-Rune-${env:VERSAO}-windows-x64.zip" "$stem.zip"
           Move-Item -Force "../../pronto/Quati-Rune-${env:VERSAO}-windows-x64.tar.zst" "$stem.tar.zst"
-          Move-Item -Force "../../pronto/Quati-Rune-${env:VERSAO}-windows-x64-setup.exe" "$stem-setup.exe"
+          Remove-Item -Force "../../pronto/Quati-Rune-${env:VERSAO}-windows-x64-setup.exe" -ErrorAction SilentlyContinue
 
       - uses: actions/upload-artifact@v4
         with:
@@ -166,21 +165,20 @@ jobs:
         run: |
           echo "VERSAO=0.0.0-dev-${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
           echo "SEQUENCIA=$((GITHUB_RUN_NUMBER * 100 + ${GITHUB_RUN_ATTEMPT:-1}))" >> "$GITHUB_ENV"
+      - name: Notas internas do canal dev
+        env:
+          ANTES: ${{ github.event.before }}
+        run: bun script/release-notes.ts dev "$ANTES" "$GITHUB_SHA" dev-notes.md
       - name: Manifesto assinado
         run: |
           nota=$(printf '%s' "${COMMIT_MESSAGE:-}" | head -n 1 | cut -c1-120)
           notas="main @ ${GITHUB_SHA::7}${nota:+ - $nota}"
-          bun script/dev-manifest.ts pacotes dev.json "$VERSAO" "$SEQUENCIA" "$notas"
-      - name: Notas do canal dev
-        env:
-          ANTES: ${{ github.event.before }}
-        run: bun script/release-notes.ts dev "$ANTES" "$GITHUB_SHA" dev-notes.md
-      - name: Release rolante dev
+          bun script/dev-manifest.ts pacotes dev.json "$VERSAO" "$SEQUENCIA" "@dev-notes.md"
+      # O app dev se atualiza pelo manifesto; o release `dev` é só o bucket dos arquivos.
+      - name: Bucket do canal dev
         run: |
           if ! gh release view dev >/dev/null 2>&1; then
-            gh release create dev --prerelease --title "Quati Dev" --notes-file dev-notes.md
-          else
-            gh release edit dev --title "Quati Dev" --notes-file dev-notes.md
+            gh release create dev --prerelease --title "Quati Dev" --notes-file release-notes/dev.md
           fi
           gh release upload dev --clobber pacotes/*
       - name: Publicar manifesto no branch updates

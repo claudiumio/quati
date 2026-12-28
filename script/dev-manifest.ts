@@ -6,11 +6,12 @@ import { createReadStream } from "node:fs"
 import { stat } from "node:fs/promises"
 import path from "node:path"
 
-const [assetsDir, output, version, sequence, notes = ""] = process.argv.slice(2)
+const [assetsDir, output, version, sequence, notesArg = ""] = process.argv.slice(2)
 if (!assetsDir || !output || !version || !sequence) {
-  console.error("usage: bun script/dev-manifest.ts <assets-dir> <output> <version> <sequence> [notes]")
+  console.error("usage: bun script/dev-manifest.ts <assets-dir> <output> <version> <sequence> [notes|@notes-file]")
   process.exit(1)
 }
+const notes = notesArg.startsWith("@") ? await Bun.file(notesArg.slice(1)).text() : notesArg
 
 const sequenceNumber = Number(sequence)
 if (!Number.isSafeInteger(sequenceNumber) || sequenceNumber <= 0) {
@@ -26,13 +27,9 @@ const signingKey = loadSigningKey()
 const targets = [
   ["macos-arm64", `quati-dev-${version}-macos-arm64.zip`],
   ["macos-x64", `quati-dev-${version}-macos-x64.zip`],
-  ["macos-arm64-dmg", `quati-dev-${version}-macos-arm64.dmg`],
-  ["macos-x64-dmg", `quati-dev-${version}-macos-x64.dmg`],
   ["windows-x64-zst", `quati-dev-${version}-windows-x64.tar.zst`],
   ["windows-x64", `quati-dev-${version}-windows-x64.zip`],
-  ["windows-x64-setup", `quati-dev-${version}-windows-x64-setup.exe`],
   ["linux-x64-appimage", `quati-dev-${version}-linux-x64.AppImage`],
-  ["linux-x64-deb", `quati-dev-${version}-linux-x64.deb`],
 ] as const
 
 const entries = Object.fromEntries(
