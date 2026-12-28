@@ -3,11 +3,9 @@
 todos os ícones do app.   uso: marca.py <pasta quati-logo>   (precisa de Pillow)"""
 import json
 import re
-import shutil
+import runpy
 import sys
 from pathlib import Path
-
-from PIL import Image
 
 L = Path(sys.argv[1])
 R = Path(__file__).resolve().parents[2]
@@ -94,37 +92,4 @@ s += "/// O balanço de cada nível: amplitude e segundos por quadro.\n"
 s += f'pub const BALANCO: [(f32, f32); {len(r["niveis"])}] = [' + ", ".join(f'({a["amplitude"]:.1f}, {a["ms_por_quadro"]/1000:.3f})' for a in r["niveis"]) + "];\n"
 (R / "crates/quati-ui/src/quati/desenhos.rs").write_text(s)
 
-png = L / "final/app/png"
-
-
-def lado(n):
-    exato = png / f"{n}x{n}.png"
-    if exato.exists():
-        return Image.open(exato).convert("RGBA")
-    maior = min(t for t in (48, 64, 96, 128, 192, 256, 512, 1024) if t > n)
-    return Image.open(png / f"{maior}x{maior}.png").convert("RGBA").resize((n, n), Image.LANCZOS)
-
-
-def quadrado(n):
-    return Image.open(png / "quadrado-1024.png").convert("RGB").resize((n, n), Image.LANCZOS)
-
-
-A, W = R / "apps/desktop/assets", R / "apps/web/pwa/icons"
-for d in ("icon", "icon-dev", "icon-prod"):
-    lado(512).save(A / d / "art-512.png")
-    for n in (16, 22, 24, 32, 48, 64, 128, 256):
-        lado(n).save(A / d / f"linux/{n}.png")
-for d in ("icon-dev", "icon-prod"):
-    lado(512).save(A / d / "icon.png")
-    for nome_, n in (("32x32", 32), ("64x64", 64), ("128x128", 128), ("128x128@2x", 256)):
-        lado(n).save(A / d / f"{nome_}.png")
-for d in ("icon", "icon-dev"):
-    shutil.copyfile(L / "final/app/mac/quati.iconset/icon_512x512@2x.png", A / d / "icon-1024.png")
-quadrado(1024).save(A / "icon-prod/icon.icon/Assets/icon.png")
-for d in ("", "icon-dev/", "icon-prod/"):
-    shutil.copyfile(L / "final/app/mac/quati.icns", A / f"{d}icon.icns")
-    shutil.copyfile(L / "final/app/quati.ico", A / f"{d}icon.ico")
-for n, t in (("favicon-32", 32), ("favicon-96", 96), ("icon-192", 192), ("icon-512", 512)):
-    lado(t).save(W / f"{n}.png")
-for n, t in (("apple-touch-icon", 180), ("maskable-192", 192), ("maskable-512", 512)):
-    quadrado(t).save(W / f"{n}.png")
+runpy.run_path(Path(__file__).with_name("icones.py"))
