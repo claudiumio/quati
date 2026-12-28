@@ -259,13 +259,13 @@ impl HostGate {
 }
 
 fn eval_host_gate(decision: Decision) -> HostGate {
-    // Quati: o atualizador herdado baixaria o quati por cima do Quati. Fica desligado até termos
-    // o nosso; só um feed de teste explícito (`OptedIn`) passa.
-    if decision != Decision::OptedIn && decision.allowed() {
-        return HostGate::PackageManaged;
-    }
     if !decision.allowed() || decision == Decision::OptedIn {
         return HostGate::Policy(decision);
+    }
+    // Quati: o atualizador herdado baixaria o quati por cima do Quati. Só o canal dev tem o feed
+    // do Quati (publicado a cada merge na main); stable continua desligado até ter o seu.
+    if !config::is_dev_build() {
+        return HostGate::PackageManaged;
     }
     if config::env_autoupdate_disabled() {
         return HostGate::EnvDisabled;
