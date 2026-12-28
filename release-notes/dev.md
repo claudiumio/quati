@@ -2,13 +2,12 @@
 
 Quati Dev is built automatically from every merge to `main` and updates itself from the dev
 channel. No release is posted for each change: the app shows what changed inside the update prompt.
+The assets below include the installer for each platform plus the files the updater uses.
 
-## First install
+## Installers
 
-Download the build for your platform from the assets below, then let Quati Dev update itself:
-
-- **macOS (Apple silicon / Intel):** download `quati-dev-*-macos-arm64.zip` or
-  `quati-dev-*-macos-x64.zip`, unzip `Quati Dev.app`, and move it to Applications.
-- **Windows 10 or 11:** download `quati-dev-*-windows-x64.zip`, unzip it, and run
-  `quati-desktop.exe`.
-- **Linux:** download `quati-dev-*-linux-x64.AppImage`, run `chmod +x` on it, and open it.
+- **macOS (Apple silicon / Intel):** download `quati-dev-*-macos-arm64.dmg` or
+  `quati-dev-*-macos-x64.dmg` and drag `Quati Dev` to Applications.
+- **Windows 10 or 11:** run `quati-dev-*-windows-x64-setup.exe`.
+- **Debian, Ubuntu and similar:** install `quati-dev-*-linux-x64.deb`.
+- **Other Linux distributions:** run `quati-dev-*-linux-x64.AppImage` (`chmod +x`).

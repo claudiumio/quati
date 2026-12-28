@@ -44,9 +44,8 @@ the latest green run and download the artifact for your system.
 **Quati Dev** is built on every merge to `main` and updates itself from the `dev` channel, without waiting for a stable
 release. Each build's files are stored in the [dev](https://github.com/claudiumio/quati/releases/tag/dev) bucket
 (`quati-dev-*`), with no release announcement or notes per change: the app shows what changed in its update prompt.
-For first install: on macOS, unzip `quati-dev-*-macos-arm64.zip` (or `macos-x64.zip`) and move `Quati Dev.app` to
-Applications; on Windows, unzip `quati-dev-*-windows-x64.zip` and run `quati-desktop.exe`; on Linux, run the `.AppImage`
-(`chmod +x`).
+For first install, download the installer from **Assets**: the `.dmg` on macOS, the `-setup.exe` on Windows, and the
+`.deb` or `.AppImage` (`chmod +x`) on Linux.
 
 - **macOS (13 or newer).** Open the `.dmg` and drag **Quati Code** to **Applications**. The app is not signed with a paid
   Apple certificate, so macOS blocks the first launch: open it once, then go to **System Settings › Privacy & Security**
