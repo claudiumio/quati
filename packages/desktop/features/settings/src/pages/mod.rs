@@ -387,7 +387,7 @@ pub(crate) fn select_choice<H: SettingsHost + PopupHost + 'static>(
 ) -> El {
     let options = enable_all_options((ch.options)(s));
     let write = ch.set;
-    select_with_highlight(
+    let trigger = select_with_highlight(
         s,
         p,
         SelectSpec {
@@ -398,7 +398,11 @@ pub(crate) fn select_choice<H: SettingsHost + PopupHost + 'static>(
             pick: std::rc::Rc::new(move |host, id, tx| write.apply(host, id, tx)),
             highlight: ch.preview,
         },
-    )
+    );
+    if ch.enabled.is_some_and(|enabled| !enabled(s)) {
+        return trigger.disabled(true).opacity(0.5);
+    }
+    trigger
 }
 
 #[inline(never)]

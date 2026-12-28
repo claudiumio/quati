@@ -68,14 +68,21 @@ pub enum SaveEvent {
     Saved { server: ServerKey, level: CodeModeLevel },
 }
 
-pub fn step(state: &mut SaveState, event: SaveEvent) {
+pub fn step(state: &mut SaveState, event: SaveEvent) -> bool {
     match event {
-        SaveEvent::Pick { server, level } => *state = SaveState::Saving { server, level },
-        // The reply to an earlier pick leaves a later one showing.
+        SaveEvent::Pick { server, level } => {
+            if !matches!(state, SaveState::Idle) {
+                return false;
+            }
+            *state = SaveState::Saving { server, level };
+            true
+        }
         SaveEvent::Saved { server, level } => {
             if *state == (SaveState::Saving { server, level }) {
                 *state = SaveState::Idle;
+                return true;
             }
+            false
         }
     }
 }
@@ -95,7 +102,9 @@ fn pick(host: &mut dyn SettingsHost, id: &str, _: &mut Tx) {
         return;
     }
     let server = host.active_server_key();
-    step(&mut host.settings_pages_mut().code_mode, SaveEvent::Pick { server: server.clone(), level });
+    if !step(&mut host.settings_pages_mut().code_mode, SaveEvent::Pick { server: server.clone(), level }) {
+        return;
+    }
     host.spawn_job(SettingsJob::ForServer {
         server: server.clone(),
         request: SettingsRequest::SetCodeMode { key: server, level },
@@ -113,6 +122,7 @@ pub(crate) const PREFERENCE: PreferenceRow = PreferenceRow::select(
     ChoiceWrite::Host(pick),
 )
 .keywords("code mode codemode scripts execute tokens context javascript tools mcp")
+.choice_enabled(|s| matches!(s.settings_pages().code_mode, SaveState::Idle))
 .visible(|_, s| s.can_write() && s.code_mode_level(&s.active_server_key()).is_some());
 
 #[cfg(test)]
@@ -126,5 +136,20 @@ mod tests {
             assert_eq!(CodeModeLevel::from_flags(codemode, full), level);
         }
         assert_eq!(CodeModeLevel::from_flags(false, true), CodeModeLevel::Off);
+    }
+
+    #[test]
+    fn a_second_pick_cannot_replace_a_save_in_progress() {
+        let server = ServerKey::sidecar();
+        let mut state = SaveState::Idle;
+        assert!(step(&mut state, SaveEvent::Pick { server: server.clone(), level: CodeModeLevel::Partial }));
+        assert!(!step(&mut state, SaveEvent::Pick { server: server.clone(), level: CodeModeLevel::Off }));
+        assert!(!step(&mut state, SaveEvent::Pick { server: ServerKey::new("another-server"), level: CodeModeLevel::Off }));
+        assert!(!step(&mut state, SaveEvent::Saved { server: ServerKey::new("another-server"), level: CodeModeLevel::Partial }));
+        assert!(!step(&mut state, SaveEvent::Saved { server: server.clone(), level: CodeModeLevel::Off }));
+        assert_eq!(state, SaveState::Saving { server: server.clone(), level: CodeModeLevel::Partial });
+        assert!(step(&mut state, SaveEvent::Saved { server: server.clone(), level: CodeModeLevel::Partial }));
+        assert!(step(&mut state, SaveEvent::Pick { server: server.clone(), level: CodeModeLevel::Off }));
+        assert_eq!(state, SaveState::Saving { server, level: CodeModeLevel::Off });
     }
 }

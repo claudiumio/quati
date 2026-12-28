@@ -152,6 +152,8 @@ pub struct ChoiceControl {
     pub options: fn(&dyn SettingsHost) -> Vec<(String, String)>,
     pub current: ChoiceCurrent,
     pub set: ChoiceWrite,
+    /// Whether the choice can currently be changed.
+    pub enabled: Option<fn(&dyn SettingsHost) -> bool>,
     /// Optional highlight callback while navigating the open dropdown (e.g. sound preview).
     pub preview: Option<fn(&mut dyn SettingsHost, &str)>,
 }
@@ -290,7 +292,7 @@ impl PreferenceRow {
         current: ChoiceCurrent,
         set: ChoiceWrite,
     ) -> Self {
-        Self::new(page, key, title, description, PreferenceControl::Choice(ChoiceControl { options, current, set, preview: None }))
+        Self::new(page, key, title, description, PreferenceControl::Choice(ChoiceControl { options, current, set, enabled: None, preview: None }))
     }
 
     pub const fn section(mut self, section: quati_i18n::Key) -> Self {
@@ -308,6 +310,14 @@ impl PreferenceRow {
 
     pub const fn visible(mut self, predicate: fn(&Settings, &dyn SettingsHost) -> bool) -> Self {
         self.visible = predicate;
+        self
+    }
+
+    pub const fn choice_enabled(mut self, enabled: fn(&dyn SettingsHost) -> bool) -> Self {
+        if let PreferenceControl::Choice(mut choice) = self.control {
+            choice.enabled = Some(enabled);
+            self.control = PreferenceControl::Choice(choice);
+        }
         self
     }
 
