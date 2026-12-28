@@ -88,7 +88,14 @@ async function lastPublishedCommit() {
     ["gh", "api", "repos/" + repo + "/contents/quati/desktop-rune/dev.json?ref=updates", "--jq", ".content"],
     false,
   )
-  if (result.exitCode !== 0) return ""
+  const errors = result.stderr.toString()
+  if (result.exitCode !== 0) {
+    // Only a missing manifest (first build) falls back to `before`. Any other failure stops the run
+    // instead: publishing would save the current commit with notes missing the pull requests it
+    // could not read, and every later build would start after them.
+    if (/HTTP 404|"status":\s*"404"/.test(errors)) return ""
+    throw new Error(`reading the dev manifest failed: ${errors.trim()}`)
+  }
   const manifest = JSON.parse(
     Buffer.from(result.stdout.toString(), "base64").toString("utf8"),
   ) as { commit?: unknown }
