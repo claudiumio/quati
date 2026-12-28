@@ -23,6 +23,12 @@ jobs:
     name: ${{ matrix.nome }}
     runs-on: ${{ matrix.maquina }}
     timeout-minutes: 200
+    env:
+      # O objeto de cada crate fica no cache do GitHub (ver o comentário no dev.yml) e o build
+      # reaproveita o que não mudou.
+      RUSTC_WRAPPER: sccache
+      SCCACHE_GHA_ENABLED: "true"
+      SCCACHE_GHA_VERSION: apps-${{ matrix.nome }}
     strategy:
       fail-fast: false
       matrix:
@@ -37,6 +43,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-bun
+      - uses: mozilla-actions/sccache-action@d651010b8da762cde178750d8eda7b5febfe147a # v0.0.9
       # A tag v1.2.3 dá a versão 1.2.3. Fora de uma tag, vale a próxima.
       - name: Versão
         run: |
@@ -98,7 +105,6 @@ jobs:
         env:
           QUATI_RUNE_PROFILE: release-thin
           QUATI_RUNE_LINK_ORDER: 0
-          RUSTC_WRAPPER: ""
           QUATI_RUNE_KEEP_SYMBOLS: 1
         run: |
           mkdir -p saida pronto
