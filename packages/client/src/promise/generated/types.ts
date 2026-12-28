@@ -3157,6 +3157,7 @@ export type ConfigEntry =
           console_watches?: boolean
           model_promotions?: boolean
           model_speeds?: boolean
+          codemode?: boolean
           full_codemode?: boolean
           subagent_join?: boolean
           codemode_repl?: boolean
@@ -5901,7 +5902,13 @@ export type ConfigShellsOutput = Array<ConfigShellOption>
 export type ExperimentalConfigUpdateInput = {
   readonly shell?: string | null | undefined
   readonly agents?: { readonly [x: string]: { readonly model?: string | null } } | undefined
-  readonly experimental?: { readonly mcp_apps?: boolean | null } | undefined
+  readonly experimental?:
+    | {
+        readonly mcp_apps?: boolean | null
+        readonly codemode?: boolean | null
+        readonly full_codemode?: boolean | null
+      }
+    | undefined
 }
 
 export type ExperimentalConfigUpdateOutput = void

@@ -4,6 +4,7 @@
 
 pub mod about;
 pub mod appearance;
+pub mod code_mode;
 pub mod console_link;
 pub mod experimental;
 pub mod extensions;
@@ -87,6 +88,8 @@ pub struct State {
     pub project: project::State,
     /// Explicit save state machine for the server-backed Settings › Experimental › MCP Apps toggle.
     pub mcp_apps: experimental::McpAppsState,
+    /// Save state machine for the server-backed Settings › General › Code Mode select.
+    pub code_mode: code_mode::SaveState,
 }
 
 impl State {
@@ -96,6 +99,7 @@ impl State {
         self.worktrees.has_pending_work()
             || matches!(self.server.wait, servers::unavailable::Wait::Armed { .. })
             || matches!(self.mcp_apps, experimental::McpAppsState::Saving { .. })
+            || matches!(self.code_mode, code_mode::SaveState::Saving { .. })
     }
 
     /// Takes focus out of every field on the pages.

@@ -2588,6 +2588,11 @@ describe("Config", () => {
                 yield* Effect.promise(() => fs.readFile(path.join(global, "quati.jsonc"), "utf8")),
               )
               expect(afterSecond).toEqual({ experimental: {} })
+              yield* config.update!({ experimental: { codemode: true, full_codemode: false } })
+              const afterThird = JSON.parse(
+                yield* Effect.promise(() => fs.readFile(path.join(global, "quati.jsonc"), "utf8")),
+              )
+              expect(afterThird).toEqual({ experimental: { codemode: true, full_codemode: false } })
             }).pipe(Effect.provide(testLayer(project, global))),
           ),
         )

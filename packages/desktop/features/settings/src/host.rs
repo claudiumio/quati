@@ -28,6 +28,7 @@ use quati_kit::model::Model;
 use crate::Settings;
 use crate::jobs::SettingsJob;
 use crate::pages;
+use crate::pages::code_mode::CodeModeLevel;
 use crate::types::{ReduceMotion, Renderer, RendererOverride, TextRenderer};
 
 /// Object-safe host boundary for the Settings screen, preferences, search, and all built-in pages.
@@ -50,6 +51,12 @@ pub trait SettingsHost: quati_kernel::AppEnv + quati_kernel::AppFeedback + quati
     }
     /// Invoked after updating the global `experimental.mcp_apps` flag and reloading locations.
     fn on_mcp_apps_changed(&mut self, _server: &ServerKey, _enabled: Option<bool>, _tx: &mut Tx) {}
+    /// The Code Mode level at `server`'s default location: `None` while loading or on a server without the flag.
+    fn code_mode_level(&self, _server: &ServerKey) -> Option<CodeModeLevel> {
+        None
+    }
+    /// Invoked after saving the Code Mode level and reloading locations; `None` when the save didn't take effect.
+    fn on_code_mode_changed(&mut self, _server: &ServerKey, _level: Option<CodeModeLevel>, _tx: &mut Tx) {}
     /// The folder the window's server was started in (`GET /api/location`), once it's known.
     fn server_directory(&self) -> Option<&str> {
         None

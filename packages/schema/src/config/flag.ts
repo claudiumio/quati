@@ -19,7 +19,10 @@ export const registry = {
     "Send a model's promotion from models.dev with it (free, or a share off its price until a day), for the model picker to show what's on offer.",
   model_speeds:
     "Offer a model's faster and slower service tiers (fast, flex…) as speeds of that model: one entry in the model picker with a speed selector, instead of a separate entry per tier such as gpt-5.5-fast.",
-  full_codemode: "Enable the full Code Mode work in progress.",
+  codemode:
+    "Let the agent run Code Mode scripts with execute. Turned off, every tool is called directly, MCP tools included, and full_codemode is off too. On by default in every build.",
+  full_codemode:
+    "Run Quati's own tools, such as shell, read and edit, inside Code Mode scripts too. Turned off, only MCP and plugin tools go through scripts. On by default in every build. Requires codemode.",
   subagent_join:
     "Let subagent work join before it reports: mark a shell persistent to keep it running after its session reports.",
   codemode_repl:
@@ -57,12 +60,18 @@ export const registry = {
 export type Key = keyof typeof registry
 
 /** Flags the server reports to clients at `GET /api/experimental/flag`, so they can adapt their UI. */
-export const ui: readonly Key[] = ["full_codemode", "mcp_apps", "sidebar_multi_select", "no_project"]
+export const ui: readonly Key[] = ["codemode", "full_codemode", "mcp_apps", "sidebar_multi_select", "no_project"]
 
 export const optInOnly: ReadonlySet<Key> = new Set(["model_speeds"])
 
 /** Ligadas em qualquer versão. O plano do agente faz parte da tela da conversa. */
 export const alwaysOn: ReadonlySet<Key> = new Set(["todo"])
+
+/**
+ * On in every build until the user turns them off. Each is read from the highest-priority document that sets that key,
+ * so a project with its own `experimental` block doesn't undo what the user chose in Settings.
+ */
+export const defaultOn: ReadonlySet<Key> = new Set(["codemode", "full_codemode", "codemode_shell_timeout"])
 
 /** Flags that stay off outside local and dev builds, whatever `QUATI_FLAGS` or config say. */
 export const localOnly: ReadonlySet<Key> = new Set(["quati_api"])

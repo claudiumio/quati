@@ -28,6 +28,8 @@ const onByDefault = (channel: string) => channel === "local" || channel === "dev
  * block, then on for local and dev builds. `all_flags: false` falls through rather than turning flags off.
  * Opt-in-only flags skip both wildcards and default to off on every channel. Local-only flags are off outside local and
  * dev builds, whatever the environment or config say.
+ * Default-on flags are on in every build and read from the highest-priority document that sets that very key.
+ * Without `codemode` there is no Code Mode at all, so `full_codemode` is off with it.
  * A remote kill switch belongs above `QUATI_FLAGS` here.
  */
 export function resolve(input: {
@@ -50,17 +52,24 @@ export function resolve(input: {
     input.entries.findLast(
       (entry): entry is Document => entry.type === "document" && entry.info.experimental?.all_flags !== undefined,
     )?.info.experimental?.all_flags === true
-  return Record.map(ConfigFlag.registry, (_, key): State => {
+  const states = Record.map(ConfigFlag.registry, (_, key): State => {
     if (ConfigFlag.localOnly.has(key) && !onByDefault(input.channel)) return { enabled: false, source: "default" }
     const optInOnly = ConfigFlag.optInOnly.has(key)
     const override = env.get(key) ?? (all && !optInOnly ? true : undefined)
-    const configured = experimental?.[key] ?? (allFlags && !optInOnly ? true : undefined)
+    const own = ConfigFlag.defaultOn.has(key)
+      ? input.entries.findLast(
+          (entry): entry is Document => entry.type === "document" && entry.info.experimental?.[key] !== undefined,
+        )?.info.experimental
+      : experimental
+    const configured = own?.[key] ?? (allFlags && !optInOnly ? true : undefined)
     const [enabled, source]: [boolean, State["source"]] =
       override !== undefined
         ? [override, "env"]
         : configured !== undefined
           ? [configured, "config"]
-          : [ConfigFlag.alwaysOn.has(key) || (!optInOnly && onByDefault(input.channel)), "default"]
+          : [ConfigFlag.alwaysOn.has(key) || ConfigFlag.defaultOn.has(key) || (!optInOnly && onByDefault(input.channel)), "default"]
     return { enabled, source }
   })
+  if (states.codemode.enabled) return states
+  return { ...states, full_codemode: { enabled: false, source: states.codemode.source } }
 }

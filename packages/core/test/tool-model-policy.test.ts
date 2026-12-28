@@ -226,8 +226,9 @@ const selectExplore = Effect.gen(function* () {
   })
   return yield* context.select(session.id)
 })
-const defaultIt = testEffect(makeContextLayer(undefined))
+const defaultIt = testEffect(makeContextLayer("-full_codemode"))
 const codeModeIt = testEffect(makeContextLayer("full_codemode"))
+const noCodeModeIt = testEffect(makeContextLayer("-codemode"))
 
 describe("SessionContext.select model tool policy", () => {
   defaultIt.effect("keeps built-in tools direct when full_codemode is off", () =>
@@ -239,6 +240,17 @@ describe("SessionContext.select model tool policy", () => {
     }),
   )
 
+  noCodeModeIt.effect("offers every tool directly, MCP tools included, when codemode is off", () =>
+    Effect.gen(function* () {
+      const { select } = yield* setupContext
+      const selected = yield* select("anthropic", "claude-sonnet-4-5")
+      expect(names(selected)).not.toContain("execute")
+      for (const name of ["read", "shell", "edit", "write", "glob", "grep", "alpha_search"])
+        expect(names(selected)).toContain(name)
+      expect(selected.tools.codeModeCatalog).toBeUndefined()
+      expect((yield* readInitial(selected.instructions)).text).not.toContain("through `execute`")
+    }),
+  )
   codeModeIt.effect(
     "places tools per model, propagates Code Mode to MCP instructions, and uses configured ref fallback",
     () =>
