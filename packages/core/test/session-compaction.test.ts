@@ -458,6 +458,21 @@ it.effect("auto compaction estimates current content against the buffered prompt
       }),
     )
 
+    // A limit in tokens compacts at that size, or at 70% of a window too small for it.
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        yield* compaction.transform((editor) => editor.configure({ limit: 50_000 }))
+        expect(yield* due(input(49_999, contextLimited))).toBe(false)
+        expect(yield* due(input(50_000, contextLimited))).toBe(true)
+        expect(yield* due(input(50_000, { context: 0, output: 0 }))).toBe(true)
+        yield* compaction.transform((editor) => editor.configure({ limit: 300_000 }))
+        expect(yield* due(input(69_999, contextLimited))).toBe(false)
+        expect(yield* due(input(70_000, contextLimited))).toBe(true)
+        expect(yield* due(input(299_999, { context: 1_000_000, output: 64_000 }))).toBe(false)
+        expect(yield* due(input(300_000, { context: 1_000_000, output: 64_000 }))).toBe(true)
+      }),
+    )
+
     const assistant = input(89_000, contextLimited).messages[0]
     const tool = SessionMessage.AssistantTool.make({
       type: "tool",

@@ -794,11 +794,15 @@ const resolveWindowLimits = Effect.fnUntraced(function* (modelRef: Model.Ref | u
   if (!info || limit <= 0) return { limit: 0 }
   const cfg = Option.getOrUndefined(yield* Effect.serviceOption(Config.Service))
   let buffer: SessionCompaction.Settings["buffer"]
+  let max: SessionCompaction.Settings["limit"]
   if (cfg) {
-    for (const e of (yield* cfg.entries()) as readonly Entry[])
-      if (e.type === "document" && e.info.compaction?.buffer !== undefined) buffer = e.info.compaction.buffer
+    for (const e of (yield* cfg.entries()) as readonly Entry[]) {
+      if (e.type !== "document") continue
+      buffer = e.info.compaction?.buffer ?? buffer
+      max = e.info.compaction?.limit ?? max
+    }
   }
-  const ceiling = SessionCompaction.calculateCeiling(info.limit, buffer)
+  const ceiling = SessionCompaction.calculateCeiling(info.limit, buffer, max)
   if (!Number.isFinite(ceiling)) return { limit }
   const compactionTrigger = Math.max(0, Math.min(limit, Math.round(ceiling)))
   return { limit, compactionTrigger, reserve: Math.max(0, limit - compactionTrigger) }

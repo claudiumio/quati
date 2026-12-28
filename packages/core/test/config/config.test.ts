@@ -2532,6 +2532,15 @@ describe("Config", () => {
                 yield* Effect.promise(() => fs.readFile(path.join(global, "quati.jsonc"), "utf8")),
               )
               expect(afterSecond).toEqual({ experimental: {} })
+              const limit = Effect.fnUntraced(function* () {
+                return (yield* config.entries()).flatMap((entry) =>
+                  entry.type === "document" ? [entry.info.compaction?.limit] : [],
+                )
+              })
+              yield* config.update!({ compaction: { limit: 300_000 } })
+              expect(yield* limit()).toEqual([300_000])
+              yield* config.update!({ compaction: { limit: null } })
+              expect(yield* limit()).toEqual([undefined])
             }).pipe(Effect.provide(testLayer(project, global))),
           ),
         )
