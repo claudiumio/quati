@@ -61,5 +61,34 @@
     "title": "Automatic dev-channel updates",
     "body": "Adds the dev channel: every merge to main builds Quati Dev for macOS, Linux and Windows, publishes it as the rolling dev pre-release, and serves a signed update manifest so dev installs update themselves.",
     "highlight": true
+  },
+  "18": {
+    "title": "Threads in the sidebar with PR badges",
+    "body": "Replaces the sidebar tabs with a list of threads that shows project, worktree, title and branch, and puts a clickable #123 badge on each row that opens the pull request in the GitHub tab."
+  },
+  "19": {
+    "title": "Choose when the conversation compacts",
+    "body": "Adds compaction.limit and a field in Settings › Models to set the token count where the conversation compacts; leaving it empty keeps the automatic behavior."
+  },
+  "20": {
+    "title": "Sign in to an MCP server and paste its key",
+    "body": "When a remote MCP server references an undefined variable in its headers, the connection error names it and the sign-in dialog opens a masked field for the key on the desktop, the TUI and quati mcp auth; the agent can request the sign-in without ever seeing the key."
+  },
+  "23": {
+    "title": "Code Mode and permission fixes from opencode",
+    "body": "Brings the opencode fixes after v2.6.7: absolute-path permission rules now match project files, llm() fails on an empty or truncated answer, fetch is no longer offered when webfetch is denied, and psychoscript plus anyOf and oneOf tool signatures are updated."
+  },
+  "24": {
+    "title": "The model knows a restart may have finished a call",
+    "body": "The restart notice says in-flight calls may already have had effect and asks the model to check before repeating anything that changes state."
+  },
+  "25": {
+    "title": "Cheaper tiers inherit what the base model accepts",
+    "body": "A tier such as -eco, -economy, -fast or -highspeed inherits the input modalities of its base model when the provider list describes it, so DeepSeek V4.1 Flash Eco shows image support."
+  },
+  "27": {
+    "title": "Full Code Mode on by default",
+    "body": "Full Code Mode ships enabled in every channel, with a Preferences selector for complete, MCP and plugins only, or disabled; commands that run inside scripts also get a timeout.",
+    "highlight": true
   }
 }

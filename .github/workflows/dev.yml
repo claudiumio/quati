@@ -165,6 +165,9 @@ jobs:
         run: |
           echo "VERSAO=0.0.0-dev-${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
           echo "SEQUENCIA=$((GITHUB_RUN_NUMBER * 100 + ${GITHUB_RUN_ATTEMPT:-1}))" >> "$GITHUB_ENV"
+      # As notas começam no último commit publicado no branch updates (o script lê do manifesto),
+      # não no `before` do push: runs pendentes são cancelados a cada merge novo, e os PRs que
+      # entraram esperando na fila ficariam de fora de qualquer nota.
       - name: Notas internas do canal dev
         env:
           ANTES: ${{ github.event.before }}
@@ -173,7 +176,7 @@ jobs:
         run: |
           nota=$(printf '%s' "${COMMIT_MESSAGE:-}" | head -n 1 | cut -c1-120)
           notas="main @ ${GITHUB_SHA::7}${nota:+ - $nota}"
-          bun script/dev-manifest.ts pacotes dev.json "$VERSAO" "$SEQUENCIA" "@dev-notes.md"
+          bun script/dev-manifest.ts pacotes dev.json "$VERSAO" "$SEQUENCIA" "@dev-notes.md" "$GITHUB_SHA"
       # O app dev se atualiza pelo manifesto; o release `dev` é só o bucket dos arquivos.
       # Os arquivos versionados são os que o updater busca; as cópias de nome fixo são para a
       # primeira instalação, sem versão no nome.
