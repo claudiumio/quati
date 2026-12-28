@@ -17,6 +17,7 @@ import { useData, type FormWithLocation } from "../../context/data"
 import { useClipboard } from "../../context/clipboard"
 import { SplitBorder } from "../../ui/border"
 import { useDialog } from "../../ui/dialog"
+import { DialogIntegration } from "../../component/dialog-integration"
 import { useToast } from "../../ui/toast"
 import { Keymap } from "../../context/keymap"
 import { useInteractivity } from "../../context/interactivity"
@@ -88,6 +89,15 @@ export function FormPrompt(props: { form: FormWithLocation }) {
       error: "",
     },
   )
+
+  // The agent asked for an MCP sign-in. Its dialog saves the key itself, so the key never passes through this form.
+  onMount(() => {
+    const integrationID = props.form.metadata?.["integrationID"]
+    if (props.form.metadata?.["kind"] !== "mcp-authenticate" || typeof integrationID !== "string") return
+    dialog.replace(() => (
+      <DialogIntegration integrationID={integrationID} autoConnect onConnected={() => dialog.clear()} />
+    ))
+  })
 
   let textarea: TextareaRenderable | undefined
   const [inputTarget, setInputTarget] = createSignal<TextareaRenderable>()
