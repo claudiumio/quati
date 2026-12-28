@@ -48,6 +48,12 @@ Se ainda não houver nenhuma versão lá, os mesmos arquivos saem do GitHub Acti
 abra [Actions › Apps](https://github.com/claudiumio/quati/actions/workflows/apps.yml?query=branch%3Amain+is%3Asuccess), a
 execução mais recente, e pegue o do seu sistema em **Artifacts**.
 
+### Canal de desenvolvimento
+
+O **Quati Dev** é compilado a cada merge na `main` e se atualiza sozinho pelo canal `dev`, sem esperar uma versão
+estável. Os arquivos ficam no release [dev](https://github.com/claudiumio/quati/releases/tag/dev) (`quati-dev-*`).
+No Linux, use o `.AppImage` para receber as atualizações no próprio app; no Windows, use o instalador `-setup.exe`.
+
 ### macOS (13 ou mais novo)
 
 Abra o `.dmg` e arraste **Quati Code** para **Aplicativos**. O app ainda não tem a assinatura paga da Apple, então o
@@ -127,7 +133,7 @@ Pelo terminal, o comando é `quati`. Ele vem no `.deb` do Linux.
 
 **Ainda não**
 
-- Assinatura da Apple e da Microsoft, e atualização automática.
+- Assinatura da Apple e da Microsoft; atualização automática só no app Quati Dev.
 - Entrar com a conta de assinatura do GitHub Copilot, do ChatGPT e parecidos. Use uma chave de API.
 - Navegador dentro do app, prévia de Office, SSH, WSL e pareamento com o celular.
 - Terminal em português: por enquanto, só o app fala a nossa língua.

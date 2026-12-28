@@ -9,6 +9,8 @@ use rune_update::config::{
     UpdaterConfig as RuneUpdaterConfig,
 };
 const DEFAULT_SERVICE_URL: &str = "https://quati.invalid/update";
+/// Static `schema: 1` feed published on every push to `main` by `.github/workflows/dev.yml`.
+const DEV_SERVICE_URL: &str = "https://raw.githubusercontent.com/claudiumio/quati/updates";
 use rune_update::feed::{AnomalyFeed, AnomalyProtocol, Feed, allowed_update_url, is_loopback_http};
 use rune_update::hooks::{ExternalOpen, ProfileLease, UpdateHooks};
 use rune_update::model::BuildChannel;
@@ -164,7 +166,17 @@ pub(crate) fn is_nix_install() -> bool {
 }
 
 pub(crate) fn active_service_url() -> String {
-    debug_feed().unwrap_or_else(|| DEFAULT_SERVICE_URL.to_owned())
+    if let Some(feed) = debug_feed() {
+        return feed;
+    }
+    if is_dev_build() {
+        return option_env!("QUATI_RUNE_UPDATE_BASE")
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_owned)
+            .unwrap_or_else(|| DEV_SERVICE_URL.to_owned());
+    }
+    DEFAULT_SERVICE_URL.to_owned()
 }
 
 fn is_unified_service(service_base: &str) -> bool {
@@ -197,6 +209,11 @@ fn effective_build_channel() -> &'static str {
     } else {
         ch
     }
+}
+
+/// True for builds of the `dev` channel, the only channel with a Quati update feed so far.
+pub(crate) fn is_dev_build() -> bool {
+    effective_build_channel() == "dev"
 }
 
 pub(crate) fn feed_channel_for(service_base: &str, build_channel: &str) -> String {
@@ -299,10 +316,11 @@ pub(crate) fn build_updater_config() -> RuneUpdaterConfig {
         cfg.extra_warm_binaries = vec![format!("share/{}/quati-cli", linux_package_name())];
     }
 
+    let dev_build = is_dev_build();
     let mac_team = {
         #[cfg(target_os = "macos")]
         {
-            if loopback_debug && debug_skip_gatekeeper() {
+            if dev_build || (loopback_debug && debug_skip_gatekeeper()) {
                 MacTeamPolicy::Disabled
             } else {
                 MacTeamPolicy::TeamId(MAC_SIGNING_TEAM.to_owned())
@@ -311,14 +329,18 @@ pub(crate) fn build_updater_config() -> RuneUpdaterConfig {
         #[cfg(not(target_os = "macos"))]
         {
             let _ = loopback_debug;
-            MacTeamPolicy::TeamId(MAC_SIGNING_TEAM.to_owned())
+            if dev_build {
+                MacTeamPolicy::Disabled
+            } else {
+                MacTeamPolicy::TeamId(MAC_SIGNING_TEAM.to_owned())
+            }
         }
     };
 
     let windows_publisher = {
         #[cfg(windows)]
         {
-            if loopback_debug {
+            if dev_build || loopback_debug {
                 WindowsPublisherPolicy::Disabled
             } else {
                 WindowsPublisherPolicy::AnyOf(
@@ -331,7 +353,11 @@ pub(crate) fn build_updater_config() -> RuneUpdaterConfig {
         }
         #[cfg(not(windows))]
         {
-            WindowsPublisherPolicy::AnyOf(vec![crate::windows::EXPECTED_PUBLISHER.to_owned()])
+            if dev_build {
+                WindowsPublisherPolicy::Disabled
+            } else {
+                WindowsPublisherPolicy::AnyOf(vec![crate::windows::EXPECTED_PUBLISHER.to_owned()])
+            }
         }
     };
 

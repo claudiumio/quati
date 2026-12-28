@@ -8,7 +8,7 @@
 #   MAC_CERTIFICADO_SENHA  a senha do .p12
 #   APPLE_ID, APPLE_TIME, APPLE_SENHA  a conta, o Team ID e uma senha de app dela, para o reconhecimento (notarização)
 set -euo pipefail
-app=$1 nome=$3
+app=$1 nome=$3 rotulo=${4:-$(basename "$app" .app)}
 mkdir -p "$2" && dmg=$(cd "$2" && pwd)/$nome.dmg
 aqui=$(cd "$(dirname "$0")/.." && pwd)
 identidade=- tempo=--timestamp=none
@@ -35,7 +35,7 @@ assinar --entitlements "$direitos" "$app/Contents/Resources/quati-cli"
 assinar --entitlements "$direitos" "$app"
 codesign --verify --deep --strict "$app"
 
-pipx run --spec dmgbuild==1.6.5 dmgbuild -s "$aqui/instalador/dmg.py" -D app="$app" -D aqui="$aqui/instalador" "Quati Code" "$dmg"
+pipx run --spec dmgbuild==1.6.5 dmgbuild -s "$aqui/instalador/dmg.py" -D app="$app" -D aqui="$aqui/instalador" "$rotulo" "$dmg"
 if [ "$identidade" != - ]; then assinar "$dmg"; fi
 if [ -n "${APPLE_ID:-}" ] && [ "$identidade" != - ]; then
   xcrun notarytool submit "$dmg" --apple-id "$APPLE_ID" --team-id "$APPLE_TIME" --password "$APPLE_SENHA" --wait

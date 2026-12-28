@@ -238,9 +238,15 @@ if ($Payload) {
         if ($reported -ne "quati-rune $version ($channel)") { throw "quati-desktop --version reported '$reported', expected 'quati-rune $version ($channel)'" }
     }
     if ($env:QUATI_RUNE_BUNDLE_CLI -ne '0') {
-        $js = if (Get-Command bun -ErrorAction SilentlyContinue) { 'bun' } elseif (Get-Command node -ErrorAction SilentlyContinue) { 'node' } else { throw 'Need bun or node on PATH to fetch bundled quati-cli.' }
-        & $js (Join-Path $root 'scripts/fetch-cli.mjs') --target "windows-$Arch" --dest $stage --channel $channel
-        if ($LASTEXITCODE -ne 0) { throw 'fetching bundled quati-cli failed' }
+        if ($env:QUATI_CLI) {
+            $cli = (Resolve-Path -LiteralPath $env:QUATI_CLI).Path
+            Copy-Item -LiteralPath $cli -Destination (Join-Path $stage 'quati-cli.exe')
+            Set-Content -LiteralPath (Join-Path $stage 'quati-cli.version') -Value $version -NoNewline -Encoding ascii
+        } else {
+            $js = if (Get-Command bun -ErrorAction SilentlyContinue) { 'bun' } elseif (Get-Command node -ErrorAction SilentlyContinue) { 'node' } else { throw 'Need bun or node on PATH to fetch bundled quati-cli.' }
+            & $js (Join-Path $root 'scripts/fetch-cli.mjs') --target "windows-$Arch" --dest $stage --channel $channel
+            if ($LASTEXITCODE -ne 0) { throw 'fetching bundled quati-cli failed' }
+        }
     }
     $toastIcon = if ($channel -eq 'stable') { 'apps/desktop/assets/icon-prod/art-512.png' } else { 'apps/desktop/assets/icon-dev/art-512.png' }
     Copy-Item (Join-Path $root $toastIcon) (Join-Path $stage 'notification-icon.png')
