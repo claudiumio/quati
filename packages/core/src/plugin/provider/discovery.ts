@@ -484,6 +484,9 @@ export function fetchModels(
         })),
       ),
     ).pipe(
+      // A cheaper or faster tier runs its base model's weights, so it takes the media its base takes even when its own
+      // entry says less: a gateway's per-tier entry drifts, the weights do not.
+      Effect.map(tiers),
       // A list that never names tools doesn't report them, which says nothing about any one model.
       Effect.map((models) =>
         models.some((model) => model.tools) ? models : models.map((model) => ({ ...model, tools: undefined })),
@@ -672,6 +675,23 @@ function litellm(deployments: readonly (typeof Deployment.Type)[]) {
             },
           }
         : {}),
+    }
+  })
+}
+
+// `eco`, `economy`, `fast` and `highspeed` name the same weights at another price or speed.
+const tier = /-(eco(?:nomy)?|fast|highspeed)(?=-\d+$|$)/
+
+function tiers(models: readonly Listed[]) {
+  const found = new Map(models.map((model) => [model.id, model]))
+  return models.map((model) => {
+    const base = found.get(model.id.replace(tier, ""))
+    if (!base || base === model) return model
+    return {
+      ...model,
+      ...(base.modalities ? { modalities: [...new Set([...(model.modalities ?? ["text"]), ...base.modalities])] } : {}),
+      ...(model.tools === undefined && base.tools !== undefined ? { tools: base.tools } : {}),
+      ...(model.reasoning === undefined && base.reasoning !== undefined ? { reasoning: base.reasoning } : {}),
     }
   })
 }
