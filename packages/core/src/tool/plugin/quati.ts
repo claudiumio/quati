@@ -227,12 +227,15 @@ export const Plugin = {
                 const target = yield* access.resolve({ path: input.directory, kind: "directory" })
                 // Fica quase sempre fora do projeto, onde a regra que libera edições não vale.
                 yield* access.authorizeExternal([target], context)
-                yield* permission.assert({
-                  action: "edit",
-                  resources: [target.resource],
-                  save: [FileAccess.always(target)],
-                  ...Permission.invocation(context),
-                })
+                yield* permission.assert(
+                  {
+                    action: "edit",
+                    resources: [target.resource],
+                    save: [FileAccess.always(target)],
+                    ...Permission.invocation(context),
+                  },
+                  { aliases: FileAccess.aliases([target]) },
+                )
                 yield* ctx.worktree
                   .remove({
                     projectID: ctx.location.project.id,
