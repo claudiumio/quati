@@ -30,6 +30,8 @@ pub struct SignIn {
     integration: String,
     attempt: String,
     url: String,
+    /// The label of the key this asks for, instead of waiting on a browser sign-in.
+    key: Option<String>,
     state: State,
     pub(crate) field: TextEdit,
     /// Requests take numbers from here, so an answer whose number the state no longer holds is stale.
@@ -45,6 +47,15 @@ impl SignIn {
         &self.attempt
     }
 
+    /// Constructs the dialog asking for the key `label` names (for scene previews).
+    pub fn key_preview(name: String, label: String, typed: &str) -> Self {
+        let mut x = Self::failed_auth_preview(String::new(), name.clone(), name, "key_scene".into(), String::new(), String::new());
+        x.key = Some(label);
+        x.state = State::Waiting { poll: x.issued.next(), accepted: false, entry: None, unreachable: None };
+        x.field = TextEdit::new(typed);
+        x
+    }
+
     /// Constructs a sign-in dialog already in the failed-auth state (for scene previews).
     pub fn failed_auth_preview(dir: String, name: String, integration: String, attempt: String, url: String, error: String) -> Self {
         Self {
@@ -54,6 +65,7 @@ impl SignIn {
             integration,
             attempt,
             url,
+            key: None,
             state: State::Failed(Failure::Auth(error)),
             field: TextEdit::default(),
             issued: Seq::default(),
@@ -134,6 +146,9 @@ fn step(x: &mut SignIn, event: Event) -> Vec<Effect> {
     // finished sign-in already saved its credential, which still has to reach the list.
     if let Event::Disposed = event {
         return match x.state {
+            // A key has no attempt to end; one on its way may still be saved.
+            State::Submitting { .. } if x.key.is_some() => vec![Effect::Refresh],
+            State::Waiting { .. } if x.key.is_some() => vec![],
             State::Waiting { accepted: true, .. } | State::Completing { .. } => vec![Effect::Refresh],
             State::Waiting { .. } | State::Submitting { .. } => vec![Effect::Cancel],
             _ => vec![],
@@ -164,6 +179,10 @@ fn step(x: &mut SignIn, event: Event) -> Vec<Effect> {
         (State::Submitting { unreachable, .. }, Event::WaitingTimedOut) => {
             x.state = State::Failed(unreachable.take().map_or(Failure::Expired, Failure::Auth));
             vec![Effect::Cancel]
+        }
+        (State::Submitting { submit, .. }, Event::SubmitSucceeded { submit: due }) if *submit == due && x.key.is_some() => {
+            x.field = TextEdit::new("");
+            sync_effect(x)
         }
         (State::Submitting { submit, unreachable, .. }, Event::SubmitSucceeded { submit: due }) if *submit == due => {
             // Polls at once, so the dialog moves on as soon as the server finishes.
@@ -284,6 +303,7 @@ pub fn open(host: &mut dyn McpHost, server: ServerKey, dir: String, name: String
         integration,
         attempt: auth.attempt,
         url: auth.url,
+        key: None,
         state: State::Waiting { poll, accepted: false, entry: None, unreachable: None },
         field,
         issued,
@@ -300,6 +320,34 @@ pub fn open(host: &mut dyn McpHost, server: ServerKey, dir: String, name: String
     run(host, vec![Effect::Poll { poll, delay: Duration::ZERO }], tx);
 }
 
+/// Opens the dialog on a field for the key `toggle`'s server needs, which goes straight to the server.
+pub(crate) fn open_key(host: &mut dyn McpHost, toggle: &crate::Toggle, integration: String, label: String, tx: &mut Tx) {
+    if host.mcp().sign_in.is_some() {
+        if toggle.server != host.foreground_server() {
+            return;
+        }
+        dispose(host, tx);
+    }
+    let mut field = TextEdit::new("");
+    field.focused = true;
+    let mut issued = Seq::default();
+    let poll = issued.next();
+    host.mcp_mut().sign_in = Some(SignIn {
+        server: toggle.server.clone(),
+        dir: toggle.dir.clone(),
+        name: toggle.name.clone(),
+        integration,
+        attempt: format!("key-{:?}", toggle.attempt),
+        url: String::new(),
+        key: Some(label),
+        state: State::Waiting { poll, accepted: false, entry: None, unreachable: None },
+        field,
+        issued,
+    });
+    let return_focus = tx.focused().map(str::to_owned);
+    host.on_overlay_opened(SIGN_IN_OVERLAY_ID, return_focus);
+}
+
 /// Feeds `event` to the open sign-in if it matches `(server, attempt)`, and runs what it asks for.
 fn sign_in_step(host: &mut dyn McpHost, server: &ServerKey, attempt: &str, event: Event, tx: &mut Tx) {
     let effects = {
@@ -311,8 +359,8 @@ fn sign_in_step(host: &mut dyn McpHost, server: &ServerKey, attempt: &str, event
 }
 
 fn run(host: &mut dyn McpHost, effects: Vec<Effect>, tx: &mut Tx) {
-    let Some((server, integration, attempt, dir)) =
-        host.mcp().sign_in.as_ref().map(|x| (x.server.clone(), x.integration.clone(), x.attempt.clone(), x.dir.clone()))
+    let Some((server, integration, attempt, dir, key)) =
+        host.mcp().sign_in.as_ref().map(|x| (x.server.clone(), x.integration.clone(), x.attempt.clone(), x.dir.clone(), x.key.is_some()))
     else {
         return;
     };
@@ -327,6 +375,19 @@ fn run(host: &mut dyn McpHost, effects: Vec<Effect>, tx: &mut Tx) {
                         integration: integration.clone(),
                         attempt: attempt.clone(),
                         poll,
+                    },
+                },
+            ),
+            Effect::Submit { submit, code } if key => host.spawn_job_on(
+                &server,
+                McpJob::Server {
+                    delay: Duration::ZERO,
+                    request: McpRequest::ConnectKey {
+                        dir: dir.clone(),
+                        integration: integration.clone(),
+                        attempt: attempt.clone(),
+                        submit,
+                        key: code,
                     },
                 },
             ),
@@ -559,7 +620,7 @@ fn dialog_inner(s: &dyn McpHost, p: &Pal, win: [f32; 2], ops: &dyn SignInDialogO
     };
     let can_retry = matches!(failure, Some(Failure::Sync(_) | Failure::SyncTimedOut));
     let form = matches!(x.state, State::Waiting { .. } | State::Submitting { .. });
-    let open_browser_btn = form || matches!(failure, Some(Failure::Expired | Failure::Auth(_)));
+    let open_browser_btn = x.key.is_none() && (form || matches!(failure, Some(Failure::Expired | Failure::Auth(_))));
     let locked = matches!(x.state, State::Submitting { .. } | State::Waiting { accepted: true, .. });
 
     let close_btn = ops.wire_close(close_button_shell(p));
@@ -578,18 +639,22 @@ fn dialog_inner(s: &dyn McpHost, p: &Pal, win: [f32; 2], ops: &dyn SignInDialogO
     });
     let paste_controls = form.then(|| {
         let error = match &x.state {
+            State::Waiting { entry: Some(Entry::Required), .. } if x.key.is_some() => Some(t!("provider.connect.apiKey.required").to_owned()),
             State::Waiting { entry: Some(Entry::Required), .. } => Some(t!("dialog.mcp.signIn.paste.required").to_owned()),
             State::Waiting { entry: Some(Entry::Rejected(m)), .. } => Some(m.clone()),
             _ => None,
         };
-        let label = t!("dialog.mcp.signIn.paste.label");
+        let placeholder = if x.key.is_some() { t!("provider.connect.apiKey.placeholder") } else { t!("dialog.mcp.signIn.paste.placeholder") };
         let mut field = TextInput::new(&x.field)
-            .placeholder(t!("dialog.mcp.signIn.paste.placeholder"))
-            .label(label)
+            .placeholder(placeholder)
+            .label(field_label(x))
             .width(None)
             .spellcheck(false)
             .selection_style(p.field_selection)
             .invalid(error.is_some());
+        if x.key.is_some() {
+            field = field.secure();
+        }
         if !locked {
             field = ops.wire_paste_field(field);
         }
@@ -639,6 +704,10 @@ fn close_button_shell(p: &Pal) -> El {
         .child(icon(&DIALOG_CLOSE, 16.0).color(p.icon_muted))
 }
 
+fn field_label(x: &SignIn) -> String {
+    x.key.clone().unwrap_or_else(|| t!("dialog.mcp.signIn.paste.label").to_owned())
+}
+
 fn build_card(x: &SignIn, p: &Pal, controls: Controls) -> El {
     let failure = match &x.state {
         State::Failed(f) => Some(f),
@@ -653,17 +722,19 @@ fn build_card(x: &SignIn, p: &Pal, controls: Controls) -> El {
         .child(controls.close_btn);
 
     let status = match failure {
-        Some(f) => text(failure_text(&x.name, f)).key("mcp-sign-in-failure").role("alert").font(BODY).color(p.danger).wrap().w_full(),
-        None => status_row(p, "mcp-sign-in-waiting", t!("provider.connect.status.waiting")),
+        Some(f) => Some(text(failure_text(&x.name, f)).key("mcp-sign-in-failure").role("alert").font(BODY).color(p.danger).wrap().w_full()),
+        None if x.key.is_some() => None,
+        None => Some(status_row(p, "mcp-sign-in-waiting", t!("provider.connect.status.waiting"))),
     };
+    let description = x.key.is_none().then(|| text(t!("dialog.mcp.signIn.description", name = x.name)).font(BODY).color(p.muted).wrap().w_full());
     let mut body = col()
         .key("mcp-sign-in-body")
         .w_full()
         .px(12.0)
         .pb(12.0)
         .gap(20.0)
-        .child(text(t!("dialog.mcp.signIn.description", name = x.name)).font(BODY).color(p.muted).wrap().w_full())
-        .child(status);
+        .children(description)
+        .children(status);
 
     if controls.open_btn.is_some() || controls.retry_btn.is_some() {
         let actions = row()
@@ -676,7 +747,7 @@ fn build_card(x: &SignIn, p: &Pal, controls: Controls) -> El {
     }
 
     if let Some(paste_controls) = controls.paste_controls {
-        let label = t!("dialog.mcp.signIn.paste.label");
+        let label = field_label(x);
         let mut paste = col()
             .key("mcp-sign-in-form")
             .w_full()
