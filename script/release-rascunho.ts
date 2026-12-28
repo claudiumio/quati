@@ -2,7 +2,7 @@
 // arquivos, até publicar.
 //   bun script/release-rascunho.ts TAG PASTA
 import { createHash } from "node:crypto"
-import { createReadStream, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { createReadStream, mkdtempSync, rmSync } from "node:fs"
 import { readdir, stat } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
@@ -31,22 +31,9 @@ console.log(sumsText.trimEnd())
 const tmp = mkdtempSync(path.join(tmpdir(), "quati-release-"))
 const notesPath = path.join(tmp, "notes.md")
 try {
-  const ghRepo = process.env.GH_REPO ?? ""
-  writeFileSync(
-    notesPath,
-    `## Qual baixar
-
-| Sistema | Arquivo |
-| --- | --- |
-| Mac com Apple silicon (M1 ou mais novo) | \`quati-code-${version}-mac-arm64.dmg\` |
-| Mac com Intel | \`quati-code-${version}-mac-x64.dmg\` |
-| Windows 10 ou 11 | \`quati-code-${version}-windows-x64.exe\` |
-| Debian, Ubuntu e parecidos | \`quati-code-${version}-linux-x64.deb\` |
-| Outras distribuições de Linux | \`quati-code-${version}-linux-x64.AppImage\` ou \`.tar.gz\` |
-
-O [README](https://github.com/${ghRepo}#instalar) mostra como instalar e o que fazer se o sistema avisar que não conhece
-o app. \`SHA256SUMS\` serve para conferir o download.
-`,
+  requireOk(
+    run(["bun", path.join(import.meta.dirname, "release-notes.ts"), "stable", tag, notesPath]),
+    "release notes",
   )
   if (run(["gh", "release", "view", tag], { quiet: true }).exitCode !== 0) {
     const args = ["gh", "release", "create", tag, "--draft", "--verify-tag"]
@@ -60,6 +47,7 @@ o app. \`SHA256SUMS\` serve para conferir o download.
     console.error(`${tag} já foi publicado: os arquivos não mudam mais`)
     process.exit(1)
   }
+  requireOk(run(["gh", "release", "edit", tag, "--notes-file", notesPath]), "gh release edit")
   requireOk(
     run(["gh", "release", "upload", tag, "--clobber", ...files.map((name) => path.join(dir, name))]),
     "gh release upload",

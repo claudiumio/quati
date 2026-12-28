@@ -32,10 +32,12 @@ Nas versões seguintes, ligue também o commit que trouxe a última, antes do me
 
 ## Lançar uma versão
 
-1. Com a `main` verde, crie a tag: `git tag v0.1.0 && git push origin v0.1.0`. Uma tag como `v0.2.0-beta.1` sai marcada
+1. Antes da tag, acrescente uma entrada em [`release-notes/prs.json`](release-notes/prs.json) para cada PR mergeado, com título e
+   explicação em inglês; as notas do release são geradas a partir dele (`script/release-notes.ts`), junto com a lista de PRs.
+2. Com a `main` verde, crie a tag: `git tag v0.1.0 && git push origin v0.1.0`. Uma tag como `v0.2.0-beta.1` sai marcada
    como prévia.
-2. O workflow **Apps** compila tudo, testa os instaladores e monta um release em rascunho, com o `SHA256SUMS`.
-3. Em **Releases**, leia o rascunho, baixe e abra o do seu sistema, e clique em **Publish release**.
+3. O workflow **Apps** compila tudo, testa os instaladores e monta um release em rascunho, com o `SHA256SUMS`.
+4. Em **Releases**, leia o rascunho, baixe e abra o do seu sistema, e clique em **Publish release**.
 
 Os apps saem sem assinatura paga até estes segredos existirem em **Settings › Secrets and variables › Actions**. O
 workflow só os lê numa tag:

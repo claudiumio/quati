@@ -171,10 +171,16 @@ jobs:
           nota=$(printf '%s' "${COMMIT_MESSAGE:-}" | head -n 1 | cut -c1-120)
           notas="main @ ${GITHUB_SHA::7}${nota:+ - $nota}"
           bun script/dev-manifest.ts pacotes dev.json "$VERSAO" "$SEQUENCIA" "$notas"
+      - name: Notas do canal dev
+        env:
+          ANTES: ${{ github.event.before }}
+        run: bun script/release-notes.ts dev "$ANTES" "$GITHUB_SHA" dev-notes.md
       - name: Release rolante dev
         run: |
           if ! gh release view dev >/dev/null 2>&1; then
-            gh release create dev --prerelease --title "Quati Dev" --notes "Builds automáticos da main."
+            gh release create dev --prerelease --title "Quati Dev" --notes-file dev-notes.md
+          else
+            gh release edit dev --title "Quati Dev" --notes-file dev-notes.md
           fi
           gh release upload dev --clobber pacotes/*
       - name: Publicar manifesto no branch updates
