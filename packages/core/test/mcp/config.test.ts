@@ -109,7 +109,8 @@ describe("MCP config", () => {
   it.live("connects with a key saved for the variable a header references, and asks again once it is refused", () =>
     Effect.gen(function* () {
       const server = yield* serve({ era: "modern" })
-      const accepted = { key: 'k"1\\' }
+      // A key whose backslash escapes would read back as other characters if it were spliced into JSON unescaped.
+      const accepted = { key: 'k\\u0041' }
       server.intercept(async (request) =>
         request.headers.get("x-api-key") === `Key ${accepted.key}` ? undefined : new Response(null, { status: 401 }),
       )

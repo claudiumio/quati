@@ -2082,8 +2082,15 @@ describe("Config", () => {
             url: "https://example.com/mcp",
             headers: Object.fromEntries(names.map((name) => [name, `Bearer {env:${name}}`])),
           })
+          // A header mixing a file and the variable holds the file's text, since the key only replaces the variable.
+          const mixed = {
+            type: "remote",
+            url: "https://example.com/mcp",
+            headers: { "X-Token": "{file:token.txt} Bearer {env:QUATI_TEST_MISSING}" },
+          }
           yield* Effect.promise(() =>
             Promise.all([
+              fs.writeFile(path.join(tmp.path, "token.txt"), "scheme\n"),
               fs.writeFile(
                 path.join(tmp.path, "quati.json"),
                 JSON.stringify({
@@ -2091,6 +2098,7 @@ describe("Config", () => {
                     servers: {
                       unset: server("QUATI_TEST_SET", "QUATI_TEST_EMPTY", "QUATI_TEST_MISSING"),
                       replaced: server("QUATI_TEST_MISSING"),
+                      mixed,
                     },
                   },
                 }),
@@ -2115,10 +2123,72 @@ describe("Config", () => {
                 names: ["QUATI_TEST_MISSING"],
                 headers: { QUATI_TEST_MISSING: "Bearer {env:QUATI_TEST_MISSING}" },
               },
+              mixed: {
+                names: ["QUATI_TEST_MISSING"],
+                headers: { "X-Token": "scheme Bearer {env:QUATI_TEST_MISSING}" },
+              },
             })
           }).pipe(Effect.provide(testLayer(tmp.path)))
         }),
       ),
+    ),
+  )
+
+  it.live("reports a header that starts naming an unset variable while the parsed document stays the same", () =>
+    withEnv({ QUATI_TEST_MISSING: undefined }, () =>
+      withTempDir((tmp) => {
+        const global = path.join(tmp.path, "global")
+        const project = path.join(tmp.path, "project")
+        const file = path.join(project, "quati.json")
+        const write = (header: string) =>
+          Effect.promise(async () => {
+            await fs.mkdir(project, { recursive: true })
+            await fs.writeFile(
+              file,
+              JSON.stringify({
+                mcp: {
+                  servers: { box: { type: "remote", url: "https://example.com/mcp", headers: { "X-Key": header } } },
+                },
+              }),
+            )
+          })
+        return Effect.gen(function* () {
+          yield* write("")
+          return yield* Effect.gen(function* () {
+            const config = yield* Config.Service
+            const bus = yield* Bus.Service
+            const before = yield* config.entries()
+            expect(yield* config.unsetMcpEnv?.() ?? Effect.succeed(new Map())).toEqual(new Map())
+            yield* Effect.sleep("10 millis")
+
+            const updated = yield* bus
+              .subscribe(Event.Updated)
+              .pipe(Stream.take(1), Stream.runDrain, Effect.forkScoped({ startImmediately: true }))
+            yield* write("{env:QUATI_TEST_MISSING}")
+            yield* Fiber.join(updated).pipe(Effect.timeout("5 seconds"))
+            // The variable is unset, so the document reads the same; only the metadata tells the two apart.
+            expect(yield* config.entries()).toEqual(before)
+            expect(Object.fromEntries(yield* config.unsetMcpEnv?.() ?? Effect.succeed(new Map()))).toEqual({
+              box: { names: ["QUATI_TEST_MISSING"], headers: { "X-Key": "{env:QUATI_TEST_MISSING}" } },
+            })
+          }).pipe(
+            Effect.provide(
+              AppNodeBuilder.build(LayerNode.group([Config.node, Bus.node]), [
+                Config.node.replace(Config.configured({ system: false, debounce: Duration.millis(5) })),
+                Location.node.replace(
+                  Layer.succeed(
+                    Location.Service,
+                    Location.Service.of(location({ directory: AbsolutePath.make(project) })),
+                  ),
+                ),
+                Global.node.replace(Global.layerWith({ config: global, home: path.join(global, "home") })),
+                Credential.node.replace(emptyCredentialNode),
+                WellKnown.node.replace(emptyWellknownNode),
+              ]),
+            ),
+          )
+        })
+      }),
     ),
   )
 

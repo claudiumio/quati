@@ -722,8 +722,15 @@ export const layer = (options?: Options) =>
         )
         const key = yield* keyOf(name, entry)
         if (!key || credential?.value.type !== "key") return provider
+        const saved = credential.value.key
+        // The headers are written as JSON, so the key goes in escaped: a key holding a backslash must read back as
+        // itself. Variables that are set still resolve, as they did for every other header in the config.
+        const escape = (value: string) => JSON.stringify(value).slice(1, -1)
         const headers = decodeHeaders(
-          ConfigVariable.substituteEnv(JSON.stringify(key.headers), { [key.name]: credential.value.key }),
+          JSON.stringify(key.headers).replace(/\{env:([^}]+)\}/g, (token, name: string) => {
+            const value = name === key.name ? saved : process.env[name]
+            return value === undefined ? token : escape(value)
+          }),
         )
         return { ...provider, headers }
       })

@@ -60,6 +60,13 @@ export const substitute = Effect.fn("ConfigVariable.substitute")(function* (inpu
   return yield* substituteFiles(input, replaceEnv(input.text, input.env, true))
 })
 
+/** Applies the {file:path} references alone, leaving {env:VAR} as written, so a caller can resolve those itself. */
+export const substituteFileReferences = Effect.fn("ConfigVariable.substituteFileReferences")(function* (
+  input: SubstituteInput,
+) {
+  return yield* substituteFiles(input, input.text)
+})
+
 const substituteFiles = Effect.fnUntraced(function* (input: SubstituteInput, text: string) {
   const fs = yield* FSUtil.Service
   const configDir = input.type === "path" ? path.dirname(input.path) : input.dir
