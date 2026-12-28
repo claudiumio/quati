@@ -155,7 +155,7 @@ const externalLogin = Effect.fn("cli.auth.login.external")(function* (
   )
 })
 
-const keyLogin = Effect.fn("cli.auth.login.key")(function* (
+export const keyLogin = Effect.fn("cli.auth.login.key")(function* (
   client: QuatiClient,
   integration: IntegrationInfo,
   method: Extract<ConnectMethod, { type: "key" }>,

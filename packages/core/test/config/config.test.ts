@@ -2073,6 +2073,125 @@ describe("Config", () => {
     ),
   )
 
+  it.live("reports the unset variables of the last definition of each MCP server", () =>
+    withEnv({ QUATI_TEST_SET: "value", QUATI_TEST_EMPTY: "", QUATI_TEST_MISSING: undefined }, () =>
+      withTempDir((tmp) =>
+        Effect.gen(function* () {
+          const server = (...names: string[]) => ({
+            type: "remote",
+            url: "https://example.com/mcp",
+            headers: Object.fromEntries(names.map((name) => [name, `Bearer {env:${name}}`])),
+          })
+          // A header mixing a file and the variable holds the file's text, since the key only replaces the variable.
+          const mixed = {
+            type: "remote",
+            url: "https://example.com/mcp",
+            headers: { "X-Token": "{file:token.txt} Bearer {env:QUATI_TEST_MISSING}" },
+          }
+          yield* Effect.promise(() =>
+            Promise.all([
+              fs.writeFile(path.join(tmp.path, "token.txt"), "scheme\n"),
+              fs.writeFile(
+                path.join(tmp.path, "quati.json"),
+                JSON.stringify({
+                  mcp: {
+                    servers: {
+                      unset: server("QUATI_TEST_SET", "QUATI_TEST_EMPTY", "QUATI_TEST_MISSING"),
+                      replaced: server("QUATI_TEST_MISSING"),
+                      mixed,
+                    },
+                  },
+                }),
+              ),
+              fs.writeFile(
+                path.join(tmp.path, "quati.jsonc"),
+                JSON.stringify({ mcp: { replaced: server("QUATI_TEST_SET"), legacy: server("QUATI_TEST_MISSING") } }),
+              ),
+            ]),
+          )
+          yield* Effect.gen(function* () {
+            const config = yield* Config.Service
+            expect(Object.fromEntries(yield* config.unsetMcpEnv?.() ?? Effect.succeed(new Map()))).toEqual({
+              unset: {
+                names: ["QUATI_TEST_EMPTY", "QUATI_TEST_MISSING"],
+                headers: {
+                  QUATI_TEST_EMPTY: "Bearer {env:QUATI_TEST_EMPTY}",
+                  QUATI_TEST_MISSING: "Bearer {env:QUATI_TEST_MISSING}",
+                },
+              },
+              legacy: {
+                names: ["QUATI_TEST_MISSING"],
+                headers: { QUATI_TEST_MISSING: "Bearer {env:QUATI_TEST_MISSING}" },
+              },
+              mixed: {
+                names: ["QUATI_TEST_MISSING"],
+                headers: { "X-Token": "scheme Bearer {env:QUATI_TEST_MISSING}" },
+              },
+            })
+          }).pipe(Effect.provide(testLayer(tmp.path)))
+        }),
+      ),
+    ),
+  )
+
+  it.live("reports a header that starts naming an unset variable while the parsed document stays the same", () =>
+    withEnv({ QUATI_TEST_MISSING: undefined }, () =>
+      withTempDir((tmp) => {
+        const global = path.join(tmp.path, "global")
+        const project = path.join(tmp.path, "project")
+        const file = path.join(project, "quati.json")
+        const write = (header: string) =>
+          Effect.promise(async () => {
+            await fs.mkdir(project, { recursive: true })
+            await fs.writeFile(
+              file,
+              JSON.stringify({
+                mcp: {
+                  servers: { box: { type: "remote", url: "https://example.com/mcp", headers: { "X-Key": header } } },
+                },
+              }),
+            )
+          })
+        return Effect.gen(function* () {
+          yield* write("")
+          return yield* Effect.gen(function* () {
+            const config = yield* Config.Service
+            const bus = yield* Bus.Service
+            const before = yield* config.entries()
+            expect(yield* config.unsetMcpEnv?.() ?? Effect.succeed(new Map())).toEqual(new Map())
+            yield* Effect.sleep("10 millis")
+
+            const updated = yield* bus
+              .subscribe(Event.Updated)
+              .pipe(Stream.take(1), Stream.runDrain, Effect.forkScoped({ startImmediately: true }))
+            yield* write("{env:QUATI_TEST_MISSING}")
+            yield* Fiber.join(updated).pipe(Effect.timeout("5 seconds"))
+            // The variable is unset, so the document reads the same; only the metadata tells the two apart.
+            expect(yield* config.entries()).toEqual(before)
+            expect(Object.fromEntries(yield* config.unsetMcpEnv?.() ?? Effect.succeed(new Map()))).toEqual({
+              box: { names: ["QUATI_TEST_MISSING"], headers: { "X-Key": "{env:QUATI_TEST_MISSING}" } },
+            })
+          }).pipe(
+            Effect.provide(
+              AppNodeBuilder.build(LayerNode.group([Config.node, Bus.node]), [
+                Config.node.replace(Config.configured({ system: false, debounce: Duration.millis(5) })),
+                Location.node.replace(
+                  Layer.succeed(
+                    Location.Service,
+                    Location.Service.of(location({ directory: AbsolutePath.make(project) })),
+                  ),
+                ),
+                Global.node.replace(Global.layerWith({ config: global, home: path.join(global, "home") })),
+                Credential.node.replace(emptyCredentialNode),
+                WellKnown.node.replace(emptyWellknownNode),
+              ]),
+            ),
+          )
+        })
+      }),
+    ),
+  )
+
   it.effect("keeps env values unescaped when the config already parses", () =>
     Effect.gen(function* () {
       const text = yield* ConfigVariable.substitute({
@@ -2593,6 +2712,15 @@ describe("Config", () => {
                 yield* Effect.promise(() => fs.readFile(path.join(global, "quati.jsonc"), "utf8")),
               )
               expect(afterThird).toEqual({ experimental: { codemode: true, full_codemode: false } })
+              const limit = Effect.fnUntraced(function* () {
+                return (yield* config.entries()).flatMap((entry) =>
+                  entry.type === "document" ? [entry.info.compaction?.limit] : [],
+                )
+              })
+              yield* config.update!({ compaction: { limit: 300_000 } })
+              expect(yield* limit()).toEqual([300_000])
+              yield* config.update!({ compaction: { limit: null } })
+              expect(yield* limit()).toEqual([undefined])
             }).pipe(Effect.provide(testLayer(project, global))),
           ),
         )

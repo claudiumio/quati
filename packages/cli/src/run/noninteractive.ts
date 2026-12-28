@@ -126,7 +126,7 @@ export async function runNonInteractivePrompt(input: Input) {
       : ownsSession(form.sessionID)
 
   const cancelForm = async (form: Pick<FormInfo, "id" | "sessionID" | "title" | "metadata">) => {
-    const question = form.metadata?.kind === "question"
+    const question = form.metadata?.kind === "question" || form.metadata?.kind === "mcp-authenticate"
     await input.client.session.form
       .cancel(
         { sessionID: form.sessionID, formID: form.id, ...(question ? { message: QUESTION_CANCELLED_FEEDBACK } : {}) },

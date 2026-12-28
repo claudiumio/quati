@@ -46,6 +46,11 @@ pub async fn execute_request(srv: &Server, request: McpRequest) -> McpReply {
             let result = srv.oauth_complete(&integration, &attempt, at, &code).await;
             McpReply::SignInSubmitted { attempt, submit, result }
         }
+        McpRequest::ConnectKey { dir, integration, attempt, submit, key } => {
+            let at = (!dir.is_empty()).then_some(dir.as_str());
+            let result = srv.connect_key(&integration, at, &key, None).await;
+            McpReply::SignInSubmitted { attempt, submit, result }
+        }
         McpRequest::SyncAfterSignIn { dir, attempt, sync } => {
             let at = (!dir.is_empty()).then_some(dir.as_str());
             let result = srv.mcp_servers(at).await;
@@ -78,6 +83,10 @@ async fn toggle_on_server(srv: &Server, at: Option<&str>, name: &str, enabled: b
     let started = match current {
         Some(McpServer { status: McpStatus::NeedsAuth(_), integration: Some(id), .. }) if enabled => {
             let integration = srv.integration(id, at).await?;
+            if let Some(method) = integration.methods.iter().find(|m| m.kind == MethodKind::Key && m.form.is_empty()) {
+                let (integration, label) = (id.clone(), method.label.clone().unwrap_or_else(|| name.to_owned()));
+                return Ok(ToggleOutcome::NeedsKey { list, integration, label });
+            }
             let method = integration
                 .methods
                 .iter()

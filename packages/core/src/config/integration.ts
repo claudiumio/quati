@@ -220,3 +220,9 @@ function withoutCredentials<Value>(settings: Readonly<Record<string, Value>> | u
     )
   )
 }
+
+/** Integration defaults apply only when no higher layer sets the key. Ordinary files still merge field by field. */
+export function layers(entries: readonly Entry[], key: "media" | "compaction") {
+  const last = entries.findLastIndex((entry) => entry.type === "document" && entry.info[key] !== undefined)
+  return entries.filter((entry, index) => !(entry instanceof Document) || index === last)
+}

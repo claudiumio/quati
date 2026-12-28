@@ -435,7 +435,7 @@ describe("GatewayDiscoveryPlugin", () => {
     }),
   )
 
-  it.effect("fills what a gateway leaves out from other providers, without overruling what it says", () =>
+  it.effect("fills what a gateway leaves out from other providers, and a tier from its base", () =>
     Effect.gen(function* () {
       const acmeGateway = yield* gateway
       acmeGateway.state.replies.set("/v1/models", {
@@ -445,6 +445,9 @@ describe("GatewayDiscoveryPlugin", () => {
             { id: "seer-v4.1-flash", context_length: 900_000, supported_parameters: ["reasoning_effort"] },
             { id: "seer-v4.1-flash-eco-1214" },
             { id: "seer-v4.1-flash-economy", name: "Seer Economy", architecture: { input_modalities: ["text"] } },
+            { id: "seer-guide-2", architecture: { input_modalities: ["text", "image"] } },
+            { id: "seer-guide-2-eco", architecture: { input_modalities: ["text"] } },
+            { id: "seer-5.4", architecture: { input_modalities: ["text"] } },
             { id: "seer-switch-2" },
             { id: "auto", supported_parameters: ["reasoning"] },
             {
@@ -477,20 +480,28 @@ describe("GatewayDiscoveryPlugin", () => {
         add("odd-one", "seer-v4.1-flash", ["low"], ["text"])
         add("reseller-a", "seer/Seer-V4.1-Flash", ["low", "high", "max"], ["text", "image"])
         add("reseller-b", "seer-v4-1-flash", ["low", "high", "max"], ["text", "image"])
+        add("maker", "seer-5.4", [], ["text", "image"])
       })
       yield* install()
 
       const efforts = (model: Model.Info | undefined) => model?.variants.map((variant): string => variant.id)
+      // Nothing describes it here, so the description most providers give its name fills it in.
       const flash = yield* discovered("seer-v4.1-flash")
       expect(flash).toMatchObject({
         capabilities: { tools: true, input: ["text", "image"] },
         limit: { context: 900_000, output: 384_000 },
       })
       expect(efforts(flash)).toEqual(["low", "high", "max"])
+      // The same, for the economy tier of a base the list leaves undescribed.
       const eco = yield* discovered("seer-v4.1-flash-eco-1214")
       expect(eco).toMatchObject({ name: "seer-v4.1-flash-eco-1214", capabilities: { input: ["text", "image"] } })
       expect(efforts(eco)).toEqual(["low", "high", "max"])
-      // The gateway's own word wins, even when it carries less than other providers do.
+      // A tier takes what its base takes, even when its own entry says text only.
+      expect(yield* discovered("seer-guide-2")).toMatchObject({ capabilities: { input: ["text", "image"] } })
+      expect(yield* discovered("seer-guide-2-eco")).toMatchObject({ capabilities: { input: ["text", "image"] } })
+      // A model that is no tier follows the gateway's word over the catalog's.
+      expect(yield* discovered("seer-5.4")).toMatchObject({ capabilities: { input: ["text"] } })
+      // Without its base's entry to inherit, the gateway's own word stands.
       expect(yield* discovered("seer-v4.1-flash-economy")).toMatchObject({
         name: "Seer Economy",
         capabilities: { input: ["text"] },

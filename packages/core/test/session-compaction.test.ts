@@ -3,6 +3,7 @@ import { expect, test } from "bun:test"
 import { AIError, StreamEvent, Message, ToolDefinition, type LLMRequest } from "@quati/ai/effect"
 import { ChatCompletions } from "@quati/ai/apis"
 import { Google } from "@quati/ai/providers/google"
+import { OpenAI } from "@quati/ai/providers/openai"
 import { Database } from "@quati/core/database/database"
 import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
 import { aiClient } from "@quati/core/effect/app-node-platform"
@@ -98,6 +99,11 @@ const client = TestAI.layer({
     )
   },
   generate: () => Effect.die("unused"),
+  // Records the request and declines it; the native tests only look at what was sent.
+  compact: (request: LLMRequest) => {
+    requests.push(request)
+    return Effect.fail(new AIError({ reason: new AIError.InvalidRequest({ message: "unused" }) }))
+  },
 })
 const resolved = SessionRunnerModel.resolved(model, {
   capabilities: { tools: true, input: ["text", "image"], output: ["text"] },
@@ -455,6 +461,21 @@ it.effect("auto compaction estimates current content against the buffered prompt
         yield* compaction.transform((editor) => editor.configure({ buffer: "25%" }))
         expect(yield* due(input(74_999, contextLimited))).toBe(false)
         expect(yield* due(input(75_000, contextLimited))).toBe(true)
+      }),
+    )
+
+    // A limit in tokens compacts at that size, or at 70% of a window too small for it.
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        yield* compaction.transform((editor) => editor.configure({ limit: 50_000 }))
+        expect(yield* due(input(49_999, contextLimited))).toBe(false)
+        expect(yield* due(input(50_000, contextLimited))).toBe(true)
+        expect(yield* due(input(50_000, { context: 0, output: 0 }))).toBe(true)
+        yield* compaction.transform((editor) => editor.configure({ limit: 300_000 }))
+        expect(yield* due(input(69_999, contextLimited))).toBe(false)
+        expect(yield* due(input(70_000, contextLimited))).toBe(true)
+        expect(yield* due(input(299_999, { context: 1_000_000, output: 64_000 }))).toBe(false)
+        expect(yield* due(input(300_000, { context: 1_000_000, output: 64_000 }))).toBe(true)
       }),
     )
 
@@ -1139,6 +1160,30 @@ it.effect("native compaction fails without a model call on a route that cannot c
       },
     })
     expect(requests).toHaveLength(0)
+  }),
+)
+
+it.effect("native compaction sends a conversation past the configured limit whole when the model has room", () =>
+  Effect.gen(function* () {
+    requests = []
+    const compaction = yield* SessionCompaction.Service
+    yield* compaction.transform((editor) => editor.configure({ limit: 50_000 }))
+    const session = yield* insertSession(Session.ID.make("ses_native_limit"))
+    const text = tokenText(40_000)
+    const native = SessionRunnerModel.resolved(OpenAI.openai({ apiKey: "test" }).model("gpt-5.4-mini"), {
+      capabilities: resolved.capabilities,
+      cost,
+      limit: { context: 1_000_000, output: 32_000 },
+    })
+    yield* compaction.compact({
+      reason: "auto",
+      context: {
+        ...loaded(session, [textUser(text), textUser(text)]),
+        model: { ...native, compaction: { type: "native" } },
+      },
+    })
+    expect(requests).toHaveLength(1)
+    expect(requests[0].messages.map((message) => Message.text(message)).filter((sent) => sent === text)).toHaveLength(2)
   }),
 )
 

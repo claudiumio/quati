@@ -641,7 +641,7 @@ describe("durable tool calls across a graceful restart", () => {
       expect(yield* snapshotCount(cache)).toBe(before)
       yield* waitFor(() => Effect.map(codeModeNotices(sessions, session.id), (notices) => notices.length === 1))
       expect((yield* codeModeNotices(sessions, session.id))[0]).toMatchObject({
-        text: expect.stringContaining("Interrupted by server restart."),
+        text: expect.stringContaining("those still running may have taken effect: check before running it again."),
         metadata: { jobID, state: "error" },
       })
       // The notice is terminal, so the job and its outbox row are completed rather than left for a later boot.
@@ -1256,7 +1256,7 @@ describe("Code Mode scripts across a graceful restart", () => {
       const notices = yield* codeModeNotices(sessions, session.id)
       expect(notices).toHaveLength(1)
       expect(notices[0]).toMatchObject({
-        text: expect.stringContaining("Interrupted by server restart."),
+        text: expect.stringContaining("those still running may have taken effect: check before running it again."),
         metadata: { jobID: runID, state: "cancelled" },
       })
       // The notice settles the execute part, so a second crash cannot report the same run again.
@@ -1291,7 +1291,7 @@ describe("Code Mode scripts across a graceful restart", () => {
       const notices = yield* codeModeNotices(sessions, session.id)
       expect(notices).toHaveLength(1)
       expect(notices[0]).toMatchObject({
-        text: expect.stringContaining("Interrupted by server restart."),
+        text: expect.stringContaining("those still running may have taken effect: check before running it again."),
         metadata: { jobID: runID, state: "cancelled" },
       })
       expect(Option.isNone(yield* store.read(runID))).toBe(true)
@@ -1327,7 +1327,7 @@ describe("Code Mode scripts across a graceful restart", () => {
       const notices = yield* codeModeNotices(sessions, session.id)
       expect(notices).toHaveLength(1)
       expect(notices[0]).toMatchObject({
-        text: expect.stringContaining("Interrupted by server restart."),
+        text: expect.stringContaining("those still running may have taken effect: check before running it again."),
         metadata: { jobID: runID, state: "cancelled" },
       })
     }),
@@ -1385,7 +1385,7 @@ describe("Code Mode scripts across a graceful restart", () => {
       // The notice ID is the run's own ascending ID, so it sorts with the session's messages and a later boot reuses it.
       expect(notices[0]).toMatchObject({
         id: `msg_${runID.slice("cm_".length)}`,
-        text: expect.stringContaining("Interrupted by server restart."),
+        text: expect.stringContaining("those still running may have taken effect: check before running it again."),
         metadata: { jobID: runID, state: "cancelled" },
       })
       // Nothing waits on the call again, so its part is settled instead of staying running.
@@ -1419,7 +1419,7 @@ describe("Code Mode scripts across a graceful restart", () => {
       expect(notices).toHaveLength(1)
       expect(notices[0]).toMatchObject({
         id: `msg_${runID.slice("cm_".length)}`,
-        text: expect.stringContaining("Interrupted by server restart."),
+        text: expect.stringContaining("those still running may have taken effect: check before running it again."),
         metadata: { jobID: runID, state: "cancelled" },
       })
       // This build cannot resume its run state, so its snapshot is discarded through the cancel and the saved work is

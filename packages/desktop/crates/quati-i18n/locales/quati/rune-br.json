@@ -91,6 +91,8 @@
   "rune.command.prompt.newline": "Quebrar linha",
   "rune.command.prompt.submit": "Enviar prompt",
   "rune.settings.followUp.unbound": "Escolha se as mensagens seguintes vão para a fila ou orientam a resposta atual.",
+  "rune.settings.models.compaction.description": "Quantos tokens o contexto atinge antes de ser resumido, como 300000. Mínimo de 20000; deixe vazio para automático. Modelos em que ele não cabe compactam em 70% da janela.",
+  "rune.settings.models.compaction.title": "Compactar contexto em",
   "rune.settings.shortcuts.promptNeedsModifier": "Use uma tecla modificadora, Enter ou uma tecla de função nos atalhos do prompt.",
   "rune.activity.read": "Li",
   "rune.sidecar.unsupportedCpuHint": ". Se isso acontecer sempre, este computador pode ser antigo demais para o Quati."

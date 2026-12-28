@@ -125,6 +125,11 @@ pub enum SettingsRequest {
         value: String,
         previous: String,
     },
+    SetCompactionLimit {
+        key: ServerKey,
+        value: Option<u32>,
+        previous: String,
+    },
     InspectWorktree {
         attempt: u64,
         directory: String,
@@ -261,6 +266,12 @@ pub enum SettingsReply {
     AgentModelSaved {
         key: ServerKey,
         agent_id: String,
+        previous: String,
+        failed: Option<WireError>,
+    },
+    CompactionLimitSaved {
+        key: ServerKey,
+        value: Option<u32>,
         previous: String,
         failed: Option<WireError>,
     },
@@ -520,6 +531,11 @@ pub async fn execute_request(srv: &Server, request: SettingsRequest) -> Settings
             let failed = srv.write("PATCH", "/api/experimental/config", Some(body)).await.err();
             SettingsReply::AgentModelSaved { key, agent_id, previous, failed }
         }
+        SettingsRequest::SetCompactionLimit { key, value, previous } => {
+            let body = json!({ "compaction": { "limit": value } });
+            let failed = srv.write("PATCH", "/api/experimental/config", Some(body)).await.err();
+            SettingsReply::CompactionLimitSaved { key, value, previous, failed }
+        }
         SettingsRequest::InspectWorktree { attempt, directory, project_worktree, active, linked } => {
             let inspection = worktrees::inspect_on_server(srv, &directory, &project_worktree, active.as_deref(), linked).await;
             SettingsReply::WorktreeInspected { attempt, inspection }
@@ -743,13 +759,21 @@ pub fn apply_reply(host: &mut dyn SettingsHost, reply: SettingsReply, tx: &mut T
         SettingsReply::AgentModelsLoaded { key, snapshot } => {
             if let Some(snapshot) = snapshot {
                 tx.instant();
-                host.settings_pages_mut().roles.by_server.insert(key, snapshot);
+                crate::pages::roles::compaction::apply_loaded(host, key, snapshot);
             }
         }
         SettingsReply::AgentModelSaved { key, agent_id, previous, failed } => {
             if let Some(e) = failed {
                 tx.instant();
                 host.settings_pages_mut().roles.set_model(key, &agent_id, previous);
+                host.toast_failed_wire(t!("common.requestFailed").into(), &e);
+            }
+        }
+        SettingsReply::CompactionLimitSaved { key, value, previous, failed } => {
+            if let Some(e) = failed {
+                tx.instant();
+                let value = value.map_or_else(String::new, |tokens| tokens.to_string());
+                host.settings_pages_mut().roles.revert_compaction_limit(&key, &value, &previous);
                 host.toast_failed_wire(t!("common.requestFailed").into(), &e);
             }
         }

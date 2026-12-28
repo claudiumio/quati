@@ -10,6 +10,9 @@ import type { McpClient } from "./client.js"
 import { McpError } from "./errors.js"
 import type { McpTarget } from "./target.js"
 
+/** What a connection authenticates with: bearer tokens, and headers that hold a key the user saved. */
+export type Auth = AuthProvider & { readonly headers?: Readonly<Record<string, string>> }
+
 export type Failure = Extract<Mcp.Status, { readonly status: "failed" | "needs_auth" }>
 
 /** The catalogs a server can change, in the order a teardown announces them. */
@@ -71,7 +74,7 @@ export interface Input {
    */
   readonly shared?: boolean
   /** Read on every attempt, so a credential change applies to the next one. */
-  readonly authProvider: Effect.Effect<AuthProvider | undefined>
+  readonly authProvider: Effect.Effect<Auth | undefined>
   readonly elicitation: McpClient.ElicitationHandler
   /** A stdio server is spawned on this execution plane. */
   readonly environment: Environment.Interface

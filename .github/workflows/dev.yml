@@ -99,7 +99,7 @@ jobs:
       - name: App de Mac
         if: runner.os == 'macOS'
         env:
-          QUATI_RUNE_PROFILE: release-thin
+          QUATI_RUNE_PROFILE: release-quick
           QUATI_RUNE_LINK_ORDER: 0
           RUSTC_WRAPPER: ""
           QUATI_RUNE_KEEP_SYMBOLS: 1
@@ -116,8 +116,8 @@ jobs:
         env:
           QUATI_RUNE_EMBED_I18N: 1
         run: |
-          cargo build --profile release-thin --locked -p quati-desktop --no-default-features --features embed-plugins,knobs,perf-monitor
-          bun apps/desktop/scripts/empacotar-linux.ts target/release-thin/quati-desktop "$QUATI_CLI" ../../pronto "$VERSAO"
+          cargo build --profile release-quick --locked -p quati-desktop --no-default-features --features embed-plugins,knobs,perf-monitor
+          bun apps/desktop/scripts/empacotar-linux.ts target/release-quick/quati-desktop "$QUATI_CLI" ../../pronto "$VERSAO"
 
       - name: App, instalador e arquivos de Windows
         if: runner.os == 'Windows'
@@ -128,10 +128,9 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path ../../pronto | Out-Null
-          apps/installer/scripts/package.ps1 -Out ../../pronto -Profile release-thin
+          apps/installer/scripts/package.ps1 -Out ../../pronto -Profile release-quick -ZipOnly
           $stem = "../../pronto/quati-dev-${env:VERSAO}-windows-x64"
           Move-Item -Force "../../pronto/Quati-Rune-${env:VERSAO}-windows-x64.zip" "$stem.zip"
-          Move-Item -Force "../../pronto/Quati-Rune-${env:VERSAO}-windows-x64.tar.zst" "$stem.tar.zst"
           Move-Item -Force "../../pronto/Quati-Rune-${env:VERSAO}-windows-x64-setup.exe" "$stem-setup.exe"
 
       - uses: actions/upload-artifact@v4

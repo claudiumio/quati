@@ -16,9 +16,16 @@ import type { SessionSchema } from "../session/schema.js"
 import type { Tool } from "../tool.js"
 import { ToolOutput } from "../tool-output.js"
 
+/**
+ * What the model reads about a script no server will finish. Its rows live only in memory, so the calls it had running
+ * can't be named after a crash; without the warning, models run the script again and repeat its writes.
+ */
+export const INTERRUPTED =
+  "Interrupted by server restart. Calls that had finished are not undone, and those still running may have taken effect: check before running it again."
+
 export function notice(job: Pick<Job.Info, "id" | "status" | "output" | "error">) {
   const state = job.status === "running" ? "cancelled" : job.status
-  const body = job.status === "running" ? "Interrupted by server restart." : (job.output ?? job.error ?? state)
+  const body = job.status === "running" ? INTERRUPTED : (job.output ?? job.error ?? state)
   return {
     description: "Script",
     text: BackgroundResult.render(`kind="codemode" id="${job.id}" state="${state}"`, body),
@@ -101,7 +108,7 @@ const finish = (
         // a failed handoff released the job, since a stop of this server's own interrupts the parking fiber; no next
         // server will report this script, so settle it as failed rather than leaving its notice to a restart.
         yield* restore(CodeModeTool.parkSaved(id))
-        return yield* Effect.fail(new Error("Interrupted by server restart."))
+        return yield* Effect.fail(new Error(INTERRUPTED))
       }
       const text = Exit.isFailure(bounded) ? Cause.pretty(bounded.cause) : ToolOutput.textOf(bounded.value.content)
       const body = single ? text : yield* ToolOutput.truncateText(output, text)
