@@ -176,7 +176,7 @@ fn body_outer(console: bool, frame: Frame, inner: El) -> El {
 }
 
 /// O nome da forma de conectar, no idioma do app. A chave achada no computador (`core/src/achadas.ts`) vem com o nome da variável no id.
-fn titulo(m: &quati_kit::integration::Method) -> String {
+pub(crate) fn titulo(m: &quati_kit::integration::Method) -> String {
     let id = m.id.as_deref().unwrap_or("");
     if let Some(nome) = id.strip_prefix("env:").or((id == "aws-ambiente").then_some("AWS")) {
         return quati_i18n::t!("rune.quati.conectar.achada", nome = nome);
@@ -409,13 +409,27 @@ fn build_no_models_layout(p: &Pal, pending: bool, open_again: Option<El>, refres
         .child(actions)
 }
 
+/// The server speaks English; what it says about Claude Code, in the app's words.
+fn claude_words(message: &str) -> String {
+    // Another account's folder needs its own command, which only the server's message has.
+    if message.contains("CLAUDE_CONFIG_DIR") {
+        return message.to_owned();
+    }
+    let known = [
+        ("Claude Code is not installed", quati_i18n::t!("rune.quati.claude.falta")),
+        ("Claude Code is not logged in", quati_i18n::t!("rune.quati.claude.semLogin")),
+        ("is too old", quati_i18n::t!("rune.quati.claude.antigo")),
+    ];
+    known.iter().find(|(start, _)| message.contains(start)).map_or_else(|| message.to_owned(), |(_, words)| (*words).to_owned())
+}
+
 #[inline(never)]
 fn claude_setup_info(s: &dyn ConnectHost, timed_out: bool) -> (Option<String>, bool, String) {
     let problem = catalog::dialog_integration_of(s, dialog::CLAUDE)
         .and_then(|i| i.accounts().first().and_then(|a| a.status.clone()));
     let words = problem
         .as_ref()
-        .map(|st| st.message.clone())
+        .map(|st| claude_words(&st.message))
         .or_else(|| timed_out.then(|| quati_i18n::t!("provider.connect.claudeAgent.timeout").to_owned()));
     let again = crate::accounts_of(s, dialog::CLAUDE).count > 0;
     let url = problem.and_then(|st| st.url).unwrap_or_else(|| "https://code.claude.com/docs/en/setup".into());

@@ -92,7 +92,7 @@ pub fn groups(host: &dyn ConnectHost) -> Vec<(&'static str, Vec<Row>)> {
             .into_iter()
             .map(|i| {
                 // Inside its group a provider's own row is named for how it signs in: the header carries its name.
-                let name = if i.id == group { i.connect_methods().iter().map(|m| m.title()).collect::<Vec<_>>().join(", ") } else { i.name.clone() };
+                let name = if i.id == group { i.connect_methods().iter().map(crate::steps::titulo).collect::<Vec<_>>().join(", ") } else { i.name.clone() };
                 row_of(i, name, &i.connections.iter().collect::<Vec<_>>())
             })
             .collect();

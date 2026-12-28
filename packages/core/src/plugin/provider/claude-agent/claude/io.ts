@@ -4,6 +4,7 @@ import type { Options } from "@anthropic-ai/claude-agent-sdk"
 import type { Transport } from "@modelcontextprotocol/client"
 import type { StdioServerParameters } from "@modelcontextprotocol/client/stdio"
 import { readdir, stat } from "node:fs/promises"
+import os from "node:os"
 import path from "node:path"
 import { which } from "../../../../util/which.js"
 import { ClaudeFork } from "./fork.js"
@@ -24,7 +25,9 @@ export interface Interface {
 }
 
 export const real: Interface = {
-  which: () => process.env.QUATI_CLAUDE_PATH || which("claude") || undefined,
+  // The installer's folder, which a terminal opened before the install, or an app, does not have in PATH
+  which: () =>
+    process.env.QUATI_CLAUDE_PATH || which("claude", undefined, path.join(os.homedir(), ".local", "bin")) || undefined,
   env: () => process.env,
   sessionExists: async (sessionID, configDir) => {
     if (configDir) {
