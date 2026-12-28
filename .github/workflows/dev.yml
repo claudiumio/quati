@@ -128,10 +128,9 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path ../../pronto | Out-Null
-          apps/installer/scripts/package.ps1 -Out ../../pronto -Profile release-quick
+          apps/installer/scripts/package.ps1 -Out ../../pronto -Profile release-quick -ZipOnly
           $stem = "../../pronto/quati-dev-${env:VERSAO}-windows-x64"
           Move-Item -Force "../../pronto/Quati-Rune-${env:VERSAO}-windows-x64.zip" "$stem.zip"
-          Move-Item -Force "../../pronto/Quati-Rune-${env:VERSAO}-windows-x64.tar.zst" "$stem.tar.zst"
           Move-Item -Force "../../pronto/Quati-Rune-${env:VERSAO}-windows-x64-setup.exe" "$stem-setup.exe"
 
       - uses: actions/upload-artifact@v4

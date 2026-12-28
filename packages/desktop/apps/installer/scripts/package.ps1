@@ -8,7 +8,7 @@
 #   pwsh apps/installer/scripts/package.ps1 -Out <folder> [-Profile release|release-thin|release-quick|dev] [-Arch x64|arm64]
 #        [-Cargo <command>] [-Payload <archive>] [-NoPgo] [-StaleProfileOk]
 #        [-PgoTrain dll|one-file] [-PgoProfile <path>] [-PgoStamp <path>] [-PgoRawDir <dir>]
-#        [-StageOnly]
+#        [-StageOnly] [-ZipOnly]
 #
 # -Arch defaults to this machine's. Another arch cross-builds (`--target`), and the app's
 # `--version` check is skipped, because this machine can't run it.
@@ -56,7 +56,10 @@ param(
     [string] $PgoProfile = '',
     [string] $PgoStamp = '',
     [string] $PgoRawDir = '',
-    [switch] $StageOnly
+    [switch] $StageOnly,
+    # Embeds the .zip as the setup payload and skips .tar.zst (dev channel: the updater falls back
+    # from windows-x64-zst to windows-x64 zip, and bsdtar --zstd hangs on large archives).
+    [switch] $ZipOnly
 )
 $ErrorActionPreference = 'Stop'
 
@@ -271,28 +274,33 @@ if ($Payload) {
     $zip = Join-Path $Out "$stem.zip"
     Remove-Item -Force $zip -ErrorAction SilentlyContinue
     Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip
-    Write-Host "packaging tar.zst"
-    $tarZst = Join-Path $Out "$stem.tar.zst"
-    Remove-Item -Force $tarZst -ErrorAction SilentlyContinue
-    $entries = @(Get-ChildItem -LiteralPath $stage | Sort-Object Name | ForEach-Object Name)
-    $zstLevel = if ($channel -eq 'stable') { 19 } else { 3 }
-    # Windows' bsdtar --zstd hangs on large archives (actions/toolkit#552); create the tar first and
-    # compress with the zstd CLI, which runs multithreaded and streams the whole file.
-    $tarRaw = Join-Path $Out "$stem.tar"
-    Remove-Item -Force $tarRaw -ErrorAction SilentlyContinue
-    & "$env:SystemRoot\System32\tar.exe" --format paxr -cf $tarRaw -C $stage -- @entries
-    if ($LASTEXITCODE -ne 0) { throw "creating $tarRaw failed" }
-    $zstd = (Get-Command zstd -ErrorAction SilentlyContinue).Path
-    if (-not $zstd) {
-        foreach ($candidate in @("$env:ProgramFiles\zstd\zstd.exe", "$env:ProgramData\chocolatey\bin\zstd.exe")) {
-            if (Test-Path -LiteralPath $candidate) { $zstd = $candidate; break }
+    if ($ZipOnly) {
+        $tarZst = ''
+        $embed = $zip
+    } else {
+        Write-Host "packaging tar.zst"
+        $tarZst = Join-Path $Out "$stem.tar.zst"
+        Remove-Item -Force $tarZst -ErrorAction SilentlyContinue
+        $entries = @(Get-ChildItem -LiteralPath $stage | Sort-Object Name | ForEach-Object Name)
+        $zstLevel = if ($channel -eq 'stable') { 19 } else { 3 }
+        # Windows' bsdtar --zstd hangs on large archives (actions/toolkit#552); create the tar first and
+        # compress with the zstd CLI, which runs multithreaded and streams the whole file.
+        $tarRaw = Join-Path $Out "$stem.tar"
+        Remove-Item -Force $tarRaw -ErrorAction SilentlyContinue
+        & "$env:SystemRoot\System32\tar.exe" --format paxr -cf $tarRaw -C $stage -- @entries
+        if ($LASTEXITCODE -ne 0) { throw "creating $tarRaw failed" }
+        $zstd = (Get-Command zstd -ErrorAction SilentlyContinue).Path
+        if (-not $zstd) {
+            foreach ($candidate in @("$env:ProgramFiles\zstd\zstd.exe", "$env:ProgramData\chocolatey\bin\zstd.exe")) {
+                if (Test-Path -LiteralPath $candidate) { $zstd = $candidate; break }
+            }
         }
+        if (-not $zstd) { throw "zstd is required on Windows to create $tarZst (bsdtar --zstd hangs on large archives)" }
+        & $zstd -T0 "-$zstLevel" -f -o $tarZst $tarRaw
+        if ($LASTEXITCODE -ne 0) { throw "compressing $tarZst failed" }
+        Remove-Item -Force $tarRaw -ErrorAction SilentlyContinue
+        $embed = $tarZst
     }
-    if (-not $zstd) { throw "zstd is required on Windows to create $tarZst (bsdtar --zstd hangs on large archives)" }
-    & $zstd -T0 "-$zstLevel" -f -o $tarZst $tarRaw
-    if ($LASTEXITCODE -ne 0) { throw "compressing $tarZst failed" }
-    Remove-Item -Force $tarRaw -ErrorAction SilentlyContinue
-    $embed = $tarZst
     Remove-Item -Recurse -Force $stage
     # The PDB keeps the name its image looks for beside itself: the library's, which holds the app.
     if ($isRelease -and $symbols) { Copy-Item (Join-Path $appBin $(if ($thin) { 'quati_desktop_app.pdb' } else { 'quati_desktop.pdb' })) $Out }
@@ -308,7 +316,7 @@ try {
 $setup = Join-Path $Out "$stem-setup.exe"
 Copy-Item (Join-Path $bin 'quati-rune-setup.exe') $setup -Force
 
-foreach ($file in @(if (-not $Payload) { $zip, $tarZst }) + $setup) {
+foreach ($file in @(if (-not $Payload) { if ($ZipOnly) { $zip } else { $zip, $tarZst } }) + $setup) {
     $hash = (Get-FileHash -Algorithm SHA256 $file).Hash.ToLowerInvariant()
     '{0}  {1}  {2:N0} bytes' -f $hash, (Split-Path -Leaf $file), (Get-Item $file).Length
 }
