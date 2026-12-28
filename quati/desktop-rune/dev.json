@@ -4,10 +4,11 @@
   "artifact": "desktop-rune",
   "channel": "dev",
   "sequence": 1001,
+  "commit": "d90c9ad0ff1b174550f3de1d12336b379e6e797a",
   "release": {
     "version": "0.0.0-dev-10",
     "rollout_percent": 100,
-    "notes": "## What changed\n\nAutomatic development build from `main` at `d90c9ad` — Merge pull request #19 from claudiumio/compaction-limit.\n\n- **feat(core): permite escolher em quantos tokens a conversa compacta** — feat(core): permite escolher em quantos tokens a conversa compacta ([#19](https://github.com/claudiumio/quati/pull/19))\n\n### Merged pull requests\n\n- [#19](https://github.com/claudiumio/quati/pull/19) — feat(core): permite escolher em quantos tokens a conversa compacta (@claudiumio)\n",
+    "notes": "## What changed\n\nAutomatic development build from `main` at `d90c9ad` — Merge pull request #19 from claudiumio/compaction-limit.\n\n- **Choose when the conversation compacts** — Adds compaction.limit and a field in Settings › Models to set the token count where the conversation compacts; leaving it empty keeps the automatic behavior. ([#19](https://github.com/claudiumio/quati/pull/19))\n- **Code Mode and permission fixes from opencode** — Brings the opencode fixes after v2.6.7: absolute-path permission rules now match project files, llm() fails on an empty or truncated answer, fetch is no longer offered when webfetch is denied, and psychoscript plus anyOf and oneOf tool signatures are updated. ([#23](https://github.com/claudiumio/quati/pull/23))\n- **The model knows a restart may have finished a call** — The restart notice says in-flight calls may already have had effect and asks the model to check before repeating anything that changes state. ([#24](https://github.com/claudiumio/quati/pull/24))\n\n### Merged pull requests\n\n- [#19](https://github.com/claudiumio/quati/pull/19) — feat(core): permite escolher em quantos tokens a conversa compacta (@claudiumio)\n- [#23](https://github.com/claudiumio/quati/pull/23) — fix(core): bring Code Mode and permission fixes from opencode (@claudiumio)\n- [#24](https://github.com/claudiumio/quati/pull/24) — fix(core): tell the model a restart may have left running calls done (@claudiumio)",
     "targets": {
       "macos-arm64": {
         "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-10-macos-arm64.zip",
