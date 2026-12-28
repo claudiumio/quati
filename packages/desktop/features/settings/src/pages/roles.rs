@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use quati_i18n::t;
 use quati_kit::json::__serde::de::{self, Deserialize, Deserializer, MapAccess, SeqAccess, Visitor};
 use quati_kit::json::lenient::{
-    KeyStr, StrictIgnored, StrictLenientBool, StrictLenientStr, StrictLenientString, lenient_arms,
+    KeyStr, StrictIgnored, StrictLenientBool, StrictLenientStr, StrictLenientString, StrictLenientU64, lenient_arms,
     strict_drain_map, strict_drain_seq, strict_map,
 };
 use quati_kit::servers::ServerKey;
@@ -20,10 +20,13 @@ use quati_ui::virtual_key::with_prefixed_key;
 use rune::{Align, Color, El, TextStyle, Tx, col, icon, row, text};
 use rune_theme_opencode::icons as ic;
 
+use self::compaction::{CompactionField, compaction_row, reset_compaction_field};
 use super::{header_with, page_with, revealable, section};
 use crate::host::SettingsHost;
 use crate::jobs::{SettingsJob, SettingsRequest};
 use crate::pages::models::group_models;
+
+pub mod compaction;
 
 const CTRL: TextStyle = TextStyle::new(13.0, 440.0).lh(16.0);
 
@@ -80,11 +83,13 @@ pub struct SubagentEntry {
 pub struct Snapshot {
     pub models: HashMap<String, String>,
     pub subagents: Vec<SubagentEntry>,
+    /// `compaction.limit` in tokens. Empty when unset.
+    pub compaction_limit: String,
 }
 
 impl Default for Snapshot {
     fn default() -> Self {
-        Self { models: HashMap::new(), subagents: default_subagents() }
+        Self { models: HashMap::new(), subagents: default_subagents(), compaction_limit: String::new() }
     }
 }
 
@@ -119,7 +124,7 @@ struct RawAgent {
     disabled: bool,
 }
 
-fn build_snapshot(agents: HashMap<String, RawAgent>) -> Snapshot {
+fn build_snapshot(agents: HashMap<String, RawAgent>, compaction_limit: String) -> Snapshot {
     let models: HashMap<String, String> = agents.iter().filter_map(|(id, a)| Some((id.clone(), non_empty(a.model.as_deref())?))).collect();
     let mut subagents: Vec<SubagentEntry> = BuiltinSubagent::ALL
         .into_iter()
@@ -141,7 +146,7 @@ fn build_snapshot(agents: HashMap<String, RawAgent>) -> Snapshot {
     custom.sort_by(|a, b| rune::text::compare_names(&a.id, &b.id));
     subagents.extend(custom);
 
-    Snapshot { models, subagents }
+    Snapshot { models, subagents, compaction_limit }
 }
 
 struct WireModelValue(String);
@@ -229,33 +234,53 @@ strict_map!('de, WireAgentsMap, WireAgentsMap(HashMap::new()), |map| {
     Ok(WireAgentsMap(out))
 });
 
-struct WireRolesInfo(HashMap<String, WireAgentPatch>);
+struct WireCompaction(Option<String>);
 
-strict_map!('de, WireRolesInfo, WireRolesInfo(HashMap::new()), |map| {
-    let mut agents = HashMap::new();
+strict_map!('de, WireCompaction, WireCompaction(None), |map| {
+    let mut limit = None;
     while let Some(k) = map.next_key::<KeyStr<'de>>()? {
-        if &*k == "agents" {
-            agents = map.next_value::<WireAgentsMap>()?.0;
+        if &*k == "limit" {
+            limit = map.next_value::<StrictLenientU64>()?.0.map(|tokens| tokens.to_string());
         } else {
             map.next_value::<StrictIgnored>()?;
         }
     }
-    Ok(WireRolesInfo(agents))
+    Ok(WireCompaction(limit))
+});
+
+#[derive(Default)]
+struct WireRolesInfo {
+    agents: HashMap<String, WireAgentPatch>,
+    compaction_limit: Option<String>,
+}
+
+strict_map!('de, WireRolesInfo, WireRolesInfo::default(), |map| {
+    let mut out = WireRolesInfo::default();
+    while let Some(k) = map.next_key::<KeyStr<'de>>()? {
+        match &*k {
+            "agents" => out.agents = map.next_value::<WireAgentsMap>()?.0,
+            "compaction" => out.compaction_limit = map.next_value::<WireCompaction>()?.0,
+            _ => {
+                map.next_value::<StrictIgnored>()?;
+            }
+        }
+    }
+    Ok(out)
 });
 
 enum WireRolesConfigEntry {
     Directory,
-    Document(HashMap<String, WireAgentPatch>),
+    Document(WireRolesInfo),
     Other,
 }
 
 strict_map!('de, WireRolesConfigEntry, WireRolesConfigEntry::Other, |map| {
     let mut ty = None;
-    let mut agents = HashMap::new();
+    let mut info = WireRolesInfo::default();
     while let Some(k) = map.next_key::<KeyStr<'de>>()? {
         match &*k {
             "type" => ty = map.next_value::<StrictLenientStr<'de>>()?.0,
-            "info" => agents = map.next_value::<WireRolesInfo>()?.0,
+            "info" => info = map.next_value::<WireRolesInfo>()?,
             _ => {
                 map.next_value::<StrictIgnored>()?;
             }
@@ -263,7 +288,7 @@ strict_map!('de, WireRolesConfigEntry, WireRolesConfigEntry::Other, |map| {
     }
     Ok(match ty.as_deref() {
         Some("directory") => WireRolesConfigEntry::Directory,
-        Some("document") => WireRolesConfigEntry::Document(agents),
+        Some("document") => WireRolesConfigEntry::Document(info),
         _ => WireRolesConfigEntry::Other,
     })
 });
@@ -281,14 +306,16 @@ impl<'de> Deserialize<'de> for WireGlobalAgentModels {
             }
             fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<WireGlobalAgentModels, A::Error> {
                 let mut agents: HashMap<String, RawAgent> = HashMap::new();
+                let mut compaction_limit = None;
                 while let Some(entry) = seq.next_element::<WireRolesConfigEntry>()? {
                     match entry {
                         WireRolesConfigEntry::Directory => {
                             strict_drain_seq(seq)?;
                             break;
                         }
-                        WireRolesConfigEntry::Document(map) => {
-                            for (id, patch) in map {
+                        WireRolesConfigEntry::Document(info) => {
+                            compaction_limit = info.compaction_limit.or(compaction_limit);
+                            for (id, patch) in info.agents {
                                 let cur = agents.entry(id).or_default();
                                 if patch.disabled {
                                     cur.disabled = true;
@@ -304,7 +331,7 @@ impl<'de> Deserialize<'de> for WireGlobalAgentModels {
                         WireRolesConfigEntry::Other => {}
                     }
                 }
-                Ok(WireGlobalAgentModels(Some(build_snapshot(agents))))
+                Ok(WireGlobalAgentModels(Some(build_snapshot(agents, compaction_limit.unwrap_or_default()))))
             }
         }
         d.deserialize_any(V)
@@ -323,9 +350,14 @@ pub fn parse_global_agent_models_bytes(bytes: &[u8]) -> Result<Option<Snapshot>,
 #[derive(Default)]
 pub struct State {
     pub by_server: HashMap<ServerKey, Snapshot>,
+    pub compaction: CompactionField,
 }
 
 impl State {
+    fn compaction_limit(&self, server: &ServerKey) -> &str {
+        self.by_server.get(server).map_or("", |snap| snap.compaction_limit.as_str())
+    }
+
     pub fn current(&self, server: &ServerKey, agent_id: &str) -> &str {
         self.by_server.get(server).and_then(|snap| snap.models.get(agent_id)).map_or("", String::as_str)
     }
@@ -346,6 +378,7 @@ impl State {
 
 /// Reads `GET /api/config` for the selected server to populate agent role rows.
 pub fn load(s: &mut dyn SettingsHost) {
+    reset_compaction_field(s);
     let key = s.settings_pages().server.key.clone();
     s.spawn_job(SettingsJob::ForServer { server: key.clone(), request: SettingsRequest::LoadAgentModels { key } });
 }
@@ -596,19 +629,19 @@ fn title_model_row(s: &dyn SettingsHost, ops: &dyn RoleRowOps, p: &Pal) -> El {
 }
 
 #[inline(never)]
-fn title_model_section_inner(s: &dyn SettingsHost, ops: &dyn RoleRowOps, p: &Pal) -> El {
+fn title_model_section_inner(s: &dyn SettingsHost, ops: &dyn RoleRowOps, p: &Pal, compaction: El) -> El {
     col()
         .key("settings-models-preferences")
         .w_full()
         .mb(12.0)
-        .child(crate::list(p, "settings-models-title-model-list", vec![title_model_row(s, ops, p)]))
+        .child(crate::list(p, "settings-models-title-model-list", vec![title_model_row(s, ops, p), compaction]))
 }
 
 /// Fallback title generation card on Settings > Models while the Model roles experiment is off
 /// (`TitleModelPreference`, `roles.tsx`).
 #[inline]
 pub fn title_model_section<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
-    title_model_section_inner(s, s, p)
+    title_model_section_inner(s, s, p, compaction_row(s, p))
 }
 
 fn subagent_title(entry: &SubagentEntry) -> String {
@@ -629,7 +662,7 @@ fn subagent_description(entry: &SubagentEntry) -> String {
 }
 
 #[inline(never)]
-fn view_inner(s: &dyn SettingsHost, ops: &dyn RoleRowOps, p: &Pal) -> El {
+fn view_inner(s: &dyn SettingsHost, ops: &dyn RoleRowOps, p: &Pal, compaction: El) -> El {
     let server = &s.settings_pages().server.key;
     let subagents = s.settings_pages().roles.subagents(server);
     let mut body = col().key("settings-roles").w_full().gap(32.0);
@@ -669,7 +702,7 @@ fn view_inner(s: &dyn SettingsHost, ops: &dyn RoleRowOps, p: &Pal) -> El {
         p,
         "settings-roles-background",
         Some(t!("settings.roles.section.background")),
-        crate::list(p, "settings-roles-background-list", vec![title_model_row(s, ops, p)]),
+        crate::list(p, "settings-roles-background-list", vec![title_model_row(s, ops, p), compaction]),
     ));
     let header = header_with(
         p,
@@ -683,5 +716,5 @@ fn view_inner(s: &dyn SettingsHost, ops: &dyn RoleRowOps, p: &Pal) -> El {
 /// Settings > Roles (`SettingsRoles`, `roles.tsx`): subagents section + background tasks section.
 #[inline]
 pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
-    view_inner(s, s, p)
+    view_inner(s, s, p, compaction_row(s, p))
 }

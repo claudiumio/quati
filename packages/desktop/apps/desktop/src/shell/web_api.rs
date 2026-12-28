@@ -167,6 +167,7 @@ fn any_settings_focused(sp: &crate::settings::pages::State) -> bool {
         || sp.fonts.ui.focused
         || sp.fonts.code.focused
         || sp.fonts.terminal.focused
+        || sp.roles.compaction.edit.focused
         || matches!(
             &sp.theme_picker,
             crate::settings::pages::theme_picker::State::Open { query, .. } if query.focused
@@ -181,6 +182,7 @@ fn blur_settings_inputs(sp: &mut crate::settings::pages::State) {
     sp.search.focused = false;
     sp.find.query.focused = false;
     sp.fonts.blur();
+    sp.roles.compaction.edit.focused = false;
     sp.theme_picker.blur();
     sp.shortcuts.filter.focused = false;
     sp.projects.filter.focused = false;

@@ -520,6 +520,8 @@ export type ConfigModelShort = string
 
 export type McpProtocol = "legacy" | "auto" | "2026-07-28"
 
+export type ConfigCompactionLimit = number
+
 export type ConfigCompactionPercent = string
 
 export type ConfigWorktree = { directory: string }
@@ -3055,6 +3057,7 @@ export type ConfigEntry =
           auto?: boolean
           background?: boolean
           keep?: { tokens?: number }
+          limit?: ConfigCompactionLimit
           buffer?: ConfigCompactionPercent | number
         }
         skills?: Array<string>
@@ -5901,6 +5904,7 @@ export type ConfigShellsOutput = Array<ConfigShellOption>
 export type ExperimentalConfigUpdateInput = {
   readonly shell?: string | null | undefined
   readonly agents?: { readonly [x: string]: { readonly model?: string | null } } | undefined
+  readonly compaction?: { readonly limit?: number | null } | undefined
   readonly experimental?: { readonly mcp_apps?: boolean | null } | undefined
 }
 

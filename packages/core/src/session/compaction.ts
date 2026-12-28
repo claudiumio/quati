@@ -42,6 +42,8 @@ export type Settings = {
   auto: boolean
   /** Room kept free below the model's limits before compacting: a share such as "20%", or tokens. Unset keeps 15%, and at least 16k, free. */
   buffer?: number | string
+  /** Tokens at which to compact. A model it does not fit compacts at `buffer`, or at `LIMIT_FALLBACK_SHARE` when unset. */
+  limit?: number
   /** Tokens of recent conversation kept verbatim beside the summary. */
   keep: number
   /** Summarize in the background as the context nears the threshold, so automatic compaction can swap it in. */
@@ -130,6 +132,11 @@ const RESERVE_MIN = 16_000
  * the cache. Single steps grew by up to ~22k tokens at p99 in real sessions.
  */
 const RESERVE_SHARE = 0.15
+/**
+ * Share of the window at which a model too small for the configured limit compacts. Lower would compact more often, and
+ * each compaction drops more of the user's instructions (arXiv 2610.31778); higher works longer in a crowded context.
+ */
+const LIMIT_FALLBACK_SHARE = 0.7
 /** A common window size, assumed for the compaction request when the model's window is unknown. */
 const UNKNOWN_WINDOW = 200_000
 /** A summary gets at least this much output, or the room left if less, even when the estimate margin leaves less. */
@@ -283,7 +290,7 @@ export const layer = Layer.effect(
     /** The model that writes the summary, and the request size it aims for. */
     const selectModel = Effect.fnUntraced(function* (
       context: SessionContext.Loaded,
-      buffer: Settings["buffer"],
+      settings: Settings,
       native: boolean,
     ) {
       const agent = native ? undefined : yield* agents.get(Agent.ID.make("compaction"))
@@ -296,11 +303,13 @@ export const layer = Layer.effect(
             })
             .pipe(Effect.orElseSucceed(() => undefined)))) ??
         context.model
-      const ceiling = calculateCeiling(model.limit, buffer)
-      // An unknown window never triggers auto compaction, but the compaction request still needs a size to aim for.
+      // `limit` only decides when to compact. The compaction request may use the model's whole window, so a conversation
+      // that grew past the limit is not shortened before it is summarized.
+      const ceiling = calculateCeiling(model.limit, settings.buffer)
+      // An unknown window has no ceiling, but the compaction request still needs a size to aim for.
       const cap = Number.isFinite(ceiling)
         ? ceiling
-        : calculateCeiling({ ...model.limit, context: UNKNOWN_WINDOW }, buffer)
+        : Math.max(settings.limit ?? 0, calculateCeiling({ ...model.limit, context: UNKNOWN_WINDOW }, settings.buffer))
       return { context: model === context.model ? context : { ...context, model }, cap }
     })
 
@@ -310,15 +319,12 @@ export const layer = Layer.effect(
 
       // Only the user compacts when automatic compaction is off, overflow included.
       if (trigger.reason !== "manual" && !settings.auto) return { status: "skipped" }
-      if (
-        trigger.reason === "auto" &&
-        !due(context, calculateCeiling(context.model.limit, settings.buffer), trigger.estimate)
-      )
-        return { status: "skipped" }
+      const ceiling = calculateCeiling(context.model.limit, settings.buffer, settings.limit)
+      if (trigger.reason === "auto" && !due(context, ceiling, trigger.estimate)) return { status: "skipped" }
       const held = precomputed.get(context.session.id)
       precomputed.delete(context.session.id)
       const native = context.model.compaction?.type === "native"
-      const model = yield* selectModel(context, settings.buffer, native)
+      const model = yield* selectModel(context, settings, native)
       // The provider just rejected this context, so the estimate ran low; the first attempt already aims below it.
       const budget =
         trigger.reason === "overflow"
@@ -330,7 +336,7 @@ export const layer = Layer.effect(
       // opens here, before any wait, so a background summary still being written shows as a running compaction.
       if (trigger.reason !== "manual")
         yield* bus.publish(SessionEvent.Compaction.Started, { sessionID: context.session.id, reason: "auto" })
-      const swapped = held ? yield* usePrecomputed(selected, held, budget, native) : undefined
+      const swapped = held ? yield* usePrecomputed(selected, held, Math.min(budget, ceiling), native) : undefined
       const compaction = swapped
         ? Effect.succeed(swapped)
         : native
@@ -364,9 +370,9 @@ export const layer = Layer.effect(
       if (!settings.background || !settings.auto) return
       const context = yield* load
       if (context.model.compaction?.type === "native") return
-      // An unknown window has an infinite ceiling, which this never reaches. Past the ceiling it still starts: at the
-      // end of a turn, the next prompt then swaps it in instead of waiting for a summary.
-      const ceiling = calculateCeiling(context.model.limit, settings.buffer)
+      // An unknown window without a configured limit has an infinite ceiling, which this never reaches. Past the ceiling
+      // it still starts: at the end of a turn, the next prompt then swaps it in instead of waiting for a summary.
+      const ceiling = calculateCeiling(context.model.limit, settings.buffer, settings.limit)
       const estimate = given ?? estimatePrompt(context)
       const first = context.messages.find((message) => hasMeasuredPrompt(message, context.model.ref))
       const cycleStart = first?.type === "assistant" && first.tokens ? promptTokens(first.tokens) : 0
@@ -410,7 +416,7 @@ export const layer = Layer.effect(
       const age = (yield* Clock.currentTimeMillis) - DateTime.toEpochMillis(anchor.time.created)
       if (age > cacheLifetime(context.model.cache?.ttl) - CACHE_MARGIN) return
 
-      const model = yield* selectModel(context, settings.buffer, false)
+      const model = yield* selectModel(context, settings, false)
       const usage: SessionUsage.Recorded[] = []
       const fiber = yield* summarize({ reason: "auto", context: model.context }, model.cap, settings.keep, {
         messages: context.messages.slice(0, anchorIndex),
@@ -429,7 +435,9 @@ export const layer = Layer.effect(
       precomputed.set(sessionID, {
         firstID: context.messages[0]?.id,
         keepID: anchor.id,
-        tailLimit: tailLimit(model.cap),
+        tailLimit: tailLimit(
+          Math.min(model.cap, calculateCeiling(context.model.limit, settings.buffer, settings.limit)),
+        ),
         failures,
         usage,
         fiber,
@@ -1234,16 +1242,23 @@ export const estimatePrompt = (context: SessionContext.Loaded): Estimate => {
 /**
  * The largest request the model takes while leaving room for its reply: `RESERVE_SHARE` of the window, or
  * `RESERVE_MIN` when that is more. A summary request that must be shrunk is aimed at the same size. A window too small
- * to give up `RESERVE_MIN` keeps `RESERVE_SHARE`.
+ * to give up `RESERVE_MIN` keeps `RESERVE_SHARE`. `max` is the configured limit in tokens; when it
+ * does not fit, an explicit `buffer` still applies, and otherwise the ceiling is `LIMIT_FALLBACK_SHARE`.
  */
-export const calculateCeiling = (limit: SessionContext.Loaded["model"]["limit"], buffer: Settings["buffer"]) => {
+export const calculateCeiling = (
+  limit: SessionContext.Loaded["model"]["limit"],
+  buffer: Settings["buffer"],
+  max?: Settings["limit"],
+) => {
   // With no window at all, only a provider rejection can limit the request.
   const window = inputWindow(limit)
-  if (window <= 0) return Number.POSITIVE_INFINITY
+  if (window <= 0) return max ?? Number.POSITIVE_INFINITY
   const tokens = typeof buffer === "string" ? Math.round((window * Number.parseFloat(buffer)) / 100) : buffer
   // A buffer that leaves no room, such as one set for a larger model, is ignored.
-  if (tokens !== undefined && tokens < window) return window - tokens
-  return window - Math.max(Math.floor(window * RESERVE_SHARE), window >= 2 * RESERVE_MIN ? RESERVE_MIN : 0)
+  if (tokens !== undefined && tokens < window) return Math.min(max ?? window, window - tokens)
+  const ceiling = window - Math.max(Math.floor(window * RESERVE_SHARE), window >= 2 * RESERVE_MIN ? RESERVE_MIN : 0)
+  if (max === undefined) return ceiling
+  return max <= ceiling ? max : Math.min(ceiling, Math.floor(window * LIMIT_FALLBACK_SHARE))
 }
 
 /**

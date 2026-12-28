@@ -21154,6 +21154,11 @@
         "required": ["template"],
         "additionalProperties": false
       },
+      "Config.Compaction.Limit": {
+        "type": "integer",
+        "minimum": 20000,
+        "maximum": 9007199254740991
+      },
       "Config.Compaction.Percent": {
         "type": "string",
         "pattern": "^([1-9]\\d?(\\.\\d+)?)%$"
@@ -21560,6 +21565,9 @@
                   }
                 },
                 "additionalProperties": false
+              },
+              "limit": {
+                "$ref": "#/components/schemas/Config.Compaction.Limit"
               },
               "buffer": {
                 "anyOf": [
@@ -22269,6 +22277,22 @@
               },
               "additionalProperties": false
             }
+          },
+          "compaction": {
+            "type": "object",
+            "properties": {
+              "limit": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Config.Compaction.Limit"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false
           },
           "experimental": {
             "type": "object",

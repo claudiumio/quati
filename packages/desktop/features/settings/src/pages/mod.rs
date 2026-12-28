@@ -104,6 +104,7 @@ impl State {
         self.accounts.blur();
         self.find.query.focused = false;
         self.fonts.blur();
+        self.roles.compaction.edit.focused = false;
         self.theme_picker.blur();
         self.shortcuts.filter.focused = false;
         self.projects.filter.focused = false;
@@ -136,6 +137,7 @@ pub fn show_page(host: &mut dyn SettingsHost, page: Page) {
     if host.settings_pages().page == Page::Appearance {
         appearance::commit_terminal_font_on_leave(host);
     }
+    roles::compaction::commit_compaction_limit(host);
     let was_confirm = matches!(host.settings_pages().accounts, providers::Accounts::Confirm(_));
     let _ = host.settings_pages_mut().accounts.step(providers::Event::Close);
     if was_confirm {

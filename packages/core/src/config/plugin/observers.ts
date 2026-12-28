@@ -41,18 +41,12 @@ function observer<Domain extends { readonly reload: () => Effect.Effect<void> },
   })
 }
 
-// Integration defaults apply only when no higher layer sets the key. Ordinary files still merge field by field.
-function layers(entries: readonly Entry[], key: "media" | "compaction") {
-  const last = entries.findLastIndex((entry) => entry.type === "document" && entry.info[key] !== undefined)
-  return entries.filter((entry, index) => !(entry instanceof ConfigIntegration.Document) || index === last)
-}
-
 export const image = observer({
   id: "quati.config.image",
   service: () => Image.Service,
   apply: (image, loaded) =>
     image.transform((editor) => {
-      for (const entry of layers(loaded.entries, "media")) {
+      for (const entry of ConfigIntegration.layers(loaded.entries, "media")) {
         if (entry.type !== "document") continue
         const configured = entry.info.media?.image
         if (!configured) continue
@@ -71,12 +65,13 @@ export const compaction = observer({
   service: () => SessionCompaction.Service,
   apply: (compaction, loaded) =>
     compaction.transform((editor) => {
-      for (const entry of layers(loaded.entries, "compaction")) {
+      for (const entry of ConfigIntegration.layers(loaded.entries, "compaction")) {
         if (entry.type !== "document" || !entry.info.compaction) continue
         editor.configure({
           ...(entry.info.compaction.auto === undefined ? {} : { auto: entry.info.compaction.auto }),
           ...(entry.info.compaction.background === undefined ? {} : { background: entry.info.compaction.background }),
           ...(entry.info.compaction.buffer === undefined ? {} : { buffer: entry.info.compaction.buffer }),
+          ...(entry.info.compaction.limit === undefined ? {} : { limit: entry.info.compaction.limit }),
           ...(entry.info.compaction.keep?.tokens === undefined ? {} : { keep: entry.info.compaction.keep.tokens }),
         })
       }
