@@ -135,9 +135,10 @@ impl<'a> PinDetails<'a> {
         // On touch (`hover_none`), inline actions stay visible; keep the status mark beside them
         // instead of hiding it, since inactive titles share `p.muted`.
         let keep_status = hover_none && act_count > 0 && (mark.is_some() || slot_age.is_some());
-        let actions_in = if keep_status { (ACTIONS_END + actions_clear(act_count) - ROW_PR).max(0.0) } else { 0.0 };
+        let actions_in = if act_count > 0 { (ACTIONS_END + actions_clear(act_count) - ROW_PR).max(0.0) } else { 0.0 };
         let pull_w = pull.as_ref().map_or(0.0, |(_, w)| *w);
-        let pull = pull.map(|(e, w)| (fade_for_actions(e, always_show, hover_actions), w));
+        // The badge is a button: it stays visible beside the actions, which take the end slot.
+        let pull = pull.map(|(e, w)| (e.mr(actions_in), w + actions_in));
         let trail = ROW_PR
             + if pull.is_some() { pull_w + ROW_GAP } else { 0.0 }
             + if draft.is_some() { DRAFT_W + ROW_GAP } else { 0.0 }

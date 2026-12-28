@@ -37,6 +37,7 @@ module.exports = function conversation(ctx, env) {
     const badgeQueue = [];
     let badgeActive = 0;
     let badgeTimer = null;
+    let badgeRefreshTimer = null;
     let active = null;
     let pending = null;
     env.ligado.Changed.Connect(() => {
@@ -45,6 +46,10 @@ module.exports = function conversation(ctx, env) {
             active = pending = branch = null;
             badgeQueue.length = 0;
             badgeDirs.clear();
+        }
+        if (!env.ligado.Get()) {
+            badgeRefreshTimer?.cancel?.();
+            badgeRefreshTimer = null;
         }
         changed.Fire();
         refreshBadges();
@@ -83,6 +88,7 @@ module.exports = function conversation(ctx, env) {
             Sessions.SetOwner(id, { badge, icon: "pull-request" });
             publishedBadges.set(id, badge);
         }
+        scheduleBadgeRefresh();
     }
 
     function queueBranchBadge(directory) {
@@ -122,6 +128,19 @@ module.exports = function conversation(ctx, env) {
         if (typeof Sessions.SetOwner !== "function" || badgeTimer) return;
         badgeTimer = task.delay(0.25, () => {
             badgeTimer = null;
+            refreshBadges();
+        });
+    }
+
+    // GitHub changes outside this app (a PR opened, merged or closed) do not touch a session:
+    // ask again when the cached answer expires, so a badge never stays stale only because
+    // nothing else happened.
+    function scheduleBadgeRefresh() {
+        if (badgeRefreshTimer || !env.ligado.Get()) return;
+        if (badgeDirs.size === 0 && publishedBadges.size === 0) return;
+        badgeRefreshTimer = task.delay(BADGE_TTL_MS / 1000, () => {
+            badgeRefreshTimer = null;
+            if (!env.ligado.Get()) return;
             refreshBadges();
         });
     }

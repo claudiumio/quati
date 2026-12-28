@@ -313,9 +313,7 @@ fn vertical_session(s: &App, p: &Pal, r: &PinRef, nav_order: &[&str], ctx: Verti
         super::super::selection::is_selected(s, k)
     });
     let has_draft = super::super::pins::session_has_draft(s, &r.server, &r.session_id, d.active);
-    let pull_number = s.settings.new_navigation.show_pull_request
-        .then(|| crate::plugin_host::services::session::owners::pull_request(s, &r.session_id))
-        .flatten();
+    let pull_number = crate::shell::navigation::row::shown_pull_request(s, &r.session_id);
     let editing_field = crate::session_menu_view::field(s, p, &target, UI_MED);
     let (drag_offset, drag_lifted) = if editing_field.is_none() { ctx.drag.state_for(&r.server, &r.session_id) } else { (0.0, false) };
     let panel_controls =

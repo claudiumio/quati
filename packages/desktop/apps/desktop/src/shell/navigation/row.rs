@@ -207,6 +207,13 @@ pub(crate) fn pull_request_badge_width(number: u32) -> f32 {
     rune::text::measure(&label, &[], PR_BADGE, None).0.ceil() + 10.0
 }
 
+/// The pull request a thread follows, when List options › Show › Pull Request is on.
+pub(crate) fn shown_pull_request(s: &App, id: &str) -> Option<u32> {
+    s.settings.new_navigation.show_pull_request
+        .then(|| crate::plugin_host::services::session::owners::pull_request(s, id))
+        .flatten()
+}
+
 /// The pull request a thread follows, clickable at the end of its branch line or pinned row:
 /// opens the session and then the pull request in its GitHub tab.
 pub(crate) fn pull_request_badge(p: &Pal, number: u32, server: quati_kit::servers::ServerKey, id: &str) -> El {
@@ -295,7 +302,8 @@ fn render_session_row(
     let thread_row = sr.depth == 0;
     // Subagents nest under their parent's tile instead of repeating it.
     let tile = thread_row && design.tile() && !under_project;
-    let (has_top, has_bottom) = thread_lines(info, design, under_project, under_server, thread_row);
+    let pull = thread_row.then(|| shown_pull_request(s, &info.id)).flatten();
+    let (has_top, has_bottom) = thread_lines(info, design, under_project, under_server, thread_row, pull.is_some());
     let stacked = has_top || has_bottom || sr.hidden_until_reply;
     let h = session_row_height(has_top, has_bottom, sr.hidden_until_reply);
     let target_mark = Target::on(&info.server, &info.id, Spot::Row);
@@ -307,9 +315,6 @@ fn render_session_row(
     });
     let hover_none = session_view::style::hover_none();
     let age = design.shows_time().then(|| AgeBucket::of(s.now_minute_ms(), info.activity));
-    let pull = (thread_row && s.settings.new_navigation.show_pull_request)
-        .then(|| crate::plugin_host::services::session::owners::pull_request(s, &info.id))
-        .flatten();
     let project_ref = tile.then(|| session_project(s, sr)).flatten();
     let project_key = project_ref
         .as_deref()
@@ -432,9 +437,30 @@ fn render_session_row(
                 thread_row,
                 server_label.as_deref(),
                 age_label.as_deref(),
+                pull.is_some(),
             );
             let (head, title_line) = if let Some(top) = facts.top {
-                let place = design.context_top(p, top, meta);
+                // The hover actions overlay the line's end; fade the checkout facts out before
+                // them like the title-only path does.
+                let lane = |key: &'static str, clear: f32| {
+                    let place = design.context_top(p, top, meta);
+                    let lane = row().key(key).h(16.0).center_y();
+                    if clear > 0.0 {
+                        lane.pin(Some(0.0), Some(0.0), Some(clear), Some(0.0)).clip_fade_x_linear(0.0, FADE).child(place.mr(-clear))
+                    } else {
+                        lane.w_full().child(place)
+                    }
+                };
+                let space = el().key("space").grow(1.0).shrink().min_w(0.0).h(16.0);
+                let space = if hover_actions && end_clear > 0.0 {
+                    space
+                        .child(lane("where-rest", 0.0).w_full().group_opacity(1.0, 0.0))
+                        .child(lane("where-hovered", end_clear).a11y_hidden().group_opacity(0.0, 1.0))
+                } else if always_show_actions && end_clear > 0.0 {
+                    space.child(lane("where-hovered", end_clear))
+                } else {
+                    space.child(lane("where", 0.0))
+                };
                 let title_line = row().key("title").w_full().h(16.0).center_y().child(fade(title_label(), title_font));
                 let head = row()
                     .key("line1")
@@ -443,7 +469,7 @@ fn render_session_row(
                     .gap(8.0)
                     .center_y()
                     .children(leading)
-                    .child(place)
+                    .child(space)
                     .child(trail_row)
                     .children(inline);
                 (head, Some(title_line))

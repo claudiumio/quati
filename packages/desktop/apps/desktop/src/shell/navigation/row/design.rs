@@ -75,6 +75,7 @@ impl<'a> ThreadRow<'a> {
         thread_row: bool,
         server_label: Option<&'a str>,
         age_label: Option<&'a str>,
+        has_pull_request: bool,
     ) -> Self {
         if !thread_row {
             return Self::default();
@@ -90,7 +91,7 @@ impl<'a> ThreadRow<'a> {
             .then_some(ThreadTop { server, project, worktree });
         let branch = source.branch.filter(|s| !s.is_empty());
         let age = design.shows_time().then_some(()).and(age_label.filter(|s| !s.is_empty()));
-        let bottom = (branch.is_some() || age.is_some()).then_some(ThreadBottom { branch, age });
+        let bottom = (branch.is_some() || age.is_some() || has_pull_request).then_some(ThreadBottom { branch, age });
         Self { top, bottom }
     }
 
@@ -106,6 +107,7 @@ pub(crate) fn thread_lines(
     under_project: bool,
     under_server: bool,
     thread_row: bool,
+    has_pull_request: bool,
 ) -> (bool, bool) {
     ThreadRow::of(
         ThreadSource {
@@ -119,6 +121,7 @@ pub(crate) fn thread_lines(
         thread_row,
         design.shows_server().then_some("server"),
         design.shows_time().then_some("age"),
+        has_pull_request,
     )
     .present()
 }
@@ -359,6 +362,7 @@ mod tests {
             thread_row,
             Some("claude"),
             Some("4d"),
+            false,
         )
     }
 
@@ -422,6 +426,22 @@ mod tests {
         let r = thread("lumen", None, None, design(true, false), true, false, true);
         assert_eq!(r.top, None);
         assert_eq!(r.bottom, Some(ThreadBottom { branch: None, age: Some("4d") }));
+    }
+
+    #[test]
+    fn a_pull_request_gives_a_bottom_line_even_without_branch_or_time() {
+        let r = ThreadRow::of(
+            ThreadSource { project: "lumen", worktree: None, branch: None },
+            design(false, false),
+            false,
+            false,
+            true,
+            Some("claude"),
+            None,
+            true,
+        );
+        assert_eq!(r.bottom, Some(ThreadBottom { branch: None, age: None }));
+        assert!(r.present().1);
     }
 
     #[test]

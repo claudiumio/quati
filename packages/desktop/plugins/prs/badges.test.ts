@@ -23,6 +23,13 @@ function desktop() {
     const calls: Array<{ program: string; args: string[]; cwd?: string }> = [];
     const jobs: Array<() => any> = [];
     const timers: Array<() => void> = [];
+    let now = 1_000_000;
+    const RealDate = Date;
+    class FakeDate extends RealDate {
+        static now() {
+            return now;
+        }
+    }
     const linkedChanged = signal();
     const ligadoChanged = signal();
     const sessionsChanged = signal();
@@ -125,6 +132,7 @@ function desktop() {
                     },
                     signal: {},
                 },
+                Date: FakeDate,
                 console,
                 Buffer,
                 setTimeout,
@@ -138,10 +146,16 @@ function desktop() {
     }
 
     async function drain() {
-        while (jobs.length > 0 || timers.length > 0) {
-            const job = jobs.shift() ?? timers.shift()!;
+        while (jobs.length > 0) {
+            const job = jobs.shift()!;
             await job();
         }
+    }
+
+    async function flushTimers() {
+        const due = timers.splice(0);
+        for (const timer of due) await timer();
+        await drain();
     }
 
     load("init.js")(ctx);
@@ -153,6 +167,10 @@ function desktop() {
         linkedChanged,
         sessionsChanged,
         drain,
+        flushTimers,
+        advance(milliseconds: number) {
+            now += milliseconds;
+        },
     };
 }
 
@@ -177,4 +195,14 @@ test("vincular outro PR troca o badge, desvincular volta ao da branch e desligar
     app.ligado.Set(true);
     await app.drain();
     expect(app.owners.get("a")).toEqual({ badge: "#42", icon: "pull-request" });
+});
+
+test("o badge se atualiza quando o cache expira, mesmo sem evento de sessão", async () => {
+    const app = desktop();
+    await app.drain();
+    const views = () => app.calls.filter((call) => call.cwd === "/project-a" && call.args[1] === "view").length;
+    expect(views()).toBe(1);
+    app.advance(2 * 60_000 + 1_000);
+    await app.flushTimers();
+    expect(views()).toBe(2);
 });

@@ -486,7 +486,7 @@ pub fn view(s: &App, p: &Pal) -> El {
                             let r = &section.rows[row as usize];
                             let gap = row_gap(scan_first_row, has_header, under_project);
                             scan_first_row = false;
-                            sec_h += gap + row_height(r, design, under_project, under_server);
+                            sec_h += gap + row_height(s, r, design, under_project, under_server);
                             if keep_row(r, selected_key == Some(r.selection_key())) {
                                 keep_section = true;
                                 break;
@@ -532,7 +532,7 @@ pub fn view(s: &App, p: &Pal) -> El {
                         let r = &section.rows[row_idx];
                         let gap = row_gap(first_row, header.is_some(), under_project);
                         first_row = false;
-                        let h = row_height(r, design, under_project, under_server);
+                        let h = row_height(s, r, design, under_project, under_server);
                         let selected = selected_key == Some(r.selection_key());
                         let row_y = y;
                         y += gap + h;
@@ -651,16 +651,18 @@ fn row_gap(first_row: bool, has_header: bool, under_project: bool) -> f32 {
 /// Matches `render_row`'s vertical height: the title line, each thread context line the session
 /// has, and the hidden notice, plus `ROW_GAP + 28.0` for each `sr.more` toggle.
 #[inline]
-fn row_height(r: &Row, design: Design, under_project: bool, under_server: bool) -> f32 {
+fn row_height(s: &App, r: &Row, design: Design, under_project: bool, under_server: bool) -> f32 {
     match r {
         Row::Draft(_) => 28.0,
         Row::Session(sr) => {
+            let has_pull = sr.depth == 0 && super::row::shown_pull_request(s, &sr.session.id).is_some();
             let (top, bottom) = super::row::design::thread_lines(
                 &sr.session,
                 design,
                 under_project,
                 under_server,
                 sr.depth == 0,
+                has_pull,
             );
             super::row::design::session_row_height(top, bottom, sr.hidden_until_reply)
                 + sr.more.len() as f32 * (ROW_GAP + 28.0)
@@ -706,7 +708,7 @@ fn project_group_spans(s: &App) -> Vec<(String, [f32; 2])> {
                 }
                 NavLine::Row { row, .. } => {
                     sec_h += row_gap(first_row, has_header, under_project)
-                        + row_height(&section.rows[row as usize], design, under_project, under_server);
+                        + row_height(s, &section.rows[row as usize], design, under_project, under_server);
                     first_row = false;
                 }
             }
