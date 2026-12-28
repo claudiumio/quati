@@ -9,10 +9,11 @@ aqui=$(cd "$(dirname "$0")" && pwd) raiz=$(cd "$(dirname "$0")/../../.." && pwd)
 canal=${QUATI_RUNE_BUILD_CHANNEL:-stable}
 case "$canal" in
   stable)
-    id=io.github.claudiumio.quati pacote=quati-code aba=quati nome_app="Quati Code" icone=quati ligacao=quati
+    id=io.github.claudiumio.quati pacote=quati-code aba=quati nome_app="Quati Code" icone=quati ligacao=quati executavel=quati-desktop
     ;;
   dev)
-    id=io.github.claudiumio.quati.dev pacote=quati-dev aba=quati-dev nome_app="Quati Dev" icone=quati-dev ligacao=quati-dev
+    # Nome próprio para o binário gráfico: o .deb dev não pode disputar /usr/bin/quati-desktop com o stable.
+    id=io.github.claudiumio.quati.dev pacote=quati-dev aba=quati-dev nome_app="Quati Dev" icone=quati-dev ligacao=quati-dev-cli executavel=quati-dev
     ;;
   *)
     echo "canal sem pacote Linux: $canal" >&2; exit 1
@@ -21,9 +22,9 @@ esac
 case $(uname -m) in x86_64) arq=amd64 nome=x64 ;; aarch64) arq=arm64 nome=arm64 ;; *) echo "sem suporte: $(uname -m)" >&2; exit 1 ;; esac
 obra=$(mktemp -d) && trap 'rm -rf "$obra"' EXIT
 usr=$obra/usr
-install -Dm755 "$app" "$usr/bin/quati-desktop"
-strip --strip-unneeded "$usr/bin/quati-desktop"
-"$usr/bin/quati-desktop" --version
+install -Dm755 "$app" "$usr/bin/$executavel"
+strip --strip-unneeded "$usr/bin/$executavel"
+"$usr/bin/$executavel" --version
 # O servidor fica sem strip: o Bun guarda o programa no fim do arquivo.
 install -Dm755 "$servidor" "$usr/share/$aba/quati-cli"
 echo "$versao" > "$usr/share/$aba/quati-cli.version"
@@ -43,7 +44,7 @@ cat > "$usr/share/applications/$id.desktop" <<FIM
 Type=Application
 Name=$nome_app
 Comment=Agente de código brasileiro e de código aberto
-Exec=quati-desktop %u
+Exec=$executavel %u
 Icon=$icone
 StartupWMClass=$id
 Categories=Development;
@@ -62,7 +63,7 @@ if [ "$nome" = x64 ]; then
     2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
   chmod +x "$extra/appimagetool"
   mkdir "$extra/AppDir" && cp -a "$usr" "$extra/AppDir/usr"
-  ln -s usr/bin/quati-desktop "$extra/AppDir/AppRun"
+  ln -s "usr/bin/$executavel" "$extra/AppDir/AppRun"
   cp "$usr/share/applications/$id.desktop" "$usr/share/icons/hicolor/256x256/apps/$icone.png" "$extra/AppDir/"
   ARCH=x86_64 "$extra/appimagetool" --appimage-extract-and-run --no-appstream --runtime-file "$extra/runtime" \
     "$extra/AppDir" "$saida/$pacote-$versao-linux-$nome.AppImage"

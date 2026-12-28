@@ -17,6 +17,11 @@ env:
   CARGO_TERM_COLOR: never
   QUATI_CHANNEL: dev
   QUATI_RUNE_BUILD_CHANNEL: dev
+  # Cargo's [env] defaults in packages/desktop/.cargo/config.toml are the stable identity; set the
+  # dev identity explicitly so the exe, installer and updater agree and never replace stable.
+  QUATI_RUNE_BUNDLE_ID: io.github.claudiumio.quati.dev
+  QUATI_RUNE_WINDOW_TITLE: Quati Dev
+  QUATI_RUNE_URL_SCHEME: quati
   QUATI_RUNE_UPDATE_BASE: https://raw.githubusercontent.com/claudiumio/quati/updates
 
 jobs:
