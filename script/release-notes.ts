@@ -45,7 +45,6 @@ async function stableNotes(tag: string, output: string) {
     "| Platform | File |",
     "| --- | --- |",
     `| macOS (Apple silicon) | \`quati-code-${version}-mac-arm64.dmg\` |`,
-    `| macOS (Intel) | \`quati-code-${version}-mac-x64.dmg\` |`,
     `| Windows 10 or 11 | \`quati-code-${version}-windows-x64.exe\` |`,
     `| Debian, Ubuntu and similar | \`quati-code-${version}-linux-x64.deb\` |`,
     `| Other Linux distributions | \`quati-code-${version}-linux-x64.AppImage\` or \`.tar.gz\` |`,

@@ -33,9 +33,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Só Apple silicon: a Apple encerrou o suporte a Macs Intel (macOS 26 é a última versão para
+        # eles) e o runner Intel levava 34–57 min no app, contra 25–32 min no arm64.
         include:
           - { nome: mac-arm64, alvo: macos-arm64, maquina: macos-15 }
-          - { nome: mac-x64, alvo: macos-x64, maquina: macos-15-intel }
           - { nome: linux-x64, alvo: linux-x64, maquina: ubuntu-22.04 }
           - { nome: windows-x64, alvo: windows-x64, maquina: windows-2022 }
     defaults:
@@ -183,7 +184,6 @@ jobs:
       - name: Bucket do canal dev
         run: |
           cp -l "pacotes/quati-dev-$VERSAO-macos-arm64.dmg" "pacotes/quati-dev-macos-arm64.dmg"
-          cp -l "pacotes/quati-dev-$VERSAO-macos-x64.dmg" "pacotes/quati-dev-macos-x64.dmg"
           cp -l "pacotes/quati-dev-$VERSAO-windows-x64-setup.exe" "pacotes/quati-dev-windows-x64-setup.exe"
           cp -l "pacotes/quati-dev-$VERSAO-linux-x64.deb" "pacotes/quati-dev-linux-x64.deb"
           cp -l "pacotes/quati-dev-$VERSAO-linux-x64.AppImage" "pacotes/quati-dev-linux-x64.AppImage"

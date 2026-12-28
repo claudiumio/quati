@@ -30,7 +30,6 @@ Download the file for your system from [Releases](https://github.com/claudiumio/
 | System | File |
 | --- | --- |
 | Mac with Apple silicon | `quati-code-*-mac-arm64.dmg` |
-| Mac with Intel | `quati-code-*-mac-x64.dmg` |
 | Windows 10 or 11 | `quati-code-*-windows-x64.exe` |
 | Debian, Ubuntu and similar | `quati-code-*-linux-x64.deb` |
 | Other Linux distributions | `quati-code-*-linux-x64.AppImage` or `.tar.gz` |
