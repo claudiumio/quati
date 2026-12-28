@@ -546,7 +546,7 @@ describe("SessionExecution lifecycle", () => {
       expect(continued.map((event) => event.data).toSorted((a, b) => a.sessionID.localeCompare(b.sessionID))).toEqual(
         [first, second].map((sessionID) => ({
           sessionID,
-          text: "The server restarted while you were working. Continue from where you left off without repeating completed work.",
+          text: "The server restarted while you were working. Continue from where you left off without repeating completed work. Tool calls that were still running may have taken effect: check before repeating any that change something.",
           description: "Continuing after restart",
           metadata: { notice: "restart" },
         })),
@@ -1206,7 +1206,7 @@ describe("SessionRestart background recovery", () => {
       expect(drained).toEqual([])
       expect(yield* shellCallState(store, worker)).toMatchObject({
         status: "error",
-        error: { type: "aborted", message: "Interrupted by server restart." },
+        error: { type: "aborted", message: expect.stringContaining("check before running it again") },
       })
       expect(Option.isNone(yield* snapshots.read(runID))).toBe(true)
       expect(yield* store.listSuspended()).toEqual([])
@@ -1745,7 +1745,7 @@ describe("SessionRestart background recovery", () => {
       const execution = Context.get(context, SessionExecution.Service)
       yield* Context.get(context, SessionRestart.Service).resumeSuspendedSessions
       expect(yield* Deferred.await(observed)).toEqual([
-        "The server restarted while you were working. Continue from where you left off without repeating completed work.",
+        "The server restarted while you were working. Continue from where you left off without repeating completed work. Tool calls that were still running may have taken effect: check before repeating any that change something.",
         expect.stringContaining("Command cancelled because the server restarted"),
       ])
       yield* execution.awaitIdle(parent)
