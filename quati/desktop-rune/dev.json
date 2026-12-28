@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "app": "quati",
+  "artifact": "desktop-rune",
+  "channel": "dev",
+  "sequence": 601,
+  "release": {
+    "version": "0.0.0-dev-6",
+    "rollout_percent": 100,
+    "notes": "## What changed\n\nAutomatic development build from `main` at `adcae74` — Merge pull request #28 from claudiumio/dev-windows-package.\n\n- **fix(dev): evita travamento do tar.zst no Windows** — fix(dev): evita travamento do tar.zst no Windows ([#28](https://github.com/claudiumio/quati/pull/28))\n\n### Merged pull requests\n\n- [#28](https://github.com/claudiumio/quati/pull/28) — fix(dev): evita travamento do tar.zst no Windows (@claudiumio)\n",
+    "targets": {
+      "macos-arm64": {
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-6-macos-arm64.zip",
+        "size": 189668575,
+        "sha256": "4ed90c893614b1b57baa2a357c96208853505c652d7ae460417a6df5a3969f89",
+        "signature": "Ct57ay9x1CAVMil5gOiCqvU0fG4zl/EbKvcF2f+iGb90KaR4tvrSxvhGJ+8BEhevzhzRdq92VB12ayWGc5+XDQ=="
+      },
+      "macos-x64": {
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-6-macos-x64.zip",
+        "size": 193260507,
+        "sha256": "96367b083dc2e7c7cdbf9208ecf89de117b065a66dce2b9488946dbcef2be151",
+        "signature": "C2Q0lMqc8c4Y6dPpFh/xbJ05JGKRef32eHfg6E+SEKBjBUTfw3kDpinLDtYhw/EK9sa5BHaX18bbVEjoOZh4BA=="
+      },
+      "macos-arm64-dmg": {
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-6-macos-arm64.dmg",
+        "size": 142598069,
+        "sha256": "68809d24e824a200deb5b6647b1efff900c1c397d601cc15f3b6690f8da59e5a",
+        "signature": "AXmyYrsAHOTDrtoqcILLjEI4SUpS2yywxVRyuHmiXcD8GtiNxmK2q+1DzgR8dAH+tnGGkBq5jAcq7dVgc7fDDA=="
+      },
+      "macos-x64-dmg": {
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-6-macos-x64.dmg",
+        "size": 153419109,
+        "sha256": "1c55e822fd2959da606c3588a15358b13fd35d082273b5a266ce7f5ecae5cdb6",
+        "signature": "f3Vc0fkzVuPB0GCOkGxNXcbMFPlUuxYsAbwLK0p029l76w6YuNvgNVVO5ReMgZY7gvVST01PdoQZH7HNW96bBQ=="
+      },
+      "windows-x64-zst": {
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-6-windows-x64.tar.zst",
+        "size": 199949652,
+        "sha256": "cd39b981872e432cf833a0409d91f9c0950bb5c6947f67d8d9e993b0fc9aa829",
+        "signature": "Y0/VwhSLWnajeI9L+ppUzDaZlvH24OZNlHaifgfL6enZut4O38y4Sehm26SBEPkHSlKIcU852zXf2iWAEnS7CA=="
+      },
+      "windows-x64": {
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-6-windows-x64.zip",
+        "size": 208369026,
+        "sha256": "c6e02e02e26aae8cc0848b75ba2502acfd50aec2bba14fa5bce5f39d09b821fc",
+        "signature": "dADuYTUmDys34xwNwwayqPcWzTGIUXJNOd5LYnyg0jJT8NxVJcHam5zzIpRgFkfDrs/4/A4XuiozfDnVGOURCQ=="
+      },
+      "windows-x64-setup": {
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-6-windows-x64-setup.exe",
+        "size": 201004032,
+        "sha256": "4bf07e8a054a772f800edadc8459714a00a9d27b1974ea659ff22cf47f2b3a15",
+        "signature": "xwp11vkv1gSDIS7WNrtAqnEBMtmxGjnxMX7rfZsolG/PJWkjUAEt7w7S9plh/fT2nqhimAcCUk5G3fFXmDebCQ=="
+      },
+      "linux-x64-appimage": {
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-6-linux-x64.AppImage",
+        "size": 190843384,
+        "sha256": "d4c4aa4f126d8fbc1b970c6e237be1655337e8e645ca2d0b7e7ea2f97a3d6f84",
+        "signature": "HfGZiE5kHYlMgNxOlLHfS200FzYXGw37RwPDn5gnxd6cuSABi/Uj0yxrEHTrgOqD2gm37qrgueXnK50fkQJPAA=="
+      },
+      "linux-x64-deb": {
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-6-linux-x64.deb",
+        "size": 151193760,
+        "sha256": "7534771cd8c59bce3e4e18e05396754191a5f7acbab4541867811479e12d49d5",
+        "signature": "pKXfJ8CBFdcYCH/A2C1VnPtqT10Hk6tro+4FBk6xQSNi7etRWIsYjVbYTgm+GtMEWhSiI0NBlQD2HMxLL/5wCA=="
+      }
+    }
+  }
+}
