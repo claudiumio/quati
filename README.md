@@ -39,7 +39,6 @@ Baixe o arquivo do seu sistema na [página de versões](https://github.com/claud
 | Sistema | Arquivo |
 | --- | --- |
 | Mac com Apple silicon (M1 ou mais novo) | `quati-code-*-mac-arm64.dmg` |
-| Mac com Intel | `quati-code-*-mac-x64.dmg` |
 | Windows 10 ou 11 | `quati-code-*-windows-x64.exe` |
 | Debian, Ubuntu e parecidos | `quati-code-*-linux-x64.deb` |
 | Outras distribuições de Linux | `quati-code-*-linux-x64.AppImage` ou `.tar.gz` |
