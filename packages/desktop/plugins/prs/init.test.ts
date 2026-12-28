@@ -1,0 +1,100 @@
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import vm from "node:vm";
+
+function desktop() {
+    const contributions = {
+        panels: [] as any[],
+        slots: [] as any[],
+        links: [] as any[],
+        menus: [] as any[],
+        commands: [] as any[],
+        titlebars: [] as any[],
+        popovers: [] as any[],
+        dialogs: [] as any[],
+    };
+    const opened: any[] = [];
+    const session = { id: "s1", serverId: "local", directory: "/project", projectId: "p1" };
+    const signal = { Connect() {}, Fire() {}, Version: () => 0 };
+    let enabled = false;
+    const ligado = { Get: () => enabled, Set: (value: boolean) => { enabled = value; }, Changed: signal, Version: () => 0 };
+    const services: Record<string, any> = {
+        App: { Platform: "macos" },
+        I18n: { T: (key: string) => key },
+        Store: {
+            Value: () => ligado,
+            SessionValue: () => ({ Get: () => null, Set() {}, Changed: signal, Version: () => 0 }),
+        },
+        Sessions: { Routed: () => ({ ...session }), Get: () => session },
+        Server: { IsLocal: () => true },
+        Layout: { OpenPanel: (id: string, options: any) => opened.push([id, options?.sessionId]) },
+        Process: { RunAsync: async () => ({ ok: true, stdout: "[]" }) },
+        Composer: { Active: () => false },
+        System: { OpenExternal() {} },
+    };
+    const ctx = {
+        GetService: (name: string) => services[name],
+        CreateSignal: () => signal,
+        CreateEditor: () => ({ Changed: signal, Text: () => "", SetText() {} }),
+        AddPanel: (spec: any) => contributions.panels.push(spec),
+        AddSlot: (spec: any) => contributions.slots.push(spec),
+        AddLinkHandler: (spec: any) => contributions.links.push(spec),
+        AddMenuItem: (spec: any) => contributions.menus.push(spec),
+        AddCommand: (spec: any) => contributions.commands.push(spec),
+        AddTitlebarItem: (spec: any) => contributions.titlebars.push(spec),
+        AddPopover: (spec: any) => contributions.popovers.push(spec),
+        AddDialog: (spec: any) => contributions.dialogs.push(spec),
+    };
+
+    function load(file: string): any {
+        const module = { exports: {} };
+        const filename = join(import.meta.dir, file);
+        const code = readFileSync(filename, "utf8");
+        const context = {
+            module,
+            exports: module.exports,
+            require(specifier: string) {
+                if (specifier === "@quati/plugin") return { defineWindow: (fn: (ctx: any) => void) => fn };
+                if (specifier === "@quati/ui") return {};
+                if (specifier.startsWith("./")) return load(`${specifier.slice(2)}.js`);
+                throw new Error(`unexpected require: ${specifier}`);
+            },
+            task: { defer() {}, spawn() {}, delay() {}, signal: {} },
+            console,
+            Buffer,
+            setTimeout,
+            clearTimeout,
+            setInterval,
+            clearInterval,
+        };
+        vm.runInNewContext(code, context, { filename });
+        return module.exports;
+    }
+
+    load("init.js")(ctx);
+    return { ...contributions, opened, enable: () => { enabled = true; } };
+}
+
+test("os PRs ficam na barra lateral direita, sem UI de PR na esquerda", () => {
+    const app = desktop();
+    expect(app.panels.map((panel) => [panel.id, panel.title, panel.icon])).toEqual([["main", "GitHub", "pull-request"]]);
+    expect(app.slots.map((slot) => [slot.id, slot.at])).toEqual([["pull", "session.header"]]);
+    expect(app.slots.some((slot) => String(slot.at).startsWith("sidebar"))).toBe(false);
+    expect(app.links.map((link) => link.id)).toEqual(["pull"]);
+    expect(app.menus.map((menu) => [menu.menu, menu.id])).toEqual([["session.panel", "open"]]);
+    expect(app.commands.map((command) => command.id)).toEqual(["open"]);
+    expect(app.titlebars).toEqual([]);
+    expect(app.popovers).toEqual([]);
+    expect(app.dialogs).toEqual([]);
+});
+
+test("um link de PR no chat abre a aba GitHub da direita", () => {
+    const app = desktop();
+    app.enable();
+    const link = app.links[0];
+    expect(link.match({ href: "https://github.com/example/project/pull/42" })).toBe(true);
+    expect(link.match({ href: "https://github.com/example/project/issues/42" })).toBe(false);
+    link.open({ href: "https://github.com/example/project/pull/42" });
+    expect(app.opened).toEqual([["main", "s1"]]);
+});
