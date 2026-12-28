@@ -45,16 +45,6 @@ function step(state, event) {
     return { kind: "ready", route, data: event.data, bytes: state.bytes };
 }
 
-// Match cap_input in apps/desktop/src/plugin_host/ui/code_node.rs.
-function truncated(patch) {
-    if (Buffer.byteLength(patch, "utf8") > 512 * 1024) return true;
-    let lines = 0;
-    for (let i = patch.indexOf("\n"); i !== -1; i = patch.indexOf("\n", i + 1)) {
-        if (++lines === 2000) return i < patch.length - 1;
-    }
-    return false;
-}
-
 async function load(Process, cwd, route, measure) {
     async function gh(args) {
         const result = await Process.RunAsync({
@@ -97,4 +87,4 @@ async function load(Process, cwd, route, measure) {
     return gh(["api", "--hostname", parts[2], path, "--jq", projection]);
 }
 
-module.exports = { load, step, current, filter, checkGroup, target, reference, truncated };
+module.exports = { load, step, current, filter, checkGroup, target, reference };

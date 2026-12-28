@@ -94,6 +94,8 @@ module.exports = function conversation(ctx, env) {
             history.set(active.id, {
                 directory: active.directory, query: search.Text(), route: state.route,
                 expanded: state.expanded,
+                filename: active.diff?.filename,
+                first: active.diff?.first,
                 page: state.kind === "ready" && state.bytes <= PAGE_BYTES ? state : null,
             });
         }
@@ -108,6 +110,7 @@ module.exports = function conversation(ctx, env) {
             directory: props.directory,
             search,
             state: null,
+            changed,
             t: (key) => I18n.T(key),
             linkedTo(pr) {
                 return linked.Get(panel.id)?.pr?.url === pr.url;
@@ -122,8 +125,9 @@ module.exports = function conversation(ctx, env) {
                 linked.Set(panel.id, { pr: null });
                 changed.Fire();
             },
-            open(route, expanded) {
+            open(route, restore) {
                 if (!current()) return;
+                panel.diff = null;
                 if (!route.pr) head(Sessions.Routed(), true);
                 const request = client.step(panel.state, { type: "open", route });
                 panel.state = request;
@@ -137,7 +141,10 @@ module.exports = function conversation(ctx, env) {
                         const data = await client.load(Process, panel.directory, route, (bytes) => { request.bytes = bytes; });
                         if (panel.state !== request) return;
                         panel.state = client.step(panel.state, { type: "loaded", request, data });
-                        if (expanded != null) panel.state = client.step(panel.state, { type: "toggle", index: expanded });
+                        if (restore?.expanded != null) {
+                            const index = restore.filename ? data.findIndex((file) => file.filename === restore.filename) : restore.expanded;
+                            if (index !== -1) panel.toggle(index, restore.first);
+                        }
                     } catch (error) {
                         panel.state = client.step(panel.state, { type: "failed", request, error: error.message });
                     }
@@ -145,8 +152,10 @@ module.exports = function conversation(ctx, env) {
                 });
                 changed.Fire();
             },
-            toggle(index) {
+            toggle(index, first) {
                 panel.state = client.step(panel.state, { type: "toggle", index });
+                const file = panel.state.route.tab === "files" && panel.state.data?.[panel.state.expanded];
+                panel.diff = file?.patch ? require("./patch").prepare(file, first) : null;
                 changed.Fire();
             },
             chat(pr) {
@@ -165,9 +174,10 @@ module.exports = function conversation(ctx, env) {
         if (first) return panel.open(first);
         if (previous?.page) {
             panel.state = previous.page;
+            if (previous.filename) panel.diff = require("./patch").prepare(panel.state.data[previous.expanded], previous.first);
             return;
         }
-        panel.open(previous?.route ?? { tab: "open" }, previous?.expanded);
+        panel.open(previous?.route ?? { tab: "open" }, previous);
     }
 
     ctx.AddPanel({

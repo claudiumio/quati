@@ -103,5 +103,7 @@
   "repository": "Verifique se o projeto é um repositório Git com um remoto no GitHub.",
   "unavailable": "Não foi possível consultar o GitHub. Verifique a conexão e o acesso ao repositório com gh auth status.",
   "linkedShort": "Vinculado",
-  "largePatch": "O diff deste arquivo excede o limite de 2.000 linhas ou 512 KiB. Confira as alterações no GitHub."
+  "previousHunk": "Trecho anterior",
+  "nextHunk": "Próximo trecho",
+  "lines": "linhas"
 }

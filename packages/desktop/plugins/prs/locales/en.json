@@ -103,5 +103,7 @@
   "repository": "Check that the project is a Git repository with a GitHub remote.",
   "unavailable": "Could not reach GitHub. Check your connection and repository access with gh auth status.",
   "linkedShort": "Linked",
-  "largePatch": "This file’s diff exceeds the 2,000-line or 512 KiB limit. Review the changes on GitHub."
+  "previousHunk": "Previous hunk",
+  "nextHunk": "Next hunk",
+  "lines": "lines"
 }

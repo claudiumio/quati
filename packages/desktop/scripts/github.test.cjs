@@ -74,7 +74,7 @@ test("switching conversations restores the page, expanded patch and query withou
     app.session.id = "a";
     assert.equal(app.button("detail")?.value, "files");
     assert.match(app.button("file-0").label, /page=2/);
-    assert.equal(app.button("patch-0").content, "+example");
+    assert.ok(app.button("patch-0").renderRow(0).flat(Infinity).includes("+example"));
     assert.equal(app.tasks.length, 0);
     app.button("back").onPress();
     assert.equal(app.button("search").editor.Text(), "fix");
@@ -82,15 +82,9 @@ test("switching conversations restores the page, expanded patch and query withou
     assert.equal(app.button("search").editor.Text(), "");
 });
 
-test("large patch warning follows the native line and UTF-8 byte caps", () => {
-    assert.equal(github.truncated("+x\n".repeat(2000)), false);
-    assert.equal(github.truncated("+x\n".repeat(2000) + "+last"), true);
-    assert.equal(github.truncated("é".repeat(262144)), false);
-    assert.equal(github.truncated("é".repeat(262144) + "x"), true);
-});
-
-test("a large page reloads at the same file and offers GitHub instead of a partial diff", async () => {
-    const app = desktop("é".repeat(262145));
+test("a virtual patch reaches the last hunk beyond 512 KiB and restores the reading position", async () => {
+    const app = desktop("@@ -1,0 +1,12000 @@\n" + ("+" + "é".repeat(24) + "\n").repeat(12000)
+        + "@@ -82,2 +12082,2 @@\n-old\n+last\n same\n\\ No newline at end of file\n");
     app.enable();
     app.ctx.handler.open({ href: "quati-pr:42" });
     assert.ok(app.button("back"));
@@ -98,6 +92,16 @@ test("a large page reloads at the same file and offers GitHub instead of a parti
     app.button("detail").onChange({ value: "files" });
     await app.flush();
     app.button("file-0").onPress();
+    const list = app.button("patch-0");
+    assert.equal(list.count, 12006);
+    const text = (i) => list.renderRow(i).flat(Infinity).filter((v) => typeof v === "string" && v);
+    assert.deepEqual(text(12002), ["82", "-old"]);
+    assert.deepEqual(text(12003), ["12082", "+last"]);
+    assert.deepEqual(text(12004), ["83", "12083", " same"]);
+    assert.deepEqual(text(12005), ["\\ No newline at end of file"]);
+    app.button("next-hunk").onPress();
+    assert.equal(app.button("patch-0").scrollToIndex, 12005);
+    list.onVisibleRows({ first: 11990, last: 12005 });
     app.session.id = "b";
     assert.ok(app.button("search"));
     await app.flush();
@@ -105,6 +109,21 @@ test("a large page reloads at the same file and offers GitHub instead of a parti
     assert.equal(app.button("detail").value, "files");
     assert.equal(app.tasks.length, 1);
     await app.flush();
+    assert.equal(app.button("patch-0").scrollToIndex, 11990);
+    app.button("previous-hunk").onPress();
+    assert.equal(app.button("patch-0").scrollToIndex, 0);
+    assert.deepEqual(app.opened, []);
+});
+
+test("a file without a GitHub patch still offers the external files page", async () => {
+    const app = desktop(null);
+    app.enable();
+    app.ctx.handler.open({ href: "quati-pr:42" });
+    assert.ok(app.button("back"));
+    await app.flush();
+    app.button("detail").onChange({ value: "files" });
+    await app.flush();
+    app.button("file-0").onPress();
     assert.equal(app.button("patch-0"), undefined);
     app.button("retry").onPress();
     assert.deepEqual(app.opened, ["https://github.com/example/project/pull/42/files"]);

@@ -187,13 +187,13 @@ function page(panel, data) {
             ui.icon(`file:${item.filename}`, { size: 16 }), ui.col(flex, path), changes(item),
         ]));
         if (!expanded) return;
-        if (!item.patch || client.truncated(item.patch)) {
-            nodes.push(message(t(item.patch ? "largePatch" : "noPatch"), "file-document", {
+        if (!item.patch) {
+            nodes.push(message(t("noPatch"), "file-document", {
                 text: t("external"), run: () => panel.external({ url: `${route.pr.url}/files` }),
             }));
             return;
         }
-        nodes.push(ui.code({ key: `patch-${index}`, content: item.patch, language: "diff", wrap: true, w: "full", maxLines: 30 }));
+        nodes.push(require("./patch").render(panel, index));
     });
     const nav = [];
     if (route.page > 1) nav.push(ui.button({ key: "prev", text: t("previous"), onPress: () => open({ ...route, page: route.page - 1 }) }));
