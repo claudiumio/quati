@@ -313,6 +313,7 @@ fn vertical_session(s: &App, p: &Pal, r: &PinRef, nav_order: &[&str], ctx: Verti
         super::super::selection::is_selected(s, k)
     });
     let has_draft = super::super::pins::session_has_draft(s, &r.server, &r.session_id, d.active);
+    let pull_number = crate::shell::navigation::row::shown_pull_request(s, &r.session_id);
     let editing_field = crate::session_menu_view::field(s, p, &target, UI_MED);
     let (drag_offset, drag_lifted) = if editing_field.is_none() { ctx.drag.state_for(&r.server, &r.session_id) } else { (0.0, false) };
     let panel_controls =
@@ -381,7 +382,11 @@ fn vertical_session(s: &App, p: &Pal, r: &PinRef, nav_order: &[&str], ctx: Verti
         let pin_actions = drag_uid.as_deref().filter(|_| !ctx.actions.is_empty()).map(|uid| PinActions {
             server: &r.server, id: &r.session_id, uid, unread: d.status == Some(TabItemStatus::Unread), actions: ctx.actions, always_show: marked || ctx.hover_none, hover_none: ctx.hover_none,
         });
-        let item = details.lay_out(p, item, title, draft, mark, highlighted, pin_actions.as_ref());
+        let pull = pull_number.map(|number| {
+            let badge = crate::shell::navigation::row::pull_request_badge(p, number, r.server.clone(), &r.session_id);
+            (badge, crate::shell::navigation::row::pull_request_badge_width(number))
+        });
+        let item = details.lay_out(p, item, title, pull, draft, mark, highlighted, pin_actions.as_ref());
         match drag_uid {
             Some(uid) => pin_drag::attach_area(item, uid, drag_offset, drag_lifted),
             None => item,
@@ -411,7 +416,7 @@ fn vertical_session(s: &App, p: &Pal, r: &PinRef, nav_order: &[&str], ctx: Verti
             d.shortcut,
             ctx.show_hints,
         ),
-        (d.title.as_str(), project_key, drag_offset.to_bits(), drag_lifted),
+        (d.title.as_str(), project_key, drag_offset.to_bits(), drag_lifted, pull_number),
         (&details, leads, ctx.hover_none, ctx.actions),
     )
         .hash(&mut h);

@@ -151,7 +151,14 @@ pub(super) fn render_section_header(s: &App, p: &Pal, sec: &Section, options: bo
         let label = title;
         let has_leading = leading.is_some();
         let running_group = tray || matches!(heading, SectionHeading::Status(StatusBucket::Running));
-        let title_el = section_head::heading(label.clone(), section_head::heading_ink(p), (sec.collapsible && !tray).then_some(p.muted), has_leading);
+        // Project groups read as group headings over their threads: brighter than quiet section
+        // labels, with a fold chevron ahead of the tile when open or folded.
+        let chevron = has_leading.then(|| {
+            icon(if sec.collapsed { &ic::CHEVRON_RIGHT } else { &ic::CHEVRON_DOWN }, 12.0).color(p.icon_muted)
+        });
+        let ink = if project { p.muted } else { section_head::heading_ink(p) };
+        let hover = (sec.collapsible && !tray).then_some(if project { p.text } else { p.muted });
+        let title_el = section_head::heading(label.clone(), ink, hover, has_leading);
         // Collapsed sections show their count badge after their name, and their rolled-up status
         // in the end slot, matching Manual's headers (`sections::header`).
         // Collapsed, Group by Status's Running keeps its name with only a spinner on the right.
@@ -223,10 +230,19 @@ pub(super) fn render_section_header(s: &App, p: &Pal, sec: &Section, options: bo
                     }
                 });
             }
+            // A project group always counts its threads beside the end slot, so a folded and an
+            // open group read the same; other sections only count while folded.
+            let open_count = (project && s.settings.new_navigation.show_count && !sec.collapsed)
+                .then(|| section_head::count_badge(p, sec.hidden_sessions.len() + sec.rows.len()));
             hdr = if tray {
                 hdr.child(title_el).child(section_head::count_badge(p, sec.hidden_sessions.len() + sec.rows.len())).child(spacer())
             } else {
-                hdr.children(leading).child(title_el).children(collapsed_count).child(spacer())
+                hdr.children(chevron)
+                    .children(leading)
+                    .child(title_el)
+                    .children(collapsed_count)
+                    .child(spacer())
+                    .children(open_count)
             };
             (hdr, hdr_end) = section_head::end(s, p, hdr, end, marked, options && !tray, sec.collapsed);
         }

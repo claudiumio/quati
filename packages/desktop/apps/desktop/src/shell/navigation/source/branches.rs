@@ -27,16 +27,7 @@ pub(super) struct BranchSyncMark {
 /// re-cloning row directories. On a new snapshot, filters via `needs_observe` before cloning each
 /// directory and keeps `has_candidate` true while `!branches.is_quiet(...)`.
 pub(crate) fn branch_dirs(s: &App, needs_observe: impl Fn(&ServerKey, &str) -> bool) -> (bool, Vec<String>) {
-    use quati_feature_settings::row_layout::RowItem;
     if !s.settings.new_navigation.recent_list() {
-        return (false, Vec::new());
-    }
-    let shows_branch = s
-        .settings
-        .new_navigation
-        .shown_layout()
-        .is_some_and(|l| [&l.line1, &l.line2, &l.line3].into_iter().any(|lane| lane.contains(&RowItem::Branch)));
-    if !shows_branch {
         return (false, Vec::new());
     }
     let nav_state = s.kernel.slots.untracked(&super::super::NEW_NAV);

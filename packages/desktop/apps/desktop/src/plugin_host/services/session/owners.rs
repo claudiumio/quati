@@ -139,14 +139,38 @@ pub fn is_hidden(app: &App, session_id: &str) -> bool {
         .is_some_and(|owners| owners.values().any(|o| o.hide_from_list))
 }
 
-/// Returns the deterministic badge label (lowest lexicographic `plugin_id`) for `session_id`.
+/// The icon name the GitHub plugin uses for the pull request a thread follows.
+const PULL_REQUEST_ICON: &str = "pull-request";
+
+/// Returns the deterministic badge label (lowest lexicographic `plugin_id`) for `session_id`,
+/// leaving out pull request badges, which their row draws and makes clickable itself.
 #[inline]
 pub fn badge_of<'a>(app: &'a App, session_id: &str) -> Option<&'a str> {
     let slot = app.kernel.slots.try_untracked(&SESSION_OWNERS)?;
     slot.by_session
         .get(session_id)?
         .values()
+        .filter(|o| o.icon.as_deref() != Some(PULL_REQUEST_ICON))
         .find_map(|o| o.badge.as_deref())
+}
+
+/// The pull request number in `owner`'s badge, when it is one (`#123` with the pull request icon).
+fn pull_request_number(owner: &SessionOwner) -> Option<u32> {
+    if owner.icon.as_deref() != Some(PULL_REQUEST_ICON) {
+        return None;
+    }
+    let digits = owner.badge.as_deref()?.strip_prefix('#')?;
+    if digits.is_empty() || digits.len() > 10 || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    digits.parse::<u32>().ok().filter(|&n| n > 0)
+}
+
+/// The pull request number a thread's sidebar row shows as a clickable badge, when one is linked.
+#[inline]
+pub fn pull_request(app: &App, session_id: &str) -> Option<u32> {
+    let slot = app.kernel.slots.try_untracked(&SESSION_OWNERS)?;
+    slot.by_session.get(session_id)?.values().find_map(pull_request_number)
 }
 
 /// Approximate retained bytes for memory breakdown.
@@ -155,4 +179,21 @@ pub fn estimated_bytes(app: &App) -> usize {
         .slots
         .try_untracked(&SESSION_OWNERS)
         .map_or(0, SessionOwners::estimated_bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn owner(icon: &str, badge: &str) -> SessionOwner {
+        SessionOwner { vm: None, hide_from_list: false, icon: Some(icon.into()), badge: Some(badge.into()) }
+    }
+
+    #[test]
+    fn a_pull_request_badge_is_read_only_with_its_icon() {
+        assert_eq!(pull_request_number(&owner("pull-request", "#42")), Some(42));
+        assert_eq!(pull_request_number(&owner("pull-request", "#0")), None);
+        assert_eq!(pull_request_number(&owner("pull-request", "#4x")), None);
+        assert_eq!(pull_request_number(&owner("goal", "#42")), None);
+    }
 }

@@ -1,6 +1,5 @@
-//! Navigation runtime, migration, Row layout editor, Sessions
-//! list, Customize menu, and Tabs integration (`packages/app/src/shell/navigation/*`,
-//! `opencode#67793`, `opencode#67795`).
+//! Navigation runtime, migration, Row layout editor, Sessions list, Customize menu, and Tabs
+//! integration (`packages/app/src/shell/navigation/*`, `opencode#67793`, `opencode#67795`).
 
 pub mod archive;
 pub mod customize;

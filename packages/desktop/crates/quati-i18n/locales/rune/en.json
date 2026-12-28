@@ -414,6 +414,7 @@
   "rune.navigation.mode.sidebar": "Sidebar",
   "rune.navigation.row.count": "Session count",
   "rune.navigation.row.project": "Project",
+  "rune.navigation.row.pullRequest": "Pull Request",
   "rune.navigation.rowAction.hide": "Hide",
   "rune.navigation.row.server": "Server",
   "rune.navigation.section.collapse": "Collapse",

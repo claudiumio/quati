@@ -6,7 +6,7 @@ use quati_ui::palette::{Pal, kit};
 use quati_ui::popup::PopupHost;
 use quati_ui::virtual_key::{with_prefixed_key, with_stack_key_parts};
 use quati_ui::widgets;
-use rune::{Color, Direction, El, Shadow, TextStyle, Tx, col, el, icon, row, rule, text};
+use rune::{Color, El, Shadow, TextStyle, Tx, col, el, icon, row, rule, text};
 use rune_kit::Switch;
 use rune_theme_opencode::icons as ic;
 
@@ -168,13 +168,6 @@ pub(crate) fn input_lift(p: &Pal) -> [Shadow; 4] {
         Shadow { y: -0.5, color: Color::WHITE.alpha(0x0f as f32 / 255.0), ..Shadow::default() },
         Shadow::default(),
     ]
-}
-
-pub(crate) fn ui_direction() -> Direction {
-    match quati_i18n::direction() {
-        quati_i18n::Direction::Ltr => Direction::Ltr,
-        quati_i18n::Direction::Rtl => Direction::Rtl,
-    }
 }
 
 #[inline(never)]

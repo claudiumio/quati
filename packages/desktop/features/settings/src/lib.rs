@@ -437,12 +437,9 @@ impl Settings {
         self.new_navigation.recent_list()
     }
 
-    /// The shell layout: top tabs for Tabs, the side column for the Sidebar.
+    /// The shell layout: always the side column, since the Sidebar list is the only navigation.
     pub fn effective_tab_layout(&self) -> TabLayout {
-        match self.new_navigation.mode {
-            new_navigation::NavMode::Tabs => TabLayout::Horizontal,
-            new_navigation::NavMode::Sessions => TabLayout::Vertical,
-        }
+        TabLayout::Vertical
     }
 
     /// UI scale multiplier derived from `appearance.fontSize` relative to the 14 px default.
@@ -777,3 +774,15 @@ pub fn poll(host: &mut dyn SettingsHost, now: f64, tx: &mut Tx) -> bool {
     changed
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shell_layout_is_always_the_sidebar() {
+        let mut s = Settings::default();
+        assert_eq!(s.effective_tab_layout(), TabLayout::Vertical);
+        s.new_navigation.mode = new_navigation::NavMode::Tabs;
+        assert_eq!(s.effective_tab_layout(), TabLayout::Vertical);
+    }
+}

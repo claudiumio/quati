@@ -7,6 +7,9 @@ const HEAD_TTL_MS = 60_000;
 // Keep navigation even when the payload is too large to retain between visits.
 const HISTORY_LIMIT = 8;
 const PAGE_BYTES = 512 * 1024;
+// The sidebar badge asks GitHub again after this long; the header asks sooner.
+const BADGE_TTL_MS = 2 * 60_000;
+const BADGE_CONCURRENCY = 2;
 
 module.exports = function conversation(ctx, env) {
     const I18n = ctx.GetService("I18n");
@@ -24,17 +27,123 @@ module.exports = function conversation(ctx, env) {
     const changed = ctx.CreateSignal();
     const search = ctx.CreateEditor("");
     search.Changed.Connect(() => changed.Fire());
-    linked.Changed.Connect(() => changed.Fire());
+    linked.Changed.Connect(() => {
+        changed.Fire();
+        refreshBadges();
+    });
     const history = new Map();
+    const badgeDirs = new Map(); // checkout directory -> { loading, pr, at }
+    const publishedBadges = new Map(); // sessionId -> short label set with Sessions.SetOwner
+    const badgeQueue = [];
+    let badgeActive = 0;
+    let badgeTimer = null;
+    let badgeRefreshTimer = null;
     let active = null;
     let pending = null;
     env.ligado.Changed.Connect(() => {
         if (!env.ligado.Get()) {
             history.clear();
             active = pending = branch = null;
+            badgeQueue.length = 0;
+            badgeDirs.clear();
+        }
+        if (!env.ligado.Get()) {
+            badgeRefreshTimer?.cancel?.();
+            badgeRefreshTimer = null;
         }
         changed.Fire();
+        refreshBadges();
     });
+
+    // The sidebar shows the pull request each thread follows: the pinned one or the branch's.
+    // The session owner badge carries it to the native row; a click opens `quati-pr:<number>`.
+    function badgeSessions() {
+        if (typeof Sessions.List !== "function") return [];
+        let list = [];
+        try {
+            list = Sessions.List({ server: "local" }) || [];
+        } catch {
+            return [];
+        }
+        return list.filter((session) => session && session.serverId === "local" && session.directory && !session.parentId);
+    }
+
+    function refreshBadges() {
+        if (typeof Sessions.SetOwner !== "function") return;
+        const rows = env.ligado.Get() ? badgeSessions() : [];
+        const wanted = new Map();
+        for (const session of rows) {
+            const pinned = linked.Get(session.id)?.pr;
+            const pr = pinned?.number ? pinned : badgeDirs.get(session.directory)?.pr;
+            if (pr?.number) wanted.set(session.id, `#${pr.number}`);
+            if (!pinned?.number) queueBranchBadge(session.directory);
+        }
+        for (const id of [...publishedBadges.keys()]) {
+            if (wanted.has(id)) continue;
+            Sessions.SetOwner(id, null);
+            publishedBadges.delete(id);
+        }
+        for (const [id, badge] of wanted) {
+            if (publishedBadges.get(id) === badge) continue;
+            Sessions.SetOwner(id, { badge, icon: "pull-request" });
+            publishedBadges.set(id, badge);
+        }
+        scheduleBadgeRefresh();
+    }
+
+    function queueBranchBadge(directory) {
+        const cached = badgeDirs.get(directory);
+        if (cached?.loading) return;
+        if (cached && Date.now() - cached.at < BADGE_TTL_MS) return;
+        const request = { loading: true, pr: cached?.pr ?? null, at: cached?.at ?? 0 };
+        badgeDirs.set(directory, request);
+        badgeQueue.push(directory);
+        pumpBadgeQueue();
+    }
+
+    function pumpBadgeQueue() {
+        while (badgeActive < BADGE_CONCURRENCY && badgeQueue.length > 0) {
+            const directory = badgeQueue.shift();
+            const request = badgeDirs.get(directory);
+            if (!request?.loading) continue;
+            badgeActive += 1;
+            task.spawn(async () => {
+                let pr = null;
+                try {
+                    pr = await require("./client").load(Process, directory, { tab: "branch" });
+                } catch {
+                    // No GitHub access, no repository, or no pull request for this branch: no badge.
+                }
+                badgeActive -= 1;
+                if (badgeDirs.get(directory) === request) {
+                    badgeDirs.set(directory, { loading: false, pr, at: Date.now() });
+                    refreshBadges();
+                }
+                pumpBadgeQueue();
+            });
+        }
+    }
+
+    function scheduleBadges() {
+        if (typeof Sessions.SetOwner !== "function" || badgeTimer) return;
+        badgeTimer = task.delay(0.25, () => {
+            badgeTimer = null;
+            refreshBadges();
+        });
+    }
+
+    // GitHub changes outside this app (a PR opened, merged or closed) do not touch a session:
+    // ask again when the cached answer expires, so a badge never stays stale only because
+    // nothing else happened.
+    function scheduleBadgeRefresh() {
+        if (badgeRefreshTimer || !env.ligado.Get()) return;
+        if (badgeDirs.size === 0 && publishedBadges.size === 0) return;
+        badgeRefreshTimer = task.delay(BADGE_TTL_MS / 1000, () => {
+            badgeRefreshTimer = null;
+            if (!env.ligado.Get()) return;
+            refreshBadges();
+        });
+    }
 
     function localSession(session) {
         return Server.IsLocal() && session != null && session.serverId === "local" && !!session.directory;
@@ -68,6 +177,10 @@ module.exports = function conversation(ctx, env) {
                 }
                 if (branch !== request) return;
                 branch = { kind: "ready", directory: request.directory, pr, at: Date.now() };
+                if (typeof Sessions.SetOwner === "function") {
+                    badgeDirs.set(request.directory, { loading: false, pr, at: Date.now() });
+                    refreshBadges();
+                }
                 changed.Fire();
             });
         }
@@ -77,8 +190,11 @@ module.exports = function conversation(ctx, env) {
     function openPR(target) {
         const session = Sessions.Routed();
         if (!localSession(session) || target == null || (!env.ligado.Get() && target.url)) return;
+        // A badge click carries only the number: the pinned or cached reference adds its URL.
+        const known = target.url ? null : [linked.Get(session.id)?.pr, badgeDirs.get(session.directory)?.pr].find((pr) => pr?.number === target.number);
+        const pr = known ? { number: target.number, url: known.url } : target;
         Layout.OpenPanel("main", { sessionId: session.id });
-        const route = { tab: "summary", pr: { number: target.number, url: target.url }, from: "open" };
+        const route = { tab: "summary", pr: { number: pr.number, url: pr.url }, from: "open" };
         if (!env.ligado.Get() || active?.id !== session.id || active.directory !== session.directory) {
             pending = { id: session.id, directory: session.directory, route };
             return;
@@ -207,6 +323,14 @@ module.exports = function conversation(ctx, env) {
         },
     });
 
+    // An empty sidebar header slot keeps the plugin live while the sidebar is on screen: the
+    // pull request badges it publishes for the thread rows are native. It draws nothing.
+    ctx.AddSlot({
+        id: "badges",
+        at: "sidebar.header",
+        render: () => null,
+    });
+
     // The pull request this conversation follows, beside the session's title: `#12`, opening it
     // in the panel. A branch pull request shows quietly; a pinned one is marked.
     ctx.AddSlot({
@@ -273,4 +397,10 @@ module.exports = function conversation(ctx, env) {
             if (session) Layout.OpenPanel("main", { sessionId: session.id });
         },
     });
+
+    if (typeof Sessions.SetOwner === "function") {
+        refreshBadges();
+        if (typeof Sessions.Changed?.Connect === "function") Sessions.Changed.Connect(scheduleBadges);
+        if (typeof Sessions.RoutedChanged?.Connect === "function") Sessions.RoutedChanged.Connect(scheduleBadges);
+    }
 };

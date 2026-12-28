@@ -464,6 +464,8 @@
   "navigation.section.date.week": "No início desta semana",
   "navigation.section.date.yesterday": "Ontem",
   "navigation.setting.groupBy.date": "Data",
+  "navigation.setting.mode.threads": "Threads",
+  "navigation.setting.mode.threadsDescription": "Mostrar as sessões como threads na barra lateral",
   "notification.elicitation.title": "Informação solicitada",
   "notification.permission.title": "Permissão necessária",
   "notification.question.title": "Pergunta aguardando resposta",
