@@ -10,8 +10,10 @@ import { Effect } from "effect"
 import { Config } from "../../config.js"
 import { Model } from "../../model.js"
 import { Provider } from "../../provider.js"
+import { configuredAPIKey } from "../../plugin/provider/configured.js"
 import { Variant } from "../../variant.js"
 import { ConfigIntegration } from "../integration.js"
+import { providerPresets } from "../provider-presets.js"
 import { ConfigEntryObserver } from "./entry-observer.js"
 
 export const Plugin = define({
@@ -26,6 +28,12 @@ export const Plugin = define({
     // A provider that names an identity sends that identity's token. Its sign-in is the identity's (see
     // ConfigIdentityPlugin), so it gets no key method of its own, and no entry when it has no integration of its own.
     yield* ctx.integration.transform((integrations) => {
+      for (const [integrationID, preset] of providerPresets) {
+        integrations.update(integrationID, (entry) => {
+          entry.name = preset.name!
+        })
+        integrations.method.update({ integrationID, method: { type: "key" } })
+      }
       for (const [id, provider] of configuredProviders(loaded.entries)) {
         const integrationID = id
         if (provider.identity && !integrations.get(integrationID)) continue
@@ -206,7 +214,6 @@ function overlayProvider(
         integrationID: provider.integrationID,
       })
     if (integrationID) provider.integrationID = integrationID
-    provider.activation = "enabled"
     if (item.canonical !== undefined) provider.canonical = item.canonical
     if (item.name) provider.name = item.name
     if (item.package !== undefined) provider.package = item.package
@@ -214,6 +221,13 @@ function overlayProvider(
     if (item.settings !== undefined) provider.settings = Provider.mergeOverlay(provider.settings, item.settings)
     if (item.headers !== undefined) provider.headers = Provider.mergeHeaders(provider.headers, item.headers)
     if (item.body !== undefined) provider.body = Provider.mergeOverlay(provider.body, item.body)
+    provider.activation =
+      providerPresets.has(providerID) &&
+      !configuredAPIKey(provider.settings) &&
+      !item.identity &&
+      !Object.entries(provider.headers ?? {}).some(([key, value]) => /^(authorization|x-api-key)$/i.test(key) && value)
+        ? "auto"
+        : "enabled"
   })
   return { current, source, changed }
 }

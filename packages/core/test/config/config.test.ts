@@ -2368,10 +2368,7 @@ describe("Config", () => {
               fs.writeFile(path.join(parent, "quati.jsonc"), JSON.stringify({ $schema: "parent" })),
               fs.writeFile(path.join(directory, "quati.json"), JSON.stringify({ $schema: "directory" })),
               fs.writeFile(path.join(root, ".quati", "quati.json"), JSON.stringify({ $schema: "root-dot" })),
-              fs.writeFile(
-                path.join(directory, ".quati", "quati.jsonc"),
-                JSON.stringify({ $schema: "directory-dot" }),
-              ),
+              fs.writeFile(path.join(directory, ".quati", "quati.jsonc"), JSON.stringify({ $schema: "directory-dot" })),
             ])
           })
 
@@ -2508,6 +2505,65 @@ describe("Config", () => {
           expect(sleeps.total()).toBe(before)
           expect(refreshes).toBe(1)
         }).pipe(Effect.provide(layer), Effect.provideService(Clock.Clock, sleeps.clock))
+      }),
+    ),
+  )
+
+  it.live("adds gateway discovery to global config once without storing a key or replacing overrides", () =>
+    Effect.acquireDisposable(Effect.promise(() => tmpdir())).pipe(
+      Effect.flatMap((tmp) => {
+        const global = path.join(tmp.path, "global")
+        const project = path.join(tmp.path, "project")
+        return Effect.promise(() => fs.mkdir(project, { recursive: true })).pipe(
+          Effect.andThen(
+            Effect.gen(function* () {
+              const config = yield* Config.Service
+              const file = path.join(global, "quati.json")
+              yield* config.ensureProvider!("openkodo")
+              const saved = yield* Effect.promise(() => fs.readFile(file, "utf8"))
+              expect(JSON.parse(saved).providers.openkodo).toEqual({
+                name: "OpenKodo",
+                env: ["OPENKODO_API_KEY"],
+                package: "@quati/ai/providers/openai-compatible",
+                settings: { baseURL: "https://api.openkodo.ai/v1" },
+                discovery: { format: "openrouter" },
+              })
+              const edited = "// custom name\n" + saved.replace("OpenKodo", "Personal")
+              yield* Effect.promise(() => fs.writeFile(file, edited))
+              const overlay = path.join(global, "quati.jsonc")
+              const contents = "// keep comments\n{}\n"
+              yield* Effect.promise(() => fs.writeFile(overlay, contents))
+              yield* config.ensureProvider!("openkodo")
+              expect(yield* Effect.promise(() => fs.readFile(file, "utf8"))).toBe(edited)
+              expect(yield* Effect.promise(() => fs.readFile(overlay, "utf8"))).toBe(contents)
+            }).pipe(Effect.provide(testLayer(project, global))),
+          ),
+        )
+      }),
+    ),
+  )
+
+  it.live("leaves a provider the project already configures out of the global config", () =>
+    Effect.acquireDisposable(Effect.promise(() => tmpdir())).pipe(
+      Effect.flatMap((tmp) => {
+        const global = path.join(tmp.path, "global")
+        const project = path.join(tmp.path, "project")
+        const models = { coder: { settings: { baseURL: "https://models.example/v1" } } }
+        return Effect.promise(async () => {
+          await fs.mkdir(project, { recursive: true })
+          await fs.writeFile(path.join(project, "quati.json"), JSON.stringify({ providers: { openkodo: { models } } }))
+        }).pipe(
+          Effect.andThen(
+            Effect.gen(function* () {
+              const config = yield* Config.Service
+              yield* config.ensureProvider!("openkodo")
+              expect(yield* Effect.promise(() => Bun.file(path.join(global, "quati.json")).exists())).toBe(false)
+              yield* config.ensureProvider!("verboo")
+              const saved = yield* Effect.promise(() => Bun.file(path.join(global, "quati.json")).json())
+              expect(Object.keys(saved.providers)).toEqual(["verboo"])
+            }).pipe(Effect.provide(testLayer(project, global))),
+          ),
+        )
       }),
     ),
   )

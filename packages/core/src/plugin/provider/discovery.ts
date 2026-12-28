@@ -9,6 +9,7 @@ import { isDeepStrictEqual } from "node:util"
 import { App } from "../../app.js"
 import { Bus } from "../../bus.js"
 import { Config } from "../../config.js"
+import { providerPresets } from "../../config/provider-presets.js"
 import { Credential } from "../../credential.js"
 import { AIHttpClient } from "../../effect/app-node-platform.js"
 import { Identity } from "../../identity.js"
@@ -19,7 +20,7 @@ import { SharedCache } from "../../shared-cache.js"
 import { Variant } from "../../variant.js"
 import type { PluginInternal } from "../internal.js"
 import { configuredAPIKey, foldProvider } from "./configured.js"
-import { catalogModel, chatAuth, fingerprint } from "./gateway.js"
+import { catalogEfforts, catalogModel, chatAuth, fingerprint } from "./gateway.js"
 
 export { catalogModel }
 
@@ -33,6 +34,7 @@ const maxPages = 50
 /** A model a gateway lists, with what it reports about it. Anything unset is unknown, not false. */
 export interface Listed {
   readonly id: string
+  readonly name?: string
   /** The model the gateway sends it to, when the gateway says. */
   readonly upstream?: string
   /** Other model names the gateway says its target goes by, for finding it on models.dev. */
@@ -94,10 +96,12 @@ const OpenRouterPage = Schema.Struct({
 })
 const OpenRouterModel = Schema.Struct({
   id: Schema.NonEmptyString,
+  name: Schema.optional(Schema.NullOr(Schema.String)),
   context_length: Count,
   max_input_tokens: Count,
   max_output_tokens: Count,
-  top_provider: Schema.optional(Schema.NullOr(Schema.Struct({ max_completion_tokens: Count }))),
+  max_completion_tokens: Count,
+  top_provider: Schema.optional(Schema.NullOr(Schema.Struct({ context_length: Count, max_completion_tokens: Count }))),
   architecture: Schema.optional(
     Schema.NullOr(
       Schema.Struct({
@@ -107,10 +111,12 @@ const OpenRouterModel = Schema.Struct({
     ),
   ),
   supported_parameters: Schema.optional(Schema.NullOr(Schema.Array(Schema.String))),
+  reasoning_efforts: Schema.optional(Schema.NullOr(Schema.Array(Schema.NonEmptyString))),
   reasoning: Schema.optional(
-    Schema.Struct({ supported_efforts: Schema.Array(Schema.NonEmptyString) }).pipe(
-      Schema.catchDecoding(() => Effect.succeedNone),
-    ),
+    Schema.Struct({
+      supported_efforts: Schema.optional(Schema.NullOr(Schema.Array(Schema.NonEmptyString))),
+      efforts: Schema.optional(Schema.NullOr(Schema.Array(Schema.NonEmptyString))),
+    }).pipe(Schema.catchDecoding(() => Effect.succeedNone)),
   ),
   pricing: Schema.optional(
     Schema.NullOr(
@@ -194,6 +200,12 @@ export const GatewayDiscoveryPlugin = define({
         Effect.fnUntraced(function* ([id, source]): Effect.fn.Return<Target | undefined> {
           const folded = foldProvider(entries, id)
           const provider = yield* providers.get(Provider.ID.make(id))
+          if (
+            providerPresets.has(id) &&
+            provider?.activation === "auto" &&
+            !(yield* ctx.integration.connection.active(id))
+          )
+            return undefined
           const configured = folded.settings?.baseURL ?? provider?.settings?.baseURL
           const baseURL = typeof configured === "string" ? URL.parse(configured.trim()) : null
           if (!baseURL || (baseURL.protocol !== "http:" && baseURL.protocol !== "https:")) return undefined
@@ -364,7 +376,7 @@ export const GatewayDiscoveryPlugin = define({
           if (item.chat === false || (known?.type !== undefined && known.type !== "chat")) continue
           editor.models.update(providerID, item.id, (model) => {
             model.modelID = Model.ID.make(item.id)
-            model.name = known?.name ?? item.id
+            model.name = item.name ?? known?.name ?? item.id
             const reported = item.modalities?.filter((input) => input !== "text") ?? []
             // models.dev knows the model's inputs, but an OpenAI-compatible gateway carries text and images, and PDFs
             // only when it says so.
@@ -397,8 +409,7 @@ export const GatewayDiscoveryPlugin = define({
             // Only the gateway's own prices: it may charge more or less than the model's maker.
             model.cost = item.cost ? [item.cost] : []
             const spelled = { ...model, package: model.package ?? providerPackage }
-            const effort =
-              item.efforts ?? (known?.variants.length ? known.variants.map((variant) => variant.id) : undefined)
+            const effort = item.efforts ?? catalogEfforts(known)
             const reasoning = item.reasoning ?? effort !== undefined
             model.variants = reasoning
               ? [...Variant.resolve(spelled, effort ? Variant.supports({ supported: true, effort }) : undefined)]
@@ -471,6 +482,11 @@ export function fetchModels(
           items: page.data.flatMap((raw) => Option.toArray(decodeOpenRouter(raw))).map(openrouter),
           next: page.next_page_token || undefined,
         })),
+      ),
+    ).pipe(
+      // A list that never names tools doesn't report them, which says nothing about any one model.
+      Effect.map((models) =>
+        models.some((model) => model.tools) ? models : models.map((model) => ({ ...model, tools: undefined })),
       ),
     )
   // A key limited to inference routes can't read model info, but its plain list still names what it can call.
@@ -545,18 +561,24 @@ function openrouter(item: typeof OpenRouterModel.Type): Listed {
   const parameters = item.supported_parameters
   const input = perMillion(item.pricing?.prompt)
   const output = perMillion(item.pricing?.completion)
+  const efforts = item.reasoning?.supported_efforts ?? item.reasoning?.efforts ?? item.reasoning_efforts ?? undefined
   return {
     id: item.id,
+    ...(item.name ? { name: item.name } : {}),
     ...(outputs ? { chat: outputs.includes("text") } : {}),
-    ...positive("context", item.context_length ?? item.max_input_tokens),
+    ...positive("context", item.context_length ?? item.top_provider?.context_length ?? item.max_input_tokens),
     ...positive("input", item.max_input_tokens),
-    ...positive("output", item.max_output_tokens ?? item.top_provider?.max_completion_tokens),
+    ...positive(
+      "output",
+      item.max_output_tokens ?? item.max_completion_tokens ?? item.top_provider?.max_completion_tokens,
+    ),
     ...(inputs ? { modalities: modalities(inputs) } : {}),
-    ...(item.reasoning ? { efforts: item.reasoning.supported_efforts } : {}),
+    efforts,
     ...(parameters
       ? {
           tools: parameters.includes("tools"),
-          reasoning: parameters.includes("reasoning") || parameters.includes("reasoning_effort"),
+          reasoning:
+            Boolean(efforts?.length) || parameters.includes("reasoning") || parameters.includes("reasoning_effort"),
         }
       : {}),
     // Without a cache price, cached tokens are priced as input so a cost is never understated.

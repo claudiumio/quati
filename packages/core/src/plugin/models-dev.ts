@@ -47,7 +47,10 @@ export const ModelsDevPlugin = define({
       for (const provider of loaded.data) {
         if (provider.environment.length === 0) continue
         const integrationID = provider.info.id
-        integrations.update(integrationID, (integration) => (integration.name = provider.info.name))
+        integrations.update(integrationID, (integration) => {
+          integration.name = provider.info.name
+          integration.metadata ??= { source: "models.dev" }
+        })
         integrations.method.update({
           integrationID,
           method: { type: "key" },
