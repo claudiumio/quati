@@ -100,6 +100,7 @@ impl<'a> PinDetails<'a> {
         p: &Pal,
         item: El,
         title: PinTitle<'_>,
+        pull: Option<(El, f32)>,
         draft: Option<El>,
         mark: Option<El>,
         highlighted: bool,
@@ -135,7 +136,10 @@ impl<'a> PinDetails<'a> {
         // instead of hiding it, since inactive titles share `p.muted`.
         let keep_status = hover_none && act_count > 0 && (mark.is_some() || slot_age.is_some());
         let actions_in = if keep_status { (ACTIONS_END + actions_clear(act_count) - ROW_PR).max(0.0) } else { 0.0 };
+        let pull_w = pull.as_ref().map_or(0.0, |(_, w)| *w);
+        let pull = pull.map(|(e, w)| (fade_for_actions(e, always_show, hover_actions), w));
         let trail = ROW_PR
+            + if pull.is_some() { pull_w + ROW_GAP } else { 0.0 }
             + if draft.is_some() { DRAFT_W + ROW_GAP } else { 0.0 }
             + if mark.is_some() { SLOT_W + ROW_GAP } else { 0.0 }
             + if slot_age.is_some() { age_w + ROW_GAP } else { 0.0 };
@@ -190,6 +194,7 @@ impl<'a> PinDetails<'a> {
                 .h(ROW_H)
                 .center_y()
                 .child(title_el)
+                .children(pull.map(|(e, _)| e))
                 .children(draft)
                 .children(mark.map(|m| status_slot(m, SLOT_W)))
                 .children(slot_age.map(|a| age_slot(a)))
@@ -202,6 +207,7 @@ impl<'a> PinDetails<'a> {
                     .gap(ROW_GAP)
                     .center_y()
                     .child(title_el)
+                    .children(pull.map(|(e, _)| e))
                     .children(draft)
                     .children(mark.map(|m| status_slot(m, 16.0)));
                 item.min_h(self.design.height())

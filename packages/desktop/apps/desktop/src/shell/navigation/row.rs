@@ -197,10 +197,21 @@ fn subagent_toggle(p: &Pal, sr: &SessionRow, view: SubagentView) -> El {
 
 const PR_BADGE: rune::TextStyle = rune::TextStyle::new(11.0, 560.0).lh(14.0).features("'tnum' 1");
 
-/// The pull request a thread follows, clickable at the end of its branch line: opens the session
-/// and then the pull request in its GitHub tab.
-fn pull_request_badge(p: &Pal, number: u32, server: quati_kit::servers::ServerKey, id: quati_kit::model::SharedStr) -> El {
-    let label = format!("#{number}");
+fn pull_request_label(number: u32) -> String {
+    format!("#{number}")
+}
+
+/// The width the pull request badge pill takes on a row, for hover-action clearance.
+pub(crate) fn pull_request_badge_width(number: u32) -> f32 {
+    let label = pull_request_label(number);
+    rune::text::measure(&label, &[], PR_BADGE, None).0.ceil() + 10.0
+}
+
+/// The pull request a thread follows, clickable at the end of its branch line or pinned row:
+/// opens the session and then the pull request in its GitHub tab.
+pub(crate) fn pull_request_badge(p: &Pal, number: u32, server: quati_kit::servers::ServerKey, id: &str) -> El {
+    let label = pull_request_label(number);
+    let id = id.to_owned();
     row()
         .key("pr-badge")
         .role("button")
@@ -296,7 +307,7 @@ fn render_session_row(
     });
     let hover_none = session_view::style::hover_none();
     let age = design.shows_time().then(|| AgeBucket::of(s.now_minute_ms(), info.activity));
-    let pull = thread_row
+    let pull = (thread_row && s.settings.new_navigation.show_pull_request)
         .then(|| crate::plugin_host::services::session::owners::pull_request(s, &info.id))
         .flatten();
     let project_ref = tile.then(|| session_project(s, sr)).flatten();
@@ -471,7 +482,7 @@ fn render_session_row(
                     .children(inline);
                 (head, None)
             };
-            let pull_badge = pull.map(|number| pull_request_badge(p, number, info.server.clone(), info.id.clone()));
+            let pull_badge = pull.map(|number| pull_request_badge(p, number, info.server.clone(), info.id.as_str()));
             let bottom_line = facts.bottom.map(|bottom| design.context_bottom(p, bottom, meta, pull_badge));
             let hidden = sr.hidden_until_reply.then(|| fade(text(t!("navigation.archived.hidden")).font(SUB_META).color(p.faint), SUB_META));
             let stack = col()

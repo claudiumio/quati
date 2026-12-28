@@ -71,6 +71,7 @@ fn row_menu(s: &App) -> Menu {
     Menu::new(t!("rune.navigation.view.row"))
         .min_width(160.0)
         .item(Item::new("navv:toggle:time", t!("navigation.layout.item.time")).checked(nav.show_time).keep_open())
+        .item(Item::new("navv:toggle:pullRequest", t!("rune.navigation.row.pullRequest")).checked(nav.show_pull_request).keep_open())
         .items((servers > 1).then(|| Item::new("navv:toggle:server", t!("rune.navigation.row.server")).checked(nav.show_server).keep_open()))
         .item(Item::new("navv:toggle:count", t!("rune.navigation.row.count")).checked(nav.show_count).keep_open())
 }
@@ -143,6 +144,7 @@ fn handle_pick(s: &mut App, picked: &str) {
     }
     match rest {
         "toggle:time" => s.change_settings(|x| x.new_navigation.show_time = !x.new_navigation.show_time),
+        "toggle:pullRequest" => s.change_settings(|x| x.new_navigation.show_pull_request = !x.new_navigation.show_pull_request),
         "toggle:server" => s.change_settings(|x| x.new_navigation.show_server = !x.new_navigation.show_server),
         "toggle:count" => s.change_settings(|x| x.new_navigation.show_count = !x.new_navigation.show_count),
         _ => {}

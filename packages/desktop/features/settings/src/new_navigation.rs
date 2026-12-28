@@ -124,6 +124,8 @@ pub struct NavigationSettings {
     pub show_server: bool,
     /// Each row's first line shows how long ago the session last changed.
     pub show_time: bool,
+    /// Each thread row shows the pull request it follows as a clickable badge.
+    pub show_pull_request: bool,
     /// A folded section's or group's header counts the sessions in it.
     pub show_count: bool,
     pub row_actions: Vec<RowAction>,
@@ -148,6 +150,7 @@ impl Default for NavigationSettings {
             show_project: false,
             show_server: false,
             show_time: false,
+            show_pull_request: true,
             show_count: true,
             row_actions: Vec::new(),
             hide_action: HideAction::Ask,
@@ -220,6 +223,7 @@ impl NavigationSettings {
             "showProject": self.show_project,
             "showServer": self.show_server,
             "showTime": self.show_time,
+            "showPullRequest": self.show_pull_request,
             "showCount": self.show_count,
             "rowActions": actions,
             "hideAction": self.hide_action.name(),
@@ -252,6 +256,7 @@ impl NavigationSettings {
             show_project: v["showProject"].as_bool().unwrap_or(d.show_project),
             show_server: v["showServer"].as_bool().unwrap_or(d.show_server),
             show_time: v["showTime"].as_bool().unwrap_or(d.show_time),
+            show_pull_request: v["showPullRequest"].as_bool().unwrap_or(d.show_pull_request),
             show_count: v["showCount"].as_bool().unwrap_or(d.show_count),
             row_layout: RowLayout::from_json(&v["rowLayout"]),
             row_actions: actions,
@@ -291,6 +296,15 @@ mod tests {
             assert!(s.recent_list(), "{v}");
             assert!(!s.manual_list(), "{v}");
         }
+    }
+
+    #[test]
+    fn pull_requests_show_by_default_and_can_be_turned_off() {
+        assert!(NavigationSettings::default().show_pull_request);
+        let hidden = NavigationSettings::from_json(&json!({"showPullRequest": false}));
+        assert!(!hidden.show_pull_request);
+        assert_eq!(hidden.to_json()["showPullRequest"], false);
+        assert_eq!(NavigationSettings::from_json(&hidden.to_json()).show_pull_request, false);
     }
 
     #[test]

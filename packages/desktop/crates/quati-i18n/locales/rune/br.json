@@ -786,6 +786,7 @@
   "rune.navigation.mode.sidebar": "Barra lateral",
   "rune.navigation.row.count": "Contagem de sessões",
   "rune.navigation.row.project": "Projeto",
+  "rune.navigation.row.pullRequest": "Pull Request",
   "rune.navigation.row.server": "Servidor",
   "rune.navigation.rowAction.hide": "Ocultar",
   "rune.navigation.section.collapse": "Recolher",

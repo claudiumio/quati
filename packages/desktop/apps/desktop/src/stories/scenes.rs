@@ -89,6 +89,13 @@ fn sidebar_threads_projects(s: &mut App) {
     sidebar_threads_grouped(s, crate::settings::new_navigation::GroupBy::Project);
 }
 
+/// Thread rows with two pinned sessions above them, both carrying PR badges.
+#[cfg(not(target_arch = "wasm32"))]
+fn sidebar_threads_pinned(s: &mut App) {
+    sidebar_threads_grouped(s, crate::settings::new_navigation::GroupBy::None);
+    pin_two(s);
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 fn sidebar_threads_grouped(s: &mut App, group_by: crate::settings::new_navigation::GroupBy) {
     use crate::settings::new_navigation::{NavMode, SidebarSort};
@@ -350,6 +357,7 @@ rune_register::register!(SCENE_LIST: Scene = [
     }),
     ("sidebar-threads", sidebar_threads),
     ("sidebar-threads-projects", sidebar_threads_projects),
+    ("sidebar-threads-pinned", sidebar_threads_pinned),
     ("sidebar-rows-none", |s| sidebar_rows(s, false, false, false)),
     ("sidebar-recent-pinned", |s| {
         sidebar_rows(s, false, false, false);
