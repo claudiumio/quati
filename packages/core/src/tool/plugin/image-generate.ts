@@ -319,12 +319,15 @@ export const Plugin = {
               })
               if (target && stemProbe) {
                 yield* access.authorizeExternal([target, stemProbe], context)
-                yield* permission.assert({
-                  action: "edit",
-                  resources: [target.resource],
-                  save: [FileAccess.always(target)],
-                  ...Permission.invocation(context),
-                })
+                yield* permission.assert(
+                  {
+                    action: "edit",
+                    resources: [target.resource],
+                    save: [FileAccess.always(target)],
+                    ...Permission.invocation(context),
+                  },
+                  { aliases: FileAccess.aliases([target]) },
+                )
               }
               const images = input.images
                 ? yield* Effect.forEach(input.images, (image) => readImage(image, context))
@@ -391,9 +394,10 @@ export const Plugin = {
                           resources: [actual.resource],
                           ...Permission.invocation(context),
                         }
+                        const aliasOptions = { aliases: FileAccess.aliases([actual]) }
                         yield* replaces
-                          ? permission.assert({ ...request, save: [FileAccess.always(actual)] })
-                          : permission.assertNotDenied(request)
+                          ? permission.assert({ ...request, save: [FileAccess.always(actual)] }, aliasOptions)
+                          : permission.assertNotDenied(request, aliasOptions)
                         return actual.absolute
                       })
                     : file
