@@ -5,7 +5,7 @@
 #   Quati-Rune-<version>-windows-<arch>.zip        legacy DEFLATE zip of the same folder (windows-<arch> target)
 #   Quati-Rune-<version>-windows-<arch>-setup.exe  the setup, with the .tar.zst payload embedded
 #
-#   pwsh apps/installer/scripts/package.ps1 -Out <folder> [-Profile release|dev] [-Arch x64|arm64]
+#   pwsh apps/installer/scripts/package.ps1 -Out <folder> [-Profile release|release-thin|release-quick|dev] [-Arch x64|arm64]
 #        [-Cargo <command>] [-Payload <archive>] [-NoPgo] [-StaleProfileOk]
 #        [-PgoTrain dll|one-file] [-PgoProfile <path>] [-PgoStamp <path>] [-PgoRawDir <dir>]
 #        [-StageOnly]
@@ -46,7 +46,7 @@
 # windows-<arch>-setup.
 param(
     [Parameter(Mandatory)] [string] $Out,
-    [ValidateSet('release', 'release-thin', 'dev')] [string] $Profile = 'release',
+    [ValidateSet('release', 'release-thin', 'release-quick', 'dev')] [string] $Profile = 'release',
     [ValidateSet('', 'x64', 'arm64')] [string] $Arch = '',
     [string] $Cargo = 'cargo',
     [string] $Payload = '',
@@ -71,9 +71,9 @@ if (-not $Arch) { $Arch = $hostArch }
 $cross = $Arch -ne $hostArch
 $triple = @{ x64 = 'x86_64-pc-windows-msvc'; arm64 = 'aarch64-pc-windows-msvc' }[$Arch]
 if ($cross) { $target = Join-Path $target $triple }
-$isRelease = $Profile -in @('release', 'release-thin')
-$profileDir = switch ($Profile) { 'release' { 'release' } 'release-thin' { 'release-thin' } default { 'debug' } }
-[string[]]$profileFlags = @(switch ($Profile) { 'release' { '--release' } 'release-thin' { '--profile', 'release-thin' } default { } })
+$isRelease = $Profile -in @('release', 'release-thin', 'release-quick')
+$profileDir = switch ($Profile) { 'release' { 'release' } 'release-thin' { 'release-thin' } 'release-quick' { 'release-quick' } default { 'debug' } }
+[string[]]$profileFlags = @(switch ($Profile) { 'release' { '--release' } 'release-thin' { '--profile', 'release-thin' } 'release-quick' { '--profile', 'release-quick' } default { } })
 $bin = Join-Path $target $profileDir
 [string[]]$flags = $profileFlags + @(if ($cross) { '--target', $triple })
 $stem = "Quati-Rune-$version-windows-$Arch"
