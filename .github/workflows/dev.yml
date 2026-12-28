@@ -53,13 +53,24 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q pkg-config libasound2-dev libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libx11-xcb-dev libdbus-1-dev desktop-file-utils
-      - uses: actions/cache@v4
+      # Cacheia as dependências do Cargo entre merges (o registro e o target limpo pelo rust-cache).
+      - uses: Swatinem/rust-cache@v2
+        if: runner.os != 'Windows'
         with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-          key: cargo-${{ runner.os }}-${{ hashFiles('packages/desktop/Cargo.lock', 'packages/process-daemon/Cargo.lock') }}
+          key: ${{ matrix.nome }}
+          cache-bin: false
+          workspaces: |
+            packages/desktop -> target
+            packages/process-daemon -> target
+      # No Windows o alvo do desktop fica em D:\alvo; o runner do GitHub usa D:\a\<repo>\<repo>.
+      - uses: Swatinem/rust-cache@v2
+        if: runner.os == 'Windows'
+        with:
+          key: ${{ matrix.nome }}
+          cache-bin: false
+          workspaces: |
+            packages/desktop -> ../../../../../alvo
+            packages/process-daemon -> target
 
       # O programa que segura os terminais usa a biblioteca do Ghostty, que se compila com o Zig 0.16.
       - name: Terminais (quati-pty)
@@ -97,7 +108,7 @@ jobs:
           packages/desktop/apps/desktop/scripts/build-app.sh "$PWD/saida"
           app="saida/Quati Dev.app"
           /usr/bin/ditto -c -k --keepParent "$app" "pronto/quati-dev-$VERSAO-${{ matrix.alvo }}.zip"
-          packages/desktop/apps/desktop/scripts/empacotar-mac.sh "$app" pronto "quati-dev-$VERSAO-${{ matrix.alvo }}" "Quati Dev"
+          bun packages/desktop/apps/desktop/scripts/empacotar-mac.ts "$app" pronto "quati-dev-$VERSAO-${{ matrix.alvo }}" "Quati Dev"
 
       - name: App e pacotes de Linux
         if: runner.os == 'Linux'
@@ -106,7 +117,7 @@ jobs:
           QUATI_RUNE_EMBED_I18N: 1
         run: |
           cargo build --profile release-thin --locked -p quati-desktop --no-default-features --features embed-plugins,knobs,perf-monitor
-          apps/desktop/scripts/empacotar-linux.sh target/release-thin/quati-desktop "$QUATI_CLI" ../../pronto "$VERSAO"
+          bun apps/desktop/scripts/empacotar-linux.ts target/release-thin/quati-desktop "$QUATI_CLI" ../../pronto "$VERSAO"
 
       - name: App, instalador e arquivos de Windows
         if: runner.os == 'Windows'

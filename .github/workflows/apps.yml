@@ -49,13 +49,24 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q pkg-config libasound2-dev libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libx11-xcb-dev libdbus-1-dev desktop-file-utils
-      - uses: actions/cache@v4
+      # Cacheia as dependências do Cargo entre execuções (o registro e o target limpo pelo rust-cache).
+      - uses: Swatinem/rust-cache@v2
+        if: runner.os != 'Windows'
         with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-          key: cargo-${{ runner.os }}-${{ hashFiles('packages/desktop/Cargo.lock', 'packages/process-daemon/Cargo.lock') }}
+          key: ${{ matrix.nome }}
+          cache-bin: false
+          workspaces: |
+            packages/desktop -> target
+            packages/process-daemon -> target
+      # No Windows o alvo do desktop fica em D:\alvo; o runner do GitHub usa D:\a\<repo>\<repo>.
+      - uses: Swatinem/rust-cache@v2
+        if: runner.os == 'Windows'
+        with:
+          key: ${{ matrix.nome }}
+          cache-bin: false
+          workspaces: |
+            packages/desktop -> ../../../../../alvo
+            packages/process-daemon -> target
 
       # O programa que segura os terminais usa a biblioteca do Ghostty, que se compila com o Zig 0.16.
       - name: Terminais (quati-pty)
@@ -102,7 +113,7 @@ jobs:
           APPLE_ID: ${{ github.ref_type == 'tag' && secrets.APPLE_ID || '' }}
           APPLE_TIME: ${{ github.ref_type == 'tag' && secrets.APPLE_TIME || '' }}
           APPLE_SENHA: ${{ github.ref_type == 'tag' && secrets.APPLE_SENHA || '' }}
-        run: packages/desktop/apps/desktop/scripts/empacotar-mac.sh "saida/Quati Code.app" pronto "quati-code-$VERSAO-${{ matrix.nome }}"
+        run: bun packages/desktop/apps/desktop/scripts/empacotar-mac.ts "saida/Quati Code.app" pronto "quati-code-$VERSAO-${{ matrix.nome }}"
       # Daqui em diante o opencode de verdade fica aberto, para o app ser testado ao lado dele.
       - name: Quati e opencode ao mesmo tempo
         run: script/conferir-opencode.sh ligar "$QUATI_CLI"
@@ -117,7 +128,7 @@ jobs:
           QUATI_RUNE_EMBED_I18N: 1
         run: |
           cargo build --profile release-thin --locked -p quati-desktop --no-default-features --features embed-plugins,knobs,perf-monitor
-          apps/desktop/scripts/empacotar-linux.sh target/release-thin/quati-desktop "$QUATI_CLI" ../../pronto "$VERSAO"
+          bun apps/desktop/scripts/empacotar-linux.ts target/release-thin/quati-desktop "$QUATI_CLI" ../../pronto "$VERSAO"
       - name: Instalar, abrir e desinstalar no Linux
         if: runner.os == 'Linux'
         run: script/conferir-linux.sh pronto telas
@@ -197,9 +208,12 @@ jobs:
       GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
       - uses: actions/download-artifact@v4
         with:
           pattern: quati-code-*
           path: pacotes
           merge-multiple: true
-      - run: script/release-rascunho.sh "$GITHUB_REF_NAME" pacotes
+      - run: bun script/release-rascunho.ts "$GITHUB_REF_NAME" pacotes

@@ -56,6 +56,12 @@ jobs:
       - uses: ./.github/actions/setup-bun
       # Baixa o Rust da versão do projeto antes, porque duas conferências ao mesmo tempo atropelam o download.
       - run: cd packages/desktop && rustup toolchain install && cargo --version
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: app-${{ hashFiles('packages/desktop/Cargo.lock') }}
+          cache-bin: false
+          workspaces: |
+            packages/desktop -> target
       - run: bash packages/desktop/scripts/guardrails.sh
       - run: for p in prs graficos; do (cd packages/desktop/plugins/$p && bun test) || exit 1; done
         env:

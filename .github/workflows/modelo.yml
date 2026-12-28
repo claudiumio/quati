@@ -27,6 +27,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-bun
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: modelo-${{ matrix.modelo }}
+          cache-bin: false
+          workspaces: |
+            packages/process-daemon -> target
       - name: Servidor (quati)
         run: |
           pipx install ziglang==0.16.0 > /dev/null 2>&1
