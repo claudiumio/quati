@@ -46,28 +46,32 @@ release. Its files use fixed names in the [dev](https://github.com/claudiumio/qu
 release announcement or notes per change: the app shows what changed in its update prompt. For first install, download
 the installer from **Assets**.
 
-- **macOS (13 or newer).** Open the `.dmg` and drag **Quati Code** to **Applications**. The app is not signed with a paid
-  Apple certificate, so macOS blocks the first launch: open it once, then go to **System Settings › Privacy & Security**
-  and click **Open Anyway**. Or run `xattr -dr com.apple.quarantine "/Applications/Quati Code.app"`. To uninstall, quit
-  the app and move it to the Trash.
+- **macOS on Apple silicon (13 or newer).** Macs with Intel are no longer supported: Apple ended support for them
+  (macOS 26 is the last release for those machines), so the app is not built for x64 anymore. Open the `.dmg` and drag
+  **Quati Code** to **Applications**. The app is not signed with a paid Apple certificate, so macOS blocks the first
+  launch: open it once, then go to **System Settings › Privacy & Security** and click **Open Anyway**. Or run
+  `xattr -dr com.apple.quarantine "/Applications/Quati Code.app"`. To uninstall, quit the app and move it to the Trash.
 - **Windows (10 or newer, x64).** Run the installer. It is unsigned: choose **More info › Run anyway**. It needs no
   administrator password and adds Quati Code to the Start menu. Uninstall it from **Settings › Apps**; your
   conversations and settings stay.
 - **Linux (x64).** `sudo apt install ./quati-code-*-linux-x64.deb`, or make the `.AppImage` executable and run it, or
   unpack the `.tar.gz` and run what is in `bin/`.
 
-If the app says that its server closed on every start, the likely cause is an old processor: on Intel and AMD the server
-needs AVX2, found in Intel Core since 2013 and in AMD since 2015.
+If the app says that its server closed on every start, the likely cause is an old processor: on Windows and Linux
+x64 the server needs AVX2, found in Intel Core since 2013 and in AMD since 2015.
 
 With Ollama, keep it open and Quati finds your models. Agents need a model that can use tools and a larger context:
 `OLLAMA_CONTEXT_LENGTH=32768 ollama serve`.
 
 ## What works and what does not
 
-**Works:** chat, line and bar charts in the chat, read, edit, run commands, permission requests, diff review, API key providers, local models, projects,
-sessions in your own sections, each in its own worktree if you want, terminals, skills, MCP servers, JavaScript plugins,
-code mode, themes, and the project's pull requests by state, with the conversation, changes, checks, comments and merge
-(through your own [`gh`](https://cli.github.com), once you turn it on).
+**Works:** chat, line and bar charts in the chat, read, edit, run commands, permission requests, diff review, API key
+providers, local models, projects, sessions in your own sections, each in its own worktree if you want, terminals,
+skills, MCP servers, JavaScript plugins, full code mode (on by default; Settings can keep it to MCP and plugins, or turn
+it off), themes, where the conversation compacts (in Models), and the project's pull requests by state, with the
+conversation, changes, checks, comments and merge (through your own [`gh`](https://cli.github.com), once you turn it
+on). The sidebar is a list of threads; one with a PR shows `#123` at the end of the row, and clicking it opens the PR in
+the GitHub tab.
 
 **Not yet:** signed builds, automatic updates outside the Quati Dev app, signing in with a GitHub Copilot or
 ChatGPT subscription, in-app browser, Office preview, SSH, WSL, phone
