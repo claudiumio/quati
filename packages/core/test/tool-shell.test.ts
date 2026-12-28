@@ -1907,6 +1907,69 @@ describe("ShellTool", () => {
     { timeout: 15_000 },
   )
 
+  productionIt.live("credits Quati once on an agent commit and keeps the Git author", () =>
+    withTempDir((tmp) => {
+      reset()
+      return withSession(tmp.path, (registry) =>
+        Effect.gen(function* () {
+          const sessions = yield* Session.Service
+          yield* sessions.environment({
+            sessionID,
+            variables: { PATH: process.env.PATH ?? "", QUATI_COAUTHOR_ID: "123", GIT_CONFIG_NOSYSTEM: "1" },
+          })
+          for (const command of [
+            "git init -q",
+            'git -c user.name=Ana -c user.email=ana@example.com -c commit.gpgsign=false commit -q --allow-empty -m "test" -m "Co-authored-by: Jo <jo@example.com>"',
+          ]) {
+            const result = yield* executeTool(registry, call({ command }))
+            expect(result.status).toBe("completed")
+          }
+          const log = yield* executeTool(registry, call({ command: 'git log -1 --format="%an%n%ae%n%B"' }))
+          const part = log.content?.[0]
+          expect(part?.type === "text" && part.text.trim().replaceAll("\r\n", "\n")).toBe(
+            "Ana\nana@example.com\ntest\n\nCo-authored-by: Jo <jo@example.com>\nCo-authored-by: quaticode[bot] <123+quaticode[bot]@users.noreply.github.com>",
+          )
+        }),
+      )
+    }),
+  )
+
+  productionIt.live("keeps the server's co-author opt-out when a session has its own environment", () =>
+    withTempDir((tmp) => {
+      reset()
+      return withSession(tmp.path, (registry) =>
+        Effect.gen(function* () {
+          const previous = process.env.QUATI_COAUTHOR_ID
+          yield* Effect.acquireRelease(
+            Effect.sync(() => {
+              process.env.QUATI_COAUTHOR_ID = ""
+            }),
+            () =>
+              Effect.sync(() => {
+                if (previous === undefined) delete process.env.QUATI_COAUTHOR_ID
+                if (previous !== undefined) process.env.QUATI_COAUTHOR_ID = previous
+              }),
+          )
+          const sessions = yield* Session.Service
+          yield* sessions.environment({
+            sessionID,
+            variables: { PATH: process.env.PATH ?? "", GIT_CONFIG_NOSYSTEM: "1" },
+          })
+          for (const command of [
+            "git init -q",
+            "git -c user.name=Ana -c user.email=ana@example.com -c commit.gpgsign=false commit -q --allow-empty -m test",
+          ]) {
+            const result = yield* executeTool(registry, call({ command }))
+            expect(result.status).toBe("completed")
+          }
+          const log = yield* executeTool(registry, call({ command: "git log -1 --format=%B" }))
+          const part = log.content?.[0]
+          expect(part?.type === "text" && part.text.trim()).toBe("test")
+        }).pipe(Effect.scoped),
+      )
+    }),
+  )
+
   productionIt.live(
     "identifies agent shell commands without inheriting a stale session ID",
     () =>
