@@ -15,6 +15,7 @@ static OFFER_NOTES: Mutex<Option<(String, String)>> = Mutex::new(None);
 pub(crate) fn record_offer_notes(version: String, notes: Option<String>) {
     let mut slot = OFFER_NOTES.lock().unwrap_or_else(|error| error.into_inner());
     *slot = notes
+        .as_deref()
         .map(str::trim)
         .filter(|value| !value.is_empty())
         .map(|value| (version, value.to_owned()));
