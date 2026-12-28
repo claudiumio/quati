@@ -196,13 +196,13 @@ mod ops {
 /// and `packages/session-ui/src/components/message-part.css:195-213`), and LTR path ranges.
 #[inline]
 pub fn bubble_badges<S: TimelineHost>(s: &S, p: &Pal, id: &str, body: &str, ink: Color) -> BubbleBadges {
-    bubble_badges_inner(s, p, id, body, ink)
+    bubble_badges_inner(s, p, id, body, ink, S::HAS_PR_LINKS && body.contains('#'))
 }
 
 #[inline(never)]
-fn bubble_badges_inner(s: &dyn ops::BubbleBadgeOps, p: &Pal, id: &str, body: &str, ink: Color) -> BubbleBadges {
+fn bubble_badges_inner(s: &dyn ops::BubbleBadgeOps, p: &Pal, id: &str, body: &str, ink: Color, pr_links: bool) -> BubbleBadges {
     let (has_at, has_ses, has_url) = scan_body_triggers(body);
-    if !has_at && !has_ses && !has_url {
+    if !has_at && !has_ses && !has_url && !pr_links {
         return (body.to_owned(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
     }
     let mentions = if has_at { Some(mention::user_mentions(id)) } else { None };
@@ -213,7 +213,7 @@ fn bubble_badges_inner(s: &dyn ops::BubbleBadgeOps, p: &Pal, id: &str, body: &st
     } else {
         (body.to_owned(), Vec::new())
     };
-    if marks.is_empty() && !has_url {
+    if marks.is_empty() && !has_url && !pr_links {
         return (text, Vec::new(), Vec::new(), Vec::new(), Vec::new());
     }
     let mut links: Vec<(usize, rune::Link)> = marks
@@ -229,8 +229,9 @@ fn bubble_badges_inner(s: &dyn ops::BubbleBadgeOps, p: &Pal, id: &str, body: &st
         })
         .collect();
     let mut spans = Vec::new();
+    let url_ranges = if has_url { crate::tools::plain::urls(&text) } else { Vec::new() };
     if has_url {
-        for r in crate::tools::plain::urls(&text) {
+        for r in url_ranges.iter().cloned() {
             if marks.iter().any(|m| m.range.start < r.end && r.start < m.range.end) {
                 continue;
             }
@@ -243,6 +244,21 @@ fn bubble_badges_inner(s: &dyn ops::BubbleBadgeOps, p: &Pal, id: &str, body: &st
                     .hover(LinkPaint::new().underline(ink))
                     .help(tip),
             ));
+        }
+    }
+    if pr_links {
+        for r in crate::pr_links::numbers(&text) {
+            if marks.iter().any(|m| m.range.start < r.end && r.start < m.range.end)
+                || url_ranges.iter().any(|u| u.start < r.end && r.start < u.end)
+            {
+                continue;
+            }
+            spans.push(Span::new(r.start, r.end).color(p.interactive).weight(580.0));
+            let label = &text[r.clone()];
+            let link = rune::Link::new(r.clone(), crate::pr_links::target(label))
+                .hover(LinkPaint::new().underline(p.interactive))
+                .help(format!("Pull request {label}"));
+            links.push((r.start, link));
         }
     }
     if links.len() > 1 {

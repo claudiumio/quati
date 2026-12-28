@@ -291,6 +291,7 @@ pub(super) fn apply_markdown_link_help(
 ) -> Markdown {
     use crate::user_parts::{session_of_link, session_of_raw_link};
     let LinkHelpFns { has_chip_preview, version, lookup } = host;
+    let lookup = move |url: &str| crate::pr_links::help(url).or_else(|| lookup(url));
     if let Some(ver) = version() {
         md = md.link_help_key((code_key, &*tips, ver, quati_i18n::locale().id()));
     }
