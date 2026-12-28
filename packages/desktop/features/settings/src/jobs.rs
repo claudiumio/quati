@@ -1,8 +1,10 @@
 //! Off-thread server jobs scheduled by Settings pages (`SettingsJob`, `SettingsRequest`,
 //! `SettingsReply`) and applied back on the UI thread via [`apply_reply`].
 
+use std::collections::BTreeMap;
+
 use quati_i18n::t;
-use quati_kit::client::{PluginEndpoint, Server};
+use quati_kit::client::{FlagsOutcome, PluginEndpoint, Server};
 use quati_kit::integration::location_query;
 use quati_kit::model::{ConsoleMcp, PluginInfo, Project, SkillInfo, console_mcps, parse_project, plugin_labels};
 use quati_kit::path::{same as same_path, trim as trim_path};
@@ -332,6 +334,19 @@ async fn load_console_sources(srv: &Server, active_dir: Option<&str>, default_di
     Ok(console_mcps(&entries, active.as_deref()))
 }
 
+async fn write_experimental_flags(
+    srv: &Server,
+    body: Value,
+    applied: impl FnOnce(&BTreeMap<String, bool>) -> bool,
+) -> Result<(), McpAppsSaveError> {
+    srv.write("PATCH", "/api/experimental/config", Some(body)).await.map_err(McpAppsSaveError::Wire)?;
+    srv.write("POST", "/api/location/reload", None).await.map_err(McpAppsSaveError::Wire)?;
+    match srv.flags(None).await {
+        FlagsOutcome::Loaded { flags, .. } if !applied(&flags) => Err(McpAppsSaveError::Overridden),
+        _ => Ok(()),
+    }
+}
+
 /// Executes a [`SettingsRequest`] off the UI thread against `srv`.
 pub async fn execute_request(srv: &Server, request: SettingsRequest) -> SettingsReply {
     match request {
@@ -467,47 +482,17 @@ pub async fn execute_request(srv: &Server, request: SettingsRequest) -> Settings
             SettingsReply::ServerShellSaved { key, previous, failed }
         }
         SettingsRequest::SetMcpApps { key, value } => {
-            let outcome = if let Err(e) = srv.write(
-                "PATCH",
-                "/api/experimental/config",
-                Some(json!({ "experimental": { "mcp_apps": value } })),
-            ).await {
-                Err(McpAppsSaveError::Wire(e))
-            } else if let Err(e) = srv.write("POST", "/api/location/reload", None).await {
-                Err(McpAppsSaveError::Wire(e))
-            } else {
-                match srv.flags(None).await {
-                    quati_kit::client::FlagsOutcome::Loaded { flags, .. }
-                        if (flags.get("mcp_apps").copied() == Some(true)) != value =>
-                    {
-                        Err(McpAppsSaveError::Overridden)
-                    }
-                    _ => Ok(()),
-                }
-            };
+            let body = json!({ "experimental": { "mcp_apps": value } });
+            let outcome = write_experimental_flags(srv, body, |flags| flags.get("mcp_apps").copied() == Some(value)).await;
             SettingsReply::McpAppsSaved { key, value, outcome }
         }
         SettingsRequest::SetCodeMode { key, level } => {
             let (codemode, full) = level.flags();
-            let outcome = if let Err(e) = srv.write(
-                "PATCH",
-                "/api/experimental/config",
-                Some(json!({ "experimental": { "codemode": codemode, "full_codemode": full } })),
-            ).await {
-                Err(McpAppsSaveError::Wire(e))
-            } else if let Err(e) = srv.write("POST", "/api/location/reload", None).await {
-                Err(McpAppsSaveError::Wire(e))
-            } else {
-                let on = |flags: &std::collections::BTreeMap<String, bool>, name: &str| flags.get(name).copied() == Some(true);
-                match srv.flags(None).await {
-                    quati_kit::client::FlagsOutcome::Loaded { flags, .. }
-                        if CodeModeLevel::from_flags(on(&flags, "codemode"), on(&flags, "full_codemode")) != level =>
-                    {
-                        Err(McpAppsSaveError::Overridden)
-                    }
-                    _ => Ok(()),
-                }
-            };
+            let body = json!({ "experimental": { "codemode": codemode, "full_codemode": full } });
+            let outcome = write_experimental_flags(srv, body, |flags| {
+                (flags.get("codemode").copied() == Some(codemode), flags.get("full_codemode").copied() == Some(full))
+                    == (codemode, full)
+            }).await;
             SettingsReply::CodeModeSaved { key, level, outcome }
         }
         SettingsRequest::LoadGoUsage { key, active_dir, generation } => {
