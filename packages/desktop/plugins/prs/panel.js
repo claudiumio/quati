@@ -186,9 +186,14 @@ function page(panel, data) {
             ui.icon(expanded ? "chevron-down" : "chevron-right", { size: 14, color: "icon-weak" }),
             ui.icon(`file:${item.filename}`, { size: 16 }), ui.col(flex, path), changes(item),
         ]));
-        if (expanded) nodes.push(item.patch
-            ? ui.code({ key: `patch-${index}`, content: item.patch, language: "diff", wrap: true, w: "full", maxLines: 30 })
-            : message(t("noPatch"), "file-document"));
+        if (!expanded) return;
+        if (!item.patch || client.truncated(item.patch)) {
+            nodes.push(message(t(item.patch ? "largePatch" : "noPatch"), "file-document", {
+                text: t("external"), run: () => panel.external({ url: `${route.pr.url}/files` }),
+            }));
+            return;
+        }
+        nodes.push(ui.code({ key: `patch-${index}`, content: item.patch, language: "diff", wrap: true, w: "full", maxLines: 30 }));
     });
     const nav = [];
     if (route.page > 1) nav.push(ui.button({ key: "prev", text: t("previous"), onPress: () => open({ ...route, page: route.page - 1 }) }));

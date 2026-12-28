@@ -2,7 +2,8 @@ const { test } = require("bun:test");
 const assert = require("node:assert/strict");
 const github = require("../plugins/prs/client");
 
-test("conversation links wait for consent, follow the branch and keep pins local to a session", async () => {
+function desktop(patch = "+example") {
+    const opened = [];
     const tasks = [];
     const pins = new Map();
     const calls = [];
@@ -16,9 +17,15 @@ test("conversation links wait for consent, follow the branch and keep pins local
         Server: { IsLocal: () => session.serverId === "local" },
         Layout: { OpenPanel: (id, props) => panels.push([id, props.sessionId]) },
         Composer: { Active: () => true },
+        System: { OpenExternal: (url) => opened.push(url) },
         Store: { SessionValue: () => ({ Changed: signal, Get: (id) => pins.get(id), Set: (id, v) => pins.set(id, v) }) },
-        Process: { RunAsync: async ({ args, cwd }) => {
+        Process: { RunAsync: async ({ program, args, cwd }) => {
             calls.push(cwd);
+            if (program === "git") return { ok: true, stdout: "main" };
+            if (args[1] === "list") return { ok: true, stdout: "[]" };
+            if (args[0] === "api") return { ok: true, stdout: JSON.stringify(
+                Array.from({ length: 20 }, (_, i) => ({ filename: `${args[3]}-${i}`, patch: i === 0 ? patch : "+example" }))
+            ) };
             const number = args[2] === "--json" ? 7 : 42;
             return { ok: true, stdout: JSON.stringify({
                 number, title: "Example", state: "OPEN", url: `https://github.com/example/project/pull/${number}`,
@@ -28,7 +35,7 @@ test("conversation links wait for consent, follow the branch and keep pins local
     };
     const ctx = {
         GetService: (name) => services[name], CreateSignal: () => signal,
-        CreateEditor: () => ({ Changed: signal, SetText() {} }),
+        CreateEditor: (value) => ({ Changed: signal, SetText(text) { value = text; }, Text: () => value }),
         AddSlot(slot) { ctx.slot = slot; }, AddPanel(panel) { ctx.panel = panel; },
         AddLinkHandler(handler) { ctx.handler = handler; }, AddMenuItem() {}, AddCommand() {},
     };
@@ -38,18 +45,97 @@ test("conversation links wait for consent, follow the branch and keep pins local
         if (name === "./client") return github;
         const code = require("node:fs").readFileSync(require.resolve(`../plugins/prs/${name}`), "utf8");
         const module = {};
-        require("node:vm").runInNewContext(code, { module, require: load, task: { defer: (fn) => tasks.push(fn) } });
+        require("node:vm").runInNewContext(code, { module, Buffer, require: load, task: { defer: (fn) => tasks.push(fn) } });
         return module.exports;
     }
     load("conversation")(ctx, { ligado: { Get: () => enabled, Changed: signal } });
     const props = () => ({ sessionId: session.id, directory: session.directory, active: true, width: 480 });
     const header = () => ctx.slot.render(null, props())?.[0];
     const button = (key) => ctx.panel.render(null, props()).flat(Infinity).find((v) => v?.key === key);
+    return { tasks, calls, panels, session, ctx, header, button, opened, enable() { enabled = true; },
+        flush: () => Promise.all(tasks.splice(0).map((fn) => fn())) };
+}
+
+test("switching conversations restores the page, expanded patch and query without a new request", async () => {
+    const app = desktop();
+    app.enable();
+    app.button("search").editor.SetText("fix");
+    await app.flush();
+    app.ctx.handler.open({ href: "quati-pr:42" });
+    await app.flush();
+    app.button("detail").onChange({ value: "files" });
+    await app.flush();
+    app.button("next").onPress();
+    await app.flush();
+    app.button("file-0").onPress();
+    app.session.id = "b";
+    assert.equal(app.button("search").editor.Text(), "");
+    await app.flush();
+    app.session.id = "a";
+    assert.equal(app.button("detail")?.value, "files");
+    assert.match(app.button("file-0").label, /page=2/);
+    assert.equal(app.button("patch-0").content, "+example");
+    assert.equal(app.tasks.length, 0);
+    app.button("back").onPress();
+    assert.equal(app.button("search").editor.Text(), "fix");
+    app.session.directory = "/elsewhere";
+    assert.equal(app.button("search").editor.Text(), "");
+});
+
+test("large patch warning follows the native line and UTF-8 byte caps", () => {
+    assert.equal(github.truncated("+x\n".repeat(2000)), false);
+    assert.equal(github.truncated("+x\n".repeat(2000) + "+last"), true);
+    assert.equal(github.truncated("é".repeat(262144)), false);
+    assert.equal(github.truncated("é".repeat(262144) + "x"), true);
+});
+
+test("a large page reloads at the same file and offers GitHub instead of a partial diff", async () => {
+    const app = desktop("é".repeat(262145));
+    app.enable();
+    app.ctx.handler.open({ href: "quati-pr:42" });
+    assert.ok(app.button("back"));
+    await app.flush();
+    app.button("detail").onChange({ value: "files" });
+    await app.flush();
+    app.button("file-0").onPress();
+    app.session.id = "b";
+    assert.ok(app.button("search"));
+    await app.flush();
+    app.session.id = "a";
+    assert.equal(app.button("detail").value, "files");
+    assert.equal(app.tasks.length, 1);
+    await app.flush();
+    assert.equal(app.button("patch-0"), undefined);
+    app.button("retry").onPress();
+    assert.deepEqual(app.opened, ["https://github.com/example/project/pull/42/files"]);
+});
+
+test("switching while loading restores the requested PR, but a new link takes precedence", async () => {
+    const app = desktop();
+    app.enable();
+    app.ctx.handler.open({ href: "quati-pr:42" });
+    assert.ok(app.button("back"));
+    app.session.id = "b";
+    assert.ok(app.button("search"));
+    await app.flush();
+    app.session.id = "a";
+    assert.ok(app.button("back"));
+    await app.flush();
+    assert.ok(app.button("detail"));
+    app.session.id = "b";
+    app.ctx.handler.open({ href: "quati-pr:42" });
+    assert.ok(app.button("back"));
+    await app.flush();
+    assert.ok(app.button("detail"));
+});
+
+test("conversation links wait for consent, follow the branch and keep pins local to a session", async () => {
+    const { tasks, calls, panels, session, ctx, header, button, enable } = desktop();
     const url = { href: "https://github.com/example/project/pull/42" };
     assert.equal(header(), undefined);
     assert.equal(ctx.handler.match(url), false);
     assert.equal(tasks.length, 0);
-    enabled = true;
+    enable();
     assert.equal(ctx.handler.match(url), true);
     ctx.handler.open({ href: "quati-pr:42" });
     assert.deepEqual(panels, [["main", "a"]]);

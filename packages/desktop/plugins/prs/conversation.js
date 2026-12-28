@@ -4,6 +4,9 @@
 
 // How long the branch's pull request stays trusted before the header asks again.
 const HEAD_TTL_MS = 60_000;
+// Keep navigation even when the payload is too large to retain between visits.
+const HISTORY_LIMIT = 8;
+const PAGE_BYTES = 512 * 1024;
 
 module.exports = function conversation(ctx, env) {
     const I18n = ctx.GetService("I18n");
@@ -22,9 +25,16 @@ module.exports = function conversation(ctx, env) {
     const search = ctx.CreateEditor("");
     search.Changed.Connect(() => changed.Fire());
     linked.Changed.Connect(() => changed.Fire());
-    env.ligado.Changed.Connect(() => changed.Fire());
+    const history = new Map();
     let active = null;
     let pending = null;
+    env.ligado.Changed.Connect(() => {
+        if (!env.ligado.Get()) {
+            history.clear();
+            active = pending = branch = null;
+        }
+        changed.Fire();
+    });
 
     function localSession(session) {
         return Server.IsLocal() && session != null && session.serverId === "local" && !!session.directory;
@@ -79,7 +89,19 @@ module.exports = function conversation(ctx, env) {
     function select(props) {
         const client = require("./client");
         const current = () => active === panel && routed(panel.id, panel.directory);
-        search.SetText("");
+        if (active && active.id !== props.sessionId) {
+            const state = active.state;
+            history.set(active.id, {
+                directory: active.directory, query: search.Text(), route: state.route,
+                expanded: state.expanded,
+                page: state.kind === "ready" && state.bytes <= PAGE_BYTES ? state : null,
+            });
+        }
+        const saved = history.get(props.sessionId);
+        history.delete(props.sessionId);
+        if (history.size > HISTORY_LIMIT) history.delete(history.keys().next().value);
+        const previous = saved?.directory === props.directory ? saved : null;
+        search.SetText(previous?.query ?? "");
         const panel = {
             client,
             id: props.sessionId,
@@ -100,7 +122,7 @@ module.exports = function conversation(ctx, env) {
                 linked.Set(panel.id, { pr: null });
                 changed.Fire();
             },
-            open(route) {
+            open(route, expanded) {
                 if (!current()) return;
                 if (!route.pr) head(Sessions.Routed(), true);
                 const request = client.step(panel.state, { type: "open", route });
@@ -112,8 +134,10 @@ module.exports = function conversation(ctx, env) {
                         return;
                     }
                     try {
-                        const data = await client.load(Process, panel.directory, route);
+                        const data = await client.load(Process, panel.directory, route, (bytes) => { request.bytes = bytes; });
+                        if (panel.state !== request) return;
                         panel.state = client.step(panel.state, { type: "loaded", request, data });
+                        if (expanded != null) panel.state = client.step(panel.state, { type: "toggle", index: expanded });
                     } catch (error) {
                         panel.state = client.step(panel.state, { type: "failed", request, error: error.message });
                     }
@@ -137,8 +161,13 @@ module.exports = function conversation(ctx, env) {
         };
         active = panel;
         const first = pending?.id === props.sessionId && pending.directory === props.directory ? pending.route : null;
-        pending = null;
-        panel.open(first ?? { tab: "open" });
+        if (pending?.id === props.sessionId) pending = null;
+        if (first) return panel.open(first);
+        if (previous?.page) {
+            panel.state = previous.page;
+            return;
+        }
+        panel.open(previous?.route ?? { tab: "open" }, previous?.expanded);
     }
 
     ctx.AddPanel({
@@ -146,6 +175,7 @@ module.exports = function conversation(ctx, env) {
         description: I18n.T("openPanel"),
         mobile: { title: "GitHub", order: 12, kind: "menu", icon: "pull-request" },
         onClose(props) {
+            history.delete(props.sessionId);
             if (active?.id === props.sessionId) active = null;
             if (pending?.id === props.sessionId) pending = null;
         },

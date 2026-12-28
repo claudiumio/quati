@@ -42,10 +42,20 @@ function step(state, event) {
     if (state !== event.request) return state;
     if (event.type === "failed") return { kind: "error", route: state.route, error: event.error };
     const route = state.route.tab === "summary" ? { ...state.route, pr: reference(event.data) } : state.route;
-    return { kind: "ready", route, data: event.data };
+    return { kind: "ready", route, data: event.data, bytes: state.bytes };
 }
 
-async function load(Process, cwd, route) {
+// Match cap_input in apps/desktop/src/plugin_host/ui/code_node.rs.
+function truncated(patch) {
+    if (Buffer.byteLength(patch, "utf8") > 512 * 1024) return true;
+    let lines = 0;
+    for (let i = patch.indexOf("\n"); i !== -1; i = patch.indexOf("\n", i + 1)) {
+        if (++lines === 2000) return i < patch.length - 1;
+    }
+    return false;
+}
+
+async function load(Process, cwd, route, measure) {
     async function gh(args) {
         const result = await Process.RunAsync({
             program: "gh", args, cwd, timeout: 30,
@@ -59,6 +69,7 @@ async function load(Process, cwd, route) {
             if (message.includes("remote") || message.includes("not a git repository")) throw new Error("repository");
             throw new Error("unavailable");
         }
+        if (measure) measure(Buffer.byteLength(result.stdout, "utf8"));
         return JSON.parse(result.stdout);
     }
 
@@ -86,4 +97,4 @@ async function load(Process, cwd, route) {
     return gh(["api", "--hostname", parts[2], path, "--jq", projection]);
 }
 
-module.exports = { load, step, current, filter, checkGroup, target, reference };
+module.exports = { load, step, current, filter, checkGroup, target, reference, truncated };
