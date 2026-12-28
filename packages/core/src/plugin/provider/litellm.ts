@@ -26,6 +26,7 @@ import { Variant } from "../../variant.js"
 import type { PluginInternal } from "../internal.js"
 import { configuredAPIKey, foldProvider } from "./configured.js"
 import { catalogModel, fetchModels, type Listed, Rejected } from "./discovery.js"
+import { catalogEfforts } from "./gateway.js"
 import { fingerprint } from "./gateway.js"
 import { ProviderRefresh } from "./refresh.js"
 
@@ -495,8 +496,7 @@ function register(ctx: Context, id: string, gateway: Gateway) {
           // LiteLLM forwards Claude's `cache_control` breakpoints to Anthropic, Bedrock and Vertex.
           if ((item.upstream ?? item.id).toLowerCase().includes("claude"))
             model.compatibility = { cacheFormat: "anthropic", ...model.compatibility }
-          const effort =
-            item.efforts ?? (known?.variants.length ? known.variants.map((variant) => variant.id) : undefined)
+          const effort = item.efforts ?? catalogEfforts(known)
           const reasoning = item.reasoning ?? effort !== undefined
           model.variants = reasoning
             ? [

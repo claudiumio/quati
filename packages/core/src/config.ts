@@ -8,6 +8,7 @@ import { applyEdits, modify, type ParseError, parse } from "jsonc-parser"
 import { Context, Effect, FiberHandle, FiberMap, Layer, Option, PubSub, Ref, Schema, Semaphore, Stream } from "effect"
 import { Directory, Document, Info, type Patch, type Entry, Event } from "@quati/schema/config"
 import { App } from "./app.js"
+import { providerPresets } from "./config/provider-presets.js"
 import { Credential } from "./credential.js"
 import { FlagResolve } from "./flag/resolve.js"
 import { Bus } from "./bus.js"
@@ -65,6 +66,7 @@ export interface Interface {
   readonly changes: () => Stream.Stream<Watcher.Update>
   /** Updates supported global config fields while preserving unrelated JSONC content. */
   readonly update?: (patch: Patch) => Effect.Effect<void, FSUtil.Error>
+  readonly ensureProvider?: (id: string) => Effect.Effect<void, FSUtil.Error>
   /**
    * Replaces, or clears with `undefined`, the document an integration connection contributes. It loads right after
    * managed policies: its settings layer below remote, user, and project config, while its policies outrank theirs.
@@ -564,16 +566,33 @@ export const layer = (options?: Options) =>
       yield* reloadLock.withPermit(reconcile(sources))
 
       const update = Effect.fn("Config.update")(
-        function* (patch: Patch) {
+        function* (patch: Patch | string) {
+          const preset = typeof patch === "string" ? providerPresets.get(patch) : undefined
+          if (typeof patch === "string" && !preset) return
           const directory = initial.global ?? AbsolutePath.make(globalService.config)
           const candidates = ConfigDiscovery.names.map((name) => path.join(directory, name))
-          const filepath =
-            (yield* Effect.filter(candidates, fs.isFile)).at(-1) ?? path.join(directory, "quati.jsonc")
-          const text = (yield* fs.readFileStringSafe(filepath)) ?? "{}\n"
+          const files = yield* Effect.filter(candidates, fs.isFile)
+          const filepath = files.at(-1) ?? path.join(directory, preset ? "quati.json" : "quati.jsonc")
+          const documents = yield* Effect.forEach(preset ? files : files.slice(-1), (file) => fs.readFileString(file))
+          const text = documents.at(-1) ?? "{}\n"
           const updated = yield* Effect.try({
-            try: () => applyPatch(text, patch),
+            try: () => {
+              if (typeof patch !== "string") return applyPatch(text, patch)
+              for (const document of documents) {
+                const errors: ParseError[] = []
+                const root: unknown = parse(document, errors, { allowTrailingComma: true })
+                if (errors.length || !isRecord(root)) throw new Error("Invalid global configuration")
+                for (const providers of [root.providers, root.provider]) {
+                  if (providers === undefined) continue
+                  if (!isRecord(providers)) throw new Error("Invalid providers")
+                  if (Object.hasOwn(providers, patch)) return text
+                }
+              }
+              return editConfigJson(text, ["providers", patch], preset)
+            },
             catch: (cause) => new FSUtil.FileSystemError({ method: "config.update", cause }),
           })
+          if (updated === text && preset) return
           yield* fs.writeWithDirs(filepath, updated.endsWith("\n") ? updated : `${updated}\n`)
           yield* reload().pipe(
             Effect.provide(context),
@@ -594,6 +613,7 @@ export const layer = (options?: Options) =>
           }),
         changes: () => Stream.fromPubSub(updates),
         update,
+        ensureProvider: update,
         integration: Effect.fn("Config.integration")(
           function* (integrationID, document) {
             if (!isDeepStrictEqual(integrations.get(integrationID), document)) {
