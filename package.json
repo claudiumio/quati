@@ -110,7 +110,7 @@
     "@types/mime-types": "3.0.1",
     "@types/react": "19.2.17",
     "@typescript/native": "catalog:",
-    "glob": "13.0.5",
+    "glob": "14.0.6",
     "husky": "9.1.7",
     "oxlint": "1.93.0",
     "prettier": "3.6.2",
@@ -146,7 +146,8 @@
     "bun-types": "1.4.4",
     "effect": "catalog:",
     "open": "11.0.4",
-    "solid-js": "catalog:"
+    "solid-js": "catalog:",
+    "ws": "8.23.0"
   },
   "patchedDependencies": {
     "@ai-sdk/openai-compatible@2.0.41": "patches/@ai-sdk%2Fopenai-compatible@2.0.41.patch",
