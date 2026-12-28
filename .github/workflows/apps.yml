@@ -1,10 +1,13 @@
 # Compila o Quati Code para Mac, Linux e Windows, monta os instaladores e testa cada um: instala, abre e desinstala.
 # Os arquivos ficam na página da execução, em "Artifacts". Uma tag "v1.2.3" também monta um release em rascunho, com os
 # instaladores e os checksums. Publicar o rascunho é um clique de uma pessoa.
+#
+# Na main quem compila é o dev.yml, que monta as mesmas três plataformas e publica o canal dev. Rodar este aqui
+# também em push na main compilava tudo duas vezes por merge, sem acrescentar nada: o commit já passou pelos testes
+# de instalar, abrir e desinstalar no pull request que o trouxe.
 name: Apps
 on:
   push:
-    branches: [main]
     tags: ['v*']
   pull_request:
   workflow_dispatch:
