@@ -86,6 +86,7 @@ import { ImageGenerateTool } from "../tool/plugin/image-generate.js"
 import { VideoGenerateTool } from "../tool/plugin/video-generate.js"
 import { CdTool } from "../tool/plugin/cd.js"
 import { MachineTools } from "../tool/plugin/machine.js"
+import { McpAuthenticateTool } from "../tool/plugin/mcp-authenticate.js"
 import { McpEventTools } from "../tool/plugin/mcp-events.js"
 import { McpResourceTools } from "../tool/plugin/mcp-resource.js"
 import { QuatiTools } from "../tool/plugin/quati.js"
@@ -249,6 +250,7 @@ const pre = [
   VideoGenerateTool.Plugin,
   ClassifyTool.Plugin,
   QuatiTools.Plugin,
+  McpAuthenticateTool.Plugin,
   McpEventTools.Plugin,
   McpResourceTools.Plugin,
   QuestionTool.Plugin,

@@ -17,7 +17,7 @@ const integration = (id: string, methods: IntegrationInfo["methods"], connected 
   connections: connected ? [{ type: "credential", method: "oauth", id: "cred_1", label: "Work" }] : [],
 })
 
-test("offers only OAuth-capable MCP servers by their server identity", () => {
+test("offers only MCP servers with a sign-in or key by their server identity", () => {
   expect(
     mcpAuthChoices(
       [
@@ -37,6 +37,7 @@ test("offers only OAuth-capable MCP servers by their server identity", () => {
       ],
     ),
   ).toEqual([
+    { value: "mcp_key", label: "API key only", category: "MCP", connected: false, hint: undefined },
     { value: "mcp_github", label: "GitHub", category: "MCP", connected: false, hint: undefined },
     { value: "mcp_linear", label: "Linear", category: "MCP", connected: true, hint: "needs authentication" },
     { value: "mcp_sentry", label: "Sentry", category: "MCP", connected: false, hint: "failed" },

@@ -134,6 +134,9 @@ impl App {
                 *self.kernel.slots.get_mut(&TAIL_CHANGE) = TailChange::Live { route, from };
             }
         }
+        if ty == "form.created" && tx.window_visible() {
+            self.open_mcp_sign_in(&e.data);
+        }
         let reacted = self.react_with(e, Some(tx));
         // An inbox event can admit the next waiting Requeue; this commit still owns the `Tx`.
         reacted | promoted | crate::queue::flush_descents(self, tx)
@@ -144,6 +147,18 @@ impl App {
             &*self.route,
             Route::Session { server, id } if id == sid && *server == servers::runtime::current()
         )
+    }
+
+    /// The agent asked for an MCP sign-in in the shown session: starts it as the server's own button
+    /// does. The form only waits for the server to connect, so a key never passes through it.
+    fn open_mcp_sign_in(&mut self, data: &Value) {
+        let form = &data["form"];
+        let (Some(sid), Some(name)) = (form["sessionID"].as_str(), form["metadata"]["server"].as_str()) else { return };
+        if form["metadata"]["kind"] != "mcp-authenticate" || !self.showing_here(sid) {
+            return;
+        }
+        let dir = data["eventLocation"]["directory"].as_str().unwrap_or_default();
+        quati_feature_mcp::toggle_server_on(self, servers::runtime::current(), dir, name, true);
     }
 
     /// The shown session's tail changes without a stream event: Stop turns a run's actions back

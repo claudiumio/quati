@@ -76,6 +76,8 @@ pub struct Toggle {
 #[derive(Clone, Debug)]
 pub enum ToggleOutcome {
     Listed { list: Vec<McpServer>, started: Option<(String, Authorization)> },
+    /// The server takes a key instead of a browser sign-in; `label` says which and where it goes.
+    NeedsKey { list: Vec<McpServer>, integration: String, label: String },
     Threw(String),
 }
 
@@ -98,6 +100,7 @@ pub enum McpRequest {
     Toggle { toggle: Toggle, enabled: bool },
     OauthStatus { dir: String, integration: String, attempt: String, poll: Attempt },
     OauthComplete { dir: String, integration: String, attempt: String, submit: Attempt, code: String },
+    ConnectKey { dir: String, integration: String, attempt: String, submit: Attempt, key: String },
     SyncAfterSignIn { dir: String, attempt: String, sync: Attempt },
     OauthCancel { dir: String, integration: String, attempt: String },
     SignOut { toggle: Toggle },
@@ -609,6 +612,12 @@ fn apply_settled(host: &mut dyn McpHost, toggle: &Toggle, outcome: ToggleOutcome
     tx.instant();
     let mut auth_rejected = false;
     let (event, list) = match outcome {
+        ToggleOutcome::NeedsKey { list, integration, label } => {
+            if host.mcp().toggles.contains(toggle) {
+                sign_in::open_key(host, toggle, integration, label, tx);
+            }
+            (Event::ToggleSucceeded { toggle }, Some(list))
+        }
         ToggleOutcome::Threw(error) => (Event::ToggleFailed { toggle, error, server: false }, None),
         ToggleOutcome::Listed { list, started } => {
             if let Some((integration, auth)) = started {

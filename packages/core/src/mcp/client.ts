@@ -53,6 +53,7 @@ import { Mcp } from "@quati/schema/mcp"
 import type { Session } from "@quati/schema/session"
 import { isRecord } from "@quati/util/record"
 import { codecFor } from "../tool/runtime.js"
+import type { McpConnection } from "./connection.js"
 import { McpStdio } from "./stdio.js"
 import { McpTarget } from "./target.js"
 import { EventStreamRejectedError, EventStreamTerminatedError, reopen } from "./event-stream.js"
@@ -362,7 +363,7 @@ export interface ConnectOptions {
   /** Resolves a relative stdio `cwd` and is the default one, and is the root `roots/list` answers with. */
   readonly directory: string
   /** Remote only. A 401 the provider cannot recover from ends in UnauthorizedError → needs_auth. */
-  readonly authProvider?: AuthProvider
+  readonly authProvider?: McpConnection.Auth
   readonly elicitation?: ElicitationHandler
   readonly clientInfo?: Implementation
   /** False declares no roots and leaves `roots/list` unanswered, for a connection no one directory owns. */
@@ -621,7 +622,7 @@ export const connect = Effect.fnUntraced(function* (options: ConnectOptions) {
     const dialed = McpTarget.dialUrl(target.url, target.config.codemode)
     const open = Effect.fnUntraced(function* (url: URL, protocol: ConfigMCP.Protocol, startup?: number) {
       session.transport = new StreamableHTTPClientTransport(url, {
-        requestInit: target.config.headers ? { headers: target.config.headers } : undefined,
+        requestInit: { headers: { ...target.config.headers, ...provider?.headers } },
         authProvider,
         fetch,
       })

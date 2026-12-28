@@ -50,6 +50,13 @@ export function parseInline(text: string): Option.Option<Document> {
 
 export type IntegrationResult = ConfigIntegration.IntegrationResult
 
+export interface UnsetMcpEnv {
+  /** The unset variables the server references as `{env:VAR}`, anywhere in its config. */
+  readonly names: ReadonlyArray<string>
+  /** The remote headers that reference them, as written in the file. */
+  readonly headers: Readonly<Record<string, string>>
+}
+
 export interface Interface {
   /** Returns location config documents and discovery sources from lowest to highest priority. */
   readonly entries: () => Effect.Effect<Entry[]>
@@ -64,6 +71,8 @@ export interface Interface {
    * source files they parse and rebuild their own state.
    */
   readonly changes: () => Stream.Stream<Watcher.Update>
+  /** The unset variables each configured MCP server references in its config file, for servers that have any. */
+  readonly unsetMcpEnv?: () => Effect.Effect<ReadonlyMap<string, UnsetMcpEnv>>
   /** Updates supported global config fields while preserving unrelated JSONC content. */
   readonly update?: (patch: Patch) => Effect.Effect<void, FSUtil.Error>
   readonly ensureProvider?: (id: string) => Effect.Effect<void, FSUtil.Error>
@@ -160,6 +169,8 @@ export const layer = (options?: Options) =>
       const app = yield* App.Service
       const overrides = yield* FlagResolve.Overrides
       const integrations = new Map<string, ConfigIntegration.Document>()
+      // Substitution leaves an empty value behind, so each file's unset MCP variables are recorded as it loads.
+      const unsetMcpEnv = new Map<string, ReadonlyMap<string, UnsetMcpEnv>>()
       // Integrations set their documents from outside this layer, so their reloads run with its services.
       const context = yield* Effect.context<FSUtil.Service | Global.Service | Location.Service>()
       const reloadLock = Semaphore.makeUnsafe(1)
@@ -206,6 +217,14 @@ export const layer = (options?: Options) =>
         const substituted = yield* ConfigVariable.substitute({ type: "path", path: filepath, text, references })
         const info = yield* parseInfo(substituted, filepath)
         if (!info) return
+        // The key a server asks for replaces its variable, so the other substitutions, files included, are already done.
+        const resolved = yield* ConfigVariable.substituteFileReferences({
+          type: "path",
+          path: filepath,
+          text,
+          references,
+        })
+        unsetMcpEnv.set(filepath, findUnsetMcpEnv(resolved))
         return new Document({ type: "document", path: AbsolutePath.make(filepath), info })
       })
 
@@ -495,6 +514,7 @@ export const layer = (options?: Options) =>
       })
 
       const reloadUnlocked = Effect.fn("Config.reload")(function* () {
+        const previousUnset = new Map(unsetMcpEnv)
         const next = yield* load(yield* ConfigDiscovery.discover(options))
         isInput = next.isInput
         integrationResults = next.integrationResults
@@ -502,7 +522,10 @@ export const layer = (options?: Options) =>
         const compatibilityChanged =
           !isDeepStrictEqual(sources.claude, next.sources.claude) ||
           !isDeepStrictEqual(sources.agents, next.sources.agents)
-        if (isDeepStrictEqual(configs, next.configs) && !compatibilityChanged) return
+        // A header that starts referencing an unset variable leaves the substituted document equal, so the metadata
+        // it feeds is part of what changed.
+        const unsetChanged = !isDeepStrictEqual(previousUnset, unsetMcpEnv)
+        if (isDeepStrictEqual(configs, next.configs) && !compatibilityChanged && !unsetChanged) return
         sources = next.sources
         configs = next.configs
         yield* bus.publish(Event.Updated, {})
@@ -618,6 +641,20 @@ export const layer = (options?: Options) =>
             agents: Effect.filter(sources.agents, fs.isDir),
           }),
         changes: () => Stream.fromPubSub(updates),
+        unsetMcpEnv: () =>
+          Effect.sync(() => {
+            const result = new Map<string, UnsetMcpEnv>()
+            // Later documents replace a server whole, so only the last one to define it counts.
+            for (const entry of configs) {
+              if (entry.type !== "document") continue
+              for (const name of Object.keys(entry.info.mcp?.servers ?? {})) {
+                const unset = entry.path && unsetMcpEnv.get(entry.path)?.get(name)
+                if (unset) result.set(name, unset)
+                else result.delete(name)
+              }
+            }
+            return result
+          }),
         update,
         ensureProvider: update,
         integration: Effect.fn("Config.integration")(
@@ -670,6 +707,24 @@ export function configured(options?: Options) {
 }
 
 export const node = configured()
+
+function findUnsetMcpEnv(text: string): ReadonlyMap<string, UnsetMcpEnv> {
+  const input: unknown = parse(text, [], { allowTrailingComma: true })
+  if (!isRecord(input) || !isRecord(input.mcp)) return new Map()
+  // V1 configs name servers directly under `mcp`.
+  const servers = { ...input.mcp, ...(isRecord(input.mcp.servers) ? input.mcp.servers : {}) }
+  return new Map(
+    Object.entries(servers).flatMap(([name, server]) => {
+      const names = ConfigVariable.unsetEnv(server)
+      if (names.length === 0) return []
+      const headers = Object.entries(isRecord(server) && isRecord(server.headers) ? server.headers : {}).filter(
+        (header): header is [string, string] =>
+          typeof header[1] === "string" && ConfigVariable.unsetEnv(header[1]).length > 0,
+      )
+      return [[name, { names, headers: Object.fromEntries(headers) }] as const]
+    }),
+  )
+}
 
 function applyPatch(text: string, patch: Patch) {
   const withShell = patch.shell !== undefined ? editConfigJson(text, ["shell"], patch.shell ?? undefined) : text

@@ -261,6 +261,9 @@ impl Feature<App> for McpFeature {
 // scrolls in it.
 #[cfg(not(target_arch = "wasm32"))]
 rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
+    ("mcp-sign-in-key", |s| {
+        s.mcp_mut().sign_in = Some(sign_in::SignIn::key_preview("box".into(), "BOX_API_KEY for api.example.com".into(), "example-key"));
+    }),
     ("mcp-sign-in-long", |s| {
         use std::fmt::Write as _;
         // One buffer for the 30 lines (~70 bytes each), with no `Vec<String>` to join.

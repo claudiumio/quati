@@ -41,7 +41,7 @@ function icon(status: McpServer["status"]) {
 function describe(status: McpServer["status"]) {
   switch (status.status) {
     case "needs_auth":
-      return "needs authentication"
+      return `needs authentication: ${status.error}`
     case "failed":
       return `failed: ${status.error}`
     default:

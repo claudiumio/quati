@@ -169,6 +169,8 @@ export interface Open extends Configuration {
   /** What the Location's tool registry asks before running a tool; allows everything by default. */
   readonly permission?: Layer.Layer<Permission.Service>
   readonly directory?: string
+  /** The unset variables config reports for each configured server. */
+  readonly unsetMcpEnv?: Record<string, Config.UnsetMcpEnv>
   readonly flags?: string
   /** Registers OAuth servers as integrations; a stub that accepts every registration by default, or the real one. */
   readonly integration?: Layer.Layer<Integration.Service> | "real"
@@ -247,7 +249,12 @@ const makeWorld = (options?: { readonly database?: string }) =>
             Bus.node.replace(Layer.succeed(Bus.Service, bus)),
             Credential.node.replace(Layer.succeed(Credential.Service, credentials)),
             McpPool.node.replace(Layer.succeed(McpPool.Service, pool)),
-            Config.node.replace(Layer.succeed(Config.Service, Context.get(config, Config.Service))),
+            Config.node.replace(
+              Layer.succeed(Config.Service, {
+                ...Context.get(config, Config.Service),
+                unsetMcpEnv: () => Effect.succeed(new Map(Object.entries(input.unsetMcpEnv ?? {}))),
+              }),
+            ),
             // Flags follow the config, so `configure` can turn one on or off.
             Flag.node.replace(
               Flag.layer.pipe(

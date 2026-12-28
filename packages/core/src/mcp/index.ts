@@ -35,6 +35,8 @@ import { makeLocationNode } from "@quati/util/effect/app-node"
 import { httpFetch } from "@quati/util/effect/app-node-platform"
 import { Credential } from "../credential.js"
 import { Bus } from "../bus.js"
+import { Config } from "../config.js"
+import { ConfigVariable } from "../config/variable.js"
 import { Environment } from "../environment/index.js"
 import { Flag } from "../flag.js"
 import { Form } from "../form.js"
@@ -160,6 +162,14 @@ const advance = (entry: ServerEntry, transition: McpLifecycle.Transition) => {
 
 const status = (entry: ServerEntry): Status =>
   entry.phase._tag === "Idle" && entry.connection.client ? { status: "connected" } : McpLifecycle.offline(entry.phase)
+
+const decodeHeaders = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Record(Schema.String, Schema.String)))
+
+// An unset variable reads as an empty value, which servers refuse like a bad credential, so name the likely cause.
+const explainUnset = (status: Status, unset: ReadonlyArray<string>): Status =>
+  unset.length > 0 && (status.status === "needs_auth" || status.status === "failed")
+    ? { ...status, error: `Unset environment variable: ${unset.join(", ")}. ${status.error}` }
+    : status
 
 // A client-hosted MCP server attached over a connection the client opened. Internal: never listed,
 // never reconciled against config, and removed entirely once its scope or connection closes.
@@ -452,6 +462,8 @@ export const layer = (options?: Options) =>
       const integration = yield* Integration.Service
       const credentials = yield* Credential.Service
       const identities = yield* Identity.Service
+      const config = yield* Config.Service
+      const unsetEnv = config.unsetMcpEnv?.() ?? Effect.succeed(new Map<string, Config.UnsetMcpEnv>())
       const fetch = yield* FetchHttpClient.Fetch
       const pool = yield* McpPool.Service
       const kv = yield* KV.Service
@@ -469,6 +481,7 @@ export const layer = (options?: Options) =>
 
       const entries = new Map<ServerName, ServerEntry>()
       const attached = new Map<ServerName, AttachedEntry[]>()
+      const overrides = new Map<ServerName, Mcp.ServerConfig | false>()
       // Serializes lifecycle operations per server. Anything taking this lock from a connection
       // callback must stay forked: lifecycle operations close scopes while holding it, firing onClose.
       const locks = KeyedMutex.makeUnsafe<ServerName>()
@@ -588,6 +601,15 @@ export const layer = (options?: Options) =>
           ),
         )
 
+      // The one key a remote server's headers ask for as `{env:VAR}` while the variable is unset. The user can save it
+      // as the server's credential instead. A variable that is set always wins, as its value is already in the config.
+      const keyOf = Effect.fnUntraced(function* (name: ServerName, entry: ServerEntry) {
+        if (entry.identity || overrides.has(name) || !remoteTarget(entry)) return undefined
+        const headers = (yield* unsetEnv).get(name)?.headers
+        const names = ConfigVariable.unsetEnv(headers)
+        return headers && names.length === 1 ? { name: names[0], headers } : undefined
+      })
+
       // Register every remote server as an OAuth integration so credentials live in the global store
       // rather than in committed config. Servers that connect anonymously simply never use the method.
       const register = Effect.fnUntraced(function* (name: ServerName, entry: ServerEntry) {
@@ -598,7 +620,8 @@ export const layer = (options?: Options) =>
         // A server that uses an identity signs in only through it: an `oidc` identity's shared sign-in, or none for a
         // command identity, which needs no sign-in.
         if (entry.identity && identity?.type !== "oidc") return
-        if (!entry.identity && target.config.oauth === false) return
+        const key = yield* keyOf(name, entry)
+        if (!entry.identity && !key && target.config.oauth === false) return
         // Key identity on name + url, not url alone: two configs for the same url under different names are
         // distinct logical servers that may hold different accounts, so they must not share a credential row.
         const suffix =
@@ -624,18 +647,21 @@ export const layer = (options?: Options) =>
             editor.method.update(
               entry.identity && identity?.type === "oidc"
                 ? Identity.signIn({ integrationID, id: entry.identity, identity, fetch })
-                : {
-                    integrationID,
-                    method: { id: methodID, type: "oauth", label: name },
-                    authorize: () =>
-                      Effect.gen(function* () {
-                        const { McpOAuth } = yield* Effect.promise(() => import("./oauth.js"))
-                        return yield* McpOAuth.authorize({ name, target, integrationID, methodID }).pipe(
-                          Effect.provideService(Credential.Service, credentials),
-                          Effect.provideService(FetchHttpClient.Fetch, fetch),
-                        )
-                      }),
-                  },
+                : key
+                  ? // The label says where the key goes, since a project's config can name any server.
+                    { integrationID, method: { type: "key", label: `${key.name} for ${target.url.host}` } }
+                  : {
+                      integrationID,
+                      method: { id: methodID, type: "oauth", label: name },
+                      authorize: () =>
+                        Effect.gen(function* () {
+                          const { McpOAuth } = yield* Effect.promise(() => import("./oauth.js"))
+                          return yield* McpOAuth.authorize({ name, target, integrationID, methodID }).pipe(
+                            Effect.provideService(Credential.Service, credentials),
+                            Effect.provideService(FetchHttpClient.Fetch, fetch),
+                          )
+                        }),
+                    },
             )
           })
           .pipe(Scope.provide(scope))
@@ -690,10 +716,23 @@ export const layer = (options?: Options) =>
         const { McpOAuth } = yield* Effect.promise(() => import("./oauth.js"))
         if (entry.identity)
           return yield* McpOAuth.identityProvider({ server: name, identity: entry.identity, identities })
-        return yield* McpOAuth.connectProvider({ server: name, target, credential }).pipe(
+        const provider = yield* McpOAuth.connectProvider({ server: name, target, credential }).pipe(
           Effect.provideService(Credential.Service, credentials),
           Effect.provideService(FetchHttpClient.Fetch, fetch),
         )
+        const key = yield* keyOf(name, entry)
+        if (!key || credential?.value.type !== "key") return provider
+        const saved = credential.value.key
+        // The headers are written as JSON, so the key goes in escaped: a key holding a backslash must read back as
+        // itself. Variables that are set still resolve, as they did for every other header in the config.
+        const escape = (value: string) => JSON.stringify(value).slice(1, -1)
+        const headers = decodeHeaders(
+          JSON.stringify(key.headers).replace(/\{env:([^}]+)\}/g, (token, name: string) => {
+            const value = name === key.name ? saved : process.env[name]
+            return value === undefined ? token : escape(value)
+          }),
+        )
+        return { ...provider, headers }
       })
 
       // Reconnect only when a request needs the server. The caller holds the server lock, so concurrent requests
@@ -1249,7 +1288,6 @@ export const layer = (options?: Options) =>
       })
 
       let booted = false
-      const overrides = new Map<ServerName, Mcp.ServerConfig | false>()
       const reconcileLock = Semaphore.makeUnsafe(1)
       const reconcile = Effect.fnUntraced(function* () {
         const servers = state.get()
@@ -1354,12 +1392,17 @@ export const layer = (options?: Options) =>
         transform: state.transform,
         reload: state.reload,
         servers: Effect.fn("MCP.servers")(function* () {
+          const unset = yield* unsetEnv
           return Array.from(entries)
             .toSorted(([a], [b]) => a.localeCompare(b))
             .map(
               ([name, entry]): ServerInfo => ({
                 name,
-                status: status(entry),
+                // The variables don't matter to a server added at runtime, or one that uses a saved credential.
+                status: explainUnset(
+                  status(entry),
+                  overrides.has(name) || entry.credentialID ? [] : (unset.get(name)?.names ?? []),
+                ),
                 title: entry.connection.client?.title,
                 integrationID: entry.integrationID,
               }),
@@ -1641,6 +1684,7 @@ export function configured(options?: Options) {
       Location.node,
       Environment.node,
       Bus.node,
+      Config.node,
       Form.node,
       Integration.node,
       Credential.node,
