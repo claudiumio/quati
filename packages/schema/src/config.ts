@@ -137,6 +137,8 @@ export const Patch = Schema.Struct({
   }).pipe(optional),
   experimental: Schema.Struct({
     mcp_apps: Schema.NullOr(Schema.Boolean).pipe(optional),
+    codemode: Schema.NullOr(Schema.Boolean).pipe(optional),
+    full_codemode: Schema.NullOr(Schema.Boolean).pipe(optional),
   }).pipe(optional),
 }).annotate({ identifier: "Config.Patch" })
 export interface Patch extends Schema.Schema.Type<typeof Patch> {}

@@ -4,6 +4,7 @@
 
 pub mod about;
 pub mod appearance;
+pub mod code_mode;
 pub mod console_link;
 pub mod experimental;
 pub mod extensions;
@@ -87,6 +88,8 @@ pub struct State {
     pub project: project::State,
     /// Explicit save state machine for the server-backed Settings › Experimental › MCP Apps toggle.
     pub mcp_apps: experimental::McpAppsState,
+    /// Save state machine for the server-backed Settings › General › Code Mode select.
+    pub code_mode: code_mode::SaveState,
 }
 
 impl State {
@@ -96,6 +99,7 @@ impl State {
         self.worktrees.has_pending_work()
             || matches!(self.server.wait, servers::unavailable::Wait::Armed { .. })
             || matches!(self.mcp_apps, experimental::McpAppsState::Saving { .. })
+            || matches!(self.code_mode, code_mode::SaveState::Saving { .. })
     }
 
     /// Takes focus out of every field on the pages.
@@ -385,7 +389,7 @@ pub(crate) fn select_choice<H: SettingsHost + PopupHost + 'static>(
 ) -> El {
     let options = enable_all_options((ch.options)(s));
     let write = ch.set;
-    select_with_highlight(
+    let trigger = select_with_highlight(
         s,
         p,
         SelectSpec {
@@ -396,7 +400,11 @@ pub(crate) fn select_choice<H: SettingsHost + PopupHost + 'static>(
             pick: std::rc::Rc::new(move |host, id, tx| write.apply(host, id, tx)),
             highlight: ch.preview,
         },
-    )
+    );
+    if ch.enabled.is_some_and(|enabled| !enabled(s)) {
+        return trigger.disabled(true).opacity(0.5);
+    }
+    trigger
 }
 
 #[inline(never)]

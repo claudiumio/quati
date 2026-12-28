@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { Schema } from "effect"
 import { Config } from "../src/config.js"
 import { ConfigAgent } from "../src/config/agent.js"
+import { ConfigExperimental } from "../src/config/experimental.js"
 import { ConfigFlag } from "../src/config/flag.js"
 import { ConfigMCP } from "../src/config/mcp.js"
 import { ConfigPolicy } from "../src/config/policy.js"
@@ -10,6 +11,15 @@ import { Mcp } from "../src/mcp.js"
 import { Provider } from "../src/provider.js"
 import { AbsolutePath } from "../src/schema.js"
 import { WebSearch } from "../src/websearch.js"
+
+test("Code Mode flags describe their release defaults correctly", () => {
+  for (const key of ["codemode", "full_codemode", "codemode_shell_timeout"] as const) {
+    const description = ConfigExperimental.Info.fields[key].ast.annotations?.description
+    expect(description).toContain("On by default in every build")
+    expect(description).not.toContain("off in releases")
+  }
+  expect(ConfigExperimental.Info.fields.codemode_agents.ast.annotations?.description).toContain("off in releases")
+})
 
 describe("Config.Entry", () => {
   test("round-trips tool.use and rejects unsupported action spellings", () => {

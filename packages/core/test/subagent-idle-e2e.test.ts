@@ -483,7 +483,7 @@ describe("subagent idle reports end to end", () => {
     "reports immediately with running background work and again after the shell exits",
     () =>
       Effect.gen(function* () {
-        const h = yield* harness()
+        const h = yield* harness({ config: { experimental: { full_codemode: false } } })
         const release = path.join(h.dir.path, "release")
         const command =
           process.platform === "win32"
@@ -663,6 +663,7 @@ describe("subagent idle reports end to end", () => {
         const h = yield* harness({
           config: {
             permissions: [{ action: "*", resource: "*", effect: "allow" }],
+            experimental: { full_codemode: false },
           },
         })
         const release = path.join(h.dir.path, "release")

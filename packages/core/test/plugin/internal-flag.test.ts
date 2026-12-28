@@ -125,6 +125,13 @@ describe("Flag-driven tool reloads", () => {
       const tools = yield* Tool.Service
       const config = yield* Config.Test
       const bus = yield* Bus.Service
+      const direct = new Document({
+        type: "document",
+        info: new Info({ experimental: new ConfigExperimental.Info({ full_codemode: false }) }),
+      })
+      yield* config.setEntries([direct])
+      yield* bus.publish(Event.Updated, {})
+      yield* drain
       yield* TodoTool.Plugin.effect(host)
       yield* ArtifactTools.Plugin.effect(host)
       yield* WebSearchTool.Plugin.effect(host)
@@ -145,7 +152,7 @@ describe("Flag-driven tool reloads", () => {
       expect((yield* tools.list()).map((tool) => tool.id)).toContain("quati_session_interrupt")
       expect((yield* toolDefinitions(tools)).map((tool) => tool.name)).toContain("websearch")
 
-      yield* config.setEntries([new Document({ type: "document", info: new Info({ shell: "/bin/sh" }) })])
+      yield* config.setEntries([direct, new Document({ type: "document", info: new Info({ shell: "/bin/sh" }) })])
       yield* bus.publish(Event.Updated, {})
       yield* drain
       expect(builds.count).toBe(initial)
@@ -167,7 +174,7 @@ describe("Flag-driven tool reloads", () => {
       expect((yield* toolDefinitions(tools)).map((tool) => tool.name)).toContain(CancelTool.name)
       expect((yield* toolDefinitions(tools)).map((tool) => tool.name)).not.toContain("websearch")
 
-      yield* config.setEntries([])
+      yield* config.setEntries([direct])
       yield* bus.publish(Event.Updated, {})
       yield* drain
       expect(builds.count).toBe(initial + 2)

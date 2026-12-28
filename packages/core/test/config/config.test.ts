@@ -2707,6 +2707,11 @@ describe("Config", () => {
                 yield* Effect.promise(() => fs.readFile(path.join(global, "quati.jsonc"), "utf8")),
               )
               expect(afterSecond).toEqual({ experimental: {} })
+              yield* config.update!({ experimental: { codemode: true, full_codemode: false } })
+              const afterThird = JSON.parse(
+                yield* Effect.promise(() => fs.readFile(path.join(global, "quati.jsonc"), "utf8")),
+              )
+              expect(afterThird).toEqual({ experimental: { codemode: true, full_codemode: false } })
               const limit = Effect.fnUntraced(function* () {
                 return (yield* config.entries()).flatMap((entry) =>
                   entry.type === "document" ? [entry.info.compaction?.limit] : [],

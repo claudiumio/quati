@@ -1,8 +1,10 @@
 //! Off-thread server jobs scheduled by Settings pages (`SettingsJob`, `SettingsRequest`,
 //! `SettingsReply`) and applied back on the UI thread via [`apply_reply`].
 
+use std::collections::BTreeMap;
+
 use quati_i18n::t;
-use quati_kit::client::{PluginEndpoint, Server};
+use quati_kit::client::{FlagsOutcome, PluginEndpoint, Server};
 use quati_kit::integration::location_query;
 use quati_kit::model::{ConsoleMcp, PluginInfo, Project, SkillInfo, console_mcps, parse_project, plugin_labels};
 use quati_kit::path::{same as same_path, trim as trim_path};
@@ -13,6 +15,7 @@ use rune::Tx;
 use serde_json::{Value, json};
 
 use crate::host::SettingsHost;
+use crate::pages::code_mode::CodeModeLevel;
 use crate::pages::extensions;
 use crate::pages::plugin_update;
 use crate::pages::project::Field as ProjectField;
@@ -108,6 +111,10 @@ pub enum SettingsRequest {
         key: ServerKey,
         value: bool,
     },
+    SetCodeMode {
+        key: ServerKey,
+        level: CodeModeLevel,
+    },
     LoadGoUsage {
         key: ServerKey,
         active_dir: Option<String>,
@@ -158,7 +165,7 @@ pub enum PluginUpdateResult {
 }
 
 /// Result of a [`SettingsRequest`], applied on the UI thread by [`apply_reply`].
-/// Failure when toggling the server's `experimental.mcp_apps` flag.
+/// Failure when changing the server's `experimental.mcp_apps` flag or its Code Mode level.
 #[derive(Clone, Debug)]
 pub enum McpAppsSaveError {
     Wire(WireError),
@@ -244,6 +251,11 @@ pub enum SettingsReply {
         value: bool,
         outcome: Result<(), McpAppsSaveError>,
     },
+    CodeModeSaved {
+        key: ServerKey,
+        level: CodeModeLevel,
+        outcome: Result<(), McpAppsSaveError>,
+    },
     GoUsageLoaded {
         key: ServerKey,
         generation: u64,
@@ -320,6 +332,19 @@ async fn load_console_sources(srv: &Server, active_dir: Option<&str>, default_di
         None => None,
     };
     Ok(console_mcps(&entries, active.as_deref()))
+}
+
+async fn write_experimental_flags(
+    srv: &Server,
+    body: Value,
+    applied: impl FnOnce(&BTreeMap<String, bool>) -> bool,
+) -> Result<(), McpAppsSaveError> {
+    srv.write("PATCH", "/api/experimental/config", Some(body)).await.map_err(McpAppsSaveError::Wire)?;
+    srv.write("POST", "/api/location/reload", None).await.map_err(McpAppsSaveError::Wire)?;
+    match srv.flags(None).await {
+        FlagsOutcome::Loaded { flags, .. } if !applied(&flags) => Err(McpAppsSaveError::Overridden),
+        _ => Ok(()),
+    }
 }
 
 /// Executes a [`SettingsRequest`] off the UI thread against `srv`.
@@ -457,25 +482,18 @@ pub async fn execute_request(srv: &Server, request: SettingsRequest) -> Settings
             SettingsReply::ServerShellSaved { key, previous, failed }
         }
         SettingsRequest::SetMcpApps { key, value } => {
-            let outcome = if let Err(e) = srv.write(
-                "PATCH",
-                "/api/experimental/config",
-                Some(json!({ "experimental": { "mcp_apps": value } })),
-            ).await {
-                Err(McpAppsSaveError::Wire(e))
-            } else if let Err(e) = srv.write("POST", "/api/location/reload", None).await {
-                Err(McpAppsSaveError::Wire(e))
-            } else {
-                match srv.flags(None).await {
-                    quati_kit::client::FlagsOutcome::Loaded { flags, .. }
-                        if (flags.get("mcp_apps").copied() == Some(true)) != value =>
-                    {
-                        Err(McpAppsSaveError::Overridden)
-                    }
-                    _ => Ok(()),
-                }
-            };
+            let body = json!({ "experimental": { "mcp_apps": value } });
+            let outcome = write_experimental_flags(srv, body, |flags| flags.get("mcp_apps").copied() == Some(value)).await;
             SettingsReply::McpAppsSaved { key, value, outcome }
+        }
+        SettingsRequest::SetCodeMode { key, level } => {
+            let (codemode, full) = level.flags();
+            let body = json!({ "experimental": { "codemode": codemode, "full_codemode": full } });
+            let outcome = write_experimental_flags(srv, body, |flags| {
+                flags.get("codemode").copied() == Some(codemode)
+                    && flags.get("full_codemode").copied() == Some(full)
+            }).await;
+            SettingsReply::CodeModeSaved { key, level, outcome }
         }
         SettingsRequest::LoadGoUsage { key, active_dir, generation } => {
             let path = format!("/api/experimental/usage/limits{}", location_query(active_dir.as_deref()));
@@ -701,6 +719,22 @@ pub fn apply_reply(host: &mut dyn SettingsHost, reply: SettingsReply, tx: &mut T
                     host.on_mcp_apps_changed(&key, None, tx);
                     host.toast_failed_wire(t!("common.requestFailed").into(), &e);
                 }
+            }
+        }
+        SettingsReply::CodeModeSaved { key, level, outcome } => {
+            tx.instant();
+            crate::pages::code_mode::step(
+                &mut host.settings_pages_mut().code_mode,
+                crate::pages::code_mode::SaveEvent::Saved { server: key.clone(), level },
+            );
+            host.on_code_mode_changed(&key, outcome.is_ok().then_some(level), tx);
+            match outcome {
+                Ok(()) => {}
+                Err(McpAppsSaveError::Overridden) => host.toast_fail(
+                    t!("common.requestFailed").into(),
+                    t!("rune.settings.general.row.codeMode.overridden").into(),
+                ),
+                Err(McpAppsSaveError::Wire(e)) => host.toast_failed_wire(t!("common.requestFailed").into(), &e),
             }
         }
         SettingsReply::GoUsageLoaded { key, generation, go } => {

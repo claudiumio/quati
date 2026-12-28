@@ -22,6 +22,7 @@ use quati_kit::model::Project;
 use quati_kit::servers::ServerKey;
 use quati_servers::ServerConn;
 use quati_servers::plugin_server::{PluginStage, PluginStatus};
+use quati_feature_settings::pages::code_mode::CodeModeLevel;
 use quati_kit::wire_error::WireError;
 use quati_pickers::Model;
 use rune::{El, Tx};
@@ -172,6 +173,17 @@ impl SettingsHost for App {
         let _ = (server, enabled, tx);
     }
 
+    fn code_mode_level(&self, server: &ServerKey) -> Option<CodeModeLevel> {
+        crate::session::meta::flags::code_mode_level(self, server)
+    }
+
+    fn on_code_mode_changed(&mut self, server: &ServerKey, level: Option<CodeModeLevel>, tx: &mut Tx) {
+        if let Some(level) = level {
+            crate::session::meta::flags::set_cached_code_mode(self, server, level);
+        }
+        crate::session::meta::flags::connection_replaced(self, server);
+        tx.instant();
+    }
     fn narrow_sm(&self) -> bool {
         self.layout.narrow.sm()
     }

@@ -37,6 +37,10 @@ const every = (
 ): Record<Flag.Key, Flag.State> => ({
   ...Record.map(ConfigFlag.registry, () => state),
   todo: state.source === "default" ? { enabled: true, source: "default" } : state,
+  ...Record.map(
+    { codemode: true, full_codemode: true, codemode_shell_timeout: true },
+    (): Flag.State => (state.source === "default" ? { enabled: true, source: "default" } : state),
+  ),
   model_speeds: { enabled: false, source: "default" },
   quati_api: local,
 })
@@ -71,6 +75,36 @@ describe("Flag.resolve", () => {
     },
   )
 
+  test.each(["codemode", "full_codemode", "codemode_shell_timeout"] as const)(
+    "%s is on in every build until the user turns it off",
+    (key) => {
+      const resolve = (input: Partial<Parameters<typeof Flag.resolve>[0]>) =>
+        Flag.resolve({ entries: [], channel: "latest", ...input })[key]
+      for (const channel of ["local", "dev", "beta", "latest", "unknown"])
+        expect(resolve({ channel })).toEqual({ enabled: true, source: "default" })
+      expect(resolve({ entries: [document({ [key]: false })] })).toEqual({ enabled: false, source: "config" })
+      expect(resolve({ overrides: `-${key}` })).toEqual({ enabled: false, source: "env" })
+      // A project's own `experimental` block doesn't undo the global choice unless it sets the same key.
+      expect(resolve({ entries: [document({ [key]: false }), document({ mcp_apps: true })] })).toEqual({
+        enabled: false,
+        source: "config",
+      })
+      expect(resolve({ entries: [document({ [key]: false }), document({ [key]: true })] })).toEqual({
+        enabled: true,
+        source: "config",
+      })
+    },
+  )
+
+  test("turning codemode off turns full_codemode off with it", () => {
+    const resolve = (experimental: { codemode?: boolean; full_codemode?: boolean }) => {
+      const flags = Flag.resolve({ entries: [document(experimental)], channel: "latest" })
+      return [flags.codemode.enabled, flags.full_codemode.enabled]
+    }
+    expect(resolve({ codemode: false, full_codemode: true })).toEqual([false, false])
+    expect(resolve({ codemode: false })).toEqual([false, false])
+    expect(resolve({ full_codemode: false })).toEqual([true, false])
+  })
   test("quati_api defaults to on in local and dev builds and stays unavailable in releases", () => {
     const resolve = (channel: string, overrides?: string, experimental?: { quati_api?: boolean }) =>
       Flag.resolve({ entries: experimental ? [document(experimental)] : [], channel, overrides }).quati_api
@@ -91,7 +125,7 @@ describe("Flag.resolve", () => {
       ])
   })
 
-  test.each(["full_codemode", "codemode_repl", "sqlite_fts", "mcp_apps", "subagent_join"] as const)(
+  test.each(["codemode_repl", "sqlite_fts", "mcp_apps", "subagent_join"] as const)(
     "%s defaults to on in local and dev builds, off in releases, and follows overrides and wildcards",
     (key) => {
       expect(Flag.resolve({ entries: [], channel: "local" })[key]).toEqual({
@@ -150,10 +184,10 @@ describe("Flag.resolve", () => {
 
   test("reads experimental from the highest-priority document that sets it, as before", () => {
     const flags = Flag.resolve({
-      entries: [document({ full_codemode: true }), document({ subagent_depth: 2 }), document()],
+      entries: [document({ codemode_repl: true }), document({ subagent_depth: 2 }), document()],
       channel: "latest",
     })
-    expect([flags.full_codemode.enabled, flags.full_codemode.source]).toEqual([false, "default"])
+    expect([flags.codemode_repl.enabled, flags.codemode_repl.source]).toEqual([false, "default"])
   })
 
   test("QUATI_FLAGS=all turns every flag on, and a -key in the same list still wins", () => {
@@ -219,17 +253,17 @@ describe("Flag.enabled", () => {
         Effect.forkScoped({ startImmediately: true }),
       )
       expect(flags.current().artifacts.enabled).toBe(true)
-      yield* config.setEntries([document({ artifacts: true, full_codemode: false, subagent_depth: 2 })])
+      yield* config.setEntries([document({ artifacts: true, codemode_repl: false, subagent_depth: 2 })])
       yield* bus.publish(Event.Updated, {})
       yield* drain
       expect(changes).toEqual([])
-      expect(flags.current().full_codemode).toEqual({ enabled: false, source: "config" })
+      expect(flags.current().codemode_repl).toEqual({ enabled: false, source: "config" })
 
-      yield* config.setEntries([document({ artifacts: false, full_codemode: true })])
+      yield* config.setEntries([document({ artifacts: false, codemode_repl: true })])
       yield* bus.publish(Event.Updated, {})
       yield* drain
-      expect(changes).toEqual([new Set(["artifacts", "full_codemode"])])
-      expect(flags.current().full_codemode.enabled).toBe(true)
+      expect(changes).toEqual([new Set(["artifacts", "codemode_repl"])])
+      expect(flags.current().codemode_repl.enabled).toBe(true)
       yield* bus.publish(Event.Updated, {})
       yield* drain
       expect(changes).toHaveLength(1)
@@ -242,14 +276,14 @@ describe("Flag.enabled", () => {
       const bus = yield* Bus.Service
       expect(yield* Flag.enabled("artifacts")).toBe(true)
       expect(yield* Flag.enabled("media_blob")).toBe(true)
-      expect(yield* Flag.enabled("full_codemode")).toBe(false)
+      expect(yield* Flag.enabled("codemode_repl")).toBe(false)
       expect((yield* Flag.all).media_blob).toEqual({ enabled: true, source: "env" })
 
-      yield* config.setEntries([document({ artifacts: false, full_codemode: true })])
+      yield* config.setEntries([document({ artifacts: false, codemode_repl: true })])
       yield* bus.publish(Event.Updated, {})
       yield* drain
       expect(yield* Flag.enabled("artifacts")).toBe(false)
-      expect(yield* Flag.enabled("full_codemode")).toBe(true)
+      expect(yield* Flag.enabled("codemode_repl")).toBe(true)
     }),
   )
 })

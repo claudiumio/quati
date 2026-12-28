@@ -5,6 +5,7 @@
 
 use std::collections::BTreeMap;
 
+use quati_feature_settings::pages::code_mode::CodeModeLevel;
 use quati_kit::client::{FlagsOutcome, Request};
 use quati_kit::servers::ServerKey;
 pub(crate) use quati_runtime::machines::location_flags::LocationFlags;
@@ -197,6 +198,19 @@ pub(crate) fn server_flag_state(s: &App, server: &ServerKey, name: &str) -> Opti
     Some(s.kernel.slots.get(&FLAGS).flags_for(server, None)?.get(name).copied().unwrap_or(false))
 }
 
+/// `server`'s Code Mode level at its default location: `None` while loading and on servers that predate `codemode`.
+pub(crate) fn code_mode_level(s: &App, server: &ServerKey) -> Option<CodeModeLevel> {
+    let flags = s.kernel.slots.get(&FLAGS).flags_for(server, None)?;
+    Some(CodeModeLevel::from_flags(*flags.get("codemode")?, flags.get("full_codemode").copied().unwrap_or(false)))
+}
+
+/// Shows a saved Code Mode level until the server's flags are fetched again.
+pub(crate) fn set_cached_code_mode(s: &mut App, server: &ServerKey, level: CodeModeLevel) {
+    let (codemode, full) = level.flags();
+    let store = s.kernel.slots.get_mut(&FLAGS);
+    store.set_cached_default(server, "codemode", codemode);
+    store.set_cached_default(server, "full_codemode", full);
+}
 /// Whether any listed server (or the active server) reports boolean flag `name` at its default
 /// location (`createSidebarMultiSelectEnabled`, `sidebar-selection.tsx:167-175`).
 pub(crate) fn any_server_flag(s: &App, name: &str) -> bool {

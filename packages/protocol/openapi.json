@@ -21710,6 +21710,9 @@
               "model_speeds": {
                 "type": "boolean"
               },
+              "codemode": {
+                "type": "boolean"
+              },
               "full_codemode": {
                 "type": "boolean"
               },
@@ -22298,6 +22301,26 @@
             "type": "object",
             "properties": {
               "mcp_apps": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "codemode": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "full_codemode": {
                 "anyOf": [
                   {
                     "type": "boolean"

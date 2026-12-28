@@ -3160,6 +3160,7 @@ export type ConfigEntry =
           console_watches?: boolean
           model_promotions?: boolean
           model_speeds?: boolean
+          codemode?: boolean
           full_codemode?: boolean
           subagent_join?: boolean
           codemode_repl?: boolean
@@ -3177,6 +3178,7 @@ export type ConfigEntry =
           browser_stream_tunnel?: boolean
           rich_media?: boolean
           mcp_apps?: boolean
+          mcp_authenticate?: boolean
           no_project?: boolean
           sidebar_multi_select?: boolean
           video_generate?:
@@ -5905,7 +5907,13 @@ export type ExperimentalConfigUpdateInput = {
   readonly shell?: string | null | undefined
   readonly agents?: { readonly [x: string]: { readonly model?: string | null } } | undefined
   readonly compaction?: { readonly limit?: number | null } | undefined
-  readonly experimental?: { readonly mcp_apps?: boolean | null } | undefined
+  readonly experimental?:
+    | {
+        readonly mcp_apps?: boolean | null
+        readonly codemode?: boolean | null
+        readonly full_codemode?: boolean | null
+      }
+    | undefined
 }
 
 export type ExperimentalConfigUpdateOutput = void
