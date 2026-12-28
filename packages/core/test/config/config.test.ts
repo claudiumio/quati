@@ -2073,6 +2073,47 @@ describe("Config", () => {
     ),
   )
 
+  it.live("reports the unset variables of the last definition of each MCP server", () =>
+    withEnv({ QUATI_TEST_SET: "value", QUATI_TEST_EMPTY: "", QUATI_TEST_MISSING: undefined }, () =>
+      withTempDir((tmp) =>
+        Effect.gen(function* () {
+          const server = (...names: string[]) => ({
+            type: "remote",
+            url: "https://example.com/mcp",
+            headers: Object.fromEntries(names.map((name) => [name, `Bearer {env:${name}}`])),
+          })
+          yield* Effect.promise(() =>
+            Promise.all([
+              fs.writeFile(
+                path.join(tmp.path, "quati.json"),
+                JSON.stringify({
+                  mcp: {
+                    servers: {
+                      unset: server("QUATI_TEST_SET", "QUATI_TEST_EMPTY", "QUATI_TEST_MISSING"),
+                      replaced: server("QUATI_TEST_MISSING"),
+                    },
+                  },
+                }),
+              ),
+              fs.writeFile(
+                path.join(tmp.path, "quati.jsonc"),
+                JSON.stringify({ mcp: { replaced: server("QUATI_TEST_SET"), legacy: server("QUATI_TEST_MISSING") } }),
+              ),
+            ]),
+          )
+          yield* Effect.gen(function* () {
+            const config = yield* Config.Service
+            expect(Object.fromEntries(yield* config.unsetMcpEnv?.() ?? Effect.succeed(new Map()))).toEqual({
+              unset: ["QUATI_TEST_EMPTY", "QUATI_TEST_MISSING"],
+              replaced: [],
+              legacy: ["QUATI_TEST_MISSING"],
+            })
+          }).pipe(Effect.provide(testLayer(tmp.path)))
+        }),
+      ),
+    ),
+  )
+
   it.effect("keeps env values unescaped when the config already parses", () =>
     Effect.gen(function* () {
       const text = yield* ConfigVariable.substitute({
@@ -2368,10 +2409,7 @@ describe("Config", () => {
               fs.writeFile(path.join(parent, "quati.jsonc"), JSON.stringify({ $schema: "parent" })),
               fs.writeFile(path.join(directory, "quati.json"), JSON.stringify({ $schema: "directory" })),
               fs.writeFile(path.join(root, ".quati", "quati.json"), JSON.stringify({ $schema: "root-dot" })),
-              fs.writeFile(
-                path.join(directory, ".quati", "quati.jsonc"),
-                JSON.stringify({ $schema: "directory-dot" }),
-              ),
+              fs.writeFile(path.join(directory, ".quati", "quati.jsonc"), JSON.stringify({ $schema: "directory-dot" })),
             ])
           })
 

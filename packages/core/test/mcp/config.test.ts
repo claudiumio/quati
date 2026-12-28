@@ -83,6 +83,26 @@ describe("MCP config", () => {
     }),
   )
 
+  it.live("names a configured server's unset variables only when it fails to connect", () =>
+    Effect.gen(function* () {
+      const refusing = yield* serve({ era: "modern" })
+      refusing.intercept(async () => new Response(null, { status: 401 }))
+      const working = yield* serve({ era: "modern" })
+      const place = yield* (yield* world).open({
+        servers: { refused: remote(refusing.url), working: remote(working.url) },
+        unsetMcpEnv: { refused: ["API_KEY", "ORG"], working: ["OPTIONAL"] },
+      })
+      expect(yield* place.settled("refused")).toMatchObject({
+        error: expect.stringMatching(/^Unset environment variable: API_KEY, ORG\. ./),
+      })
+      expect(yield* place.settled("working")).toEqual({ status: "connected" })
+
+      // The runtime server doesn't use the configured one's variables.
+      yield* place.mcp.add("refused", remote(refusing.url, { codemode: false }))
+      expect(yield* place.settled("refused")).toMatchObject({ error: expect.not.stringContaining("API_KEY") })
+    }),
+  )
+
   it.live("applies transforms in place, isolates their edits, and restores what they replaced when disposed", () =>
     Effect.gen(function* () {
       const server = yield* serve({ era: "modern" })

@@ -63,6 +63,8 @@ export interface Interface {
    * source files they parse and rebuild their own state.
    */
   readonly changes: () => Stream.Stream<Watcher.Update>
+  /** Names the unset variables each configured MCP server references as `{env:VAR}` in its config file. */
+  readonly unsetMcpEnv?: () => Effect.Effect<ReadonlyMap<string, ReadonlyArray<string>>>
   /** Updates supported global config fields while preserving unrelated JSONC content. */
   readonly update?: (patch: Patch) => Effect.Effect<void, FSUtil.Error>
   /**
@@ -158,6 +160,8 @@ export const layer = (options?: Options) =>
       const app = yield* App.Service
       const overrides = yield* FlagResolve.Overrides
       const integrations = new Map<string, ConfigIntegration.Document>()
+      // Substitution leaves an empty value behind, so each file's unset MCP variables are recorded as it loads.
+      const unsetMcpEnv = new Map<string, ReadonlyMap<string, ReadonlyArray<string>>>()
       // Integrations set their documents from outside this layer, so their reloads run with its services.
       const context = yield* Effect.context<FSUtil.Service | Global.Service | Location.Service>()
       const reloadLock = Semaphore.makeUnsafe(1)
@@ -204,6 +208,7 @@ export const layer = (options?: Options) =>
         const substituted = yield* ConfigVariable.substitute({ type: "path", path: filepath, text, references })
         const info = yield* parseInfo(substituted, filepath)
         if (!info) return
+        unsetMcpEnv.set(filepath, findUnsetMcpEnv(text))
         return new Document({ type: "document", path: AbsolutePath.make(filepath), info })
       })
 
@@ -567,8 +572,7 @@ export const layer = (options?: Options) =>
         function* (patch: Patch) {
           const directory = initial.global ?? AbsolutePath.make(globalService.config)
           const candidates = ConfigDiscovery.names.map((name) => path.join(directory, name))
-          const filepath =
-            (yield* Effect.filter(candidates, fs.isFile)).at(-1) ?? path.join(directory, "quati.jsonc")
+          const filepath = (yield* Effect.filter(candidates, fs.isFile)).at(-1) ?? path.join(directory, "quati.jsonc")
           const text = (yield* fs.readFileStringSafe(filepath)) ?? "{}\n"
           const updated = yield* Effect.try({
             try: () => applyPatch(text, patch),
@@ -593,6 +597,20 @@ export const layer = (options?: Options) =>
             agents: Effect.filter(sources.agents, fs.isDir),
           }),
         changes: () => Stream.fromPubSub(updates),
+        unsetMcpEnv: () =>
+          Effect.sync(
+            () =>
+              // Later documents replace a server whole, so only the last one to define it counts.
+              new Map(
+                configs.flatMap((entry) =>
+                  entry.type === "document"
+                    ? Object.keys(entry.info.mcp?.servers ?? {}).map(
+                        (name) => [name, (entry.path && unsetMcpEnv.get(entry.path)?.get(name)) || []] as const,
+                      )
+                    : [],
+                ),
+              ),
+          ),
         update,
         integration: Effect.fn("Config.integration")(
           function* (integrationID, document) {
@@ -644,6 +662,14 @@ export function configured(options?: Options) {
 }
 
 export const node = configured()
+
+function findUnsetMcpEnv(text: string) {
+  const input: unknown = parse(text, [], { allowTrailingComma: true })
+  if (!isRecord(input) || !isRecord(input.mcp)) return new Map<string, ReadonlyArray<string>>()
+  // V1 configs name servers directly under `mcp`.
+  const servers = { ...input.mcp, ...(isRecord(input.mcp.servers) ? input.mcp.servers : {}) }
+  return new Map(Object.entries(servers).map(([name, server]) => [name, ConfigVariable.unsetEnv(server)]))
+}
 
 function applyPatch(text: string, patch: Patch) {
   const withShell = patch.shell !== undefined ? editConfigJson(text, ["shell"], patch.shell ?? undefined) : text

@@ -35,6 +35,7 @@ import { makeLocationNode } from "@quati/util/effect/app-node"
 import { httpFetch } from "@quati/util/effect/app-node-platform"
 import { Credential } from "../credential.js"
 import { Bus } from "../bus.js"
+import { Config } from "../config.js"
 import { Environment } from "../environment/index.js"
 import { Flag } from "../flag.js"
 import { Form } from "../form.js"
@@ -160,6 +161,12 @@ const advance = (entry: ServerEntry, transition: McpLifecycle.Transition) => {
 
 const status = (entry: ServerEntry): Status =>
   entry.phase._tag === "Idle" && entry.connection.client ? { status: "connected" } : McpLifecycle.offline(entry.phase)
+
+// An unset variable reads as an empty value, which servers refuse like a bad credential, so name the likely cause.
+const explainUnset = (status: Status, unset: ReadonlyArray<string>): Status =>
+  unset.length > 0 && (status.status === "needs_auth" || status.status === "failed")
+    ? { ...status, error: `Unset environment variable: ${unset.join(", ")}. ${status.error}` }
+    : status
 
 // A client-hosted MCP server attached over a connection the client opened. Internal: never listed,
 // never reconciled against config, and removed entirely once its scope or connection closes.
@@ -452,6 +459,7 @@ export const layer = (options?: Options) =>
       const integration = yield* Integration.Service
       const credentials = yield* Credential.Service
       const identities = yield* Identity.Service
+      const config = yield* Config.Service
       const fetch = yield* FetchHttpClient.Fetch
       const pool = yield* McpPool.Service
       const kv = yield* KV.Service
@@ -1354,12 +1362,14 @@ export const layer = (options?: Options) =>
         transform: state.transform,
         reload: state.reload,
         servers: Effect.fn("MCP.servers")(function* () {
+          const unset = yield* config.unsetMcpEnv?.() ?? Effect.succeed(new Map<string, ReadonlyArray<string>>())
           return Array.from(entries)
             .toSorted(([a], [b]) => a.localeCompare(b))
             .map(
               ([name, entry]): ServerInfo => ({
                 name,
-                status: status(entry),
+                // A server added at runtime replaces the configured one, whose variables then don't matter.
+                status: explainUnset(status(entry), overrides.has(name) ? [] : (unset.get(name) ?? [])),
                 title: entry.connection.client?.title,
                 integrationID: entry.integrationID,
               }),
@@ -1641,6 +1651,7 @@ export function configured(options?: Options) {
       Location.node,
       Environment.node,
       Bus.node,
+      Config.node,
       Form.node,
       Integration.node,
       Credential.node,
