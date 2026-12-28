@@ -35,7 +35,7 @@ try {
     const senha = crypto.randomUUID()
     antes = (await output(["security", "list-keychains", "-d", "user"]))
       .split(/\r?\n/)
-      .map((line) => line.trim())
+      .map((line) => line.trim().replace(/^"(.*)"$/, "$1"))
       .filter(Boolean)
     writeFileSync(path.join(obra, "c.p12"), Buffer.from(certificado, "base64"))
     requireOk(command(["security", "create-keychain", "-p", senha, chaveiro]), "security create-keychain")

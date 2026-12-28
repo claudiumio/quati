@@ -6,8 +6,8 @@ The assets below include the installer for each platform plus the files the upda
 
 ## Installers
 
-- **macOS (Apple silicon / Intel):** download `quati-dev-*-macos-arm64.dmg` or
-  `quati-dev-*-macos-x64.dmg` and drag `Quati Dev` to Applications.
-- **Windows 10 or 11:** run `quati-dev-*-windows-x64-setup.exe`.
-- **Debian, Ubuntu and similar:** install `quati-dev-*-linux-x64.deb`.
-- **Other Linux distributions:** run `quati-dev-*-linux-x64.AppImage` (`chmod +x`).
+- **macOS (Apple silicon / Intel):** download `quati-dev-macos-arm64.dmg` or
+  `quati-dev-macos-x64.dmg` and drag `Quati Dev` to Applications.
+- **Windows 10 or 11:** run `quati-dev-windows-x64-setup.exe`.
+- **Debian, Ubuntu and similar:** install `quati-dev-linux-x64.deb`.
+- **Other Linux distributions:** run `quati-dev-linux-x64.AppImage` (`chmod +x`).

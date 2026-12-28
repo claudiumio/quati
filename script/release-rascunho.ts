@@ -49,7 +49,14 @@ try {
   }
   requireOk(run(["gh", "release", "edit", tag, "--notes-file", notesPath]), "gh release edit")
   requireOk(
-    run(["gh", "release", "upload", tag, "--clobber", ...files.map((name) => path.join(dir, name))]),
+    run([
+      "gh",
+      "release",
+      "upload",
+      tag,
+      "--clobber",
+      ...[...files, "SHA256SUMS"].map((name) => path.join(dir, name)),
+    ]),
     "gh release upload",
   )
 } finally {

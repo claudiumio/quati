@@ -25,15 +25,15 @@ const DEV_SIGNING_PUBLIC_KEY = "7f1cc3a9d241727f1d4943607afc1fb28e24b328d15c216c
 const signingKey = loadSigningKey()
 
 const targets = [
-  ["macos-arm64", `quati-dev-${version}-macos-arm64.zip`],
-  ["macos-x64", `quati-dev-${version}-macos-x64.zip`],
-  ["macos-arm64-dmg", `quati-dev-${version}-macos-arm64.dmg`],
-  ["macos-x64-dmg", `quati-dev-${version}-macos-x64.dmg`],
-  ["windows-x64-zst", `quati-dev-${version}-windows-x64.tar.zst`],
-  ["windows-x64", `quati-dev-${version}-windows-x64.zip`],
-  ["windows-x64-setup", `quati-dev-${version}-windows-x64-setup.exe`],
-  ["linux-x64-appimage", `quati-dev-${version}-linux-x64.AppImage`],
-  ["linux-x64-deb", `quati-dev-${version}-linux-x64.deb`],
+  ["macos-arm64", "quati-dev-macos-arm64.zip"],
+  ["macos-x64", "quati-dev-macos-x64.zip"],
+  ["macos-arm64-dmg", "quati-dev-macos-arm64.dmg"],
+  ["macos-x64-dmg", "quati-dev-macos-x64.dmg"],
+  ["windows-x64-zst", "quati-dev-windows-x64.tar.zst"],
+  ["windows-x64", "quati-dev-windows-x64.zip"],
+  ["windows-x64-setup", "quati-dev-windows-x64-setup.exe"],
+  ["linux-x64-appimage", "quati-dev-linux-x64.AppImage"],
+  ["linux-x64-deb", "quati-dev-linux-x64.deb"],
 ] as const
 
 const entries = Object.fromEntries(

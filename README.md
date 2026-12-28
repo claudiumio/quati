@@ -51,10 +51,10 @@ execução mais recente, e pegue o do seu sistema em **Artifacts**.
 ### Canal de desenvolvimento
 
 O **Quati Dev** é compilado a cada merge na `main` e se atualiza sozinho pelo canal `dev`, sem esperar uma versão
-estável. Os arquivos de cada build ficam no bucket [dev](https://github.com/claudiumio/quati/releases/tag/dev)
-(`quati-dev-*`), mas não há release nem notas por mudança: o app mostra o que mudou no próprio aviso de atualização.
-Para a primeira instalação, baixe o instalador em **Assets**: no Mac, o `.dmg`; no Windows, o `-setup.exe`; no Linux,
-o `.deb` ou o `.AppImage` (`chmod +x`).
+estável. Os arquivos ficam no bucket [dev](https://github.com/claudiumio/quati/releases/tag/dev) com nome fixo
+(`quati-dev-macos-arm64.dmg`, `quati-dev-windows-x64-setup.exe`, `quati-dev-linux-x64.AppImage` etc.), sem release nem
+notas por mudança: o app mostra o que mudou no próprio aviso de atualização. Para a primeira instalação, baixe o
+instalador em **Assets**.
 
 ### macOS (13 ou mais novo)
 

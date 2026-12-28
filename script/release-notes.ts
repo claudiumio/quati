@@ -21,7 +21,7 @@ async function stableNotes(tag: string, output: string) {
   const version = tag.replace(/^v/, "")
   const previous = await previousTag(tag)
   const numbers = previous
-    ? prNumbersFromCompare(previous, tag)
+    ? await prNumbersFromCompare(previous, tag)
     : await mergedPrNumbersUntil(tag)
   const prs = await loadPullRequests(numbers)
   const highlights = prs.filter((pr) => metadata[String(pr.number)]?.highlight).slice(0, 5)
@@ -57,8 +57,10 @@ async function stableNotes(tag: string, output: string) {
 }
 
 async function devNotes(before: string, head: string, output: string) {
-  const base = isZeroSha(before) ? parentOf(head) : before
-  const numbers = prNumbersFromCompare(base, head)
+  const base = isZeroSha(before) ? await parentOf(head) : before
+  const numbers = base
+    ? await prNumbersFromCompare(base, head)
+    : await mergedPrNumbersUntil(head)
   const prs = await loadPullRequests(numbers)
   const subject = await commitSubject(head)
   const lines = [
@@ -76,40 +78,42 @@ async function devNotes(before: string, head: string, output: string) {
 }
 
 async function previousTag(tag: string) {
-  const tags = await ghJson<string[]>("repos/" + repo + "/tags?per_page=100").then((items) =>
-    items.map((item) => item.name).filter((name) => /^v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(name)),
-  )
+  const tags = await ghJsonPages<{ name: string }>("repos/" + repo + "/tags?per_page=100")
   return tags
-    .filter((name) => compareVersions(name, tag) < 0)
+    .map((item) => item.name)
+    .filter((name) => /^v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(name) && compareVersions(name, tag) < 0)
     .sort(compareVersions)
     .at(-1)
 }
 
-async function mergedPrNumbersUntil(tag: string) {
-  const commit = await ghJson<{ commit: { committer: { date: string } } }>("repos/" + repo + "/commits/" + tag)
-  const date = commit.commit.committer.date
-  const prs = await ghJson<Array<{ number: number; merged_at: string | null }>>(
+async function prNumbersFromCompare(base: string, head: string) {
+  if (!base) return []
+  const numbers = new Set<number>()
+  for (let page = 1; page <= 100; page++) {
+    const data = await ghJson<{ commits?: Array<{ commit: { message: string } }> }>(
+      "repos/" + repo + "/compare/" + base + "..." + head + "?per_page=100&page=" + page,
+    )
+    const commits = data.commits ?? []
+    for (const commit of commits) {
+      const message = commit.commit.message
+      for (const match of message.matchAll(/Merge pull request #(\d+)/g)) numbers.add(Number(match[1]))
+      const squash = message.match(/\(#(\d+)\)\s*$/m)
+      if (squash) numbers.add(Number(squash[1]))
+    }
+    if (commits.length < 100) break
+  }
+  return [...numbers].sort((a, b) => a - b)
+}
+
+async function mergedPrNumbersUntil(ref: string) {
+  const date = new Date(Date.parse(await commitDate(ref)) + 60_000).toISOString()
+  const prs = await ghJsonPages<{ number: number; merged_at: string | null }>(
     "repos/" + repo + "/pulls?state=closed&base=main&per_page=100&sort=updated&direction=desc",
   )
   return prs
     .filter((pr) => pr.merged_at && pr.merged_at <= date)
     .map((pr) => pr.number)
     .sort((a, b) => a - b)
-}
-
-function prNumbersFromCompare(base: string, head: string) {
-  if (!base) return []
-  const data = ghJsonSync<{ commits?: Array<{ commit: { message: string } }> }>(
-    "repos/" + repo + "/compare/" + base + "..." + head,
-  )
-  const numbers = new Set<number>()
-  for (const commit of data.commits ?? []) {
-    const message = commit.commit.message
-    for (const match of message.matchAll(/Merge pull request #(\d+)/g)) numbers.add(Number(match[1]))
-    const squash = message.match(/\(#(\d+)\)\s*$/m)
-    if (squash) numbers.add(Number(squash[1]))
-  }
-  return [...numbers].sort((a, b) => a - b)
 }
 
 async function loadPullRequests(numbers: number[]) {
@@ -151,6 +155,11 @@ function prList(prs: Awaited<ReturnType<typeof loadPullRequests>>) {
   ]
 }
 
+async function commitDate(ref: string) {
+  const data = await ghJson<{ commit: { committer: { date: string } } }>("repos/" + repo + "/commits/" + ref)
+  return data.commit.committer.date
+}
+
 async function parentOf(head: string) {
   const data = await ghJson<{ parents: Array<{ sha: string }> }>("repos/" + repo + "/commits/" + head)
   return data.parents[0]?.sha ?? ""
@@ -176,33 +185,62 @@ function loadMetadata(): Record<string, { title?: string; body?: string; highlig
 }
 
 function compareVersions(a: string, b: string) {
-  const parse = (value: string) => value.replace(/^v/, "").split("-")
-  const [aCore, aPre] = parse(a)
-  const [bCore, bPre] = parse(b)
-  const aParts = aCore!.split(".").map(Number)
-  const bParts = bCore!.split(".").map(Number)
-  for (let i = 0; i < 3; i++) {
-    const diff = (aParts[i] ?? 0) - (bParts[i] ?? 0)
+  const parse = (value: string) => {
+    const stripped = value.replace(/^v/, "")
+    const dash = stripped.indexOf("-")
+    return {
+      core: (dash === -1 ? stripped : stripped.slice(0, dash)).split(".").map(Number),
+      pre: dash === -1 ? undefined : stripped.slice(dash + 1),
+    }
+  }
+  const aVersion = parse(a)
+  const bVersion = parse(b)
+  for (let index = 0; index < 3; index++) {
+    const diff = (aVersion.core[index] ?? 0) - (bVersion.core[index] ?? 0)
     if (diff) return diff
   }
-  if (!aPre && bPre) return 1
-  if (aPre && !bPre) return -1
-  if (!aPre && !bPre) return 0
-  return aPre! < bPre! ? -1 : aPre! > bPre! ? 1 : 0
+  if (!aVersion.pre && bVersion.pre) return 1
+  if (aVersion.pre && !bVersion.pre) return -1
+  if (!aVersion.pre && !bVersion.pre) return 0
+  const aIds = aVersion.pre!.split(".")
+  const bIds = bVersion.pre!.split(".")
+  for (let index = 0; index < Math.max(aIds.length, bIds.length); index++) {
+    const aId = aIds[index]
+    const bId = bIds[index]
+    if (aId === undefined) return -1
+    if (bId === undefined) return 1
+    const aNumber = /^\d+$/.test(aId)
+    const bNumber = /^\d+$/.test(bId)
+    if (aNumber && bNumber) {
+      const diff = Number(aId) - Number(bId)
+      if (diff) return diff
+    } else if (aNumber !== bNumber) {
+      return aNumber ? -1 : 1
+    } else if (aId !== bId) {
+      return aId < bId ? -1 : 1
+    }
+  }
+  return 0
 }
 
 async function ghJson<T>(endpoint: string): Promise<T> {
-  const result = gh({ cmd: ["gh", "api", endpoint], stdout: "pipe", stderr: "pipe" })
+  const result = gh(["gh", "api", endpoint], false)
   if (result.exitCode !== 0) throw new Error(`gh api ${endpoint} failed: ${result.stderr.toString()}`)
   return JSON.parse(result.stdout.toString()) as T
 }
 
-function ghJsonSync<T>(endpoint: string): T {
-  const result = gh({ cmd: ["gh", "api", endpoint], stdout: "pipe", stderr: "pipe" })
+async function ghJsonPages<T>(endpoint: string): Promise<T[]> {
+  const result = gh(["gh", "api", "--paginate", "--slurp", endpoint], false)
   if (result.exitCode !== 0) throw new Error(`gh api ${endpoint} failed: ${result.stderr.toString()}`)
-  return JSON.parse(result.stdout.toString()) as T
+  const pages = JSON.parse(result.stdout.toString()) as T[][]
+  return pages.flat()
 }
 
-function gh(options: { cmd: string[]; stdout: "pipe" | "inherit"; stderr: "pipe" | "inherit" }) {
-  return Bun.spawnSync({ ...options, env: process.env })
+function gh(cmd: string[], inherit: boolean) {
+  return Bun.spawnSync({
+    cmd,
+    stdout: inherit ? "inherit" : "pipe",
+    stderr: inherit ? "inherit" : "pipe",
+    env: process.env,
+  })
 }

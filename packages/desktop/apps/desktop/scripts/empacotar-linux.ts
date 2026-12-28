@@ -118,7 +118,7 @@ Terminal=false
 MimeType=x-scheme-handler/quati;
 `,
   )
-  const base = path.join(saida, `${pacote}-${versao}-linux-${nome}`)
+  const base = path.join(saida, canal === "stable" ? `${pacote}-${versao}-linux-${nome}` : `${pacote}-linux-${nome}`)
   requireOk(
     command([
       "tar",
