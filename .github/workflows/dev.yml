@@ -107,8 +107,8 @@ jobs:
           mkdir -p saida pronto
           packages/desktop/apps/desktop/scripts/build-app.sh "$PWD/saida"
           app="saida/Quati Dev.app"
-          /usr/bin/ditto -c -k --keepParent "$app" "pronto/quati-dev-${{ matrix.alvo }}.zip"
-          bun packages/desktop/apps/desktop/scripts/empacotar-mac.ts "$app" pronto "quati-dev-${{ matrix.alvo }}" "Quati Dev"
+          /usr/bin/ditto -c -k --keepParent "$app" "pronto/quati-dev-$VERSAO-${{ matrix.alvo }}.zip"
+          bun packages/desktop/apps/desktop/scripts/empacotar-mac.ts "$app" pronto "quati-dev-$VERSAO-${{ matrix.alvo }}" "Quati Dev"
 
       - name: App e pacotes de Linux
         if: runner.os == 'Linux'
@@ -129,7 +129,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path ../../pronto | Out-Null
           apps/installer/scripts/package.ps1 -Out ../../pronto -Profile release-thin
-          $stem = "../../pronto/quati-dev-windows-x64"
+          $stem = "../../pronto/quati-dev-${env:VERSAO}-windows-x64"
           Move-Item -Force "../../pronto/Quati-Rune-${env:VERSAO}-windows-x64.zip" "$stem.zip"
           Move-Item -Force "../../pronto/Quati-Rune-${env:VERSAO}-windows-x64.tar.zst" "$stem.tar.zst"
           Move-Item -Force "../../pronto/Quati-Rune-${env:VERSAO}-windows-x64-setup.exe" "$stem-setup.exe"
@@ -176,8 +176,15 @@ jobs:
           notas="main @ ${GITHUB_SHA::7}${nota:+ - $nota}"
           bun script/dev-manifest.ts pacotes dev.json "$VERSAO" "$SEQUENCIA" "@dev-notes.md"
       # O app dev se atualiza pelo manifesto; o release `dev` é só o bucket dos arquivos.
+      # Os arquivos versionados são os que o updater busca; as cópias de nome fixo são para a
+      # primeira instalação, sem versão no nome.
       - name: Bucket do canal dev
         run: |
+          cp -l "pacotes/quati-dev-$VERSAO-macos-arm64.dmg" "pacotes/quati-dev-macos-arm64.dmg"
+          cp -l "pacotes/quati-dev-$VERSAO-macos-x64.dmg" "pacotes/quati-dev-macos-x64.dmg"
+          cp -l "pacotes/quati-dev-$VERSAO-windows-x64-setup.exe" "pacotes/quati-dev-windows-x64-setup.exe"
+          cp -l "pacotes/quati-dev-$VERSAO-linux-x64.deb" "pacotes/quati-dev-linux-x64.deb"
+          cp -l "pacotes/quati-dev-$VERSAO-linux-x64.AppImage" "pacotes/quati-dev-linux-x64.AppImage"
           if ! gh release view dev >/dev/null 2>&1; then
             gh release create dev --prerelease --title "Quati Dev" --notes-file release-notes/dev.md
           fi

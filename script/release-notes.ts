@@ -106,7 +106,7 @@ async function prNumbersFromCompare(base: string, head: string) {
 }
 
 async function mergedPrNumbersUntil(ref: string) {
-  const date = new Date(Date.parse(await commitDate(ref)) + 60_000).toISOString()
+  const date = await commitDate(ref)
   const prs = await ghJsonPages<{ number: number; merged_at: string | null }>(
     "repos/" + repo + "/pulls?state=closed&base=main&per_page=100&sort=updated&direction=desc",
   )
