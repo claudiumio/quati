@@ -17,10 +17,10 @@ pub mod project_extensions;
 pub mod projects;
 pub mod providers;
 pub mod roles;
+pub mod sidebar_nav;
 mod route;
 pub mod servers;
 pub mod shortcuts;
-pub mod sidebar_nav;
 pub mod theme_picker;
 
 pub mod timeline;

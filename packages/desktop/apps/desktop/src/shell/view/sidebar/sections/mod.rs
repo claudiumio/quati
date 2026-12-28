@@ -105,7 +105,8 @@ fn rows_column(rows_top: f32, rail: Option<Color>) -> El {
     let Some(color) = rail else { return rows };
     rows.pl(super::section_head::GROUP_INDENT).child(
         el().key("group-rail")
-            .pin(Some(super::section_head::PAD_START + 7.5), Some(4.0), None, Some(5.0 + rows_top))
+            // Centred under the 16 pt project tile, past the fold chevron.
+            .pin(Some(super::section_head::PAD_START + 12.0 + super::section_head::GAP + 7.5), Some(4.0), None, Some(5.0 + rows_top))
             .w(1.0)
             .fill(color)
             .a11y_hidden(),

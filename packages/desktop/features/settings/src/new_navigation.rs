@@ -1,4 +1,4 @@
-//! Navigation settings (Tabs or the Sidebar list)
+//! Navigation settings for the Sidebar list, the only navigation layout
 //! (`packages/app/src/shell/navigation/{contract,seed}.ts`, `settings/model.tsx`, `opencode#67793`).
 
 use serde_json::{Value, json};
@@ -7,10 +7,12 @@ use crate::prefs::named_enum;
 use crate::row_layout::RowLayout;
 
 named_enum! {
+    /// Kept only to read older settings files: the Sidebar list (`Sessions`) is the only layout,
+    /// so a saved Tabs value loads as the Sidebar.
     NavMode {
         Tabs => "tabs", "navigation.setting.mode.tabs",
         Sessions => "sessions", "rune.navigation.mode.sidebar",
-    } default Tabs
+    } default Sessions
 }
 
 named_enum! {
@@ -133,11 +135,11 @@ pub struct NavigationSettings {
     pub running_at_bottom: bool,
 }
 
-/// Desktop defaults to Tabs, matching `TabLayout::Horizontal`; the Sidebar defaults to Recent.
+/// The Sidebar list is the only navigation layout.
 impl Default for NavigationSettings {
     fn default() -> Self {
         Self {
-            mode: NavMode::Tabs,
+            mode: NavMode::Sessions,
             sidebar_sort: SidebarSort::Recent,
             group_by: GroupBy::None,
             manual_group_by: ManualGroupBy::None,
@@ -157,14 +159,15 @@ impl Default for NavigationSettings {
 }
 
 impl NavigationSettings {
-    /// The Sidebar sorted by Recent: every session, with the List options.
+    /// Every session in the Sidebar list: the only navigation layout (tabs are gone, so a
+    /// legacy `Tabs` or `Manual` value reads as the list).
     pub fn recent_list(&self) -> bool {
-        self.mode == NavMode::Sessions && self.sidebar_sort == SidebarSort::Recent
+        true
     }
 
-    /// The Sidebar sorted by Manual: the open tabs down the side, in their sections.
+    /// Open tabs down the side are no longer offered.
     pub fn manual_list(&self) -> bool {
-        self.mode == NavMode::Sessions && self.sidebar_sort == SidebarSort::Manual
+        false
     }
 
     /// Running sessions move to the tray pinned to the bottom of the sidebar. Off: under Group by
@@ -208,8 +211,9 @@ impl NavigationSettings {
     pub fn to_json(&self) -> Value {
         let actions: Vec<&str> = normalize_row_actions(&self.row_actions).into_iter().map(RowAction::name).collect();
         let mut obj = json!({
-            "mode": self.mode.name(),
-            "sidebarSort": self.sidebar_sort.name(),
+            // Tabs (and their Manual sort) are gone: a saved layout is always the Sidebar list.
+            "mode": NavMode::Sessions.name(),
+            "sidebarSort": SidebarSort::Recent.name(),
             "groupBy": self.group_by.name(),
             "manualGroupBy": self.manual_group_by.name(),
             "rowDetails": self.row_details.name(),
@@ -238,11 +242,10 @@ impl NavigationSettings {
             .as_array()
             .map(|a| normalize_row_actions(&a.iter().filter_map(|x| saved_row_action(x.as_str()?)).collect::<Vec<_>>()))
             .unwrap_or(d.row_actions);
-        // Side tabs were Tabs at the side; they're now the Sidebar sorted by Manual.
-        let side_tabs = v["mode"].as_str() == Some("tabs") && v["tabPosition"].as_str() == Some("side");
+        // Tabs (top or side) load as the Sidebar list.
         Self {
-            mode: if side_tabs { NavMode::Sessions } else { NavMode::parse(v["mode"].as_str()) },
-            sidebar_sort: if side_tabs { SidebarSort::Manual } else { SidebarSort::parse(v["sidebarSort"].as_str()) },
+            mode: NavMode::Sessions,
+            sidebar_sort: SidebarSort::Recent,
             group_by: GroupBy::parse(v["groupBy"].as_str()),
             manual_group_by: ManualGroupBy::parse(v["manualGroupBy"].as_str()),
             row_details: RowDetails::parse(v["rowDetails"].as_str()),
@@ -257,5 +260,48 @@ impl NavigationSettings {
             archived: false,
             running_at_bottom: false,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn defaults_to_the_sidebar_list() {
+        let d = NavigationSettings::default();
+        assert_eq!(d.mode, NavMode::Sessions);
+        assert_eq!(d.sidebar_sort, SidebarSort::Recent);
+        assert!(d.recent_list());
+        assert!(!d.manual_list());
+    }
+
+    #[test]
+    fn saved_tabs_and_manual_open_as_the_sidebar_list() {
+        for v in [
+            json!({"mode": "tabs", "tabPosition": "top", "sidebarSort": "recent"}),
+            json!({"mode": "tabs", "tabPosition": "side"}),
+            json!({"mode": "sessions", "sidebarSort": "manual"}),
+            json!({"enabled": false, "mode": "tabs"}),
+        ] {
+            let s = NavigationSettings::from_json(&v);
+            assert_eq!(s.mode, NavMode::Sessions, "{v}");
+            assert_eq!(s.sidebar_sort, SidebarSort::Recent, "{v}");
+            assert!(s.recent_list(), "{v}");
+            assert!(!s.manual_list(), "{v}");
+        }
+    }
+
+    #[test]
+    fn tabs_are_never_persisted_back() {
+        let mut s = NavigationSettings::default();
+        s.mode = NavMode::Tabs;
+        s.sidebar_sort = SidebarSort::Manual;
+        let saved = s.to_json();
+        assert_eq!(saved["mode"], "sessions");
+        assert_eq!(saved["sidebarSort"], "recent");
+        assert!(s.recent_list());
+        assert!(!s.manual_list());
     }
 }

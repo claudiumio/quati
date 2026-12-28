@@ -21,9 +21,10 @@ pub(crate) const GROUP_GAP: f32 = 18.0;
 pub(crate) const GROUP_BODY_GAP: f32 = 3.0;
 /// The label's start, on the rows' own.
 pub(crate) const PAD_START: f32 = 8.0;
-/// Indent for rows nested under a leading-icon group header (project/server): aligns row text
-/// (`24 + 8 = 32 pt`) with the header's label (`8 + 16 + 4 + 4 = 32 pt`) clear of the guide rail.
-pub(crate) const GROUP_INDENT: f32 = 24.0;
+/// Indent for rows nested under a leading-icon group header (project/server): a 12 pt fold
+/// chevron and the 16 pt project tile plus gaps put the header's label at `8 + 12 + 4 + 16 + 4 +
+/// 4 = 48 pt`, so rows start at `40 + 8 = 48 pt`, clear of the guide rail under the tile.
+pub(crate) const GROUP_INDENT: f32 = 40.0;
 pub(crate) const GAP: f32 = 4.0;
 /// How wide text in the sidebar fades out where it doesn't fit (side tabs' titles), instead of an ellipsis.
 pub(crate) const FADE: f32 = 16.0;

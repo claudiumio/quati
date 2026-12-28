@@ -491,9 +491,10 @@ fn collect_server<'a>(
             } else {
                 path::basename(&info.directory)
             }));
+        // The worktree's own folder name, as a person named it; the row prints it under the project.
         let worktree: Option<Rc<str>> = project
             .filter(|p| !path::same(path::trim(&p.directory), path::trim(&info.directory)))
-            .map(|_| Rc::from(info.directory.as_str()));
+            .map(|_| Rc::from(path::basename(&info.directory)));
         let (key, uid) = match sc.by_id.get(info.id.as_str()) {
             Some(prev) => (Rc::clone(&prev.nav.key), Rc::clone(&prev.nav.uid)),
             None => (

@@ -1,11 +1,13 @@
-//! One session row design per combination of the sidebar's Show on row options (Time, Project,
-//! Server), as picked from the sidebar row permutations review.
+//! Session row designs and the thread context line every Recent row carries: project, worktree,
+//! and branch, with Show on row's optional age and server.
 
 use quati_feature_settings::new_navigation::NavigationSettings;
 use quati_ui::metrics_cache::StampCache;
 use quati_ui::palette::Pal;
-use rune::{Color, El, TextStyle, row, text};
+use rune::{Color, El, TextStyle, icon, row, text};
+use rune_theme_opencode::icons as ic;
 
+use super::super::model::NavSession;
 use super::items::SUB_META;
 use crate::view::sidebar::section_head::fade;
 
@@ -25,9 +27,107 @@ pub(crate) struct Shown {
 }
 
 impl Shown {
+    /// The project always names the row's thread context line, so only age and server are
+    /// optional (a legacy `show_project` value no longer takes it off the row).
     pub(crate) fn of(nav: &NavigationSettings, servers: usize) -> Self {
-        Self { time: nav.show_time, project: nav.show_project, server: nav.show_server && servers > 1 }
+        Self { time: nav.show_time, project: false, server: nav.show_server && servers > 1 }
     }
+}
+
+/// The session fields a thread row's context lines read, so the model stays testable without a
+/// session store.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct ThreadSource<'a> {
+    pub(crate) project: &'a str,
+    pub(crate) worktree: Option<&'a str>,
+    pub(crate) branch: Option<&'a str>,
+}
+
+/// The line above a thread's title: `[server / ]project [worktree]`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct ThreadTop<'a> {
+    pub(crate) server: Option<&'a str>,
+    pub(crate) project: Option<&'a str>,
+    pub(crate) worktree: Option<&'a str>,
+}
+
+/// The line under a thread's title: `[branch]` and the optional age.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct ThreadBottom<'a> {
+    pub(crate) branch: Option<&'a str>,
+    pub(crate) age: Option<&'a str>,
+}
+
+/// What a thread row draws above and below its title: the source filtered by the row design and
+/// the section heading it sits under. Subagent rows draw neither line.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct ThreadRow<'a> {
+    pub(crate) top: Option<ThreadTop<'a>>,
+    pub(crate) bottom: Option<ThreadBottom<'a>>,
+}
+
+impl<'a> ThreadRow<'a> {
+    pub(crate) fn of(
+        source: ThreadSource<'a>,
+        design: Design,
+        under_project: bool,
+        under_server: bool,
+        thread_row: bool,
+        server_label: Option<&'a str>,
+        age_label: Option<&'a str>,
+    ) -> Self {
+        if !thread_row {
+            return Self::default();
+        }
+        let project = (!under_project).then_some(source.project).filter(|s| !s.is_empty());
+        let worktree = source.worktree.filter(|s| !s.is_empty());
+        let server = if design.shows_server() && !under_server {
+            server_label.filter(|s| !s.is_empty())
+        } else {
+            None
+        };
+        let top = (project.is_some() || worktree.is_some() || server.is_some())
+            .then_some(ThreadTop { server, project, worktree });
+        let branch = source.branch.filter(|s| !s.is_empty());
+        let age = design.shows_time().then_some(()).and(age_label.filter(|s| !s.is_empty()));
+        let bottom = (branch.is_some() || age.is_some()).then_some(ThreadBottom { branch, age });
+        Self { top, bottom }
+    }
+
+    pub(crate) fn present(&self) -> (bool, bool) {
+        (self.top.is_some(), self.bottom.is_some())
+    }
+}
+
+/// Which context lines a session row draws, matching [`ThreadRow::of`] with placeholder labels.
+pub(crate) fn thread_lines(
+    info: &NavSession,
+    design: Design,
+    under_project: bool,
+    under_server: bool,
+    thread_row: bool,
+) -> (bool, bool) {
+    ThreadRow::of(
+        ThreadSource {
+            project: info.project_name.as_ref(),
+            worktree: info.worktree.as_deref(),
+            branch: info.branch.as_deref(),
+        },
+        design,
+        under_project,
+        under_server,
+        thread_row,
+        design.shows_server().then_some("server"),
+        design.shows_time().then_some("age"),
+    )
+    .present()
+}
+
+/// A session row's height: the title line, each context line it has, and the hidden notice, 16 pt
+/// each with the row's 6 pt padding and `LINE_GAP` between lines.
+pub(crate) fn session_row_height(top: bool, bottom: bool, hidden_until_reply: bool) -> f32 {
+    let lines = 1 + u8::from(top) + u8::from(bottom) + u8::from(hidden_until_reply);
+    28.0 + f32::from(lines - 1) * (16.0 + LINE_GAP)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -101,12 +201,42 @@ impl Design {
         LINE_GAP
     }
 
-    pub(super) fn pad_bottom(self) -> f32 {
-        6.0
-    }
-
     pub(super) fn gap(self) -> f32 {
         8.0
+    }
+
+    /// Lays out the already-filtered line above the title, `[server / ]project [worktree]`.
+    pub(crate) fn context_top(self, p: &Pal, top: ThreadTop<'_>, meta: Color) -> El {
+        let has_repo = top.project.is_some() || top.worktree.is_some();
+        row()
+            .key("where")
+            .grow(1.0)
+            .shrink()
+            .min_w(0.0)
+            .gap(6.0)
+            .center_y()
+            .children(top.server.map(|name| {
+                let text = meta_text(name, meta);
+                if has_repo { text.max_w(HOST_MAX) } else { text }
+            }))
+            .children((top.server.is_some() && has_repo).then(|| text("/").font(SUB_META).color(p.icon_faint)))
+            .children(top.project.map(|name| meta_text(name, meta)))
+            .children(top.worktree.map(|name| context_item("worktree", p, &ic::OUTLINE_WORKTREE, name, meta)))
+    }
+
+    /// Lays out the already-filtered line under the title: `[branch]` on the start and the age
+    /// when Time is on, on the end.
+    pub(crate) fn context_bottom(self, p: &Pal, bottom: ThreadBottom<'_>, meta: Color) -> El {
+        let place = row()
+            .key("where")
+            .grow(1.0)
+            .shrink()
+            .min_w(0.0)
+            .gap(6.0)
+            .center_y()
+            .children(bottom.branch.map(|name| context_item("branch", p, &ic::BRANCH, name, meta)));
+        let age = bottom.age.map(|a| text(a.to_owned()).key("time").font(TIME).color(meta));
+        row().key("line3").w_full().h(16.0).gap(8.0).center_y().child(place).children(age)
     }
 
     /// The row's second line, left-aligned: "server / project" (or whichever is shown), with the
@@ -184,6 +314,157 @@ pub(crate) fn slot_age_width(age: &str) -> f32 {
         .unwrap_or_else(|| measure_age_width(age))
 }
 
+/// A context fact with its 12 pt glyph: the checkout's worktree or the checked-out branch.
+fn context_item(key: &'static str, p: &Pal, glyph: &'static rune::Icon, name: &str, meta: Color) -> El {
+    row()
+        .key(key)
+        .shrink()
+        .min_w(0.0)
+        .gap(3.0)
+        .center_y()
+        .child(icon(glyph, 12.0).color(p.icon_faint))
+        .child(meta_text(name, meta))
+}
+
 fn meta_text(s: &str, color: Color) -> El {
     fade(text(s.to_owned()).font(SUB_META).color(color).shrink().min_w(0.0), SUB_META).dir(rune::Direction::Auto)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn settings(time: bool, server: bool) -> NavigationSettings {
+        NavigationSettings { show_time: time, show_server: server, ..NavigationSettings::default() }
+    }
+
+    fn design(time: bool, server: bool) -> Design {
+        Design::of(Shown::of(&settings(time, server), 2), false, false)
+    }
+
+    fn thread<'a>(
+        project: &'a str,
+        worktree: Option<&'a str>,
+        branch: Option<&'a str>,
+        design: Design,
+        under_project: bool,
+        under_server: bool,
+        thread_row: bool,
+    ) -> ThreadRow<'a> {
+        ThreadRow::of(
+            ThreadSource { project, worktree, branch },
+            design,
+            under_project,
+            under_server,
+            thread_row,
+            Some("claude"),
+            Some("4d"),
+        )
+    }
+
+    #[test]
+    fn a_root_thread_names_its_project_worktree_and_branch() {
+        let r = thread(
+            "lumen",
+            Some("reconnect-fix"),
+            Some("feat/worktree-threads"),
+            design(false, false),
+            false,
+            false,
+            true,
+        );
+        assert_eq!(r.top, Some(ThreadTop { server: None, project: Some("lumen"), worktree: Some("reconnect-fix") }));
+        assert_eq!(r.bottom, Some(ThreadBottom { branch: Some("feat/worktree-threads"), age: None }));
+        assert_eq!(r.present(), (true, true));
+    }
+
+    #[test]
+    fn a_root_thread_without_a_worktree_still_names_project_and_branch() {
+        let r = thread("lumen", None, Some("fix/reconnect-watchdog"), design(false, false), false, false, true);
+        assert_eq!(r.top, Some(ThreadTop { server: None, project: Some("lumen"), worktree: None }));
+        assert_eq!(r.bottom.unwrap().branch, Some("fix/reconnect-watchdog"));
+    }
+
+    #[test]
+    fn missing_or_empty_parts_leave_their_lines_out() {
+        let r = thread("lumen", None, None, design(false, false), false, false, true);
+        assert_eq!(r.top.unwrap().project, Some("lumen"));
+        assert_eq!(r.bottom, None);
+        let r = thread("lumen", Some(""), Some(""), design(false, false), false, false, true);
+        assert_eq!(r.top.unwrap().worktree, None);
+        assert_eq!(r.bottom, None);
+        assert_eq!(r.present(), (true, false));
+    }
+
+    #[test]
+    fn a_row_under_its_project_heading_does_not_repeat_the_project() {
+        let r = thread("lumen", None, Some("fix/x"), design(false, false), true, false, true);
+        assert_eq!(r.top, None);
+        assert_eq!(r.bottom.unwrap().branch, Some("fix/x"));
+        let wt = thread("lumen", Some("reconnect-fix"), Some("feat/x"), design(false, false), true, false, true);
+        assert_eq!(wt.top, Some(ThreadTop { server: None, project: None, worktree: Some("reconnect-fix") }));
+    }
+
+    #[test]
+    fn the_server_leads_the_top_line_only_when_asked_and_not_under_its_heading() {
+        let r = thread("lumen", None, Some("main"), design(false, true), false, false, true);
+        assert_eq!(r.top.unwrap().server, Some("claude"));
+        let under = thread("lumen", None, Some("main"), design(false, true), false, true, true);
+        assert_eq!(under.top.unwrap().server, None);
+        let heading = thread("lumen", None, None, design(false, true), true, false, true);
+        assert_eq!(heading.top, Some(ThreadTop { server: Some("claude"), project: None, worktree: None }));
+    }
+
+    #[test]
+    fn time_puts_the_age_on_the_bottom_line_even_without_a_branch() {
+        let r = thread("lumen", None, Some("main"), design(true, false), false, false, true);
+        assert_eq!(r.bottom.unwrap().age, Some("4d"));
+        let r = thread("lumen", None, None, design(true, false), true, false, true);
+        assert_eq!(r.top, None);
+        assert_eq!(r.bottom, Some(ThreadBottom { branch: None, age: Some("4d") }));
+    }
+
+    #[test]
+    fn subagents_show_neither_context_line() {
+        let r = thread("lumen", Some("wt"), Some("feat/x"), design(true, true), false, false, false);
+        assert_eq!(r, ThreadRow::default());
+    }
+
+    #[test]
+    fn show_on_row_ignores_the_legacy_project_toggle() {
+        let mut s = NavigationSettings { show_project: true, ..NavigationSettings::default() };
+        s.show_time = false;
+        s.show_server = false;
+        let shown = Shown::of(&s, 1);
+        assert!(!shown.project);
+        assert!(!shown.time);
+        assert!(!shown.server);
+    }
+
+    #[test]
+    fn server_is_only_an_option_with_more_than_one_server() {
+        let s = NavigationSettings { show_server: true, ..NavigationSettings::default() };
+        assert!(Shown::of(&s, 2).server);
+        assert!(!Shown::of(&s, 1).server);
+    }
+
+    #[test]
+    fn designs_always_keep_the_project_tile() {
+        for (time, server) in [(false, false), (true, false), (false, true), (true, true)] {
+            let d = design(time, server);
+            assert!(d.tile());
+            assert_eq!(d.shows_time(), time);
+            assert_eq!(d.shows_server(), server);
+        }
+    }
+
+    #[test]
+    fn session_heights_follow_their_lines() {
+        assert_eq!(session_row_height(false, false, false), 28.0);
+        assert_eq!(session_row_height(true, false, false), 47.0);
+        assert_eq!(session_row_height(false, true, false), 47.0);
+        assert_eq!(session_row_height(true, true, false), 66.0);
+        assert_eq!(session_row_height(true, true, true), 85.0);
+        assert_eq!(session_row_height(false, false, true), 47.0);
+    }
 }

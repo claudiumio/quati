@@ -765,3 +765,14 @@ pub fn from_beta() -> Option<Vec<Tab>> {
         None
     }
 }
+
+#[cfg(test)]
+mod nav_surface_tests {
+    use super::actions::{NavSurface, nav_surface_for};
+
+    #[test]
+    fn tabs_are_not_a_navigation_surface() {
+        assert_eq!(nav_surface_for(false), NavSurface::Sessions);
+        assert_eq!(nav_surface_for(true), NavSurface::Narrow);
+    }
+}

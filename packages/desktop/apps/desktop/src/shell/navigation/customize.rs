@@ -1,8 +1,8 @@
 //! List options menu for New navigation's Sessions sidebar
-//! (`packages/app/src/shell/navigation/view-menu.tsx`, `opencode#68927`): Sort first, then Group by,
-//! Show on row and Actions (sorted by Manual, its own Group by).
+//! (`packages/app/src/shell/navigation/view-menu.tsx`, `opencode#68927`): Group by, Show on row and
+//! Actions. Tabs (and their Manual sort) are gone, so the list is always Recent.
 
-use quati_feature_settings::new_navigation::{GroupBy, HideAction, ManualGroupBy, RowAction, SidebarSort, toggle_row_action};
+use quati_feature_settings::new_navigation::{GroupBy, HideAction, RowAction, toggle_row_action};
 use quati_i18n::t;
 use quati_kit::servers::ServerKey;
 use quati_ui::focus::FocusExt;
@@ -63,19 +63,6 @@ fn reopen(s: &mut App, server: &ServerKey, id: &str, tx: &mut Tx) {
     tx.scroll_into_view_in(super::list::SCROLL_KEY, format!("nav-vhdr-{section}"));
 }
 
-/// Sort: Recent (every session) or Manual (your open tabs, like side tabs).
-fn sort_menu(s: &App) -> Menu {
-    let current = s.settings.new_navigation.sidebar_sort;
-    let sort = SidebarSort::ALL.into_iter().fold(Menu::new(t!("rune.navigation.sort.title")).min_width(160.0), |m, o| {
-        m.item(Item::new(format!("navv:sort:{}", o.name()), o.label()).radio(o == current))
-    });
-    Menu::new(t!("navigation.view.title"))
-        .align(Align::End)
-        .min_width(220.0)
-        .gap(4.0)
-        .submenu_value("navv:sort", t!("rune.navigation.sort.title"), current.label(), sort)
-}
-
 /// Show on row: toggles that stay open. Server only while more than one server is connected.
 /// Session count is the badge on a folded section's header.
 fn row_menu(s: &App) -> Menu {
@@ -84,7 +71,6 @@ fn row_menu(s: &App) -> Menu {
     Menu::new(t!("rune.navigation.view.row"))
         .min_width(160.0)
         .item(Item::new("navv:toggle:time", t!("navigation.layout.item.time")).checked(nav.show_time).keep_open())
-        .item(Item::new("navv:toggle:project", t!("rune.navigation.row.project")).checked(nav.show_project).keep_open())
         .items((servers > 1).then(|| Item::new("navv:toggle:server", t!("rune.navigation.row.server")).checked(nav.show_server).keep_open()))
         .item(Item::new("navv:toggle:count", t!("rune.navigation.row.count")).checked(nav.show_count).keep_open())
 }
@@ -111,23 +97,7 @@ fn actions_menu(s: &App, manual: bool) -> Menu {
     })
 }
 
-/// The Sidebar sorted by Manual's menu: Sort, Group by (none, or project), Show on row and Actions.
-fn manual_menu(s: &App) -> Menu {
-    let current = s.settings.new_navigation.manual_group_by;
-    let group_by = ManualGroupBy::ALL.into_iter().fold(
-        Menu::new(t!("navigation.setting.groupBy.title")).min_width(160.0),
-        |m, g| m.item(Item::new(format!("navv:manualGroupBy:{}", g.name()), g.label()).radio(g == current)),
-    );
-    sort_menu(s)
-        .submenu_value("navv:manualGroupBy", t!("navigation.setting.groupBy.title"), current.label(), group_by)
-        .submenu("navv:row", t!("rune.navigation.view.row"), row_menu(s))
-        .submenu("navv:actions", t!("rune.navigation.view.actions"), actions_menu(s, true))
-}
-
 fn build_menu(s: &App) -> Menu {
-    if s.settings.new_navigation.manual_list() {
-        return manual_menu(s);
-    }
     let nav = &s.settings.new_navigation;
     let servers = crate::servers::registry::visible(s).len();
     let eff_group = nav.group_by.effective(servers);
@@ -136,25 +106,17 @@ fn build_menu(s: &App) -> Menu {
         |m, g| m.item(Item::new(format!("navv:groupBy:{}", g.name()), g.label()).radio(g == eff_group)),
     );
 
-    sort_menu(s)
+    Menu::new(t!("navigation.view.title"))
+        .align(Align::End)
+        .min_width(220.0)
+        .gap(4.0)
         .submenu_value("navv:groupBy", t!("navigation.setting.groupBy.title"), eff_group.label(), group_by)
         .submenu("navv:row", t!("rune.navigation.view.row"), row_menu(s))
         .submenu("navv:actions", t!("rune.navigation.view.actions"), actions_menu(s, false))
 }
 
-fn handle_pick(s: &mut App, picked: &str, tx: &mut Tx) {
+fn handle_pick(s: &mut App, picked: &str) {
     let Some(rest) = picked.strip_prefix("navv:") else { return };
-    if let Some(v) = rest.strip_prefix("sort:") {
-        let next = SidebarSort::parse(Some(v));
-        s.change_settings(|x| x.new_navigation.sidebar_sort = next);
-        s.sync_tab_layout(tx);
-        return;
-    }
-    if let Some(v) = rest.strip_prefix("manualGroupBy:") {
-        let next = ManualGroupBy::parse(Some(v));
-        s.change_settings(|x| x.new_navigation.manual_group_by = next);
-        return;
-    }
     if let Some(v) = rest.strip_prefix("groupBy:") {
         let next = GroupBy::parse(Some(v));
         s.change_settings(|x| x.new_navigation.group_by = next);
@@ -181,7 +143,6 @@ fn handle_pick(s: &mut App, picked: &str, tx: &mut Tx) {
     }
     match rest {
         "toggle:time" => s.change_settings(|x| x.new_navigation.show_time = !x.new_navigation.show_time),
-        "toggle:project" => s.change_settings(|x| x.new_navigation.show_project = !x.new_navigation.show_project),
         "toggle:server" => s.change_settings(|x| x.new_navigation.show_server = !x.new_navigation.show_server),
         "toggle:count" => s.change_settings(|x| x.new_navigation.show_count = !x.new_navigation.show_count),
         _ => {}
@@ -228,7 +189,7 @@ pub fn revealed_button(s: &App, p: &Pal) -> El {
             let rows = |s: &App| full_menu(s, &mut Vec::new());
             let toggle = |s: &mut App, id: &str, tx: &mut Tx| {
                 tx.instant();
-                handle_pick(s, id, tx);
+                handle_pick(s, id);
             };
             popup::open_drawn_live(s, rows, ANCHOR.to_owned(), tx, toggle, move |s: &mut App, picked, tx| {
                 if let Some(id) = picked {
@@ -237,7 +198,7 @@ pub fn revealed_button(s: &App, p: &Pal) -> El {
                     if let Some((server, project)) = picked.and_then(|i| targets.get(i)) {
                         reopen(s, server, project, tx);
                     } else {
-                        handle_pick(s, id, tx);
+                        handle_pick(s, id);
                     }
                 }
             });

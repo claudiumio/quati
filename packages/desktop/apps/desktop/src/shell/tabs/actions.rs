@@ -763,10 +763,9 @@ impl App {
     ///
     /// Shared by `view::sidebar::list` and `nav_order` / `nav_current` / `nav_select` so
     /// keyboard shortcuts (⌥↑/⌥↓, ⌃Tab, ⌘1–⌘9, ⌥⇧↑/⌥⇧↓) always match the visible sidebar order.
-    /// The Sidebar sorted by Manual is side tabs (`NavSurface::Tabs` in the vertical layout).
+    /// The Sidebar list is the only navigation; narrow windows show their own tab strip.
     pub(crate) fn nav_surface(&self) -> NavSurface {
-        if self.narrow() { return NavSurface::Narrow; }
-        if self.settings.new_navigation.recent_list() { NavSurface::Sessions } else { NavSurface::Tabs }
+        nav_surface_for(self.narrow())
     }
 
     /// The exact top-to-bottom (or left-to-right for top tabs) visible session/draft order shown by
@@ -793,4 +792,9 @@ impl App {
         };
         Some(tabs::session_uid(server, target))
     }
+}
+
+/// The navigation surface a window of this shape gets: the Sidebar list unless narrow.
+pub(crate) fn nav_surface_for(narrow: bool) -> NavSurface {
+    if narrow { NavSurface::Narrow } else { NavSurface::Sessions }
 }
