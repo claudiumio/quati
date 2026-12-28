@@ -627,6 +627,7 @@ impl session_view::TimelineHost for App {
         self.open_session_chip_menu(id, press, tx);
     }
     const HAS_CHIP_PREVIEW: bool = true;
+    const HAS_PR_LINKS: bool = !cfg!(target_arch = "wasm32");
     fn chip_preview(&self) -> Option<&session_view::session_chips::preview::ChipPreview> {
         Some(self.kernel.slots.get(&crate::app::CHIP_PREVIEW))
     }

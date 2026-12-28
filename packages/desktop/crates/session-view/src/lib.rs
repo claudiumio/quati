@@ -34,6 +34,7 @@ pub mod jump;
 pub mod knobs;
 pub mod line_reveal;
 pub mod popover;
+mod pr_links;
 pub mod question_row;
 pub mod recall;
 pub mod returning;

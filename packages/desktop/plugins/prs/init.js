@@ -135,6 +135,8 @@ module.exports = plugin.defineWindow((ctx) => {
         },
     };
 
+    if (App.Platform !== "web") require("./conversation")(ctx, env);
+
     // De minuto em minuto, só o projeto que está na tela.
     (function volta() {
         task.delay(VALE, () => {

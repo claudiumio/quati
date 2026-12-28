@@ -2,9 +2,14 @@
 id = "prs"
 name = "Pull requests"
 version = "0.1.0"
-contract = "1.15"
+contract = "1.22"
+capabilities = ["process"]
 description = "The project's pull requests in the sidebar, by state, and a screen for each one, read with the GitHub CLI"
 
 [[stores]]
 name = "ligado"
 scope = "global"
+
+[[stores]]
+name = "linked"
+scope = "session"

@@ -441,6 +441,8 @@ pub trait TimelineHost: Sized + 'static {
     fn session_chip_menu(&mut self, _id: &str, _press: rune::PointerPress, _tx: &mut Tx) {}
     /// Whether this host mounts [`session_chips::preview::view`] for rich session-chip hover cards.
     const HAS_CHIP_PREVIEW: bool = false;
+    /// The host handles `quati-pr:<number>` links in conversation text.
+    const HAS_PR_LINKS: bool = false;
     fn chip_preview(&self) -> Option<&session_chips::preview::ChipPreview> {
         None
     }

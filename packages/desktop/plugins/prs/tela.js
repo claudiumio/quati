@@ -25,7 +25,7 @@ function linha(env, view, pasta, pr) {
                 ui.text(pr.title, { size: 13, color: "text-chrome", truncate: true }),
                 ui.text(porque || pr.author?.login || "", { size: 12, color: porque && g.id === "bloqueados" ? "status-danger" : "text-weak", truncate: true }),
             ]),
-            ui.text(`#${pr.number}`, { size: 12, color: "text-faint", tabular: true, noWrap: true }),
+            ui.text(`#${pr.number}`, { size: 12, color: CORES[g.id], weight: 600, tabular: true, noWrap: true }),
         ],
     );
 }

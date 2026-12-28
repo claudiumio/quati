@@ -376,6 +376,10 @@ pub fn chips<S: TimelineHost>(s: &S, src: &str) -> Option<String> {
 /// A session reference's look (`markdown.css`'s `.markdown-session-link`, anomalyco/opencode#63083):
 /// muted medium-weight text with hover underline for known sessions, plain mono for unknown IDs.
 pub fn look(p: &Pal, url: &str) -> Option<(Span, LinkPaint)> {
+    if url.starts_with("quati-pr:") {
+        let rest = Span::new(0, 0).color(p.interactive).weight(580.0);
+        return Some((rest, LinkPaint::new().color(p.interactive).underline(p.interactive)));
+    }
     if session_of_link(url).is_some() {
         let rest = Span::new(0, 0).color(p.muted).weight(530.0);
         return Some((rest, LinkPaint::new().color(p.muted).underline(p.muted)));

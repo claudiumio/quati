@@ -427,8 +427,14 @@ fn configure_markdown_inner(
 
 #[inline]
 fn configure_markdown_offset<S: TimelineHost>(
-    p: &Pal, md: Markdown, extras: MarkdownExtras<'_>, code_index_offset: usize,
+    p: &Pal, md: Markdown, mut extras: MarkdownExtras<'_>, code_index_offset: usize,
 ) -> Markdown {
+    let md = if S::HAS_PR_LINKS && extras.diff_src.contains('#') {
+        extras.has_session_refs = true;
+        extras.may_have_links = true;
+        md.text_links("quati-pr", |text| crate::pr_links::numbers(text)
+            .map(|r| rune_kit::markdown::TextLink::new(r.clone(), crate::pr_links::target(&text[r]))).collect())
+    } else { md };
     let diff_hook = |md: Markdown, pal: Pal, scope: Rc<str>, off: usize, streaming: bool, src: &str| {
         diff::attach::<S>(md, pal, scope, off, streaming, src)
     };
