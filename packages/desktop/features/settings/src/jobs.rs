@@ -490,8 +490,8 @@ pub async fn execute_request(srv: &Server, request: SettingsRequest) -> Settings
             let (codemode, full) = level.flags();
             let body = json!({ "experimental": { "codemode": codemode, "full_codemode": full } });
             let outcome = write_experimental_flags(srv, body, |flags| {
-                (flags.get("codemode").copied() == Some(codemode), flags.get("full_codemode").copied() == Some(full))
-                    == (codemode, full)
+                flags.get("codemode").copied() == Some(codemode)
+                    && flags.get("full_codemode").copied() == Some(full)
             }).await;
             SettingsReply::CodeModeSaved { key, level, outcome }
         }

@@ -7,9 +7,10 @@
 //! unsplit `-Dev` web builds, [`SplitSlot::load`] resolves synchronously in zero frames.
 
 use std::collections::VecDeque;
+use std::sync::Weak;
 
 use quati_feature_settings::{
-    ABOUT_NOTICES_OVERLAY_ID, AboutInfo, OVERLAY_ID, SettingsJob, apply_reply, back_to_app,
+    ABOUT_NOTICES_OVERLAY_ID, AboutInfo, OVERLAY_ID, SettingsJob, SettingsRequest, apply_reply, back_to_app,
     close_settings, execute_request, open_settings_at, open_settings_on_server_tx, page, pages,
     search, settings_key, toggle_settings,
 };
@@ -115,13 +116,14 @@ pub(crate) struct SettingsModule {
 /// Per-window loader slot and pending-action queue stored in [`SETTINGS_SPLIT`].
 pub(crate) struct SettingsSplit {
     pub(crate) slot: SplitSlot<SettingsModule>,
+    pub(crate) code_mode_save: Option<(ServerKey, Weak<()>)>,
     pending: VecDeque<PendingSettingsAction>,
     phase: LoadPhase,
 }
 
 impl Default for SettingsSplit {
     fn default() -> Self {
-        Self { slot: slot(load_settings_module), pending: VecDeque::new(), phase: LoadPhase::Idle }
+        Self { slot: slot(load_settings_module), code_mode_save: None, pending: VecDeque::new(), phase: LoadPhase::Idle }
     }
 }
 
@@ -278,7 +280,16 @@ fn spawn_job_impl(s: &mut App, job: SettingsJob) {
     match job {
         SettingsJob::ActiveServer(request) => run(s, request),
         SettingsJob::ForServer { server, request } => {
-            crate::servers::runtime::with_server(s, &server, |s| run(s, request));
+            let code_mode = matches!(request, SettingsRequest::SetCodeMode { .. });
+            let token = crate::servers::runtime::with_server(s, &server, |s| {
+                run(s, request);
+                s.server_jobs_token()
+            });
+            if code_mode {
+                s.kernel.slots.get_or_default_mut_untracked(&SETTINGS_SPLIT).code_mode_save =
+                    token.filter(|t| t.upgrade().is_some()).map(|t| (server, t));
+                super::feature::poll_code_mode_save(s);
+            }
         }
     }
 }

@@ -66,6 +66,8 @@ pub enum SaveState {
 pub enum SaveEvent {
     Pick { server: ServerKey, level: CodeModeLevel },
     Saved { server: ServerKey, level: CodeModeLevel },
+    /// The server connection's reply queue was discarded before `Saved` could arrive.
+    Dropped { server: ServerKey },
 }
 
 pub fn step(state: &mut SaveState, event: SaveEvent) -> bool {
@@ -79,6 +81,13 @@ pub fn step(state: &mut SaveState, event: SaveEvent) -> bool {
         }
         SaveEvent::Saved { server, level } => {
             if *state == (SaveState::Saving { server, level }) {
+                *state = SaveState::Idle;
+                return true;
+            }
+            false
+        }
+        SaveEvent::Dropped { server } => {
+            if matches!(state, SaveState::Saving { server: saving, .. } if *saving == server) {
                 *state = SaveState::Idle;
                 return true;
             }
@@ -151,5 +160,17 @@ mod tests {
         assert!(step(&mut state, SaveEvent::Saved { server: server.clone(), level: CodeModeLevel::Partial }));
         assert!(step(&mut state, SaveEvent::Pick { server: server.clone(), level: CodeModeLevel::Off }));
         assert_eq!(state, SaveState::Saving { server, level: CodeModeLevel::Off });
+    }
+
+    #[test]
+    fn a_discarded_connection_queue_returns_a_save_to_idle() {
+        let server = ServerKey::sidecar();
+        let other = ServerKey::new("another-server");
+        let mut state = SaveState::Saving { server: server.clone(), level: CodeModeLevel::Partial };
+        assert!(!step(&mut state, SaveEvent::Dropped { server: other }));
+        assert_eq!(state, SaveState::Saving { server: server.clone(), level: CodeModeLevel::Partial });
+        assert!(step(&mut state, SaveEvent::Dropped { server: server.clone() }));
+        assert_eq!(state, SaveState::Idle);
+        assert!(step(&mut state, SaveEvent::Pick { server, level: CodeModeLevel::Off }));
     }
 }
