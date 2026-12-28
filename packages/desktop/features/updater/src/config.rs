@@ -11,9 +11,12 @@ use rune_update::config::{
 const DEFAULT_SERVICE_URL: &str = "https://quati.invalid/update";
 /// Static `schema: 1` feed published on every push to `main` by `.github/workflows/dev.yml`.
 const DEV_SERVICE_URL: &str = "https://raw.githubusercontent.com/claudiumio/quati/updates";
+/// Ed25519 public key of the dev manifest signer (32-byte hex). Keep in sync with
+/// `script/dev-manifest.ts`; the private seed lives in the `QUATI_DEV_SIGNING_KEY` repository secret.
+const DEV_SIGNING_PUBLIC_KEY: &str = "7f1cc3a9d241727f1d4943607afc1fb28e24b328d15c216c784c113a367ac57e";
 use rune_update::feed::{AnomalyFeed, AnomalyProtocol, Feed, allowed_update_url, is_loopback_http};
 use rune_update::hooks::{ExternalOpen, ProfileLease, UpdateHooks};
-use rune_update::model::BuildChannel;
+use rune_update::model::{BuildChannel, Checksum};
 use rune_update::trust::{MacTeamPolicy, SignatureMode, TrustPolicy, WindowsPublisherPolicy};
 
 #[cfg(target_os = "linux")]
@@ -216,6 +219,13 @@ pub(crate) fn is_dev_build() -> bool {
     effective_build_channel() == "dev"
 }
 
+fn dev_signing_public_key() -> Option<[u8; 32]> {
+    match Checksum::from_hex_sha256(DEV_SIGNING_PUBLIC_KEY).ok()? {
+        Checksum::Sha256(key) => Some(key),
+        Checksum::Sha512(_) => None,
+    }
+}
+
 pub(crate) fn feed_channel_for(service_base: &str, build_channel: &str) -> String {
     match (is_unified_service(service_base), build_channel) {
         (_, "stable") => "stable".to_owned(),
@@ -361,12 +371,20 @@ pub(crate) fn build_updater_config() -> RuneUpdaterConfig {
         }
     };
 
-    // Keep Ed25519 verification disabled until Anomaly embeds a real verifying public key so
-    // enabling manifest signing server-side never bricks installed clients.
+    // Dev builds require our Ed25519 signature on every target; other channels stay unsigned
+    // until they have their own feed and key.
+    let (ed25519_public_keys, signature_mode) = if dev_build {
+        (
+            dev_signing_public_key().into_iter().collect(),
+            SignatureMode::Required,
+        )
+    } else {
+        (Vec::new(), SignatureMode::Disabled)
+    };
     cfg.trust = TrustPolicy {
-        ed25519_public_keys: Vec::new(),
-        signature_mode: SignatureMode::Disabled,
-        enforce_monotonic_sequence: false,
+        ed25519_public_keys,
+        signature_mode,
+        enforce_monotonic_sequence: dev_build,
         mac_team,
         windows_publisher,
     };
