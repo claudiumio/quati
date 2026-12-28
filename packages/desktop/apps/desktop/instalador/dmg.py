@@ -1,4 +1,4 @@
-# Aparência do .dmg, lida pelo dmgbuild em empacotar-mac.sh.
+# Aparência do .dmg, lida pelo dmgbuild em empacotar-mac.ts.
 import os.path
 
 import dmgbuild.core

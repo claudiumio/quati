@@ -39,6 +39,14 @@ If there is no release yet, the same files come from GitHub Actions, which needs
 [Actions › Apps](https://github.com/claudiumio/quati/actions/workflows/apps.yml?query=branch%3Amain+is%3Asuccess), pick
 the latest green run and download the artifact for your system.
 
+### Development channel
+
+**Quati Dev** is built on every merge to `main` and updates itself from the `dev` channel, without waiting for a stable
+release. Its files use fixed names in the [dev](https://github.com/claudiumio/quati/releases/tag/dev) bucket
+(`quati-dev-macos-arm64.dmg`, `quati-dev-windows-x64-setup.exe`, `quati-dev-linux-x64.AppImage`, etc.), with no
+release announcement or notes per change: the app shows what changed in its update prompt. For first install, download
+the installer from **Assets**.
+
 - **macOS (13 or newer).** Open the `.dmg` and drag **Quati Code** to **Applications**. The app is not signed with a paid
   Apple certificate, so macOS blocks the first launch: open it once, then go to **System Settings › Privacy & Security**
   and click **Open Anyway**. Or run `xattr -dr com.apple.quarantine "/Applications/Quati Code.app"`. To uninstall, quit
@@ -62,7 +70,7 @@ sessions in your own sections, each in its own worktree if you want, terminals, 
 code mode, themes, and the project's pull requests by state, with the conversation, changes, checks, comments and merge
 (through your own [`gh`](https://cli.github.com), once you turn it on).
 
-**Not yet:** signed builds, automatic updates, signing in with a GitHub Copilot or
+**Not yet:** signed builds, automatic updates outside the Quati Dev app, signing in with a GitHub Copilot or
 ChatGPT subscription, in-app browser, Office preview, SSH, WSL, phone
 pairing, and Portuguese in the terminal version.
 

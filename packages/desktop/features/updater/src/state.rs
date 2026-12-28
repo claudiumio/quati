@@ -2,10 +2,33 @@
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::sync::Mutex;
 
 use rune_update::machine::View;
 use rune_update::platform::StageStep;
 use rune_update::service::{Snapshot, UpdaterService};
+
+/// Manifest notes of the latest available offer, keyed by version, so the update prompt can show
+/// what changed without the service snapshot having to carry the manifest's free-form Markdown.
+static OFFER_NOTES: Mutex<Option<(String, String)>> = Mutex::new(None);
+
+pub(crate) fn record_offer_notes(version: String, notes: Option<String>) {
+    let mut slot = OFFER_NOTES.lock().unwrap_or_else(|error| error.into_inner());
+    *slot = notes
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(|value| (version, value.to_owned()));
+}
+
+fn offer_notes(version: &str) -> Option<String> {
+    OFFER_NOTES
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .as_ref()
+        .filter(|(offered, _)| offered == version)
+        .map(|(_, notes)| notes.clone())
+}
 
 /// Read-only, privacy-safe UI-thread snapshot of updater state for diagnostic exports.
 ///
@@ -34,6 +57,7 @@ pub struct StateView {
     pub phase: &'static str,
     pub version: Option<String>,
     pub progress: Option<f64>,
+    pub notes: Option<String>,
     pub error: Option<String>,
     pub stage: Option<StageStep>,
     pub bytes_downloaded: Option<u64>,
@@ -48,6 +72,7 @@ impl StateView {
             phase,
             version: None,
             progress: None,
+            notes: None,
             error,
             stage: None,
             bytes_downloaded: None,
@@ -84,6 +109,7 @@ pub(crate) fn view_state(
         phase,
         version: version.cloned(),
         progress: staging.and_then(|p| p.fraction()),
+        notes: version.and_then(|offered| offer_notes(offered)),
         error: error.map(str::to_owned),
         stage: staging.map(|p| p.step),
         bytes_downloaded: downloads.map(|p| p.downloaded),

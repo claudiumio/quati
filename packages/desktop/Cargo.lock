@@ -2535,6 +2535,11 @@ version = "0.1.0"
 source = "git+https://github.com/claudiumio/quati?rev=281b521f54458954602dc471a29043f6fca96893#281b521f54458954602dc471a29043f6fca96893"
 
 [[package]]
+name = "rune-base64"
+version = "0.1.0"
+source = "git+https://github.com/claudiumio/quati?rev=281b521f54458954602dc471a29043f6fca96893#281b521f54458954602dc471a29043f6fca96893"
+
+[[package]]
 name = "rune-brotli"
 version = "0.1.0"
 source = "git+https://github.com/claudiumio/quati?rev=281b521f54458954602dc471a29043f6fca96893#281b521f54458954602dc471a29043f6fca96893"
@@ -3349,6 +3354,7 @@ source = "git+https://github.com/claudiumio/quati?rev=281b521f54458954602dc471a2
 dependencies = [
  "bidiff",
  "libc",
+ "rune-base64",
  "rune-core",
  "rune-deflate",
  "rune-json",

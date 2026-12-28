@@ -803,6 +803,7 @@ describe("ModelsDevPlugin", () => {
         Integration.Info.make({
           id: Integration.ID.make("acme"),
           name: "Acme",
+          metadata: { source: "models.dev" },
           methods: [
             { type: "key" },
             {

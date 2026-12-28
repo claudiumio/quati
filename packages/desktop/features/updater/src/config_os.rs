@@ -336,7 +336,8 @@ pub(crate) fn make_platform() -> Option<Arc<dyn Platform>> {
                     transport,
                     store,
                 ));
-                let skip_gk = debug_skip_gatekeeper() && is_loopback_http(&service);
+                let skip_gk = crate::config::is_dev_build()
+                    || (debug_skip_gatekeeper() && is_loopback_http(&service));
                 let mac_cfg = rune_update::macos::MacUpdateConfig {
                     warm: mac_warm_config(),
                     legacy_stage_slug: Some("Quati-Rune".to_owned()),

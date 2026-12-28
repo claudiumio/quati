@@ -37,27 +37,60 @@ function create(deps) {
         }
     }
 
+    function stripMarkdown(text) {
+        return String(text)
+            .replace(/\*\*(.+?)\*\*/g, "$1")
+            .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+            .trim();
+    }
+
+    function notesHighlights(notes) {
+        const items = [];
+        for (const line of String(notes || "").split(/\r?\n/)) {
+            const match = line.match(/^\s*-\s+\*\*(.+?)\*\*\s*(?:—|:)\s*(.+)$/);
+            if (match && items.length < 12) {
+                items.push({ title: match[1].trim(), description: stripMarkdown(match[2]) });
+            }
+        }
+        if (items.length) {
+            return items;
+        }
+        const text = stripMarkdown(notes);
+        return text ? [{ title: I18n.T("releaseNotes.title"), description: text.slice(0, 1200) }] : [];
+    }
+
     // Update Ready (Restart / Later) or, for a download this install can't put in place by itself
     // (Linux), Update Available (Download Quati / Later). One at a time: a newer one replaces it.
     let offer = null;
-    function showOffer(version, ready) {
+    function showOffer(version, ready, notes) {
         if (offer) {
             offer.Dismiss();
         }
+        const actions = [
+            {
+                label: I18n.T(ready ? "dialog.restart" : "action.download"),
+                variant: "primary",
+                run() {
+                    task.spawn(install);
+                },
+            },
+        ];
+        const highlights = notesHighlights(notes);
+        if (highlights.length) {
+            actions.push({
+                label: I18n.T("releaseNotes.title"),
+                variant: "secondary",
+                run() {
+                    Dialog.Open("release", { highlights });
+                },
+            });
+        }
+        actions.push({ label: I18n.T("dialog.later"), variant: "secondary" });
         offer = Toast.Show({
             title: I18n.T(ready ? "dialog.ready.title" : "dialog.available.title"),
             description: I18n.T(ready ? "dialog.ready.message" : "dialog.available.message", { version }),
             persistent: true,
-            actions: [
-                {
-                    label: I18n.T(ready ? "dialog.restart" : "action.download"),
-                    variant: "primary",
-                    run() {
-                        task.spawn(install);
-                    },
-                },
-                { label: I18n.T("dialog.later"), variant: "secondary" },
-            ],
+            actions,
         });
     }
 
@@ -103,7 +136,7 @@ function create(deps) {
         } else if (state.phase === "ready" || state.phase === "download-required") {
             // Desktop confirms its one download-required case (Beta moving to Stable) in a
             // dialog; here it is Linux's every update, so it toasts like a ready one.
-            showOffer(state.version || "", state.phase === "ready");
+            showOffer(state.version || "", state.phase === "ready", state.notes);
         } else if (state.phase === "error") {
             requestFailed(state.error);
         }
