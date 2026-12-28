@@ -710,7 +710,7 @@ pub fn apply_reply(host: &mut dyn SettingsHost, reply: SettingsReply, tx: &mut T
         SettingsReply::AgentModelsLoaded { key, snapshot } => {
             if let Some(snapshot) = snapshot {
                 tx.instant();
-                crate::pages::roles::apply_loaded(host, key, snapshot);
+                crate::pages::roles::compaction::apply_loaded(host, key, snapshot);
             }
         }
         SettingsReply::AgentModelSaved { key, agent_id, previous, failed } => {

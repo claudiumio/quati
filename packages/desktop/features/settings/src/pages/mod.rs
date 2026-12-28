@@ -137,7 +137,7 @@ pub fn show_page(host: &mut dyn SettingsHost, page: Page) {
     if host.settings_pages().page == Page::Appearance {
         appearance::commit_terminal_font_on_leave(host);
     }
-    roles::commit_compaction_limit(host);
+    roles::compaction::commit_compaction_limit(host);
     let was_confirm = matches!(host.settings_pages().accounts, providers::Accounts::Confirm(_));
     let _ = host.settings_pages_mut().accounts.step(providers::Event::Close);
     if was_confirm {
