@@ -20,6 +20,7 @@ import type { SessionHooks } from "@quati/plugin/effect/session"
 import { Database } from "@quati/core/database/database"
 import { makeLocationNode } from "@quati/util/effect/app-node"
 import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
+import { Flag } from "@quati/core/flag"
 import { LayerNodePlatform } from "@quati/core/effect/app-node-platform"
 import { LayerNode } from "@quati/util/effect/layer-node"
 import { Bus } from "@quati/core/bus"
@@ -584,7 +585,7 @@ const layer = Layer.unwrap(
     )
   }),
 ).pipe(Layer.provideMerge(Layer.sync(RunnerState, makeRunnerState)), Layer.provideMerge(testLLM))
-const it = testEffect(layer)
+const it = testEffect(layer.pipe(Layer.provide(Layer.succeed(Flag.Overrides, "-full_codemode"))))
 const sessionID = Session.ID.make("ses_runner_test")
 const otherSessionID = Session.ID.make("ses_runner_other")
 

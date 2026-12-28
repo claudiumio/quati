@@ -21,6 +21,7 @@ import {
 } from "effect"
 import { TestClock } from "effect/testing"
 import { Agent } from "@quati/core/agent"
+import { Flag } from "@quati/core/flag"
 import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
 import { LayerNode } from "@quati/util/effect/layer-node"
 import { Global } from "@quati/util/global"
@@ -55,7 +56,7 @@ const it = testEffect(
   AppNodeBuilder.build(LayerNode.group([Database.node, Bus.node, LocationServiceMap.node]), [
     Global.node.replace(tempGlobalLayer),
     offlineModels,
-  ]),
+  ]).pipe(Layer.provide(Layer.succeed(Flag.Overrides, "-full_codemode"))),
 )
 const activityLocations = Layer.effect(
   LocationServiceMap.Service,

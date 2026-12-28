@@ -85,7 +85,7 @@ const world = Effect.gen(function* () {
   const spawns: ChildProcess.Command[] = []
   // A server: the whole app on the shared pieces, torn down when its scope closes. The daemon comes first, as in the
   // server's routes, so it is released after the sessions and jobs.
-  const server = (scope: Scope.Scope, flags?: string) => {
+  const server = (scope: Scope.Scope, flags = "-full_codemode") => {
     const app = AppNodeBuilder.build(
       LayerNode.group([
         Job.node,
@@ -108,7 +108,7 @@ const world = Effect.gen(function* () {
       ],
     )
     return Layer.buildWithScope(
-      flags === undefined ? app : Layer.provide(app, Layer.succeed(Flag.Overrides, flags)),
+      Layer.provide(app, Layer.succeed(Flag.Overrides, flags)),
       scope,
     )
   }

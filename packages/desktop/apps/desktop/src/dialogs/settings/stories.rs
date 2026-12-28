@@ -142,13 +142,6 @@ rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
     ("settings-projects", |s| on(s, Page::Projects)),
     ("settings-worktrees", |s| on(s, Page::Worktrees)),
     ("settings-preferences", |s| on(s, Page::General)),
-    // Preferences with the server's flags loaded, so the Code Mode select shows.
-    ("settings-code-mode", |s| {
-        on(s, Page::General);
-        for name in ["codemode", "full_codemode"] {
-            crate::session::meta::flags::set_fixture(s, None, name, true);
-        }
-    }),
     // Preferences with new sessions in a new worktree of the current project.
     ("settings-new-session-worktree", |s| {
         on(s, Page::General);
