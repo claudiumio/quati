@@ -217,6 +217,7 @@ if ($Payload) {
         throw "zero-byte span tables in ${i18nDst}: $($emptySpans -join ', ')"
     }
     if (-not $cross) {
+        Write-Host "checking $exe --version"
         # Redirect any raw profile emitted by the `--version` smoke check of an instrumented build
         # into a throwaway folder so it never pollutes a training raw directory.
         $prevLlvmProfile = $env:LLVM_PROFILE_FILE
@@ -266,21 +267,38 @@ if ($Payload) {
         return
     }
 
+    Write-Host "packaging zip"
     $zip = Join-Path $Out "$stem.zip"
     Remove-Item -Force $zip -ErrorAction SilentlyContinue
     Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip
+    Write-Host "packaging tar.zst"
     $tarZst = Join-Path $Out "$stem.tar.zst"
     Remove-Item -Force $tarZst -ErrorAction SilentlyContinue
     $entries = @(Get-ChildItem -LiteralPath $stage | Sort-Object Name | ForEach-Object Name)
     $zstLevel = if ($channel -eq 'stable') { 19 } else { 3 }
-    & "$env:SystemRoot\System32\tar.exe" --format paxr --zstd --options "zstd:compression-level=$zstLevel,zstd:threads=0" -cf $tarZst -C $stage -- @entries
-    if ($LASTEXITCODE -ne 0) { throw "creating $tarZst failed" }
+    # Windows' bsdtar --zstd hangs on large archives (actions/toolkit#552); create the tar first and
+    # compress with the zstd CLI, which runs multithreaded and streams the whole file.
+    $tarRaw = Join-Path $Out "$stem.tar"
+    Remove-Item -Force $tarRaw -ErrorAction SilentlyContinue
+    & "$env:SystemRoot\System32\tar.exe" --format paxr -cf $tarRaw -C $stage -- @entries
+    if ($LASTEXITCODE -ne 0) { throw "creating $tarRaw failed" }
+    $zstd = (Get-Command zstd -ErrorAction SilentlyContinue).Path
+    if (-not $zstd) {
+        foreach ($candidate in @("$env:ProgramFiles\zstd\zstd.exe", "$env:ProgramData\chocolatey\bin\zstd.exe")) {
+            if (Test-Path -LiteralPath $candidate) { $zstd = $candidate; break }
+        }
+    }
+    if (-not $zstd) { throw "zstd is required on Windows to create $tarZst (bsdtar --zstd hangs on large archives)" }
+    & $zstd -T0 "-$zstLevel" -f -o $tarZst $tarRaw
+    if ($LASTEXITCODE -ne 0) { throw "compressing $tarZst failed" }
+    Remove-Item -Force $tarRaw -ErrorAction SilentlyContinue
     $embed = $tarZst
     Remove-Item -Recurse -Force $stage
     # The PDB keeps the name its image looks for beside itself: the library's, which holds the app.
     if ($isRelease -and $symbols) { Copy-Item (Join-Path $appBin $(if ($thin) { 'quati_desktop_app.pdb' } else { 'quati_desktop.pdb' })) $Out }
 }
 
+Write-Host "packaging setup"
 $env:QUATI_RUNE_SETUP_PAYLOAD = $embed
 try {
     Invoke-Cargo (@('build', '-p', 'quati-rune-setup') + $flags)
