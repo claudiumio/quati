@@ -355,6 +355,18 @@ impl State {
         self.by_server.get(server).map_or("", |snap| snap.compaction_limit.as_str())
     }
 
+    /// Puts back the limit `key` had before its write of `failed` failed, unless a newer write replaced it. The field
+    /// follows only while it still shows `failed`, so text typed since, or another server's field, stays.
+    pub fn revert_compaction_limit(&mut self, key: &ServerKey, failed: &str, previous: &str) {
+        let Some(snapshot) = self.by_server.get_mut(key).filter(|snapshot| snapshot.compaction_limit == failed) else {
+            return;
+        };
+        snapshot.compaction_limit = previous.to_owned();
+        if self.compaction.server == *key && self.compaction.edit.text == failed {
+            self.compaction.edit = TextEdit::new(previous);
+        }
+    }
+
     pub fn current(&self, server: &ServerKey, agent_id: &str) -> &str {
         self.by_server.get(server).and_then(|snap| snap.models.get(agent_id)).map_or("", String::as_str)
     }
@@ -420,12 +432,6 @@ pub fn apply_loaded(s: &mut dyn SettingsHost, key: ServerKey, snapshot: Snapshot
     if untouched {
         reset_compaction_field(s);
     }
-}
-
-/// Puts back the limit `key` had before a write that failed.
-pub fn revert_compaction_limit(s: &mut dyn SettingsHost, key: ServerKey, previous: String) {
-    s.settings_pages_mut().roles.by_server.entry(key).or_default().compaction_limit = previous;
-    reset_compaction_field(s);
 }
 
 /// Saves the typed `compaction.limit` in its server's global config: empty clears it, digit separators are
@@ -790,4 +796,50 @@ fn view_inner(s: &dyn SettingsHost, ops: &dyn RoleRowOps, p: &Pal, compaction: E
 #[inline]
 pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
     view_inner(s, s, p, compaction_row(s, p))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn saving(typed: &str) -> (State, ServerKey) {
+        let key = ServerKey::new("a");
+        let mut state = State::default();
+        state.by_server.insert(key.clone(), Snapshot { compaction_limit: "300".into(), ..Snapshot::default() });
+        state.compaction = CompactionField { server: key.clone(), edit: TextEdit::new(typed) };
+        (state, key)
+    }
+
+    #[test]
+    fn failed_limit_goes_back_to_the_previous_one() {
+        let (mut state, key) = saving("300");
+        state.revert_compaction_limit(&key, "300", "250000");
+        assert_eq!(state.compaction_limit(&key), "250000");
+        assert_eq!(state.compaction.edit.text, "250000");
+    }
+
+    #[test]
+    fn failed_limit_keeps_text_typed_since() {
+        let (mut state, key) = saving("30000");
+        state.revert_compaction_limit(&key, "300", "250000");
+        assert_eq!(state.compaction_limit(&key), "250000");
+        assert_eq!(state.compaction.edit.text, "30000");
+    }
+
+    #[test]
+    fn failed_limit_leaves_another_servers_field() {
+        let (mut state, key) = saving("300");
+        state.compaction.server = ServerKey::new("b");
+        state.revert_compaction_limit(&key, "300", "250000");
+        assert_eq!(state.compaction_limit(&key), "250000");
+        assert_eq!(state.compaction.edit.text, "300");
+    }
+
+    #[test]
+    fn failed_limit_keeps_a_newer_write() {
+        let (mut state, key) = saving("300");
+        state.revert_compaction_limit(&key, "100", "250000");
+        assert_eq!(state.compaction_limit(&key), "300");
+        assert_eq!(state.compaction.edit.text, "300");
+    }
 }

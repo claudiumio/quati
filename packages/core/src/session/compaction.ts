@@ -303,11 +303,13 @@ export const layer = Layer.effect(
             })
             .pipe(Effect.orElseSucceed(() => undefined)))) ??
         context.model
-      const ceiling = calculateCeiling(model.limit, settings.buffer, settings.limit)
-      // An unknown window has no ceiling unless one is configured, but the compaction request still needs a size to aim for.
+      // `limit` only decides when to compact. The compaction request may use the model's whole window, so a conversation
+      // that grew past the limit is not shortened before it is summarized.
+      const ceiling = calculateCeiling(model.limit, settings.buffer)
+      // An unknown window has no ceiling, but the compaction request still needs a size to aim for.
       const cap = Number.isFinite(ceiling)
         ? ceiling
-        : calculateCeiling({ ...model.limit, context: UNKNOWN_WINDOW }, settings.buffer)
+        : Math.max(settings.limit ?? 0, calculateCeiling({ ...model.limit, context: UNKNOWN_WINDOW }, settings.buffer))
       return { context: model === context.model ? context : { ...context, model }, cap }
     })
 
@@ -317,11 +319,8 @@ export const layer = Layer.effect(
 
       // Only the user compacts when automatic compaction is off, overflow included.
       if (trigger.reason !== "manual" && !settings.auto) return { status: "skipped" }
-      if (
-        trigger.reason === "auto" &&
-        !due(context, calculateCeiling(context.model.limit, settings.buffer, settings.limit), trigger.estimate)
-      )
-        return { status: "skipped" }
+      const ceiling = calculateCeiling(context.model.limit, settings.buffer, settings.limit)
+      if (trigger.reason === "auto" && !due(context, ceiling, trigger.estimate)) return { status: "skipped" }
       const held = precomputed.get(context.session.id)
       precomputed.delete(context.session.id)
       const native = context.model.compaction?.type === "native"
@@ -337,7 +336,7 @@ export const layer = Layer.effect(
       // opens here, before any wait, so a background summary still being written shows as a running compaction.
       if (trigger.reason !== "manual")
         yield* bus.publish(SessionEvent.Compaction.Started, { sessionID: context.session.id, reason: "auto" })
-      const swapped = held ? yield* usePrecomputed(selected, held, budget, native) : undefined
+      const swapped = held ? yield* usePrecomputed(selected, held, Math.min(budget, ceiling), native) : undefined
       const compaction = swapped
         ? Effect.succeed(swapped)
         : native
@@ -371,8 +370,8 @@ export const layer = Layer.effect(
       if (!settings.background || !settings.auto) return
       const context = yield* load
       if (context.model.compaction?.type === "native") return
-      // An unknown window without a configured limit has an infinite ceiling, which this never reaches. Past the ceiling it still starts: at the
-      // end of a turn, the next prompt then swaps it in instead of waiting for a summary.
+      // An unknown window without a configured limit has an infinite ceiling, which this never reaches. Past the ceiling
+      // it still starts: at the end of a turn, the next prompt then swaps it in instead of waiting for a summary.
       const ceiling = calculateCeiling(context.model.limit, settings.buffer, settings.limit)
       const estimate = given ?? estimatePrompt(context)
       const first = context.messages.find((message) => hasMeasuredPrompt(message, context.model.ref))
@@ -436,7 +435,9 @@ export const layer = Layer.effect(
       precomputed.set(sessionID, {
         firstID: context.messages[0]?.id,
         keepID: anchor.id,
-        tailLimit: tailLimit(model.cap),
+        tailLimit: tailLimit(
+          Math.min(model.cap, calculateCeiling(context.model.limit, settings.buffer, settings.limit)),
+        ),
         failures,
         usage,
         fiber,

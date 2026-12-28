@@ -261,6 +261,7 @@ pub enum SettingsReply {
     },
     CompactionLimitSaved {
         key: ServerKey,
+        value: Option<u32>,
         previous: String,
         failed: Option<WireError>,
     },
@@ -500,7 +501,7 @@ pub async fn execute_request(srv: &Server, request: SettingsRequest) -> Settings
         SettingsRequest::SetCompactionLimit { key, value, previous } => {
             let body = json!({ "compaction": { "limit": value } });
             let failed = srv.write("PATCH", "/api/experimental/config", Some(body)).await.err();
-            SettingsReply::CompactionLimitSaved { key, previous, failed }
+            SettingsReply::CompactionLimitSaved { key, value, previous, failed }
         }
         SettingsRequest::InspectWorktree { attempt, directory, project_worktree, active, linked } => {
             let inspection = worktrees::inspect_on_server(srv, &directory, &project_worktree, active.as_deref(), linked).await;
@@ -719,10 +720,11 @@ pub fn apply_reply(host: &mut dyn SettingsHost, reply: SettingsReply, tx: &mut T
                 host.toast_failed_wire(t!("common.requestFailed").into(), &e);
             }
         }
-        SettingsReply::CompactionLimitSaved { key, previous, failed } => {
+        SettingsReply::CompactionLimitSaved { key, value, previous, failed } => {
             if let Some(e) = failed {
                 tx.instant();
-                crate::pages::roles::revert_compaction_limit(host, key, previous);
+                let value = value.map_or_else(String::new, |tokens| tokens.to_string());
+                host.settings_pages_mut().roles.revert_compaction_limit(&key, &value, &previous);
                 host.toast_failed_wire(t!("common.requestFailed").into(), &e);
             }
         }

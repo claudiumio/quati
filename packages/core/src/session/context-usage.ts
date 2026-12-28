@@ -1,7 +1,6 @@
 export * as SessionContextUsage from "./context-usage.js"
 
 import type { ContentPart, Message, ToolDefinition } from "@quati/ai/effect"
-import type { Entry } from "@quati/schema/config"
 import type { Instruction } from "@quati/schema/instruction"
 import type { Attachment, FileAttachment } from "@quati/schema/prompt"
 import { Provider } from "@quati/schema/provider"
@@ -13,6 +12,7 @@ import { Effect, Option, Schema } from "effect"
 import { CodeModeCatalog } from "../codemode/catalog.js"
 import { CodeModeInstructions } from "../codemode/instructions.js"
 import { Config } from "../config.js"
+import { ConfigIntegration } from "../config/integration.js"
 import { DatabaseBatch } from "../database/batch.js"
 import { Database } from "../database/database.js"
 import { Instructions } from "../instructions/index.js"
@@ -796,7 +796,7 @@ const resolveWindowLimits = Effect.fnUntraced(function* (modelRef: Model.Ref | u
   let buffer: SessionCompaction.Settings["buffer"]
   let max: SessionCompaction.Settings["limit"]
   if (cfg) {
-    for (const e of (yield* cfg.entries()) as readonly Entry[]) {
+    for (const e of ConfigIntegration.layers(yield* cfg.entries(), "compaction")) {
       if (e.type !== "document") continue
       buffer = e.info.compaction?.buffer ?? buffer
       max = e.info.compaction?.limit ?? max
