@@ -49,7 +49,7 @@ import { SessionSynthetic } from "../synthetic.js"
 import { SubagentReport } from "./subagent-report.js"
 
 const CONTINUE_AFTER_SERVER_RESTART =
-  "The server restarted while you were working. Continue from where you left off without repeating completed work."
+  "The server restarted while you were working. Continue from where you left off without repeating completed work. Tool calls that were still running may have taken effect: check before repeating any that change something."
 
 const RESUME_EXHAUSTED = {
   type: "aborted",
@@ -574,7 +574,7 @@ export const layer = (options?: Options) =>
           sessionID,
           assistantMessageID: call.messageID,
           id: call.callID,
-          error: { type: "aborted", message: "Interrupted by server restart." },
+          error: { type: "aborted", message: CodeModeJob.INTERRUPTED },
           executed: call.executed,
         })
 
