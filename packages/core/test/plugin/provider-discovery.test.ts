@@ -250,6 +250,36 @@ describe("GatewayDiscoveryPlugin", () => {
     }),
   )
 
+  it.live("only discovers and offers OpenKodo while connected, even with a public model list", () =>
+    Effect.gen(function* () {
+      const server = yield* gateway
+      const credentials = yield* Credential.Service
+      const integrations = yield* Integration.Service
+      const providers = yield* Provider.Service
+      const models = yield* Model.Service
+      const integrationID = Integration.ID.make("openkodo")
+      const visible = providers.available().pipe(Effect.map((list) => list.some((p) => p.id === "openkodo")))
+      const listed = models.available().pipe(Effect.map((list) => list.some((m) => m.providerID === "openkodo")))
+      yield* configure({ providers: { openkodo: acme(server.origin) } })
+      yield* install()
+      expect(yield* visible).toBe(false)
+      expect(yield* listed).toBe(false)
+      expect(server.state.requests).toHaveLength(0)
+      const stored = yield* credentials.create({
+        integrationID,
+        value: Credential.Key.make({ type: "key", key: "test" }),
+      })
+      expect(yield* eventually(listed, Boolean)).toBe(true)
+      expect(yield* visible).toBe(true)
+      yield* integrations.connection.remove(stored.id)
+      expect(yield* eventually(visible, (value) => !value)).toBe(false)
+      expect(yield* listed).toBe(false)
+      expect(server.state.requests.every((request) => request.headers.get("authorization") === "Bearer test")).toBe(
+        true,
+      )
+    }),
+  )
+
   it.live("keeps configured models on sign-out and discovers the next account's models on sign-in", () =>
     Effect.gen(function* () {
       const acmeGateway = yield* gateway
@@ -380,6 +410,7 @@ describe("GatewayDiscoveryPlugin", () => {
               pricing: { prompt: "0.000002", completion: "0.000008", input_cache_read: "0.0000005" },
             },
             { id: "acme/plain", supported_parameters: ["temperature"] },
+            { id: "acme/kodo", reasoning_efforts: ["high"], supported_parameters: ["reasoning_effort"] },
             { id: "openai/gpt-6-astra", reasoning: { supported_efforts: ["xhigh"] } },
             { id: "acme/painter", architecture: { output_modalities: ["image"] } },
           ],
@@ -399,7 +430,88 @@ describe("GatewayDiscoveryPlugin", () => {
       expect((yield* discovered("openai/gpt-6-astra"))?.variants).toEqual([
         { id: Model.VariantID.make("xhigh"), settings: { reasoningEffort: "xhigh" } },
       ])
-      expect(yield* modelIDs).toEqual(["acme/plain", "acme/vision-coder", "openai/gpt-6-astra"])
+      expect((yield* discovered("acme/kodo"))?.variants.map((variant): string => variant.id)).toEqual(["high"])
+      expect(yield* modelIDs).toEqual(["acme/kodo", "acme/plain", "acme/vision-coder", "openai/gpt-6-astra"])
+    }),
+  )
+
+  it.effect("fills what a gateway leaves out from other providers, and a tier from its base", () =>
+    Effect.gen(function* () {
+      const acmeGateway = yield* gateway
+      acmeGateway.state.replies.set("/v1/models", {
+        status: 200,
+        body: {
+          data: [
+            { id: "seer-v4.1-flash", context_length: 900_000, supported_parameters: ["reasoning_effort"] },
+            { id: "seer-v4.1-flash-eco-1214" },
+            { id: "seer-v4.1-flash-economy", name: "Seer Economy", architecture: { input_modalities: ["text"] } },
+            { id: "seer-guide-2", architecture: { input_modalities: ["text", "image"] } },
+            { id: "seer-guide-2-eco", architecture: { input_modalities: ["text"] } },
+            { id: "seer-5.4", architecture: { input_modalities: ["text"] } },
+            { id: "seer-switch-2" },
+            { id: "auto", supported_parameters: ["reasoning"] },
+            {
+              id: "acme/new-9",
+              max_completion_tokens: 64_000,
+              top_provider: { context_length: 300_000 },
+              reasoning: { supported: true, efforts: ["low", "max"] },
+              supported_parameters: ["temperature"],
+            },
+          ],
+        },
+      })
+      yield* configure({ providers: { "acme-ai": acme(acmeGateway.origin, { discovery: { format: "openrouter" } }) } })
+      const host = yield* PluginHost.make(yield* Plugin.Service, "test")
+      yield* host.provider.transform((editor) => {
+        const add = (provider: string, id: string, efforts: string[], input: string[]) =>
+          editor.add({
+            info: Provider.Info.empty(Provider.ID.make(provider)),
+            models: [id, `${id}-1214`, "auto", "seer-switch-2"].map((id) => ({
+              ...Model.Info.default(Provider.ID.make(provider), Model.ID.make(id)),
+              name: "Seer",
+              capabilities: { tools: true, input, output: ["text"] },
+              limit: { context: 1_000_000, output: 384_000 },
+              time: { released: 1 },
+              variants: (id === "seer-switch-2" ? ["none", "thinking"] : efforts).map((id) => ({
+                id: Model.VariantID.make(id),
+              })),
+            })),
+          })
+        add("odd-one", "seer-v4.1-flash", ["low"], ["text"])
+        add("reseller-a", "seer/Seer-V4.1-Flash", ["low", "high", "max"], ["text", "image"])
+        add("reseller-b", "seer-v4-1-flash", ["low", "high", "max"], ["text", "image"])
+        add("maker", "seer-5.4", [], ["text", "image"])
+      })
+      yield* install()
+
+      const efforts = (model: Model.Info | undefined) => model?.variants.map((variant): string => variant.id)
+      // Nothing describes it here, so the description most providers give its name fills it in.
+      const flash = yield* discovered("seer-v4.1-flash")
+      expect(flash).toMatchObject({
+        capabilities: { tools: true, input: ["text", "image"] },
+        limit: { context: 900_000, output: 384_000 },
+      })
+      expect(efforts(flash)).toEqual(["low", "high", "max"])
+      // The same, for the economy tier of a base the list leaves undescribed.
+      const eco = yield* discovered("seer-v4.1-flash-eco-1214")
+      expect(eco).toMatchObject({ name: "seer-v4.1-flash-eco-1214", capabilities: { input: ["text", "image"] } })
+      expect(efforts(eco)).toEqual(["low", "high", "max"])
+      // A tier takes what its base takes, even when its own entry says text only.
+      expect(yield* discovered("seer-guide-2")).toMatchObject({ capabilities: { input: ["text", "image"] } })
+      expect(yield* discovered("seer-guide-2-eco")).toMatchObject({ capabilities: { input: ["text", "image"] } })
+      // A model that is no tier follows the gateway's word over the catalog's.
+      expect(yield* discovered("seer-5.4")).toMatchObject({ capabilities: { input: ["text"] } })
+      // Without its base's entry to inherit, the gateway's own word stands.
+      expect(yield* discovered("seer-v4.1-flash-economy")).toMatchObject({
+        name: "Seer Economy",
+        capabilities: { input: ["text"] },
+      })
+      // Switching reasoning on isn't an effort level.
+      expect(efforts(yield* discovered("seer-switch-2"))).toEqual(["none"])
+      expect(yield* discovered("auto")).toMatchObject({ name: "auto", capabilities: { input: ["text"] } })
+      const fresh = yield* discovered("acme/new-9")
+      expect(fresh).toMatchObject({ capabilities: { tools: true }, limit: { context: 300_000, output: 64_000 } })
+      expect(efforts(fresh)).toEqual(["low", "max"])
     }),
   )
 

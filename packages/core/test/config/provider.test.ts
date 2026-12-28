@@ -35,6 +35,23 @@ function required<T>(value: T | undefined): T {
 const decode = Schema.decodeUnknownSync(Info)
 
 describe("ConfigProviderPlugin.Plugin", () => {
+  it.effect("offers the four coding providers before a key or config exists", () =>
+    Effect.gen(function* () {
+      const integrations = yield* Integration.Service
+      yield* addPlugin([])
+      for (const [id, name] of Object.entries({
+        commandcode: "Command Code (GOAT+)",
+        opendesign: "OpenDesign",
+        openkodo: "OpenKodo",
+        verboo: "Verboo Code",
+      })) {
+        const entry = yield* integrations.get(Integration.ID.make(id))
+        expect(entry?.name).toBe(name)
+        expect(entry?.methods.filter((method) => method.type === "key")).toHaveLength(1)
+      }
+    }),
+  )
+
   it.effect("inherits the provider compaction setting with model overrides and rejects unsupported routes", () =>
     Effect.gen(function* () {
       const models = yield* Model.Service

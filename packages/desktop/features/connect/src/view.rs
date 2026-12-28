@@ -26,7 +26,7 @@ const DESCRIPTION: TextStyle = TextStyle::new(13.0, 440.0).lh(20.0).tracking(-0.
 /// alphabetical), then the remaining popular ones in their order, then the rest by name. MCP
 /// sign-ins live in the MCPs dialog (`providers/connect/dialog.tsx:288,316`, `opencode#66897`).
 // `packages/app/src/providers/catalog/order.ts` (`opencode#66736`).
-const POPULAR: [&str; 10] = ["anthropic", "openai", "google", "openrouter", "deepseek", "ollama", "lmstudio", "mistral", "groq", "opencode-go"];
+const POPULAR: [&str; 16] = ["anthropic", "openai", "google", "commandcode", "opendesign", "openkodo", "verboo", "openrouter", "deepseek", "ollama", "lmstudio", "mistral", "groq", "opencode-go", "github-copilot", "google-ai-plan"];
 
 /// Claude Agent is its own provider, but people look for a Claude plan under Anthropic, so the
 /// lists of providers to connect show it there (`providers/catalog/order.ts` `listedUnder`,
@@ -103,6 +103,10 @@ pub fn groups(host: &dyn ConnectHost) -> Vec<(&'static str, Vec<Row>)> {
         .filter(|i| !listed_under(&i.id).is_some_and(|parent| listed.iter().any(|l| l.id == parent)))
         .filter_map(|i| {
             let of = members(&i.id);
+            if query.is_empty() && i.source.as_deref() == Some("models.dev")
+                && !POPULAR.contains(&i.id.as_str()) && of.iter().all(|m| m.connections.is_empty()) {
+                return None;
+            }
             let found = query.is_empty() || of.iter().any(|m| fold.contains(&format!("{} {}", m.id, m.name), query));
             found.then(|| row_of(i, i.name.clone(), &of.iter().flat_map(|m| m.connections.iter()).collect::<Vec<_>>()))
         })

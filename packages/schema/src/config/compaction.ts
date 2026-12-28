@@ -13,6 +13,11 @@ export const Percent = Schema.String.check(Schema.isPattern(/^([1-9]\d?(\.\d+)?)
 })
 export type Percent = typeof Percent.Type
 
+/** Below this the instructions, summary and recent messages alone could refill the context and compact on every step. */
+export const Limit = Schema.Int.check(Schema.isGreaterThanOrEqualTo(20_000)).annotate({
+  identifier: "Config.Compaction.Limit",
+})
+
 export class Info extends Schema.Class<Info>("Config.Compaction")({
   auto: Schema.Boolean.pipe(optional),
   background: Schema.Boolean.pipe(optional).annotate({
@@ -20,6 +25,10 @@ export class Info extends Schema.Class<Info>("Config.Compaction")({
       "Write the summary in the background as the session nears automatic compaction, so it does not wait for one (default: true). A summary that is never used still costs tokens.",
   }),
   keep: Keep.pipe(optional),
+  limit: Limit.pipe(optional).annotate({
+    description:
+      "Context size, in tokens, at which automatic compaction runs, such as 300000. A model whose window is too small for it compacts at 70% full, or at `buffer` when set.",
+  }),
   buffer: Schema.Union([Percent, NonNegativeInt]).pipe(optional).annotate({
     description:
       'Room kept free below the model\'s context window before automatic compaction, as a share of the window from "1%" to "99%", such as "20%" to compact at 80% full. A token count is also accepted.',

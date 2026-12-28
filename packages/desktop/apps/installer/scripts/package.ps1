@@ -5,10 +5,10 @@
 #   Quati-Rune-<version>-windows-<arch>.zip        legacy DEFLATE zip of the same folder (windows-<arch> target)
 #   Quati-Rune-<version>-windows-<arch>-setup.exe  the setup, with the .tar.zst payload embedded
 #
-#   pwsh apps/installer/scripts/package.ps1 -Out <folder> [-Profile release|dev] [-Arch x64|arm64]
+#   pwsh apps/installer/scripts/package.ps1 -Out <folder> [-Profile release|release-thin|release-quick|dev] [-Arch x64|arm64]
 #        [-Cargo <command>] [-Payload <archive>] [-NoPgo] [-StaleProfileOk]
 #        [-PgoTrain dll|one-file] [-PgoProfile <path>] [-PgoStamp <path>] [-PgoRawDir <dir>]
-#        [-StageOnly]
+#        [-StageOnly] [-ZipOnly]
 #
 # -Arch defaults to this machine's. Another arch cross-builds (`--target`), and the app's
 # `--version` check is skipped, because this machine can't run it.
@@ -46,7 +46,7 @@
 # windows-<arch>-setup.
 param(
     [Parameter(Mandatory)] [string] $Out,
-    [ValidateSet('release', 'release-thin', 'dev')] [string] $Profile = 'release',
+    [ValidateSet('release', 'release-thin', 'release-quick', 'dev')] [string] $Profile = 'release',
     [ValidateSet('', 'x64', 'arm64')] [string] $Arch = '',
     [string] $Cargo = 'cargo',
     [string] $Payload = '',
@@ -56,7 +56,10 @@ param(
     [string] $PgoProfile = '',
     [string] $PgoStamp = '',
     [string] $PgoRawDir = '',
-    [switch] $StageOnly
+    [switch] $StageOnly,
+    # Embeds the .zip as the setup payload and skips .tar.zst (dev channel: the updater falls back
+    # from windows-x64-zst to windows-x64 zip, and bsdtar --zstd hangs on large archives).
+    [switch] $ZipOnly
 )
 $ErrorActionPreference = 'Stop'
 
@@ -71,9 +74,9 @@ if (-not $Arch) { $Arch = $hostArch }
 $cross = $Arch -ne $hostArch
 $triple = @{ x64 = 'x86_64-pc-windows-msvc'; arm64 = 'aarch64-pc-windows-msvc' }[$Arch]
 if ($cross) { $target = Join-Path $target $triple }
-$isRelease = $Profile -in @('release', 'release-thin')
-$profileDir = switch ($Profile) { 'release' { 'release' } 'release-thin' { 'release-thin' } default { 'debug' } }
-[string[]]$profileFlags = @(switch ($Profile) { 'release' { '--release' } 'release-thin' { '--profile', 'release-thin' } default { } })
+$isRelease = $Profile -in @('release', 'release-thin', 'release-quick')
+$profileDir = switch ($Profile) { 'release' { 'release' } 'release-thin' { 'release-thin' } 'release-quick' { 'release-quick' } default { 'debug' } }
+[string[]]$profileFlags = @(switch ($Profile) { 'release' { '--release' } 'release-thin' { '--profile', 'release-thin' } 'release-quick' { '--profile', 'release-quick' } default { } })
 $bin = Join-Path $target $profileDir
 [string[]]$flags = $profileFlags + @(if ($cross) { '--target', $triple })
 $stem = "Quati-Rune-$version-windows-$Arch"
@@ -217,6 +220,7 @@ if ($Payload) {
         throw "zero-byte span tables in ${i18nDst}: $($emptySpans -join ', ')"
     }
     if (-not $cross) {
+        Write-Host "checking $exe --version"
         # Redirect any raw profile emitted by the `--version` smoke check of an instrumented build
         # into a throwaway folder so it never pollutes a training raw directory.
         $prevLlvmProfile = $env:LLVM_PROFILE_FILE
@@ -238,9 +242,15 @@ if ($Payload) {
         if ($reported -ne "quati-rune $version ($channel)") { throw "quati-desktop --version reported '$reported', expected 'quati-rune $version ($channel)'" }
     }
     if ($env:QUATI_RUNE_BUNDLE_CLI -ne '0') {
-        $js = if (Get-Command bun -ErrorAction SilentlyContinue) { 'bun' } elseif (Get-Command node -ErrorAction SilentlyContinue) { 'node' } else { throw 'Need bun or node on PATH to fetch bundled quati-cli.' }
-        & $js (Join-Path $root 'scripts/fetch-cli.mjs') --target "windows-$Arch" --dest $stage --channel $channel
-        if ($LASTEXITCODE -ne 0) { throw 'fetching bundled quati-cli failed' }
+        if ($env:QUATI_CLI) {
+            $cli = (Resolve-Path -LiteralPath $env:QUATI_CLI).Path
+            Copy-Item -LiteralPath $cli -Destination (Join-Path $stage 'quati-cli.exe')
+            Set-Content -LiteralPath (Join-Path $stage 'quati-cli.version') -Value $version -NoNewline -Encoding ascii
+        } else {
+            $js = if (Get-Command bun -ErrorAction SilentlyContinue) { 'bun' } elseif (Get-Command node -ErrorAction SilentlyContinue) { 'node' } else { throw 'Need bun or node on PATH to fetch bundled quati-cli.' }
+            & $js (Join-Path $root 'scripts/fetch-cli.mjs') --target "windows-$Arch" --dest $stage --channel $channel
+            if ($LASTEXITCODE -ne 0) { throw 'fetching bundled quati-cli failed' }
+        }
     }
     $toastIcon = if ($channel -eq 'stable') { 'apps/desktop/assets/icon-prod/art-512.png' } else { 'apps/desktop/assets/icon-dev/art-512.png' }
     Copy-Item (Join-Path $root $toastIcon) (Join-Path $stage 'notification-icon.png')
@@ -260,21 +270,43 @@ if ($Payload) {
         return
     }
 
+    Write-Host "packaging zip"
     $zip = Join-Path $Out "$stem.zip"
     Remove-Item -Force $zip -ErrorAction SilentlyContinue
     Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip
-    $tarZst = Join-Path $Out "$stem.tar.zst"
-    Remove-Item -Force $tarZst -ErrorAction SilentlyContinue
-    $entries = @(Get-ChildItem -LiteralPath $stage | Sort-Object Name | ForEach-Object Name)
-    $zstLevel = if ($channel -eq 'stable') { 19 } else { 3 }
-    & "$env:SystemRoot\System32\tar.exe" --format paxr --zstd --options "zstd:compression-level=$zstLevel,zstd:threads=0" -cf $tarZst -C $stage -- @entries
-    if ($LASTEXITCODE -ne 0) { throw "creating $tarZst failed" }
-    $embed = $tarZst
+    if ($ZipOnly) {
+        $tarZst = ''
+        $embed = $zip
+    } else {
+        Write-Host "packaging tar.zst"
+        $tarZst = Join-Path $Out "$stem.tar.zst"
+        Remove-Item -Force $tarZst -ErrorAction SilentlyContinue
+        $entries = @(Get-ChildItem -LiteralPath $stage | Sort-Object Name | ForEach-Object Name)
+        $zstLevel = if ($channel -eq 'stable') { 19 } else { 3 }
+        # Windows' bsdtar --zstd hangs on large archives (actions/toolkit#552); create the tar first and
+        # compress with the zstd CLI, which runs multithreaded and streams the whole file.
+        $tarRaw = Join-Path $Out "$stem.tar"
+        Remove-Item -Force $tarRaw -ErrorAction SilentlyContinue
+        & "$env:SystemRoot\System32\tar.exe" --format paxr -cf $tarRaw -C $stage -- @entries
+        if ($LASTEXITCODE -ne 0) { throw "creating $tarRaw failed" }
+        $zstd = (Get-Command zstd -ErrorAction SilentlyContinue).Path
+        if (-not $zstd) {
+            foreach ($candidate in @("$env:ProgramFiles\zstd\zstd.exe", "$env:ProgramData\chocolatey\bin\zstd.exe")) {
+                if (Test-Path -LiteralPath $candidate) { $zstd = $candidate; break }
+            }
+        }
+        if (-not $zstd) { throw "zstd is required on Windows to create $tarZst (bsdtar --zstd hangs on large archives)" }
+        & $zstd -T0 "-$zstLevel" -f -o $tarZst $tarRaw
+        if ($LASTEXITCODE -ne 0) { throw "compressing $tarZst failed" }
+        Remove-Item -Force $tarRaw -ErrorAction SilentlyContinue
+        $embed = $tarZst
+    }
     Remove-Item -Recurse -Force $stage
     # The PDB keeps the name its image looks for beside itself: the library's, which holds the app.
     if ($isRelease -and $symbols) { Copy-Item (Join-Path $appBin $(if ($thin) { 'quati_desktop_app.pdb' } else { 'quati_desktop.pdb' })) $Out }
 }
 
+Write-Host "packaging setup"
 $env:QUATI_RUNE_SETUP_PAYLOAD = $embed
 try {
     Invoke-Cargo (@('build', '-p', 'quati-rune-setup') + $flags)
@@ -284,7 +316,7 @@ try {
 $setup = Join-Path $Out "$stem-setup.exe"
 Copy-Item (Join-Path $bin 'quati-rune-setup.exe') $setup -Force
 
-foreach ($file in @(if (-not $Payload) { $zip, $tarZst }) + $setup) {
+foreach ($file in @(if (-not $Payload) { if ($ZipOnly) { $zip } else { $zip, $tarZst } }) + $setup) {
     $hash = (Get-FileHash -Algorithm SHA256 $file).Hash.ToLowerInvariant()
     '{0}  {1}  {2:N0} bytes' -f $hash, (Split-Path -Leaf $file), (Get-Item $file).Length
 }

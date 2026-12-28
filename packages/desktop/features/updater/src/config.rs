@@ -9,9 +9,17 @@ use rune_update::config::{
     UpdaterConfig as RuneUpdaterConfig,
 };
 const DEFAULT_SERVICE_URL: &str = "https://quati.invalid/update";
-use rune_update::feed::{AnomalyFeed, AnomalyProtocol, Feed, allowed_update_url, is_loopback_http};
+/// Static `schema: 1` feed published on every push to `main` by `.github/workflows/dev.yml`.
+const DEV_SERVICE_URL: &str = "https://raw.githubusercontent.com/claudiumio/quati/updates";
+/// Ed25519 public key of the dev manifest signer (32-byte hex). Keep in sync with
+/// `script/dev-manifest.ts`; the private seed lives in the `QUATI_DEV_SIGNING_KEY` repository secret.
+const DEV_SIGNING_PUBLIC_KEY: &str = "7f1cc3a9d241727f1d4943607afc1fb28e24b328d15c216c784c113a367ac57e";
+use rune_update::feed::{
+    AnomalyFeed, AnomalyProtocol, CheckCtx, Feed, FeedOutcome, VersionPolicy, allowed_update_url,
+    is_loopback_http,
+};
 use rune_update::hooks::{ExternalOpen, ProfileLease, UpdateHooks};
-use rune_update::model::BuildChannel;
+use rune_update::model::{BuildChannel, Checksum, UpdateError};
 use rune_update::trust::{MacTeamPolicy, SignatureMode, TrustPolicy, WindowsPublisherPolicy};
 
 #[cfg(target_os = "linux")]
@@ -164,7 +172,17 @@ pub(crate) fn is_nix_install() -> bool {
 }
 
 pub(crate) fn active_service_url() -> String {
-    debug_feed().unwrap_or_else(|| DEFAULT_SERVICE_URL.to_owned())
+    if let Some(feed) = debug_feed() {
+        return feed;
+    }
+    if is_dev_build() {
+        return option_env!("QUATI_RUNE_UPDATE_BASE")
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_owned)
+            .unwrap_or_else(|| DEV_SERVICE_URL.to_owned());
+    }
+    DEFAULT_SERVICE_URL.to_owned()
 }
 
 fn is_unified_service(service_base: &str) -> bool {
@@ -196,6 +214,18 @@ fn effective_build_channel() -> &'static str {
             .unwrap_or(ch)
     } else {
         ch
+    }
+}
+
+/// True for builds of the `dev` channel, the only channel with a Quati update feed so far.
+pub(crate) fn is_dev_build() -> bool {
+    effective_build_channel() == "dev"
+}
+
+fn dev_signing_public_key() -> Option<[u8; 32]> {
+    match Checksum::from_hex_sha256(DEV_SIGNING_PUBLIC_KEY).ok()? {
+        Checksum::Sha256(key) => Some(key),
+        Checksum::Sha512(_) => None,
     }
 }
 
@@ -299,10 +329,11 @@ pub(crate) fn build_updater_config() -> RuneUpdaterConfig {
         cfg.extra_warm_binaries = vec![format!("share/{}/quati-cli", linux_package_name())];
     }
 
+    let dev_build = is_dev_build();
     let mac_team = {
         #[cfg(target_os = "macos")]
         {
-            if loopback_debug && debug_skip_gatekeeper() {
+            if dev_build || (loopback_debug && debug_skip_gatekeeper()) {
                 MacTeamPolicy::Disabled
             } else {
                 MacTeamPolicy::TeamId(MAC_SIGNING_TEAM.to_owned())
@@ -311,14 +342,18 @@ pub(crate) fn build_updater_config() -> RuneUpdaterConfig {
         #[cfg(not(target_os = "macos"))]
         {
             let _ = loopback_debug;
-            MacTeamPolicy::TeamId(MAC_SIGNING_TEAM.to_owned())
+            if dev_build {
+                MacTeamPolicy::Disabled
+            } else {
+                MacTeamPolicy::TeamId(MAC_SIGNING_TEAM.to_owned())
+            }
         }
     };
 
     let windows_publisher = {
         #[cfg(windows)]
         {
-            if loopback_debug {
+            if dev_build || loopback_debug {
                 WindowsPublisherPolicy::Disabled
             } else {
                 WindowsPublisherPolicy::AnyOf(
@@ -331,16 +366,28 @@ pub(crate) fn build_updater_config() -> RuneUpdaterConfig {
         }
         #[cfg(not(windows))]
         {
-            WindowsPublisherPolicy::AnyOf(vec![crate::windows::EXPECTED_PUBLISHER.to_owned()])
+            if dev_build {
+                WindowsPublisherPolicy::Disabled
+            } else {
+                WindowsPublisherPolicy::AnyOf(vec![crate::windows::EXPECTED_PUBLISHER.to_owned()])
+            }
         }
     };
 
-    // Keep Ed25519 verification disabled until Anomaly embeds a real verifying public key so
-    // enabling manifest signing server-side never bricks installed clients.
+    // Dev builds require our Ed25519 signature on every target; other channels stay unsigned
+    // until they have their own feed and key.
+    let (ed25519_public_keys, signature_mode) = if dev_build {
+        (
+            dev_signing_public_key().into_iter().collect(),
+            SignatureMode::Required,
+        )
+    } else {
+        (Vec::new(), SignatureMode::Disabled)
+    };
     cfg.trust = TrustPolicy {
-        ed25519_public_keys: Vec::new(),
-        signature_mode: SignatureMode::Disabled,
-        enforce_monotonic_sequence: false,
+        ed25519_public_keys,
+        signature_mode,
+        enforce_monotonic_sequence: dev_build,
         mac_team,
         windows_publisher,
     };
@@ -355,7 +402,46 @@ pub(crate) fn build_feed(service: &str, feed_channel: &str) -> Arc<dyn Feed> {
     } else {
         AnomalyProtocol::Auto
     };
-    Arc::new(AnomalyFeed::new(service, "quati", artifact, feed_channel).with_protocol(protocol))
+    let inner: Arc<dyn Feed> = Arc::new(
+        AnomalyFeed::new(service, "quati", artifact, feed_channel).with_protocol(protocol),
+    );
+    Arc::new(NotesFeed { inner })
+}
+
+/// Forwards feed checks while remembering the latest offer's manifest notes for the update prompt.
+struct NotesFeed {
+    inner: Arc<dyn Feed>,
+}
+
+impl Feed for NotesFeed {
+    fn id(&self) -> &str {
+        self.inner.id()
+    }
+
+    fn check(&self, ctx: &CheckCtx<'_>) -> Result<FeedOutcome, UpdateError> {
+        let outcome = self.inner.check(ctx)?;
+        if let FeedOutcome::Available(candidate) = &outcome {
+            crate::state::record_offer_notes(
+                candidate.offer.version.clone(),
+                candidate.offer.notes.clone(),
+            );
+        }
+        Ok(outcome)
+    }
+
+    fn external_artifact_url(&self, ctx: &CheckCtx<'_>, target_slug: &str) -> Option<String> {
+        self.inner.external_artifact_url(ctx, target_slug)
+    }
+
+    fn with_channel(
+        &self,
+        channel: &str,
+        version_policy: VersionPolicy,
+    ) -> Option<Arc<dyn Feed>> {
+        self.inner
+            .with_channel(channel, version_policy)
+            .map(|inner| Arc::new(NotesFeed { inner }) as Arc<dyn Feed>)
+    }
 }
 
 /// Parses a raw `rune-update` apply-failure string (`"Could not install <ver>: <why>"` on

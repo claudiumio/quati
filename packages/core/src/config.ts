@@ -8,6 +8,7 @@ import { applyEdits, modify, type ParseError, parse } from "jsonc-parser"
 import { Context, Effect, FiberHandle, FiberMap, Layer, Option, PubSub, Ref, Schema, Semaphore, Stream } from "effect"
 import { Directory, Document, Info, type Patch, type Entry, Event } from "@quati/schema/config"
 import { App } from "./app.js"
+import { providerPresets } from "./config/provider-presets.js"
 import { Credential } from "./credential.js"
 import { FlagResolve } from "./flag/resolve.js"
 import { Bus } from "./bus.js"
@@ -49,6 +50,13 @@ export function parseInline(text: string): Option.Option<Document> {
 
 export type IntegrationResult = ConfigIntegration.IntegrationResult
 
+export interface UnsetMcpEnv {
+  /** The unset variables the server references as `{env:VAR}`, anywhere in its config. */
+  readonly names: ReadonlyArray<string>
+  /** The remote headers that reference them, as written in the file. */
+  readonly headers: Readonly<Record<string, string>>
+}
+
 export interface Interface {
   /** Returns location config documents and discovery sources from lowest to highest priority. */
   readonly entries: () => Effect.Effect<Entry[]>
@@ -63,8 +71,11 @@ export interface Interface {
    * source files they parse and rebuild their own state.
    */
   readonly changes: () => Stream.Stream<Watcher.Update>
+  /** The unset variables each configured MCP server references in its config file, for servers that have any. */
+  readonly unsetMcpEnv?: () => Effect.Effect<ReadonlyMap<string, UnsetMcpEnv>>
   /** Updates supported global config fields while preserving unrelated JSONC content. */
   readonly update?: (patch: Patch) => Effect.Effect<void, FSUtil.Error>
+  readonly ensureProvider?: (id: string) => Effect.Effect<void, FSUtil.Error>
   /**
    * Replaces, or clears with `undefined`, the document an integration connection contributes. It loads right after
    * managed policies: its settings layer below remote, user, and project config, while its policies outrank theirs.
@@ -158,6 +169,8 @@ export const layer = (options?: Options) =>
       const app = yield* App.Service
       const overrides = yield* FlagResolve.Overrides
       const integrations = new Map<string, ConfigIntegration.Document>()
+      // Substitution leaves an empty value behind, so each file's unset MCP variables are recorded as it loads.
+      const unsetMcpEnv = new Map<string, ReadonlyMap<string, UnsetMcpEnv>>()
       // Integrations set their documents from outside this layer, so their reloads run with its services.
       const context = yield* Effect.context<FSUtil.Service | Global.Service | Location.Service>()
       const reloadLock = Semaphore.makeUnsafe(1)
@@ -204,6 +217,14 @@ export const layer = (options?: Options) =>
         const substituted = yield* ConfigVariable.substitute({ type: "path", path: filepath, text, references })
         const info = yield* parseInfo(substituted, filepath)
         if (!info) return
+        // The key a server asks for replaces its variable, so the other substitutions, files included, are already done.
+        const resolved = yield* ConfigVariable.substituteFileReferences({
+          type: "path",
+          path: filepath,
+          text,
+          references,
+        })
+        unsetMcpEnv.set(filepath, findUnsetMcpEnv(resolved))
         return new Document({ type: "document", path: AbsolutePath.make(filepath), info })
       })
 
@@ -493,6 +514,7 @@ export const layer = (options?: Options) =>
       })
 
       const reloadUnlocked = Effect.fn("Config.reload")(function* () {
+        const previousUnset = new Map(unsetMcpEnv)
         const next = yield* load(yield* ConfigDiscovery.discover(options))
         isInput = next.isInput
         integrationResults = next.integrationResults
@@ -500,7 +522,10 @@ export const layer = (options?: Options) =>
         const compatibilityChanged =
           !isDeepStrictEqual(sources.claude, next.sources.claude) ||
           !isDeepStrictEqual(sources.agents, next.sources.agents)
-        if (isDeepStrictEqual(configs, next.configs) && !compatibilityChanged) return
+        // A header that starts referencing an unset variable leaves the substituted document equal, so the metadata
+        // it feeds is part of what changed.
+        const unsetChanged = !isDeepStrictEqual(previousUnset, unsetMcpEnv)
+        if (isDeepStrictEqual(configs, next.configs) && !compatibilityChanged && !unsetChanged) return
         sources = next.sources
         configs = next.configs
         yield* bus.publish(Event.Updated, {})
@@ -564,16 +589,39 @@ export const layer = (options?: Options) =>
       yield* reloadLock.withPermit(reconcile(sources))
 
       const update = Effect.fn("Config.update")(
-        function* (patch: Patch) {
+        function* (patch: Patch | string) {
+          const preset = typeof patch === "string" ? providerPresets.get(patch) : undefined
+          if (typeof patch === "string" && !preset) return
+          // A project's or an organization's own block already says where its models are, and the preset would merge into it.
+          if (
+            typeof patch === "string" &&
+            configs.some((entry) => entry.type === "document" && Object.hasOwn(entry.info.providers ?? {}, patch))
+          )
+            return
           const directory = initial.global ?? AbsolutePath.make(globalService.config)
           const candidates = ConfigDiscovery.names.map((name) => path.join(directory, name))
-          const filepath =
-            (yield* Effect.filter(candidates, fs.isFile)).at(-1) ?? path.join(directory, "quati.jsonc")
-          const text = (yield* fs.readFileStringSafe(filepath)) ?? "{}\n"
+          const files = yield* Effect.filter(candidates, fs.isFile)
+          const filepath = files.at(-1) ?? path.join(directory, preset ? "quati.json" : "quati.jsonc")
+          const documents = yield* Effect.forEach(preset ? files : files.slice(-1), (file) => fs.readFileString(file))
+          const text = documents.at(-1) ?? "{}\n"
           const updated = yield* Effect.try({
-            try: () => applyPatch(text, patch),
+            try: () => {
+              if (typeof patch !== "string") return applyPatch(text, patch)
+              for (const document of documents) {
+                const errors: ParseError[] = []
+                const root: unknown = parse(document, errors, { allowTrailingComma: true })
+                if (errors.length || !isRecord(root)) throw new Error("Invalid global configuration")
+                for (const providers of [root.providers, root.provider]) {
+                  if (providers === undefined) continue
+                  if (!isRecord(providers)) throw new Error("Invalid providers")
+                  if (Object.hasOwn(providers, patch)) return text
+                }
+              }
+              return editConfigJson(text, ["providers", patch], preset)
+            },
             catch: (cause) => new FSUtil.FileSystemError({ method: "config.update", cause }),
           })
+          if (updated === text && preset) return
           yield* fs.writeWithDirs(filepath, updated.endsWith("\n") ? updated : `${updated}\n`)
           yield* reload().pipe(
             Effect.provide(context),
@@ -593,7 +641,22 @@ export const layer = (options?: Options) =>
             agents: Effect.filter(sources.agents, fs.isDir),
           }),
         changes: () => Stream.fromPubSub(updates),
+        unsetMcpEnv: () =>
+          Effect.sync(() => {
+            const result = new Map<string, UnsetMcpEnv>()
+            // Later documents replace a server whole, so only the last one to define it counts.
+            for (const entry of configs) {
+              if (entry.type !== "document") continue
+              for (const name of Object.keys(entry.info.mcp?.servers ?? {})) {
+                const unset = entry.path && unsetMcpEnv.get(entry.path)?.get(name)
+                if (unset) result.set(name, unset)
+                else result.delete(name)
+              }
+            }
+            return result
+          }),
         update,
+        ensureProvider: update,
         integration: Effect.fn("Config.integration")(
           function* (integrationID, document) {
             if (!isDeepStrictEqual(integrations.get(integrationID), document)) {
@@ -645,6 +708,24 @@ export function configured(options?: Options) {
 
 export const node = configured()
 
+function findUnsetMcpEnv(text: string): ReadonlyMap<string, UnsetMcpEnv> {
+  const input: unknown = parse(text, [], { allowTrailingComma: true })
+  if (!isRecord(input) || !isRecord(input.mcp)) return new Map()
+  // V1 configs name servers directly under `mcp`.
+  const servers = { ...input.mcp, ...(isRecord(input.mcp.servers) ? input.mcp.servers : {}) }
+  return new Map(
+    Object.entries(servers).flatMap(([name, server]) => {
+      const names = ConfigVariable.unsetEnv(server)
+      if (names.length === 0) return []
+      const headers = Object.entries(isRecord(server) && isRecord(server.headers) ? server.headers : {}).filter(
+        (header): header is [string, string] =>
+          typeof header[1] === "string" && ConfigVariable.unsetEnv(header[1]).length > 0,
+      )
+      return [[name, { names, headers: Object.fromEntries(headers) }] as const]
+    }),
+  )
+}
+
 function applyPatch(text: string, patch: Patch) {
   const withShell = patch.shell !== undefined ? editConfigJson(text, ["shell"], patch.shell ?? undefined) : text
   const withAgents = patch.agents
@@ -654,8 +735,12 @@ function applyPatch(text: string, patch: Patch) {
         withShell,
       )
     : withShell
-  if (patch.experimental?.mcp_apps === undefined) return withAgents
-  return editConfigJson(withAgents, ["experimental", "mcp_apps"], patch.experimental.mcp_apps ?? undefined)
+  const withCompaction =
+    patch.compaction?.limit !== undefined
+      ? editConfigJson(withAgents, ["compaction", "limit"], patch.compaction.limit ?? undefined)
+      : withAgents
+  if (patch.experimental?.mcp_apps === undefined) return withCompaction
+  return editConfigJson(withCompaction, ["experimental", "mcp_apps"], patch.experimental.mcp_apps ?? undefined)
 }
 
 function applyAgentModelPatch(text: string, id: string, model: string | null) {

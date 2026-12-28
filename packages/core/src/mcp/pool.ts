@@ -1,6 +1,5 @@
 export * as McpPool from "./pool.js"
 
-import type { AuthProvider } from "@modelcontextprotocol/client"
 import type { Mcp } from "@quati/schema/mcp"
 import { CrossSpawnSpawner } from "@quati/util/cross-spawn-spawner"
 import { makeGlobalNode } from "@quati/util/effect/app-node"
@@ -44,7 +43,7 @@ export interface Input extends Omit<McpConnection.Input, "endpointLoads" | "shar
 
 export interface Selection {
   readonly key: string
-  readonly authProvider: Effect.Effect<AuthProvider | undefined>
+  readonly authProvider: Effect.Effect<McpConnection.Auth | undefined>
 }
 
 export interface Interface {
@@ -147,7 +146,7 @@ function fingerprint(secret: string | Readonly<Record<string, string>> | undefin
 // A Location holding a shared connection. The pool reaches Locations only through the holders
 // registered right now, never through the one that opened the connection.
 interface Holder {
-  readonly authProvider: Effect.Effect<AuthProvider | undefined>
+  readonly authProvider: Effect.Effect<McpConnection.Auth | undefined>
   readonly elicitation: McpClient.ElicitationHandler["create"]
   readonly closed: (failure: McpConnection.Failure, snapshot: McpConnection.Snapshot) => void
   readonly changed: (kind: McpConnection.Kind) => void

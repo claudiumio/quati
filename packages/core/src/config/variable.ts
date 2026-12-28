@@ -40,6 +40,15 @@ export function substituteEnv(text: string, env?: Record<string, string | undefi
   return replaceEnv(text, env, true)
 }
 
+/** Names the {env:VAR} references in a parsed, unsubstituted config value that resolve to nothing. */
+export const unsetEnv = (value: unknown): ReadonlyArray<string> => [
+  ...new Set(
+    Array.from((JSON.stringify(value) ?? "").matchAll(/\{env:([^}]+)\}/g), (match) => match[1] ?? "").filter(
+      (name) => !process.env[name],
+    ),
+  ),
+]
+
 /** Apply {env:VAR} and {file:path} substitutions to config text. */
 export const substitute = Effect.fn("ConfigVariable.substitute")(function* (input: SubstituteInput) {
   if (!input.text.includes("{file:")) return substituteEnv(input.text, input.env)
@@ -49,6 +58,13 @@ export const substitute = Effect.fn("ConfigVariable.substitute")(function* (inpu
   if (input.text.includes("{env:")) parse(raw, errors, { allowTrailingComma: true })
   if (!errors.length) return raw
   return yield* substituteFiles(input, replaceEnv(input.text, input.env, true))
+})
+
+/** Applies the {file:path} references alone, leaving {env:VAR} as written, so a caller can resolve those itself. */
+export const substituteFileReferences = Effect.fn("ConfigVariable.substituteFileReferences")(function* (
+  input: SubstituteInput,
+) {
+  return yield* substituteFiles(input, input.text)
 })
 
 const substituteFiles = Effect.fnUntraced(function* (input: SubstituteInput, text: string) {

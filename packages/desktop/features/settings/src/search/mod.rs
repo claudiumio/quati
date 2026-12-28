@@ -286,12 +286,20 @@ fn build_index(s: &dyn SettingsHost, inputs: &cache::IndexInputs<'_>) -> Vec<Ent
             (Page::Models, None)
         };
         add(
-            title_page,
+            title_page.clone(),
             "settings-title-model",
             key!("settings.models.titleModel.title"),
             title_section,
             Some(key!("settings.models.titleModel.description")),
             "title name thread regenerate ai model automatic small",
+        );
+        add(
+            title_page,
+            "settings-compaction",
+            key!("rune.settings.models.compaction.title"),
+            title_section,
+            Some(key!("rune.settings.models.compaction.description")),
+            "compaction compact context window tokens cost limit summary",
         );
     }
     add(Page::General, "settings-navigation-mode", key!("navigation.setting.mode.title"), Some(key!("navigation.page.title")), Some(key!("navigation.setting.mode.threadsDescription")), "threads sessions navigation sidebar layout project worktree branch pull request");

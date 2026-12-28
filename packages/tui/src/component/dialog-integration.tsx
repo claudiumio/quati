@@ -56,6 +56,17 @@ const INTEGRATION_PRIORITY: Record<string, number> = {
   "claude-agent": 5,
   "github-copilot": 6,
   google: 7,
+  commandcode: 8,
+  opendesign: 9,
+  openkodo: 10,
+  verboo: 11,
+  openrouter: 12,
+  deepseek: 13,
+  ollama: 14,
+  lmstudio: 15,
+  mistral: 16,
+  groq: 17,
+  "opencode-go": 18,
 }
 
 // Claude Agent is its own integration and provider. Anthropic's row offers its sign-in and lists its account, since
@@ -127,10 +138,15 @@ export function DialogIntegration(
   const location = currentLocation.ref ?? data.location.default()
   // The MCP dialog signs its servers in through `integrationID`; the connect menu leaves them to it.
   const list = createMemo(() => data.location.integration.list(location) ?? [])
+  const [query, setQuery] = createSignal("")
   const integrations = createMemo(() =>
     integrationOptions(list()).filter((integration) =>
       props.integrationID === undefined
-        ? integration.metadata?.source !== "mcp"
+        ? integration.metadata?.source !== "mcp" &&
+          (integration.metadata?.source !== "models.dev" ||
+            integration.id in INTEGRATION_PRIORITY ||
+            integration.connections.length > 0 ||
+            query().trim() !== "")
         : integration.id === props.integrationID,
     ),
   )
@@ -141,7 +157,9 @@ export function DialogIntegration(
     if (!integration) return
     const members = integrationMembers(integration, list())
     const choices = connectChoices(members)
-    if (members.some((member) => credentialConnections(member).length)) {
+    // An MCP server that still asks to sign in refused its saved key, so go straight to entering another.
+    const retry = integration.metadata?.source === "mcp" && choices.every((choice) => choice.method.type === "key")
+    if (!retry && members.some((member) => credentialConnections(member).length)) {
       manageConnections(members, choices, location, dialog, props.onConnected)
       return
     }
@@ -156,6 +174,7 @@ export function DialogIntegration(
       const connections = members.flatMap((member) => member.connections)
       let category = "Services"
       if (integration.id in INTEGRATION_PRIORITY) category = "Popular"
+      if (connections.length && category === "Services") category = "Connected"
       // The integration's own status covers a sign-in nobody has made yet, which has no connection to carry one.
       const status = members
         .map((member) => member.connections[0]?.status ?? member.experimental?.status)
@@ -184,6 +203,7 @@ export function DialogIntegration(
   return (
     <DialogSelect
       title="Connect an integration"
+      onFilter={setQuery}
       options={options()}
       emptyView={
         <box paddingLeft={DIALOG_LIST_INSET} paddingRight={DIALOG_LIST_INSET}>
@@ -633,6 +653,7 @@ function KeyMethod(props: {
     <DialogPrompt
       title={props.method.label ?? `Connect ${props.integration.name}`}
       placeholder="API key"
+      secret
       onConfirm={(key) => {
         if (!key) return
         void client.api.integration.connect

@@ -111,6 +111,17 @@ export const IntegrationHandler = HttpApiBuilder.group(Api, "server.integration"
               integrationID: ctx.params.integrationID,
               message: `Integration not found: ${ctx.params.integrationID}`,
             })
+          const config = yield* Config.Service
+          if (config.ensureProvider)
+            yield* config.ensureProvider(ctx.params.integrationID).pipe(
+              Effect.mapError(
+                () =>
+                  new InvalidRequestError({
+                    message: "Could not update the global provider configuration",
+                    kind: "integration_authorization",
+                  }),
+              ),
+            )
           yield* authorize(
             service.connection.key({
               integrationID: ctx.params.integrationID,

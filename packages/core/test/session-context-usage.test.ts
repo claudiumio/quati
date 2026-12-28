@@ -1,6 +1,12 @@
 import { describe, expect, spyOn } from "bun:test"
 import { SessionContextUsage as SessionContextUsageSchema } from "@quati/schema/session-context-usage"
 import { Agent } from "@quati/core/agent"
+import { Config } from "@quati/core/config"
+import { ConfigIntegration } from "@quati/core/config/integration"
+import { Model } from "@quati/core/model"
+import { Provider } from "@quati/core/provider"
+import { Document, Info } from "@quati/schema/config"
+import { Integration } from "@quati/schema/integration"
 import { Database } from "@quati/core/database/database"
 import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
 import { Instructions } from "@quati/core/instructions/index"
@@ -446,6 +452,36 @@ describe("SessionContextUsage", () => {
         expect(toolsPart.ref).toEqual({ kind: "tools" })
         expect(toolsPart.chars).toBe(toolsPart.text!.length)
       }),
+  )
+
+  itDb.effect("reports the trigger compaction uses when local settings replace an integration's limit", () =>
+    Effect.gen(function* () {
+      const { db } = yield* Database.Service
+      const sessionID = sid("integration_limit")
+      yield* seedSession(db, sessionID)
+      const integration = ConfigIntegration.make({
+        integrationID: Integration.ID.make("quati"),
+        connection: { type: "env", name: "TEST_KEY" },
+        info: Schema.decodeUnknownSync(ConfigIntegration.Remote)({ compaction: { limit: 50_000 } }),
+      })
+      const local = new Document({
+        type: "document",
+        info: Schema.decodeUnknownSync(Info)({ compaction: { background: false } }),
+      })
+      const model = {
+        ...Model.Info.default(Provider.ID.make(claudeRef.providerID), Model.ID.make(claudeRef.id)),
+        limit: { context: 200_000, output: 32_000 },
+      }
+      const trigger = (entries: (typeof integration | typeof local)[]) =>
+        SessionContextUsage.get({ sessionID }).pipe(
+          Effect.provide(
+            Layer.mergeAll(Config.testLayer(entries), Layer.mock(Model.Service, { get: () => Effect.succeed(model) })),
+          ),
+          Effect.map((usage) => usage.window.compactionTrigger),
+        )
+      expect(yield* trigger([integration])).toBe(50_000)
+      expect(yield* trigger([integration, local])).toBe(170_000)
+    }),
   )
 
   itDb.effect("fails with Session.NotFoundError for unknown session", () =>

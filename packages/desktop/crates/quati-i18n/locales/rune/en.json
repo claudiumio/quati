@@ -894,6 +894,8 @@
   "rune.settings.shortcuts.promptNeedsModifier": "Use a modifier key, Enter, or a function key for prompt shortcuts.",
   "rune.settings.appearance.row.screenReader.title": "Screen reader",
   "rune.settings.appearance.row.screenReader.description": "Announce chat status and enable screen reader support, or detect automatically",
+  "rune.settings.models.compaction.description": "Tokens the context reaches before it is summarized, such as 300000. At least 20000; leave empty for automatic. Models too small for it compact at 70% of their window.",
+  "rune.settings.models.compaction.title": "Compact context at",
   "rune.quati.status.pensando": "Thinking",
   "rune.quati.status.aindaPensando": "Still thinking",
   "rune.quati.status.escrevendo": "Writing the answer",
