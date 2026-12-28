@@ -79,8 +79,12 @@ function desktop() {
 test("os PRs ficam na barra lateral direita, sem UI de PR na esquerda", () => {
     const app = desktop();
     expect(app.panels.map((panel) => [panel.id, panel.title, panel.icon])).toEqual([["main", "GitHub", "pull-request"]]);
-    expect(app.slots.map((slot) => [slot.id, slot.at])).toEqual([["pull", "session.header"]]);
-    expect(app.slots.some((slot) => String(slot.at).startsWith("sidebar"))).toBe(false);
+    expect(app.slots.map((slot) => [slot.id, slot.at])).toEqual([
+        ["badges", "sidebar.header"],
+        ["pull", "session.header"],
+    ]);
+    expect(app.slots.find((slot) => slot.id === "badges").render()).toBeNull();
+    expect(app.slots.some((slot) => slot.at === "sidebar.footer")).toBe(false);
     expect(app.links.map((link) => link.id)).toEqual(["pull"]);
     expect(app.menus.map((menu) => [menu.menu, menu.id])).toEqual([["session.panel", "open"]]);
     expect(app.commands.map((command) => command.id)).toEqual(["open"]);

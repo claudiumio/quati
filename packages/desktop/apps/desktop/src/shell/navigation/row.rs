@@ -195,6 +195,37 @@ fn subagent_toggle(p: &Pal, sr: &SessionRow, view: SubagentView) -> El {
             .mirror_in_rtl())
 }
 
+const PR_BADGE: rune::TextStyle = rune::TextStyle::new(11.0, 560.0).lh(14.0).features("'tnum' 1");
+
+/// The pull request a thread follows, clickable at the end of its branch line: opens the session
+/// and then the pull request in its GitHub tab.
+fn pull_request_badge(p: &Pal, number: u32, server: quati_kit::servers::ServerKey, id: quati_kit::model::SharedStr) -> El {
+    let label = format!("#{number}");
+    row()
+        .key("pr-badge")
+        .role("button")
+        .label(label.clone())
+        .h(16.0)
+        .px(5.0)
+        .gap(3.0)
+        .radius(5.0)
+        .center()
+        .fill(p.layer2)
+        .hover(p.layer3)
+        .press(p.pressed)
+        .focusable(true)
+        .focus_inset(p)
+        .on_press(move |s: &mut App, tx: &mut Tx| {
+            tx.instant();
+            if s.active_session_id() != Some(id.as_str()) || *crate::servers::runtime::active(s) != server {
+                use crate::session_menu::SessionMenuHost as _;
+                s.open_session(&server, &id, tx);
+            }
+            crate::plugin_host::open_link(s, &format!("quati-pr:{number}"), tx);
+        })
+        .child(text(label).font(PR_BADGE).color(p.accent))
+}
+
 fn render_subagent_more(p: &Pal, nesting: Nesting, more: &SubagentMore, next_depth: usize) -> El {
     let mut depth_buf = [0u8; 20];
     let depth = format_u64(more.depth as u64, &mut depth_buf);
@@ -265,6 +296,9 @@ fn render_session_row(
     });
     let hover_none = session_view::style::hover_none();
     let age = design.shows_time().then(|| AgeBucket::of(s.now_minute_ms(), info.activity));
+    let pull = thread_row
+        .then(|| crate::plugin_host::services::session::owners::pull_request(s, &info.id))
+        .flatten();
     let project_ref = tile.then(|| session_project(s, sr)).flatten();
     let project_key = project_ref
         .as_deref()
@@ -295,7 +329,7 @@ fn render_session_row(
             (sr.status, sr.depth, sr.subagents, sr.pinned, selected, sr.archived, sr.hidden_until_reply, ArchiveAction::for_row(sr)),
             (drag_offset.to_bits(), drag_lifted),
             (pos, size, under_project, under_server, marked, muted, has_draft, multi_selected, heard),
-            ((design, actions, server_label.as_deref(), age), (info.branch.as_deref(), info.worktree.as_deref())),
+            ((design, actions, server_label.as_deref(), age), (info.branch.as_deref(), info.worktree.as_deref(), pull)),
         )
             .hash(&mut h);
         h.finish()
@@ -437,7 +471,8 @@ fn render_session_row(
                     .children(inline);
                 (head, None)
             };
-            let bottom_line = facts.bottom.map(|bottom| design.context_bottom(p, bottom, meta));
+            let pull_badge = pull.map(|number| pull_request_badge(p, number, info.server.clone(), info.id.clone()));
+            let bottom_line = facts.bottom.map(|bottom| design.context_bottom(p, bottom, meta, pull_badge));
             let hidden = sr.hidden_until_reply.then(|| fade(text(t!("navigation.archived.hidden")).font(SUB_META).color(p.faint), SUB_META));
             let stack = col()
                 .grow(1.0)

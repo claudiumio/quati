@@ -224,9 +224,9 @@ impl Design {
             .children(top.worktree.map(|name| context_item("worktree", p, &ic::OUTLINE_WORKTREE, name, meta)))
     }
 
-    /// Lays out the already-filtered line under the title: `[branch]` on the start and the age
-    /// when Time is on, on the end.
-    pub(crate) fn context_bottom(self, p: &Pal, bottom: ThreadBottom<'_>, meta: Color) -> El {
+    /// Lays out the already-filtered line under the title: `[branch]` on the start, on the end
+    /// the age when Time is on and the pull request badge.
+    pub(crate) fn context_bottom(self, p: &Pal, bottom: ThreadBottom<'_>, meta: Color, pull: Option<El>) -> El {
         let place = row()
             .key("where")
             .grow(1.0)
@@ -236,7 +236,7 @@ impl Design {
             .center_y()
             .children(bottom.branch.map(|name| context_item("branch", p, &ic::BRANCH, name, meta)));
         let age = bottom.age.map(|a| text(a.to_owned()).key("time").font(TIME).color(meta));
-        row().key("line3").w_full().h(16.0).gap(8.0).center_y().child(place).children(age)
+        row().key("line3").w_full().h(16.0).gap(8.0).center_y().child(place).children(age).children(pull)
     }
 
     /// The row's second line, left-aligned: "server / project" (or whichever is shown), with the

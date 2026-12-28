@@ -122,6 +122,19 @@ fn sidebar_threads_grouped(s: &mut App, group_by: crate::settings::new_navigatio
     ] {
         s.sidebar_inbox.branches.updated_vcs(&server, dir, Some(branch.into()), false);
     }
+    // Pull request badges the GitHub plugin publishes through `Sessions.SetOwner`.
+    for (id, number) in [
+        ("ses_fx0001aaaaaaaaaaaaaaaaaa", 128),
+        ("ses_fx0003aaaaaaaaaaaaaaaaaa", 241),
+        ("ses_fx0006aaaaaaaaaaaaaaaaaa", 57),
+    ] {
+        let owner = quati_plugin_spec::SessionOwnerSpec {
+            hide_from_list: None,
+            icon: Some("pull-request".into()),
+            badge: Some(format!("#{number}")),
+        };
+        crate::plugin_host::services::session::owners::set_owner(s, "fixture", None, id.to_owned(), Some(owner));
+    }
 }
 
 /// The Recent sidebar under Group by Status, showing the given Show on row items.
