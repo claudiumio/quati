@@ -789,6 +789,25 @@ describe("llm()", () => {
     }),
   )
 
+  // Every request bills 10 input tokens, so the session's total counts the requests and shows failures are recorded.
+  for (const { name, response, message, requests } of [
+    { name: "an empty reply", response: { reason: "stop" }, message: "returned an empty response", requests: 3 },
+    { name: "a filtered reply", response: { reason: "content-filter" }, message: "content filter", requests: 1 },
+    { name: "a truncated reply", response: { reason: "length" }, message: "output token limit", requests: 1 },
+  ] as const)
+    e2e.live(`llm() throws on ${name} after ${requests} request(s) with retries: 2`, () =>
+      Effect.gen(function* () {
+        const h = yield* harness()
+        const reply = TestLLM.complete({ ...response, usage: { inputTokens: 10, nonCachedInputTokens: 10 } })
+        const result = yield* h.run(
+          `try { return await llm("Say ok", { retries: 2 }) } catch (error) { return "threw: " + error.message }`,
+          { build: Array.from({ length: requests }, () => reply) },
+        )
+        expect(result).toContain("threw: ")
+        expect(result).toContain(message)
+        expect((yield* h.sessions.get(h.parent.id)).tokens.input).toBe(requests * 10)
+      }),
+    )
   e2e.live("falls back to toolChoice auto when a provider rejects named tool_choice", () =>
     Effect.gen(function* () {
       const h = yield* harness()
