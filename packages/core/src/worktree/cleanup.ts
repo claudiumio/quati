@@ -11,6 +11,7 @@ import { KV } from "../kv.js"
 import type { Location } from "../location.js"
 import { LocationServiceMap } from "../location-service-map.js"
 import type { Project } from "../project.js"
+import { Pty } from "../pty.js"
 import type { AbsolutePath } from "../schema.js"
 import { SessionTable } from "../session/sql.js"
 import { Worktree } from "../worktree.js"
@@ -27,7 +28,7 @@ const isSettings = Schema.is(Worktree.CleanupSettings)
 export interface Interface {
   readonly settings: Effect.Effect<Worktree.CleanupSettings>
   readonly update: (settings: Worktree.CleanupSettings) => Effect.Effect<Worktree.CleanupSettings>
-  /** Removes the worktree a deleted session worked in, unless another session or automation still uses it. */
+  /** Removes the worktree a deleted session worked in, unless another session, an automation or a terminal still uses it. */
   readonly sessionDeleted: (session: {
     readonly projectID: Project.ID
     readonly location: Location.Ref
@@ -75,6 +76,24 @@ const layer = Layer.effect(
       ),
     )
 
+    /** Where running terminals are: the folder they opened in, and the Location that ends them when it closes. */
+    const terminals = Effect.gen(function* () {
+      const refs = (yield* locations.keys).filter((ref) => !ref.workspaceID)
+      const found = yield* Effect.forEach(refs, (ref) =>
+        locations.cachedContexts(ref).pipe(
+          Effect.flatMap(Effect.forEach((context) => Context.get(context, Pty.Service).list())),
+          Effect.map((lists) =>
+            lists
+              .flat()
+              .filter((terminal) => terminal.status === "running")
+              .flatMap((terminal) => [{ directory: terminal.cwd }, { directory: ref.directory as string }]),
+          ),
+          Effect.scoped,
+        ),
+      )
+      return yield* resolved(found.flat())
+    })
+
     /** What uses worktrees right now. */
     const usage = Effect.fnUntraced(function* () {
       return {
@@ -99,6 +118,7 @@ const layer = Layer.effect(
             .all()
             .pipe(Effect.orDie),
         ),
+        terminals: yield* terminals,
       }
     })
 
@@ -125,7 +145,11 @@ const layer = Layer.effect(
         const worktree = rows.find((row) => FSUtil.contains(row.directory, directory))
         if (!worktree) return
         const used = yield* usage()
-        if ([...used.sessions, ...used.automations].some((row) => FSUtil.contains(worktree.directory, row.directory)))
+        if (
+          [...used.sessions, ...used.automations, ...used.terminals].some((row) =>
+            FSUtil.contains(worktree.directory, row.directory),
+          )
+        )
           return
         // Read before removal, since a symlink to a removed folder no longer resolves.
         const inside = (yield* loaded).filter((item) => FSUtil.contains(worktree.directory, item.directory))
@@ -151,7 +175,7 @@ const layer = Layer.effect(
           // Read again for each worktree: removing the ones before it can take a while.
           const used = yield* usage()
           const inside = (item: { readonly directory: string }) => FSUtil.contains(row.directory, item.directory)
-          if (used.automations.some(inside)) return
+          if ([...used.automations, ...used.terminals].some(inside)) return
           if (
             used.sessions.some(
               (session) =>
@@ -161,7 +185,7 @@ const layer = Layer.effect(
             )
           )
             return
-          // A loaded Location was used in the last hour, or a terminal or background job keeps it open.
+          // A loaded Location was used in the last hour, or a background job or client connection keeps it open.
           if ((yield* loaded).some(inside)) return
           yield* reclaim(row.project_id, row.directory)
         }),
@@ -191,6 +215,8 @@ export const sweepNode = makeGlobalNode({
   name: "worktree-cleanup-sweep",
   layer: Layer.effectDiscard(
     Effect.gen(function* () {
+      // Without local worktrees there is nothing to sweep, and a pending timer would keep a Durable Object awake.
+      if (!(yield* EnvironmentHost.Service).available) return
       const cleanup = yield* Service
       yield* cleanup.sweep.pipe(
         Effect.ignoreCause({ log: "Error", message: "Worktree cleanup sweep failed" }),
@@ -201,5 +227,5 @@ export const sweepNode = makeGlobalNode({
       )
     }),
   ),
-  deps: [node],
+  deps: [node, EnvironmentHost.node],
 })

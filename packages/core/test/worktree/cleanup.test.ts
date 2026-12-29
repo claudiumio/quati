@@ -2,12 +2,13 @@ import { describe, expect } from "bun:test"
 import { $ } from "bun"
 import fs from "fs/promises"
 import path from "path"
-import { Effect, Layer } from "effect"
+import { Context, Effect, Layer } from "effect"
 import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
 import { Database } from "@quati/core/database/database"
 import { LocationServiceMap } from "@quati/core/location-service-map"
 import { Project } from "@quati/core/project"
 import { ProjectTable } from "@quati/core/project/sql"
+import { Pty } from "@quati/core/pty"
 import { AbsolutePath } from "@quati/core/schema"
 import { SessionSchema } from "@quati/core/session/schema"
 import { SessionTable } from "@quati/core/session/sql"
@@ -26,9 +27,10 @@ const it = testEffect(
   Layer.unwrap(
     Effect.gen(function* () {
       const data = yield* tmpdirScoped()
-      return AppNodeBuilder.build(LayerNode.group([Database.node, LocationServiceMap.node, Worktree.node, WorktreeCleanup.node]), [
-        Global.node.replace(Global.layerWith({ data: data.path })),
-      ])
+      return AppNodeBuilder.build(
+        LayerNode.group([Database.node, LocationServiceMap.node, Worktree.node, WorktreeCleanup.node]),
+        [Global.node.replace(Global.layerWith({ data: data.path }))],
+      )
     }),
   ),
 )
@@ -156,6 +158,42 @@ describe("WorktreeCleanup", () => {
       yield* locations.invalidate({ directory: link })
       yield* cleanup.sweep
       expect(yield* exists(open)).toBe(false)
+    }),
+  )
+
+  it.live("keeps a worktree with a running terminal", () =>
+    Effect.gen(function* () {
+      const input = yield* setup()
+      const cleanup = yield* WorktreeCleanup.Service
+      const locations = yield* LocationServiceMap.Service
+      const own = yield* input.worktree("own")
+      const visited = yield* input.worktree("visited")
+      yield* cleanup.update({ inactiveDays: 7, onSessionDelete: false })
+      const deleteSessions = Effect.forEach([own, visited], (directory) =>
+        cleanup.sessionDeleted({ projectID: input.projectID, location: { directory } }),
+      )
+
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const open = Effect.fnUntraced(function* (directory: AbsolutePath, cwd: string) {
+            const pty = Context.get(yield* locations.contextEffect({ directory }), Pty.Service)
+            const terminal = yield* pty.create({
+              command: process.execPath,
+              args: ["-e", "setInterval(() => {}, 1000)"],
+              cwd,
+            })
+            return pty.remove(terminal.id)
+          })
+          const close = [yield* open(own, own), yield* open(input.canonical, visited)]
+          yield* deleteSessions
+          yield* cleanup.sweep
+          expect(yield* Effect.forEach([own, visited], exists)).toEqual([true, true])
+          yield* Effect.all(close)
+        }),
+      )
+      // The Location is still loaded, as it always is right after deleting a session.
+      yield* deleteSessions
+      expect(yield* Effect.forEach([own, visited], exists)).toEqual([false, false])
     }),
   )
 
