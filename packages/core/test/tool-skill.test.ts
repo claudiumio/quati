@@ -338,7 +338,7 @@ describe("SkillTool", () => {
         const tools = yield* Tool.Service
         const [definition] = yield* toolDefinitions(tools)
         expect(definition.description).toBe(SkillTool.lazyDescription)
-        expect(definition.description).toContain("Before starting on each new request from the user")
+        expect(definition.description).toContain("You MUST look for a skill before you start on each new request from the user")
         expect(Object.keys(definition.inputSchema.properties ?? {})).toEqual(["id", "query"])
         expect(definition.inputSchema.required ?? []).toEqual([])
       }).pipe(Effect.provide(virtualLayer([], lazy))),

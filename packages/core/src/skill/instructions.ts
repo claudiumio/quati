@@ -64,11 +64,12 @@ const idEntries = (ids: ReadonlyArray<Skill.ID>) => {
 const renderIDs = (ids: ReadonlyArray<Skill.ID>) =>
   [
     "Skills provide specialized instructions and workflows for specific tasks, often written for this user or project.",
-    "Before starting on each new request from the user, look for the skill that fits it, even if you already know how to do the task:",
+    "You MUST look for a skill before you start on each new request from the user, and load the one that fits before you do anything else:",
     "1. If an ID below clearly matches the request, load it with the skill tool.",
-    "2. Otherwise, search for what the request needs with the skill tool's query. Use English keywords, such as \"review contract\", and search again in the user's language if nothing fits. Load the result that fits.",
-    "3. Continue without a skill only when the search finds nothing that fits. A vague or missing ID below does not mean that no skill exists.",
-    "Skip this for small talk, for a follow-up that continues the same work, and for a skill already loaded in this conversation.",
+    "2. Otherwise, you MUST search for what the request needs with the skill tool's query. Use English keywords, such as \"review contract\", and search again in the user's language if nothing fits. Load the result that fits.",
+    "3. Continue without a skill only after a search finds nothing that fits. A vague or missing ID below does not mean that no skill exists.",
+    "Do not be lazy about this. Already knowing how to do the task, the task looking simple, or saving a step is never a reason to skip the search.",
+    "Only small talk, a follow-up that continues the same work, and a skill already loaded in this conversation need no search.",
     userInvoked,
     "Available skill IDs:",
     ...idEntries(ids),
