@@ -6,6 +6,7 @@ import { Flag } from "../flag.js"
 import type { PermissionPolicy } from "../permission/policy.js"
 import { Skill } from "../skill.js"
 import { Instructions } from "../instructions/index.js"
+import { Token } from "../util/token.js"
 
 const Summary = Schema.Struct({
   id: Skill.ID,
@@ -13,16 +14,15 @@ const Summary = Schema.Struct({
   description: Schema.String,
 })
 type Summary = typeof Summary.Type
-// A skill's description opens with what it does and continues with when to use it; the skill tool matches the rest on a query.
-const SUMMARY_CHARS = 60
 
-function summary(description: string) {
-  const text = description.trim().replace(/\s+/g, " ")
-  const chars = Array.from(text)
-  if (chars.length <= SUMMARY_CHARS) return text
-  const head = chars.slice(0, SUMMARY_CHARS).join("")
-  const at = head.lastIndexOf(" ")
-  return `${(at > 0 ? head.slice(0, at) : head).trimEnd()}…`
+const userInvoked =
+  "The user may also invoke a skill directly. When that happens, its instructions appear in the conversation as a <skill_content> block, the same shape the skill tool returns. A skill that is already present this way does not need to be invoked again."
+
+const updateText = {
+  replaced: "The available skills have changed. This list supersedes the previous available skills list.",
+  added: "New skills are available in addition to those previously listed:",
+  changed: "The following skills have changed. Each entry replaces the previously listed skill with the same ID:",
+  removed: (ids: string) => `The following skill IDs are no longer available and must not be used: ${ids}.`,
 }
 
 const entries = (skills: ReadonlyArray<Summary>) =>
@@ -38,7 +38,7 @@ const render = (skills: ReadonlyArray<Summary>) =>
   [
     "Skills provide specialized instructions and workflows for specific tasks.",
     "Use the skill tool to load a skill when a task matches its description.",
-    "The user may also invoke a skill directly. When that happens, its instructions appear in the conversation as a <skill_content> block, the same shape the skill tool returns. A skill that is already present this way does not need to be invoked again.",
+    userInvoked,
     ...(skills.length === 0
       ? ["No skills are currently available."]
       : ["<available_skills>", ...entries(skills), "</available_skills>"]),
@@ -49,12 +49,37 @@ const update = Instructions.listUpdate<Summary>({
   changed: (before, after) => before.name !== after.name || before.description !== after.description,
   entries,
   render,
-  text: {
-    replaced: "The available skills have changed. This list supersedes the previous available skills list.",
-    added: "New skills are available in addition to those previously listed:",
-    changed: "The following skills have changed. Each entry replaces the previously listed skill with the same ID:",
-    removed: (ids) => `The following skill IDs are no longer available and must not be used: ${ids}.`,
-  },
+  text: updateText,
+})
+
+/** Tokens a list of IDs may take, at the start of a session and in each later announcement. */
+const ID_LIST_TOKENS = 2_000
+
+const idEntries = (ids: ReadonlyArray<Skill.ID>) => {
+  const end = ids.findIndex((_, index) => Token.estimate(ids.slice(0, index + 1).join("\n")) > ID_LIST_TOKENS)
+  if (end === -1) return ids
+  return [...ids.slice(0, end), `(${ids.length - end} more skills are not listed. Search to find them.)`]
+}
+
+const renderIDs = (ids: ReadonlyArray<Skill.ID>) =>
+  [
+    "Skills provide specialized instructions and workflows for specific tasks, often written for this user or project.",
+    "Before starting on each new request from the user, look for the skill that fits it, even if you already know how to do the task:",
+    "1. If an ID below clearly matches the request, load it with the skill tool.",
+    "2. Otherwise, search for what the request needs with the skill tool's query. Use English keywords, such as \"review contract\", and search again in the user's language if nothing fits. Load the result that fits.",
+    "3. Continue without a skill only when the search finds nothing that fits. A vague or missing ID below does not mean that no skill exists.",
+    "Skip this for small talk, for a follow-up that continues the same work, and for a skill already loaded in this conversation.",
+    userInvoked,
+    "Available skill IDs:",
+    ...idEntries(ids),
+  ].join("\n")
+
+const updateIDs = Instructions.listUpdate<Skill.ID>({
+  key: (id) => id,
+  changed: () => false,
+  entries: idEntries,
+  render: renderIDs,
+  text: updateText,
 })
 
 export interface Interface {
@@ -72,28 +97,31 @@ const layer = Layer.effect(
 
     return Service.of({
       load: Effect.fn("SkillInstructions.load")(function* (policy) {
-        const lazy = yield* flags.enabled("skill_lazy")
         const available = Skill.available(yield* skills.list(), policy)
           .flatMap((skill) =>
             skill.description === undefined || skill.autoinvoke === false
               ? []
-              : [
-                  {
-                    id: skill.id,
-                    name: skill.name,
-                    description: lazy ? summary(skill.description) : skill.description,
-                  },
-                ],
+              : [{ id: skill.id, name: skill.name, description: skill.description }],
           )
           .toSorted((a, b) => a.id.localeCompare(b.id))
+        const key = Instructions.Key.make("core/skill-guidance")
+        const removed = () => "Skill guidance is no longer available. Do not use any previously listed skill."
+        // Each format has its own codec under one key, so a session that changes format gets the whole list again.
+        if (yield* flags.enabled("skill_lazy"))
+          return Instructions.make<ReadonlyArray<Skill.ID>>({
+            key,
+            codec: Schema.toCodecJson(Schema.Array(Skill.ID)),
+            read: Effect.succeed(available.length === 0 ? Instructions.removed : available.map((skill) => skill.id)),
+            render: { initial: renderIDs, changed: updateIDs, removed },
+          })
         return Instructions.make<ReadonlyArray<Summary>>({
-          key: Instructions.Key.make("core/skill-guidance"),
+          key,
           codec: Schema.toCodecJson(Schema.Array(Summary)),
           read: Effect.succeed(available.length === 0 ? Instructions.removed : available),
           render: {
             initial: render,
             changed: update,
-            removed: () => "Skill guidance is no longer available. Do not use any previously listed skill.",
+            removed,
           },
         })
       }),

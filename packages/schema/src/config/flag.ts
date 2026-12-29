@@ -42,7 +42,7 @@ export const registry = {
   compaction_jobs:
     "List a session's subagents, with their session IDs, and its running background jobs in its compaction checkpoints, so the agent can still continue or account for them after compacting.",
   skill_lazy:
-    "List skills by ID and a shortened one-line description instead of the whole description, and let the skill tool match a query against every skill's full description. Shorter skill lists cost fewer prompt tokens in sessions with many skills.",
+    "List skills by ID only, within 2,000 tokens, tell the model to look for a fitting skill on each new request, and let the skill tool search every skill's name and full description by relevance. Shorter skill lists cost fewer prompt tokens in sessions with many skills.",
   sqlite_fts:
     "Build an SQLite full-text index of session titles and message text in the background, and enable the quati.session.search and quati.session.read tools. The index covers every session in the database and starts while any loaded location enables it; SQLite keeps it current from then on, also after this is turned off.",
   litellm_gateways: "Connect named LiteLLM gateways separately, each with its own browser sign-in and model catalog.",
