@@ -254,7 +254,7 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
             .pipe(Effect.catchTag("Session.NotFoundError", missingSession))
           yield* session.remove(ctx.params.sessionID).pipe(Effect.catchTag("Session.NotFoundError", missingSession))
           // Deleting a large worktree takes longer than clients wait for the reply.
-          if (ctx.query["experimental.worktree"] ?? (yield* cleanup.settings).onSessionDelete)
+          if (ctx.query["experimental.worktree"])
             yield* cleanup.sessionDeleted(info).pipe(Effect.forkIn(scope))
           return HttpApiSchema.NoContent.make()
         }),

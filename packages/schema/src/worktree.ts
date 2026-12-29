@@ -32,13 +32,14 @@ export const Info = Schema.Struct({
 }).annotate({ identifier: "Worktree.Info" })
 export interface Info extends Schema.Schema.Type<typeof Info> {}
 
-/** When Quati deletes worktrees it created by itself. Both are off until the user turns them on. */
+/** When worktrees Quati created are deleted. Both are off until the user turns them on. */
 export const CleanupSettings = Schema.Struct({
-  inactiveDays: Schema.NullOr(
-    Schema.Int.pipe(Schema.check(Schema.isBetween({ minimum: 1, maximum: 3650 }))),
-  ).annotate({ description: "Delete worktrees with no session activity for this many days. Null never does." }),
+  inactiveDays: Schema.NullOr(Schema.Int.pipe(Schema.check(Schema.isBetween({ minimum: 1, maximum: 3650 })))).annotate({
+    description: "Delete worktrees with no session activity for this many days. Null never does.",
+  }),
   onSessionDelete: Schema.Boolean.annotate({
-    description: "Delete a session's worktree along with it, unless the delete request says otherwise.",
+    description:
+      "Whether clients should offer to delete a session's worktree along with it by default. The server only deletes it when the request asks.",
   }),
 }).annotate({ identifier: "Worktree.CleanupSettings" })
 export interface CleanupSettings extends Schema.Schema.Type<typeof CleanupSettings> {}

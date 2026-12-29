@@ -294,7 +294,7 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
         query: Schema.Struct({
           "experimental.worktree": Session.ListFilter.fields.archived.annotateKey({
             description:
-              "Experimental: may change without compatibility guarantees. Whether to also delete the session's worktree once no other session or active automation uses it. Omit to follow the worktree cleanup settings.",
+              "Experimental: may change without compatibility guarantees. Whether to also delete the session's worktree once no other session, active automation or terminal uses it. Omitted, the worktree is kept.",
           }),
         }),
         success: HttpApiSchema.NoContent,

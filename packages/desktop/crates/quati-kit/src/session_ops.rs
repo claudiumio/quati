@@ -42,7 +42,7 @@ struct FormReplyBody<'a> {
 pub struct WorktreeCleanup {
     /// Days without session activity before a worktree is deleted; `None` never does.
     pub inactive_days: Option<u32>,
-    /// Whether deleting a session deletes its worktree too.
+    /// Whether the option to delete a session's worktree with it starts checked.
     pub on_session_delete: bool,
 }
 

@@ -275,7 +275,7 @@ live(
   30_000,
 )
 
-live("deleting a session deletes its worktree when asked, or when the settings say so", () =>
+live("deleting a session deletes its worktree only when asked, whatever the settings say", () =>
   Effect.gen(function* () {
     const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("quati-worktree-cleanup-")))
     const directory = path.join(tmp.path, "repo")
@@ -309,22 +309,20 @@ live("deleting a session deletes its worktree when asked, or when the settings s
       }
       expect(await api.experimental.worktree.cleanup.get()).toEqual({ inactiveDays: null, onSessionDelete: false })
 
-      const kept = await start("kept")
-      await api.session.remove({ sessionID: kept.sessionID })
-      const asked = await start("asked")
-      await api.session.remove({ sessionID: asked.sessionID, "experimental.worktree": true })
-      await gone(asked.directory)
-      expect(await listed(kept.directory)).toBe(true)
-
       const settings = { inactiveDays: 30, onSessionDelete: true }
       expect(await api.experimental.worktree.cleanup.update(settings)).toEqual(settings)
       expect(await api.experimental.worktree.cleanup.get()).toEqual(settings)
       const declined = await start("declined")
       await api.session.remove({ sessionID: declined.sessionID, "experimental.worktree": false })
-      const automatic = await start("automatic")
-      await api.session.remove({ sessionID: automatic.sessionID })
-      await gone(automatic.directory)
+      // The setting is only a default for clients to show: a request that doesn't ask keeps the worktree.
+      const omitted = await start("omitted")
+      await api.session.remove({ sessionID: omitted.sessionID })
+      // Cleanups run one at a time, so a wrong one above would finish before this.
+      const asked = await start("asked")
+      await api.session.remove({ sessionID: asked.sessionID, "experimental.worktree": true })
+      await gone(asked.directory)
       expect(await listed(declined.directory)).toBe(true)
+      expect(await listed(omitted.directory)).toBe(true)
     })
   }),
 )
