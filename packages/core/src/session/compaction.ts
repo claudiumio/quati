@@ -337,11 +337,13 @@ export const layer = Layer.effect(
       if (trigger.reason !== "manual")
         yield* bus.publish(SessionEvent.Compaction.Started, { sessionID: context.session.id, reason: "auto" })
       const swapped = held ? yield* usePrecomputed(selected, held, Math.min(budget, ceiling), native) : undefined
+      // Kept beside the instructions and the summary, a tail near the ceiling makes the next step compact again.
+      const keep = Math.min(settings.keep, tailLimit(Math.min(budget, ceiling)))
       const compaction = swapped
         ? Effect.succeed(swapped)
         : native
-          ? compactNatively(selected, budget, settings.keep)
-          : summarize(selected, budget, settings.keep)
+          ? compactNatively(selected, budget, keep)
+          : summarize(selected, budget, keep)
       return yield* compaction.pipe(
         Effect.matchEffect({
           // A window replays only on the model it is stamped with. One a hook supplied for a summary was not written by
