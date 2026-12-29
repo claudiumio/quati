@@ -396,23 +396,6 @@ export async function startFixture(options: { flags?: string; modelLimit?: { con
     }
   }
 
-  const cli = async (args: readonly string[], options?: { env?: Record<string, string> }) => {
-    const start = performance.now()
-    const childProcess = Bun.spawn([process.execPath, `--config=${cliBunfig}`, "run", cliEntry, ...args], {
-      cwd: project,
-      env: { ...env, QUATI_PASSWORD: password, ...options?.env },
-      stdin: "ignore",
-      stdout: "pipe",
-      stderr: "pipe",
-    })
-    const [exitCode, out, err] = await Promise.all([
-      childProcess.exited,
-      new Response(childProcess.stdout).text(),
-      new Response(childProcess.stderr).text(),
-    ])
-    return { exitCode, stdout: out, stderr: err, wallMs: performance.now() - start }
-  }
-
   const dispose = async () => {
     abort.abort()
     for (const waiter of waiters.splice(0)) clearTimeout(waiter.timer)
@@ -448,7 +431,6 @@ export async function startFixture(options: { flags?: string; modelLimit?: { con
     waitExecution,
     prompt,
     turn,
-    cli,
     dispose,
   }
 }

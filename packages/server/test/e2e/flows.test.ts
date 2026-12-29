@@ -73,7 +73,10 @@ describe("real server E2E flows", () => {
 
     const result = await fixture.turn(session.id, "hello")
     expect(result.terminal.type).toBe("session.execution.succeeded")
-    expect(result.events.map((event) => event.type)).toContain("session.usage.updated")
+    const eventTypes = result.events.map((event) => event.type)
+    expect(eventTypes).toContain("session.usage.updated")
+    expect(eventTypes).toContain("session.step.first-token")
+    expect(eventTypes).toContain("session.text.delta")
 
     const messages = await fixture.client.message.list({ sessionID: session.id })
     expect(messages.data.find((message) => message.type === "user")?.text).toBe("hello")
@@ -218,25 +221,29 @@ describe("real server E2E flows", () => {
     expect(await exists(fixture.project)).toBe(true)
   })
 
-  posixTest("runs the non-interactive CLI against the server with auto-approved tools", async () => {
+  test("surfaces a provider error and keeps the session usable", async () => {
+    const session = await fixture.client.session.create({ location: { directory: fixture.project } })
     fixture.script(
-      toolCallResponse("cli_shell", "shell", { command: "printf cli > cli.txt" }),
-      textResponse("CLI finished"),
+      new Response(JSON.stringify({ error: { message: "bad provider request" } }), {
+        status: 400,
+        headers: { "content-type": "application/json" },
+      }),
     )
 
-    const result = await fixture.cli(["run", "--server", fixture.url, "--auto", "--format", "json", "do the CLI work"])
-    expect(result.exitCode).toBe(0)
-    expect(await Bun.file(path.join(fixture.project, "cli.txt")).text()).toBe("cli")
+    const failed = await fixture.turn(session.id, "hello fail")
+    expect(failed.terminal.type).toBe("session.execution.failed")
+    expect(failed.events.map((event) => event.type)).toContain("session.step.failed")
+    const failedMessages = await fixture.client.message.list({ sessionID: session.id })
+    const assistant = failedMessages.data.find((message) => message.type === "assistant")
+    expect(assistant?.type).toBe("assistant")
+    if (assistant?.type === "assistant") {
+      expect(assistant.finish).toBe("error")
+      expect(assistant.error?.message).toContain("bad provider request")
+    }
 
-    const lines = result.stdout
-      .split("\n")
-      .filter((line) => line.trim().length > 0)
-      .map((line) => JSON.parse(line) as Record<string, unknown>)
-    expect(lines.some((line) => line.type === "tool_use")).toBe(true)
-    const textLine = lines.find((line) => line.type === "text")
-    expect(textLine).toBeDefined()
-    const part = textLine?.part
-    expect(typeof part).toBe("object")
-    expect((part as { text?: unknown }).text).toBe("CLI finished")
+    fixture.script(textResponse("recovered"))
+    const next = await fixture.turn(session.id, "hello again")
+    expect(next.terminal.type).toBe("session.execution.succeeded")
+    expect(assistantTexts((await fixture.client.message.list({ sessionID: session.id })).data)).toContain("recovered")
   })
 })

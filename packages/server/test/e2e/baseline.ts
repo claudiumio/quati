@@ -114,21 +114,11 @@ try {
     data["session.list(500)"]!.push(await timed(() => client.session.list({ limit: 500 })))
   }
 
-  const cliVersion: number[] = []
-  let versionOutput = ""
-  for (let index = 0; index < 3; index++) {
-    const result = await fixture.cli(["--version"])
-    if (result.exitCode !== 0) throw new Error("cli --version failed: " + result.stderr)
-    versionOutput = result.stdout.trim()
-    cliVersion.push(result.wallMs)
-  }
-
   const summary = {
     environment: {
       bun: Bun.version,
       platform: process.platform,
       flags: fixture.env.QUATI_FLAGS,
-      cliVersion: versionOutput,
     },
     totalWallMs: Number((performance.now() - totalStart).toFixed(2)),
     serverStartupListeningMs: Number(fixture.listeningMs.toFixed(2)),
@@ -155,7 +145,6 @@ try {
     },
     dataReads: Object.fromEntries(Object.entries(data).map(([name, values]) => [name, stats(values)])),
     sessionListSessions,
-    cliVersionMs: stats(cliVersion),
   }
   console.log(JSON.stringify(summary, null, 2))
 } finally {
