@@ -105,10 +105,7 @@ export interface Interface {
    * clean, with every commit on a branch or tag. Worktrees the user made with Git, even inside that folder, are not
    * reclaimed. Returns whether it was removed. Whether anyone still uses it is up to the caller.
    */
-  readonly reclaim: (
-    input: { projectID: Project.ID; directory: AbsolutePath },
-    current?: WorktreeStrategies.Interface,
-  ) => Effect.Effect<boolean, Error>
+  readonly reclaim: (input: { projectID: Project.ID; directory: AbsolutePath }) => Effect.Effect<boolean, Error>
   readonly refresh: (
     input: { projectID: Project.ID },
     current?: WorktreeStrategies.Interface,
@@ -327,10 +324,10 @@ const layer = Layer.effect(
       yield* changed(input.projectID, yield* ops.remove(input.projectID, worktreeDirectory))
     }, Effect.scoped)
 
-    const reclaim = Effect.fn("Worktree.reclaim")(function* (
-      input: { projectID: Project.ID; directory: AbsolutePath },
-      current?: WorktreeStrategies.Interface,
-    ) {
+    const reclaim = Effect.fn("Worktree.reclaim")(function* (input: {
+      projectID: Project.ID
+      directory: AbsolutePath
+    }) {
       const row = yield* project(input.projectID)
       const directory = yield* canonical(fs, input.directory)
       // Only git worktrees can be checked for work that would be lost, and only those Quati made are ours to delete.
@@ -338,12 +335,12 @@ const layer = Layer.effect(
       // worktree folder to cover them, so the folder alone can't tell them apart.
       const stored = yield* ops.find(input.projectID, directory)
       if (stored?.strategy !== "git" || !stored.managed) return false
-      const parent = yield* fs.resolve((yield* load(row.worktree, current)).directory)
+      const parent = yield* fs.resolve((yield* load(row.worktree)).directory)
       if (directory === parent || !FSUtil.contains(parent, directory)) return false
       const repository = yield* git.repo.discover(directory)
       if (!repository || (yield* git.worktree.orphans(repository))) return false
       // Without force, git itself refuses modified, untracked and locked worktrees.
-      return yield* remove({ projectID: input.projectID, directory, force: false }, current).pipe(
+      return yield* remove({ projectID: input.projectID, directory, force: false }).pipe(
         Effect.as(true),
         Effect.catchTag("Git.WorktreeError", (error) =>
           error.forceRequired ? Effect.succeed(false) : Effect.fail(error),

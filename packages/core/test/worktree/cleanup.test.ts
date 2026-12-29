@@ -90,12 +90,10 @@ const setup = Effect.fnUntraced(function* () {
 
 const exists = (directory: string) =>
   Effect.promise(() =>
-    Bun.file(directory)
-      .stat()
-      .then(
-        () => true,
-        () => false,
-      ),
+    fs.stat(directory).then(
+      () => true,
+      () => false,
+    ),
   )
 
 describe("WorktreeCleanup", () => {
@@ -168,7 +166,6 @@ describe("WorktreeCleanup", () => {
       const input = yield* setup()
       const cleanup = yield* WorktreeCleanup.Service
       const worktrees = yield* Worktree.Service
-      const { db } = yield* Database.Service
       const theirs = yield* tmpdirScoped()
       const own = path.join(theirs.path, "own")
       // A clean worktree the user made with git, outside Quati's folder.
@@ -181,13 +178,11 @@ describe("WorktreeCleanup", () => {
       yield* input.age(AbsolutePath.make(own), 30)
       // Quati's own worktree in the same widened folder, for contrast.
       const made = yield* input.worktree("made", 30, AbsolutePath.make(path.join(theirs.path, "made")))
-      expect(yield* exists(own)).toBe(true)
 
       yield* cleanup.update({ inactiveDays: 7, onSessionDelete: false })
       yield* cleanup.sweep
       expect(yield* exists(own)).toBe(true)
       expect(yield* exists(made)).toBe(false)
-      yield* db.delete(SessionTable).run().pipe(Effect.orDie)
     }),
   )
 

@@ -1,6 +1,6 @@
 export * as WorktreeCleanup from "./cleanup.js"
 
-import { and, eq, inArray, isNotNull } from "drizzle-orm"
+import { inArray, isNotNull } from "drizzle-orm"
 import { Clock, Context, Duration, Effect, Layer, Schedule, Schema, Semaphore } from "effect"
 import { FSUtil } from "@quati/util/fs-util"
 import { makeGlobalNode } from "@quati/util/effect/app-node"
@@ -67,18 +67,15 @@ const layer = Layer.effect(
       })
     })
 
+    const localRefs = locations.keys.pipe(Effect.map((keys) => keys.filter((ref) => !ref.workspaceID)))
     /** Loaded local Locations. `ref` is the key as loaded; `directory` is its real path. */
-    const loaded = locations.keys.pipe(
-      Effect.flatMap((keys) =>
-        resolved(
-          [...keys].filter((ref) => !ref.workspaceID).map((ref) => ({ ref, directory: ref.directory as string })),
-        ),
-      ),
+    const loaded = localRefs.pipe(
+      Effect.flatMap((refs) => resolved(refs.map((ref) => ({ ref, directory: ref.directory as string })))),
     )
 
     /** Where running terminals are: the folder they opened in, and the Location that ends them when it closes. */
     const terminals = Effect.gen(function* () {
-      const refs = (yield* locations.keys).filter((ref) => !ref.workspaceID)
+      const refs = yield* localRefs
       const found = yield* Effect.forEach(refs, (ref) =>
         locations.cachedContexts(ref).pipe(
           Effect.flatMap(Effect.forEach((context) => Context.get(context, Pty.Service).list())),
@@ -137,19 +134,9 @@ const layer = Layer.effect(
       function* (session: { readonly projectID: Project.ID; readonly location: Location.Ref }) {
         if (!host.available || session.location.workspaceID) return
         const directory = yield* fs.resolve(session.location.directory)
-        const rows = yield* db
-          .select({ directory: WorktreeTable.directory })
-          .from(WorktreeTable)
-          .where(
-            and(
-              eq(WorktreeTable.project_id, session.projectID),
-              isNotNull(WorktreeTable.strategy),
-              eq(WorktreeTable.managed, true),
-            ),
-          )
-          .all()
-          .pipe(Effect.orDie)
-        const worktree = rows.find((row) => FSUtil.contains(row.directory, directory))
+        const worktree = (yield* worktrees.list({ projectID: session.projectID }).pipe(Effect.orDie)).find(
+          (row) => row.strategy && FSUtil.contains(row.directory, directory),
+        )
         if (!worktree) return
         const used = yield* usage()
         if (
