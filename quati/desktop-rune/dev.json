@@ -3,48 +3,48 @@
   "app": "quati",
   "artifact": "desktop-rune",
   "channel": "dev",
-  "sequence": 2101,
-  "commit": "8b27d201cd4e7f34e239cd1009167741ebd6bfc7",
+  "sequence": 2201,
+  "commit": "b393c186f47e78bbf6675918a873938fc832d470",
   "release": {
-    "version": "0.0.0-dev-21",
+    "version": "0.0.0-dev-22",
     "rollout_percent": 100,
-    "notes": "## What changed\n\nAutomatic development build from `main` at `8b27d20` — Merge pull request #36 from claudiumio/apps-fallback.\n\n- **docs: a instalação sem versão estável aponta para o canal dev** — docs: a instalação sem versão estável aponta para o canal dev ([#36](https://github.com/claudiumio/quati/pull/36))\n\n### Merged pull requests\n\n- [#36](https://github.com/claudiumio/quati/pull/36) — docs: a instalação sem versão estável aponta para o canal dev (@claudiumio)\n",
+    "notes": "## What changed\n\nAutomatic development build from `main` at `b393c18` — Merge pull request #38 from claudiumio/pull-requests-tabs.\n\n- **feat(desktop): open each pull request in its own sidebar tab** — feat(desktop): open each pull request in its own sidebar tab ([#38](https://github.com/claudiumio/quati/pull/38))\n\n### Merged pull requests\n\n- [#38](https://github.com/claudiumio/quati/pull/38) — feat(desktop): open each pull request in its own sidebar tab (@claudiumio)\n",
     "targets": {
       "macos-arm64": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-21-macos-arm64.zip",
-        "size": 189681959,
-        "sha256": "02828c58b21b65f9445f9bc6478db6bd9b85d43de9b5ab48bb047523f14a4ea4",
-        "signature": "o47PU8mXPbX4XMAbLqj95RgcE5uwe/hZh85OmgRNIrnw2lwUZRU1DfTaODyrtHnaqVB2f56k7OF29NJfn2vqBg=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-22-macos-arm64.zip",
+        "size": 189648393,
+        "sha256": "33f2edb855626b595146edbb4cf9a9f9a35649386306026ca47ed588b2b4a475",
+        "signature": "9fIppvwbtfzzHL3NLDzzwzM5boQO40bMPi35+cegQQBXmVepUYncsp8cjw776p4jAmMvDm3bgubS+sAeAgEDDQ=="
       },
       "macos-arm64-dmg": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-21-macos-arm64.dmg",
-        "size": 142580697,
-        "sha256": "d9e0b67adb512ef4145508b15009ef851a8dcc0f2e12facb540be4d2de86fe05",
-        "signature": "ZKkX96M6tW4dpMsFZagq+KnKNQc8F0LILqpoSeGeFpOwjh907ecL82SbcAJoc98lf6R3h+CpXHMqMxvxWBKZCQ=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-22-macos-arm64.dmg",
+        "size": 142540841,
+        "sha256": "8c430a6608a392cb899d7ae63052787ac8683f289938ac4e1a7cc98c67a13748",
+        "signature": "q4fSR2SK5PEBf/LL9WpJiyZU/pLBwpYWwUtean1tFAJgSMHScA78KpJerDA2RK9ws/gZCU/PCuIoBwoD9gLxCg=="
       },
       "windows-x64": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-21-windows-x64.zip",
-        "size": 208915396,
-        "sha256": "9ac2fdf0f72d7aab59dd5a43c7cbea10e04488958648ba594f931330e51a028c",
-        "signature": "D4sfGzVAa3Xy9IWrZ2eWK+uenasJCaxfomZns080RbS03IvDBgobjRjwroPyN4DtmXYsfLtigrsvn2aD4M3jCg=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-22-windows-x64.zip",
+        "size": 208909577,
+        "sha256": "02380e26e9c1a723a46f955663dfcbff5783ae7527ae1c616266af1b55b7bea7",
+        "signature": "S2m8Y9Sb+0B1H5gGXbC1IXUq98BWDuHe/r2wxTWdClhhvQ2mr68o3Sv5qMeDKt6oqsvUxyvv9EYa4f9bKF6iBg=="
       },
       "windows-x64-setup": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-21-windows-x64-setup.exe",
-        "size": 209969664,
-        "sha256": "c849ce3ace46934e7ae3fc1ebb2ae803d476d9c5f87f9cccb9796852b145ca56",
-        "signature": "3f9cc3TGN89QwDvrebx+NFrpvW7LvqO4483UjRgDRxX+ArForQU7BFHxm6YcomuFn9fp8tZ0T0iv2C9L98ZHAQ=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-22-windows-x64-setup.exe",
+        "size": 209964032,
+        "sha256": "167f145f07241bdf4cccbbf1106a7de4bfaaeae7714485bcd46cb692b9d9ed6f",
+        "signature": "itip6pjSkiELHoM+/GOyBR/w2qkcZlbC5PTrrDWwIXU3LTq3RHOcpM5IKH5R4O16MafR+v0/a/GO2yHHxXvmBw=="
       },
       "linux-x64-appimage": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-21-linux-x64.AppImage",
-        "size": 190908920,
-        "sha256": "b54aa79c0aacd94f21660e6f6951e655bba2025e52b821f1d781dcbc0ef9d306",
-        "signature": "NoYwLYyGsHJ+Bfr+4bn4ilROwDdwFjWX3AGD2RHfMG+JcDodSE0xrW5IhQD6j5pS4bDBk90aXBWYNXh6n81aCg=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-22-linux-x64.AppImage",
+        "size": 190859768,
+        "sha256": "5ebb9aa9a53bccf3b856a7ea16b991298c4c544b67cde57c03090337ae54c838",
+        "signature": "LKuwHDQDkUh8tZJodfiE70dwQnQ08B2A8se9AYCYi6c6WwnkLx9BfCsYoXawdU7SR36LD2NWnWiti4QNas0MCg=="
       },
       "linux-x64-deb": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-21-linux-x64.deb",
-        "size": 151193072,
-        "sha256": "814729b9935a49627e8306ea1c484744d21376872e8e4338e6fc13516050799e",
-        "signature": "DN0kDaIXzoLxotz+oK8SlBoM0WPfZa6s18Q5J7/q0uOzbjX2vpEmx+BA59QhJfUomWP0xW+yOyMD5TgGMEcrDg=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-22-linux-x64.deb",
+        "size": 151193128,
+        "sha256": "861e70f66d158bec1940c67861bf07007e66ed24bd3b755b0bbad8a4fb069fab",
+        "signature": "ekrDQ6rY/XV4ZPeG+wIN5MsiDBXzgbY8JTPW0pHCoT+SpO5pQSdHft4NzmmQgsX2G9avPEQwj+2UD8t0iN10Bg=="
       }
     }
   }
