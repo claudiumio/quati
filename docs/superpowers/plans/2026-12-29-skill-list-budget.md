@@ -14,7 +14,7 @@
 
 - Tudo atrás da flag `skill_lazy`. Desligada, a lista e a ferramenta `skill` (descrição, entrada e saída) ficam iguais às de `main`.
 - Teto de 2.000 tokens por `Token.estimate`, sem contar a introdução nem a linha com a contagem das que faltam.
-- Até 10 resultados por busca, contados depois das permissões.
+- Até 5 resultados por busca, contados depois das permissões.
 - A lista e a busca continuam ignorando skills sem descrição, com `autoinvoke: false` ou negadas pela política.
 - Textos para o modelo em inglês.
 - Testes rodam a partir da pasta do pacote. `bun run check` roda uma vez, na Task 5.
@@ -122,7 +122,7 @@ it.effect("prefers a filled field when the other is blank")
 // { id: "", query: " " } dá "Pass a skill ID to load, or a query to search"
 
 it.effect("limits results after removing denied skills")
-// 12 skills negadas que pontuam mais alto e 11 permitidas: devolve 10, todas permitidas
+// 6 skills negadas que pontuam mais alto e 6 permitidas: devolve 5, todas permitidas
 
 it.effect("answers a query without words")
 // { query: "???" } → matches: [], texto 'No skill matches "???".'
@@ -137,7 +137,7 @@ Expected: FAIL nos casos novos.
 
 - [ ] **Step 3: Implementar**
 
-Dentro do `transform`, `flags.current().skill_lazy.enabled` escolhe a definição (mudar a flag já recarrega as ferramentas, em `tool.ts`). Um `id` não vazio tem prioridade sobre `query`. A busca ordena os candidatos e confere permissões nessa ordem, parando em 10. Antes de pontuar, a consulta e os textos perdem os acentos latinos: `text.normalize("NFD").replace(/[\u0300-\u036f]/g, "")`. Não usar `\p{M}`, que apaga vogais de outras escritas.
+Dentro do `transform`, `flags.current().skill_lazy.enabled` escolhe a definição (mudar a flag já recarrega as ferramentas, em `tool.ts`). Um `id` não vazio tem prioridade sobre `query`. A busca ordena os candidatos e confere permissões nessa ordem, parando em 5. Antes de pontuar, a consulta e os textos perdem os acentos latinos: `text.normalize("NFD").replace(/[\u0300-\u036f]/g, "")`. Não usar `\p{M}`, que apaga vogais de outras escritas.
 
 `lazyDescription`, texto exato:
 
@@ -146,7 +146,7 @@ Find and load skills: specialized instructions for specific kinds of work, often
 
 Before starting on each new request from the user, look for the skill that fits it: load it by ID when a listed ID clearly matches, otherwise search with a query.
 - id: loads that skill's instructions and resources into the conversation. It must be an available skill or one the user explicitly referenced.
-- query: returns up to 10 skills with their descriptions, most relevant first, without loading any. Say what the request needs in English keywords, such as "review contract". If nothing fits, search again in the user's language.
+- query: returns up to 5 skills with their descriptions, most relevant first, without loading any. Say what the request needs in English keywords, such as "review contract". If nothing fits, search again in the user's language.
 Pass one of them, not both.
 ```
 

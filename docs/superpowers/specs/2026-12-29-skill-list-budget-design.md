@@ -14,7 +14,7 @@ A lista de skills é a maior parte do custo inicial de uma sessão com muitas sk
 1. A lista inicial tem só os IDs, um por linha, sem `name`, descrição ou XML.
 2. A lista tem um teto de 2.000 tokens (`Token.estimate`), sem contar a introdução. Se os IDs não couberem, ela para no teto e informa quantas skills ficaram de fora.
 3. O modelo procura a skill certa a cada pedido novo (abaixo).
-4. A busca ordena por relevância e aceita correspondência parcial. Procura no ID, no `name` e na descrição completa, devolve até 10 resultados com ID e descrição, e respeita as permissões. Reaproveita a pontuação do `search` do Code Mode (`packages/codemode`) em vez de criar outra. Se a consulta for um ID exato, essa skill vem primeiro.
+4. A busca ordena por relevância e aceita correspondência parcial. Procura no ID, no `name` e na descrição completa, devolve até 5 resultados com ID e descrição, e respeita as permissões. Reaproveita a pontuação do `search` do Code Mode (`packages/codemode`) em vez de criar outra. Se a consulta for um ID exato, essa skill vem primeiro.
 5. Carregar continua sendo `skill({ id })`.
 6. Durante a sessão, skills novas são anunciadas só com o ID, com o mesmo teto: plugins e MCPs carregam depois do início e podem trazer centenas de uma vez. Mudança só de descrição não gera aviso.
 7. O terminal mostra a busca como busca. Hoje, uma chamada sem ID ficaria parada em "Loading skill…".
@@ -33,7 +33,7 @@ A regra aparece em dois lugares: na introdução da lista e na descrição da fe
 
 ### Custo e flag
 
-As 246 skills de nome distinto da medição custam 1.129 tokens, contra ~34 mil tokens das 288 no formato atual. Cada busca custa cerca de 870 tokens (mediana; máximo de 2,2 mil), só quando acontece.
+As 246 skills de nome distinto da medição custam 1.129 tokens, contra ~34 mil tokens das 288 no formato atual. Cada busca custa cerca de 440 tokens (mediana; máximo de 1,1 mil), só quando acontece.
 
 Fica atrás da flag `skill_lazy`, do #43. Com ela desligada, nada muda, nem a ferramenta `skill`. O #43 hoje altera a ferramenta nos dois casos.
 
