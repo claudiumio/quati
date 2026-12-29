@@ -43,23 +43,25 @@ const virtual = (id: string, description?: string, extra?: { readonly name?: str
     content: `${id} guidance`,
   })
 
-/** The skill tool over in-memory skills; policy denies the ones whose ID contains "denied". */
-const virtualLayer = (current: ReadonlyArray<Skill.Info>, flag: typeof lazy) =>
+/** The skill tool over in-memory skills; policy denies the ones whose ID contains "denied". `checked` records each check. */
+const virtualLayer = (current: ReadonlyArray<Skill.Info>, flag: typeof lazy, checked: Array<string> = []) =>
   AppNodeBuilder.build(LayerNode.group([Tool.node, skillToolNode]), [
     ...toolNodeReplacements(
       permissionLayer({
         assert: () => Effect.void,
         assertNotDenied: (input) =>
-          input.resources.some((resource) => resource.includes("denied"))
-            ? Effect.fail(
-                new Permission.BlockedError({
-                  rules: [],
-                  permission: input.action,
-                  resources: input.resources,
-                  reason: "Denied by policy",
-                }),
-              )
-            : Effect.void,
+          Effect.suspend(() => {
+            checked.push(...input.resources)
+            if (!input.resources.some((resource) => resource.includes("denied"))) return Effect.void
+            return Effect.fail(
+              new Permission.BlockedError({
+                rules: [],
+                permission: input.action,
+                resources: input.resources,
+                reason: "Denied by policy",
+              }),
+            )
+          }),
       }),
     ),
     flag,
@@ -449,6 +451,25 @@ describe("SkillTool", () => {
         Effect.provide(virtualLayer([virtual("effect", "Use Effect.\n\nTrigger:\n  any service or layer.\n")], lazy)),
       ),
     )
+
+    it.effect("stops checking permissions once it has enough results", () => {
+      const checked: Array<string> = []
+      return Effect.gen(function* () {
+        expect(yield* matchIDs({ query: "report" })).toHaveLength(5)
+        expect(checked).toHaveLength(6)
+      }).pipe(
+        Effect.provide(
+          virtualLayer(
+            [
+              virtual("report-denied", "Report"),
+              ...Array.from({ length: 50 }, (_, index) => virtual(`finance-${index}`, "Prepare the quarterly report")),
+            ],
+            lazy,
+            checked,
+          ),
+        ),
+      )
+    })
 
     it.effect("answers a query without words", () =>
       Effect.gen(function* () {

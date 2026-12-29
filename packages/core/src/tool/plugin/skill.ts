@@ -118,7 +118,8 @@ export const Plugin = {
           description: unaccented(skill.description),
         }),
       )
-      const matches = yield* Stream.fromIterable(ranked).pipe(
+      // One at a time: a larger chunk has its permissions checked whole, even past the limit.
+      const matches = yield* Stream.fromIterable(ranked, { chunkSize: 1 }).pipe(
         Stream.filterEffect((skill) => visible(skill, context)),
         Stream.take(MATCH_LIMIT),
         Stream.map((skill) => ({ id: skill.id, name: skill.name, description: skill.description })),
