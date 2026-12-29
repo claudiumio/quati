@@ -368,7 +368,8 @@ const layer = Layer.effect(
             messages: stepLimitReached
               ? [
                   ...transcript.messages,
-                  Message.assistant(
+                  // Claude 4.6 and later reject a request that ends on an assistant message.
+                  Message.user(
                     endsTurnTool === undefined
                       ? MAX_STEPS_PROMPT
                       : `This is your last step: only ${endsTurnTool} will run. Call ${endsTurnTool} now with your result.`,
