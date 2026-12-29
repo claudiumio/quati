@@ -268,14 +268,16 @@ module.exports = function conversation(ctx, env) {
                     return;
                 }
                 let pr = null;
+                let error = null;
                 try {
                     pr = await require("./client").load(Process, session.directory, { tab: "branch" });
-                } catch {
+                } catch (failure) {
                     // No GitHub access, no repository, or no pull request for this branch: the
-                    // header simply carries nothing.
+                    // header carries the failure so it can say what went wrong.
+                    error = failure.message;
                 }
                 if (branch !== request) return;
-                branch = { kind: "ready", directory: request.directory, pr, at: Date.now() };
+                branch = { kind: "ready", directory: request.directory, pr, error, at: Date.now() };
                 if (typeof Sessions.SetOwner === "function") {
                     badgeDirs.set(request.directory, { loading: false, pr, at: Date.now() });
                     refreshBadges();
@@ -283,7 +285,7 @@ module.exports = function conversation(ctx, env) {
                 changed.Fire();
             });
         }
-        return { pr: cached?.pr, pinned: false };
+        return { pr: cached?.pr, pinned: false, error: cached?.error ?? null };
     }
 
     // The pin is asked again on the branch's clock: once it merges or closes, the header follows
@@ -301,9 +303,13 @@ module.exports = function conversation(ctx, env) {
                     return;
                 }
                 // GitHub being unreachable is not proof that the pull request went away.
+                let error = null;
                 const pr = await require("./client")
                     .load(Process, session.directory, { tab: "link", pr: pinned })
-                    .catch(() => pinned);
+                    .catch((failure) => {
+                        error = failure.message;
+                        return pinned;
+                    });
                 if (pin !== request) return;
                 // The conversation may have unlinked, linked another pull request, or moved folders
                 // while GitHub answered: the reply belongs to the link that asked.
@@ -312,7 +318,7 @@ module.exports = function conversation(ctx, env) {
                     changed.Fire();
                     return;
                 }
-                pin = pr == null ? null : { kind: "ready", directory: request.directory, url: request.url, pr, at: Date.now() };
+                pin = pr == null ? null : { kind: "ready", directory: request.directory, url: request.url, pr, error, at: Date.now() };
                 if (pr == null) {
                     // Merged or closed: the branch may already carry the next pull request.
                     branch = null;
@@ -324,7 +330,7 @@ module.exports = function conversation(ctx, env) {
                 changed.Fire();
             });
         }
-        return { pr: held?.pr ?? pinned, pinned: true };
+        return { pr: held?.pr ?? pinned, pinned: true, error: held?.error ?? null };
     }
 
     function openPRTab(session, pr) {
@@ -512,8 +518,18 @@ module.exports = function conversation(ctx, env) {
             const session = Sessions.Routed();
             if (!routed(props.sessionId, session.directory)) return null;
             const state = head(session);
-            if (state.pr == null) return null;
+            if (state.pr == null) {
+                if (!state.error) return null;
+                // A failure with nothing to show: the header says why and opens the panel, where
+                // the message and Retry live.
+                return ui.iconButton({
+                    key: "github-pull-error", icon: "circle-exclamation",
+                    label: I18n.T(require("./panel").errorKey(state.error)),
+                    onPress: () => routed(session.id, session.directory) && Layout.OpenPanel("main", { sessionId: session.id, instance: HOME }),
+                });
+            }
             const pr = state.pr;
+            const failure = state.error ? ` · ${I18n.T(require("./panel").errorKey(state.error))}` : "";
             return ui.button({
                 key: "github-pull",
                 text: `#${pr.number}`,
@@ -521,7 +537,7 @@ module.exports = function conversation(ctx, env) {
                 variant: state.pinned ? "outline" : "ghost",
                 size: props.compact ? "small" : "normal",
                 label: I18n.T("header.label", { number: pr.number, title: pr.title ?? "" }),
-                help: `${I18n.T(state.pinned ? "linked" : "branchPR")} · ${pr.title ?? pr.url}`,
+                help: `${I18n.T(state.pinned ? "linked" : "branchPR")} · ${pr.title ?? pr.url}${failure}`,
                 onPress: () => routed(session.id, session.directory) && openPR(pr),
             });
         },

@@ -29,6 +29,11 @@ const groups = {
     passed: ["circle-check", "status-success"], skipped: ["circle-ban-sign", "text-weak"],
 };
 
+// The words a GitHub failure shows: the ones we name, and the rest as unavailable.
+function errorKey(error) {
+    return ["timeout", "install", "login", "repository"].includes(error) ? error : "unavailable";
+}
+
 // The state icon of a pull request, for the strip, the header and the session header button.
 function statusIcon(pr) {
     const look = statuses[client.stateOf(pr)];
@@ -313,7 +318,7 @@ function render(panel, canChat, width, branchPr) {
     ]));
     const content = state.kind === "loading" ? [message(t("loading"), "clock")]
         : state.kind === "error" ? [message(
-            t(["timeout", "install", "login", "repository"].includes(state.error) ? state.error : "unavailable"),
+            t(errorKey(state.error)),
             "circle-exclamation", { text: t("retry"), run: () => open(route) },
         )]
         : !pr ? list(panel, rows, narrow)
@@ -329,4 +334,4 @@ function render(panel, canChat, width, branchPr) {
     ]);
 }
 
-module.exports = { render, label, statusIcon };
+module.exports = { render, label, statusIcon, errorKey };
