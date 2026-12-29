@@ -75,4 +75,29 @@ export const WorktreeGroup = HttpApiGroup.make("server.worktree")
       }),
     ),
   )
+  .add(
+    HttpApiEndpoint.get("worktree.cleanup.get", "/api/experimental/worktree/cleanup", {
+      success: Worktree.CleanupSettings,
+    }).annotateMerge(
+      OpenApi.annotations({
+        identifier: "experimental.worktree.cleanup.get",
+        summary: "Get worktree cleanup settings",
+        description:
+          "Experimental: may change without compatibility guarantees. Return when Quati deletes unused worktrees by itself.",
+      }),
+    ),
+  )
+  .add(
+    HttpApiEndpoint.put("worktree.cleanup.update", "/api/experimental/worktree/cleanup", {
+      payload: Worktree.CleanupSettings,
+      success: Worktree.CleanupSettings,
+    }).annotateMerge(
+      OpenApi.annotations({
+        identifier: "experimental.worktree.cleanup.update",
+        summary: "Update worktree cleanup settings",
+        description:
+          "Experimental: may change without compatibility guarantees. Choose when Quati deletes unused worktrees by itself. It only deletes git worktrees Quati created in the project's worktree folder, and keeps those with uncommitted changes, commits on no branch, or active or paused automations.",
+      }),
+    ),
+  )
   .annotateMerge(OpenApi.annotations({ title: "worktree", description: "Project-based worktree management routes." }))

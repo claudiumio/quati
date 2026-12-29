@@ -1,8 +1,8 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "84cdee43-fdf1-4e5d-a919-5e126244029f",
-  "prevIds": ["6814a1c8-6a05-4747-aee2-8518bfc79597"],
+  "id": "40905ad6-4d01-46be-9e74-982d8223c87b",
+  "prevIds": ["84cdee43-fdf1-4e5d-a919-5e126244029f"],
   "ddl": [
     {
       "name": "account_state",
@@ -2843,6 +2843,16 @@
       "default": null,
       "generated": null,
       "name": "strategy",
+      "entityType": "columns",
+      "table": "worktree"
+    },
+    {
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "false",
+      "generated": null,
+      "name": "managed",
       "entityType": "columns",
       "table": "worktree"
     },

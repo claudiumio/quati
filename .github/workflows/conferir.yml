@@ -34,7 +34,7 @@ jobs:
         run: |
           git config --global user.email teste@quati.invalid && git config --global user.name Teste
           falhou=0
-          for p in core ai schema protocol util plugin codemode; do
+          for p in core ai schema protocol util plugin codemode server client; do
             echo "::group::$p"; bun run --cwd "packages/$p" test || { falhou=1; echo "::error::testes de $p"; }; echo "::endgroup::"
           done
           echo "::group::cli"
@@ -70,4 +70,4 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q pkg-config libasound2-dev libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libx11-xcb-dev libdbus-1-dev
-          cd packages/desktop && cargo test --locked -p session-view --lib
+          cd packages/desktop && cargo test --locked -p session-view -p quati-feature-settings -p quati-feature-session-menu --lib

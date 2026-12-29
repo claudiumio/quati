@@ -634,6 +634,10 @@ fn open_settings_inner(
         host.on_overlay_opened(OVERLAY_ID, return_focus);
     }
     let about = page == pages::Page::About;
+    // Settings' search lists these before Preferences is shown, which loads them itself.
+    if !was_open && page != pages::Page::General {
+        pages::worktree_cleanup::load(host);
+    }
     pages::show_page(host, page);
     if about {
         let now = host.clock();

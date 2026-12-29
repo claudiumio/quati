@@ -129,6 +129,49 @@ pub struct Asked {
     pub session: String,
     pub server: ServerKey,
     pub title: String,
+    /// Whether its worktree goes too, starting from the server's setting. `None` while the dialog doesn't offer
+    /// it: the session isn't in a worktree, or the server hasn't said or predates the setting.
+    pub worktree: Option<bool>,
+}
+
+/// A bulk delete's worktree checkbox. Each server starts from its own setting until the user picks for them all.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct WorktreeChoice {
+    defaults: Vec<(ServerKey, bool)>,
+    picked: Option<bool>,
+}
+
+impl WorktreeChoice {
+    /// `server`'s setting arrived.
+    pub fn loaded(&mut self, server: &ServerKey, on: bool) {
+        if !self.defaults.iter().any(|(known, _)| known == server) {
+            self.defaults.push((server.clone(), on));
+        }
+    }
+
+    /// Whether any server has said, so there is a choice to offer.
+    pub fn offered(&self) -> bool {
+        !self.defaults.is_empty()
+    }
+
+    /// The checkbox's state, or `None` while the servers' settings differ.
+    pub fn checked(&self) -> Option<bool> {
+        self.picked.or_else(|| {
+            let (_, first) = self.defaults.first()?;
+            self.defaults.iter().all(|(_, on)| on == first).then_some(*first)
+        })
+    }
+
+    pub fn toggle(&mut self) {
+        if self.offered() {
+            self.picked = Some(!self.checked().unwrap_or(false));
+        }
+    }
+
+    /// Whether worktrees on `server` go too: not unless the user picked it or its own setting says so.
+    pub fn applies_to(&self, server: &ServerKey) -> bool {
+        self.picked.unwrap_or_else(|| self.defaults.iter().any(|(known, on)| known == server && *on))
+    }
 }
 
 /// The confirmation.
@@ -141,6 +184,10 @@ pub enum Delete {
 
 pub enum Event {
     Ask(Asked),
+    /// `server`'s setting for deleting worktrees with their sessions arrived.
+    WorktreeDefault { server: ServerKey, on: bool },
+    /// The dialog's worktree checkbox.
+    ToggleWorktree,
     /// Cancel, Escape or a press outside (`cancel.requested`).
     Cancel,
     /// Delete (`confirm.requested`): `tree` is the session and its subagents, empty once it's gone.
@@ -152,12 +199,24 @@ pub enum Effect {
     /// Take these sessions off `server`'s list (the data layer's hide).
     Hide(ServerKey, Vec<String>),
     /// Offer `session` back; the delete is sent when the offer's toast goes.
-    Defer { server: ServerKey, session: String, hidden: Vec<SessionInfo> },
+    Defer { server: ServerKey, session: String, hidden: Vec<SessionInfo>, worktree: Option<bool> },
 }
 
 pub fn step(delete: &mut Delete, event: Event) -> Effects<Effect> {
     match (std::mem::take(delete), event) {
         (_, Event::Ask(asked)) => {
+            *delete = Delete::Confirming { asked };
+            Effects::none()
+        }
+        (Delete::Confirming { mut asked }, Event::WorktreeDefault { server, on }) => {
+            if asked.server == server && asked.worktree.is_none() {
+                asked.worktree = Some(on);
+            }
+            *delete = Delete::Confirming { asked };
+            Effects::none()
+        }
+        (Delete::Confirming { mut asked }, Event::ToggleWorktree) => {
+            asked.worktree = asked.worktree.map(|on| !on);
             *delete = Delete::Confirming { asked };
             Effects::none()
         }
@@ -167,7 +226,7 @@ pub fn step(delete: &mut Delete, event: Event) -> Effects<Effect> {
                 return Effects::none();
             }
             let hide = Effect::Hide(asked.server.clone(), tree.iter().map(|s| s.id.to_string()).collect());
-            Effects::two(hide, Effect::Defer { server: asked.server, session: asked.session, hidden: tree })
+            Effects::two(hide, Effect::Defer { server: asked.server, session: asked.session, hidden: tree, worktree: asked.worktree })
         }
         (state, _) => {
             *delete = state;
@@ -310,8 +369,34 @@ pub fn ask_delete_on(host: &mut dyn SessionMenuHost, server: &ServerKey, id: &st
     let title = on_server(host, server, |h| h.session(id).map(crate::title_of))
         .flatten()
         .unwrap_or_else(|| quati_i18n::t!("command.session.new").to_owned());
-    let asked = Asked { session: id.to_owned(), server: server.clone(), title };
+    let asked = Asked { session: id.to_owned(), server: server.clone(), title, worktree: None };
     dispatch(host, Event::Ask(asked), &mut Tx::default());
+    if in_worktree(host, server, id) {
+        host.load_worktree_default(server);
+    }
+}
+
+/// Whether session `id` on `server` works in one of its project's worktrees rather than the project itself.
+pub fn in_worktree(host: &mut dyn SessionMenuHost, server: &ServerKey, id: &str) -> bool {
+    on_server(host, server, |h| {
+        h.session(id).is_some_and(|info| {
+            quati_kit::project::project_sandboxes(info.project.as_str())
+                .iter()
+                .any(|root| quati_kit::path::contains(root, &info.directory))
+        })
+    })
+    .unwrap_or(false)
+}
+
+/// The reply to [`SessionMenuHost::load_worktree_default`].
+pub fn worktree_default(host: &mut dyn SessionMenuHost, server: ServerKey, on: bool, tx: &mut Tx) {
+    dispatch(host, Event::WorktreeDefault { server, on }, tx);
+    tx.instant();
+}
+
+/// The dialog's worktree checkbox.
+pub fn toggle_worktree(host: &mut dyn SessionMenuHost, tx: &mut Tx) {
+    dispatch(host, Event::ToggleWorktree, tx);
 }
 
 /// Cancel, Escape or a press outside Delete's confirmation.
@@ -387,7 +472,8 @@ fn dispatch(host: &mut dyn SessionMenuHost, event: Event, tx: &mut Tx) {
                 });
                 host.on_sessions_hidden(&server, &ids, tx);
             }
-            Effect::Defer { server, session, hidden } => {
+            Effect::Defer { server, session, hidden, worktree } => {
+                host.menus_mut().choose_worktree(&server, &session, worktree);
                 host.offer_delete_undo(quati_i18n::t!("rune.undo.sessionDeleted"), server, session, hidden);
             }
         }
@@ -408,7 +494,9 @@ pub fn send_deletes(host: &mut dyn SessionMenuHost, batch: Vec<(ServerKey, Strin
     for (server, session, hidden) in batch {
         sent_event(host, SentEvent::Sent { server: server.clone(), session: session.clone(), hidden, now }, "", tx);
         // A story's write goes nowhere and a build that can't write sends none: each answers at once.
-        let sent = on_server(host, &server, |h| h.write_server(Write::Delete(session.clone()))).unwrap_or(false);
+        // Never left to the server's setting: whoever deletes was shown that the worktree goes too.
+        let worktree = host.menus_mut().take_worktree(&server, &session).unwrap_or(false);
+        let sent = on_server(host, &server, |h| h.write_server(Write::Delete { session: session.clone(), worktree })).unwrap_or(false);
         if stage || !sent {
             immediate.push((server, session, sent));
         }
@@ -420,6 +508,7 @@ pub fn send_deletes(host: &mut dyn SessionMenuHost, batch: Vec<(ServerKey, Strin
 
 /// Undo on a delete's toast: its sessions are listed again, nothing sent.
 pub fn undelete(host: &mut dyn SessionMenuHost, server: &ServerKey, session: &str, hidden: Vec<SessionInfo>, tx: &mut Tx) {
+    host.menus_mut().take_worktree(server, session);
     unhide(host, server, session, hidden, true, tx);
 }
 
@@ -466,4 +555,47 @@ pub(crate) fn sent_event(host: &mut dyn SessionMenuHost, event: SentEvent, why: 
     }
     let sent = &host.menus().sent;
     sync_wake(&sent.1, SMENU_DELETE_WAKE_KEY, sent.next_due(), tx);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn worktree(delete: &Delete) -> Option<bool> {
+        match delete {
+            Delete::Confirming { asked } => asked.worktree,
+            Delete::Closed => None,
+        }
+    }
+
+    #[test]
+    fn a_bulk_delete_follows_each_servers_setting_until_the_user_picks() {
+        let (a, b, silent) = (ServerKey::new("a"), ServerKey::new("b"), ServerKey::new("silent"));
+        let mut choice = WorktreeChoice::default();
+        choice.toggle();
+        assert!(!choice.offered() && !choice.applies_to(&a));
+        choice.loaded(&a, true);
+        choice.loaded(&b, false);
+        assert_eq!(choice.checked(), None);
+        assert_eq!([&a, &b, &silent].map(|server| choice.applies_to(server)), [true, false, false]);
+        choice.toggle();
+        assert_eq!([&a, &b].map(|server| choice.applies_to(server)), [true, true]);
+        choice.toggle();
+        assert_eq!([&a, &b].map(|server| choice.applies_to(server)), [false, false]);
+    }
+
+    #[test]
+    fn the_worktree_choice_starts_from_the_setting_and_keeps_what_the_user_picked() {
+        let server = ServerKey::sidecar();
+        let mut delete = Delete::Closed;
+        let asked = Asked { session: "ses_1".into(), server: server.clone(), title: "One".into(), worktree: None };
+        step(&mut delete, Event::Ask(asked));
+        step(&mut delete, Event::ToggleWorktree);
+        assert_eq!(worktree(&delete), None);
+        step(&mut delete, Event::WorktreeDefault { server: server.clone(), on: true });
+        assert_eq!(worktree(&delete), Some(true));
+        step(&mut delete, Event::ToggleWorktree);
+        step(&mut delete, Event::WorktreeDefault { server, on: true });
+        assert_eq!(worktree(&delete), Some(false));
+    }
 }

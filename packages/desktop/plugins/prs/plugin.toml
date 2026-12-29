@@ -4,7 +4,7 @@ name = "Pull requests"
 version = "0.1.0"
 contract = "1.22"
 capabilities = ["process"]
-description = "The project's pull requests in a GitHub tab of the right sidebar, read with the GitHub CLI"
+description = "The project's pull requests in the right sidebar's Pull requests tab, each one in a tab of its own, read with the GitHub CLI"
 
 [[stores]]
 name = "ligado"

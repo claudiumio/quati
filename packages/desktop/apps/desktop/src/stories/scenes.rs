@@ -461,7 +461,15 @@ rune_register::register!(SCENE_LIST: Scene = [
     ("quati-nova", |s| { side_tabs(s); s.open_draft_tab(); quati_branches(s); }),
     ("quati-modelos", |s| { open_side_tabs(s); quati_edicao(s); crate::pickers::PickerHost::open_picker(s, crate::pickers::Kind::Model); }),
     ("quati-rabo", |s| { open_side_tabs(s); quati_edicao(s); crate::pickers::PickerHost::open_picker(s, crate::pickers::Kind::Effort); }),
-    ("quati-preferencias", |s| { open_settled(s); s.open_settings(); quati_config(s, crate::settings::pages::Page::General, ""); }),
+    ("quati-preferencias", |s| {
+        use crate::settings::pages::worktree_cleanup::{Reply, apply};
+        open_settled(s);
+        s.open_settings();
+        quati_config(s, crate::settings::pages::Page::General, "");
+        let settings = quati_kit::WorktreeCleanup { inactive_days: Some(30), on_session_delete: true };
+        let server = crate::servers::runtime::active(s).clone();
+        apply(s, Reply::Loaded { server, changes: 0, value: Some(settings) }, &mut rune::Tx::default());
+    }),
     ("quati-busca", |s| { open_settled(s); s.open_settings(); quati_config(s, crate::settings::pages::Page::General, "tema"); }),
     ("quati-provedores", |s| { open_settled(s); s.open_settings(); quati_config(s, crate::settings::pages::Page::Providers, ""); }),
     ("quati-config-modelos", |s| { open_settled(s); s.open_settings(); quati_config(s, crate::settings::pages::Page::Models, ""); }),

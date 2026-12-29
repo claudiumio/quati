@@ -25,6 +25,7 @@ pub mod shortcuts;
 pub mod theme_picker;
 
 pub mod timeline;
+pub mod worktree_cleanup;
 pub mod worktrees;
 
 use quati_i18n::t;
@@ -90,6 +91,8 @@ pub struct State {
     pub mcp_apps: experimental::McpAppsState,
     /// Save state machine for the server-backed Settings › General › Code Mode select.
     pub code_mode: code_mode::SaveState,
+    /// Each server's worktree cleanup settings, for Settings › General.
+    pub worktree_cleanup: worktree_cleanup::State,
 }
 
 impl State {
@@ -155,6 +158,7 @@ pub fn show_page(host: &mut dyn SettingsHost, page: Page) {
         host.switch_server(&key);
     }
     match &page {
+        Page::General => worktree_cleanup::load(host),
         Page::Providers => {
             host.sync_catalogs(None);
             go_usage::load(host);

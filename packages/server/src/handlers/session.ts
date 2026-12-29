@@ -34,6 +34,7 @@ import {
   SkillNotFoundError,
 } from "@quati/protocol/errors"
 import { AbsolutePath } from "@quati/core/schema"
+import { WorktreeCleanup } from "@quati/core/worktree/cleanup"
 import { locationErrors } from "../location"
 import { failedMessageDecode, failedSnapshot, missingMessage, missingSession, skillLoadFailed } from "./session-error"
 
@@ -57,6 +58,8 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
     const instances = yield* Instance.Service
     const assets = yield* SessionAsset.Service
     const global = yield* Global.Service
+    const cleanup = yield* WorktreeCleanup.Service
+    const scope = yield* Effect.scope
     const locations = yield* LocationServiceMap.Service
     // The route has no Location of its own, so the flag is read from the server's base configuration, as machines' is.
     const assetsEnabled = Flag.enabled("session_asset").pipe(
@@ -246,7 +249,12 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
       .handle(
         "session.remove",
         Effect.fnUntraced(function* (ctx) {
+          const info = yield* session
+            .get(ctx.params.sessionID)
+            .pipe(Effect.catchTag("Session.NotFoundError", missingSession))
           yield* session.remove(ctx.params.sessionID).pipe(Effect.catchTag("Session.NotFoundError", missingSession))
+          // Deleting a large worktree takes longer than clients wait for the reply.
+          if (ctx.query["experimental.worktree"]) yield* cleanup.sessionDeleted(info).pipe(Effect.forkIn(scope))
           return HttpApiSchema.NoContent.make()
         }),
       )

@@ -1,5 +1,6 @@
 const ui = require("@quati/ui");
 const client = require("./client");
+const markup = require("./markup");
 
 const meta = { size: 12, lineHeight: 18, color: "text-weak" };
 const heading = { size: 17, lineHeight: 23, weight: "semibold", color: "text-strong", role: "heading" };
@@ -9,20 +10,72 @@ const interactive = {
     role: "button", focusable: true, radius: 6,
     hover: "surface-hover", press: "surface-press", hoverTransition: "instant",
 };
+// GitHub's own reading of a pull request: open is green, merged purple, closed red, a draft quiet.
 const statuses = {
     open: ["pull-request", "status-success", "openState", "status-success-bg"],
-    draft: ["pull-request", "text-weak", "draft", "surface-1"],
-    merged: ["branch", "status-info", "mergedState", "status-info-bg"],
-    closed: ["circle-x", "status-danger", "closedState", "status-danger-bg"],
+    draft: ["pull-request-draft", "text-weak", "draft", "surface-1"],
+    merged: ["pull-request-merged", "avatar-purple", "mergedState", "surface-1"],
+    closed: ["pull-request-closed", "status-danger", "closedState", "status-danger-bg"],
 };
 const reviews = {
     APPROVED: "approved", REVIEW_REQUIRED: "required", CHANGES_REQUESTED: "changes",
     COMMENTED: "commented", DISMISSED: "dismissed", PENDING: "pending",
 };
+const labelText = {
+    size: 13, weight: "regular", lineHeight: 20, color: "text-muted",
+    truncate: true, shrink: true, minW: 0,
+};
 const groups = {
     failed: ["circle-x", "status-danger"], pending: ["clock", "status-warning"],
     passed: ["circle-check", "status-success"], skipped: ["circle-ban-sign", "text-weak"],
 };
+const tones = {
+    APPROVED: "status-success", REVIEW_REQUIRED: "status-warning", CHANGES_REQUESTED: "status-danger",
+};
+// GitHub alert quotes, drawn with the app's callout tokens and a label in the reader's language.
+const alerts = {
+    note: ["info", "status-info", "status-info-bg", "alert.note"],
+    tip: ["check", "status-success", "status-success-bg", "alert.tip"],
+    important: ["shield", "accent", "accent-subtle", "alert.important"],
+    warning: ["warning", "status-warning", "status-warning-bg", "alert.warning"],
+    caution: ["circle-exclamation", "status-danger", "status-danger-bg", "alert.caution"],
+};
+// The letter tile behind an avatar that is still loading or could not be fetched, as the app's
+// project tiles draw it.
+const avatarColors = [
+    "avatar-orange", "avatar-yellow", "avatar-cyan", "avatar-green",
+    "avatar-red", "avatar-pink", "avatar-blue", "avatar-purple",
+];
+const avatarStyle = Object.freeze({
+    w: 20, h: 20, radius: 10, fit: "cover", placeholder: "surface-2",
+});
+const avatarTileStyle = Object.freeze({ w: 20, h: 20, center: true, radius: 10, border: "avatar-ring", borderWidth: 0.5 });
+// Images load through the window's cache; their loaded size caps how large a comment picture draws.
+const pictureLimit = { width: 360, height: 180 };
+
+// The words a GitHub failure shows: the ones we name, and the rest as unavailable.
+function errorKey(error) {
+    return ["timeout", "install", "login", "repository"].includes(error) ? error : "unavailable";
+}
+
+// The state icon of a pull request, for the strip, the header and the session header button.
+function statusIcon(pr) {
+    const look = statuses[client.stateOf(pr)];
+    return look ? look[0] : "pull-request";
+}
+
+// A tab's label in the strip: GitHub's state icon, then the same words the tab is titled with,
+// so the strip measures what it draws.
+function label(pr, number, title) {
+    const look = number == null ? null : statuses[client.stateOf(pr)] || null;
+    return ui.row(
+        { key: number == null ? "pr-label-list" : `pr-label-${number}`, shrink: true, minW: 0, gap: 6, align: "center", help: title },
+        [
+            ui.icon(look ? look[0] : "pull-request", { size: 16, color: look ? look[1] : "text-muted" }),
+            ui.text(title, { ...labelText, tabular: number != null }),
+        ]
+    );
+}
 
 function line() {
     return ui.box({ w: "full", h: 1, shrink: false, fill: "border-weak" });
@@ -38,13 +91,20 @@ function changes(item) {
     ]);
 }
 
+function checksIcon(item, t) {
+    const group = client.rollup(item.statusCheckRollup);
+    const look = groups[group];
+    if (!look) return null;
+    return ui.icon(look[0], { size: 14, color: look[1], help: `${t("checks")} · ${t(group)}` });
+}
+
 // The pull request's number, tinted by the state it is in, so a list reads by status before it
 // reads by title.
-function numberChip(pr, tab) {
-    const status = statuses[pr.isDraft && tab === "open" ? "draft" : tab];
-    return ui.box({ key: `num-${pr.number}`, shrink: false, radius: 5, fill: status[3], px: 5, py: 1 }, [
+function numberChip(pr) {
+    const look = statuses[client.stateOf(pr)] || null;
+    return ui.box({ key: `num-${pr.number}`, shrink: false, radius: 5, fill: look ? look[3] : "surface-1", px: 5, py: 1 }, [
         ui.text(`#${pr.number}`, {
-            size: 12, lineHeight: 18, weight: "semibold", mono: true, tabular: true, color: status[1],
+            size: 12, lineHeight: 18, weight: "semibold", mono: true, tabular: true, color: look ? look[1] : "text-weak",
         }),
     ]);
 }
@@ -60,29 +120,30 @@ function branch(pr) {
 
 function list(panel, rows, narrow) {
     const { t, state } = panel;
-    const from = state.route.tab;
     const nodes = [];
     for (const pr of rows) {
-        const current = from === "open" && client.current(pr, state.data?.branch);
-        const status = statuses[pr.isDraft && from === "open" ? "draft" : from];
+        const current = client.current(pr, state.data?.branch);
+        const look = statuses[client.stateOf(pr)] || statuses.open;
         const info = [
             ui.text(`@${pr.author?.login || "—"}`, { ...meta, truncate: true, maxW: narrow ? 112 : 166 }),
         ];
-        if (pr.isDraft && from === "open") info.push(stat(t("draft"), "text-weak"));
+        if (client.stateOf(pr) === "draft") info.push(stat(t("draft"), "text-weak"));
+        const checks = checksIcon(pr, t);
+        if (checks) info.push(checks);
         if (current) info.push(stat(t("current"), "text-interactive"));
         if (!narrow) info.push(branch(pr));
         const details = [
-            ui.row(row, [numberChip(pr, from), ...info]),
+            ui.row(row, [numberChip(pr), ...info]),
             ui.text(pr.title, { size: 14, lineHeight: 20, weight: "medium", color: "text-strong", wrap: true, maxLines: 3, help: pr.title }),
         ];
         if (narrow) details.push(ui.row(row, [branch(pr)]));
         if (nodes.length) nodes.push(line());
         nodes.push(ui.row({
             ...interactive, key: `pr-${pr.number}`, w: "full", px: 10, py: 12, gap: 10,
-            fill: current ? "accent-subtle" : undefined, label: `${pr.title} #${pr.number} · ${t(status[2])}`,
-            onPress: () => panel.open({ tab: "summary", pr, from }),
+            fill: current ? "accent-subtle" : undefined, label: `${pr.title} #${pr.number} · ${t(look[2])}`,
+            onPress: () => panel.openPR(pr),
         }, [
-            ui.icon(status[0], { size: 17, color: status[1], mt: 2, help: t(status[2]) }),
+            ui.icon(look[0], { size: 17, color: look[1], mt: 2, help: t(look[2]) }),
             ui.col({ ...flex, gap: 4 }, details),
         ]));
     }
@@ -101,9 +162,9 @@ function checks(panel, items) {
         const matches = items.filter((item) => client.checkGroup(item) === group);
         if (!matches.length) continue;
         const [icon, color] = groups[group];
-        const label = `${t(group)}: ${matches.length}`;
-        labels.push(label);
-        counts.push(ui.row({ align: "center", gap: 4, help: label }, [
+        const tip = `${t(group)}: ${matches.length}`;
+        labels.push(tip);
+        counts.push(ui.row({ align: "center", gap: 4, help: tip }, [
             ui.icon(icon, { size: 14, color }), stat(String(matches.length), "text-base"),
         ]));
         if (!expanded) continue;
@@ -127,14 +188,150 @@ function checks(panel, items) {
     ]);
 }
 
-function note(author, detail, body) {
-    const nodes = [ui.row(row, [
-        ui.icon("comment", { size: 15, color: "icon-weak" }),
-        ui.text(`@${author || "—"}`, { weight: "medium", color: "text-strong", wrap: true }),
-    ])];
+// How old a timestamp is, in GitHub's few words; the exact instant stays in the tooltip.
+function ago(value, t) {
+    const parsed = Date.parse(value || "");
+    if (!Number.isFinite(parsed)) return "";
+    const minutes = Math.max(0, Math.floor((Date.now() - parsed) / 60_000));
+    if (minutes < 1) return t("time.now");
+    if (minutes < 60) return t("time.minutes", { count: minutes });
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return t("time.hours", { count: hours });
+    const days = Math.floor(hours / 24);
+    if (days < 7) return t("time.days", { count: days });
+    const weeks = Math.floor(days / 7);
+    if (weeks < 5) return t("time.weeks", { count: weeks });
+    const months = Math.floor(days / 30);
+    if (months < 12) return t(months === 1 ? "time.month" : "time.months", { count: months });
+    const years = Math.floor(days / 365);
+    return t(years === 1 ? "time.year" : "time.years", { count: years });
+}
+
+function stamp(value, t) {
+    const label = ago(value, t);
+    if (!label) return null;
+    return ui.text(label, { ...meta, tabular: true, shrink: false, noWrap: true, help: value });
+}
+
+function tag(icon, color, label) {
+    return ui.row({ shrink: false, align: "center", gap: 4, help: label }, [
+        ui.icon(icon, { size: 13, color }),
+        ui.text(label, { ...meta, color, weight: "medium", noWrap: true }),
+    ]);
+}
+
+function hashName(value) {
+    let hash = 2166136261;
+    for (const ch of value) {
+        hash = Math.imul(hash ^ ch.codePointAt(0), 16777619) >>> 0;
+    }
+    return hash;
+}
+
+function letterTile(author) {
+    const name = String(author || "?").replace(/\[bot\]$/i, "") || "?";
+    const first = [...name][0]?.toUpperCase() || "?";
+    const fill = avatarColors[hashName(name) % avatarColors.length];
+    return ui.row({ ...avatarTileStyle, fill }, [
+        ui.text(first, { size: 10, weight: "medium", lineHeight: 10, color: "avatar-text" }),
+    ]);
+}
+
+// The author's GitHub avatar when it can be fetched, with a letter tile while loading or when
+// the image fails.
+function avatarNode(author, login, src) {
+    const url = src || markup.avatarURL(login);
+    const tile = letterTile(author || login);
+    if (!url) return tile;
+    const props = { src: url, label: author || login || "", help: author ? `@${author}` : undefined };
+    return ui.image(avatarStyle, props, tile);
+}
+
+// A comment image, at its own size once the window's cache has it (capped to the panel),
+// with the alt text while it loads or when it cannot be fetched.
+function picture(panel, item) {
+    const label = item.alt || "image";
+    const images = panel.images;
+    const state = images?.Load ? images.State(images.Load(item.src)) : null;
+    if (state?.status === "loaded" && state.width > 0 && state.height > 0) {
+        const scale = Math.min(1, pictureLimit.width / state.width, pictureLimit.height / state.height);
+        const w = Math.max(1, Math.round(state.width * scale));
+        const h = Math.max(1, Math.round(state.height * scale));
+        const fallback = ui.text(item.alt || item.src, { ...meta, color: "text-interactive", wrap: true });
+        return ui.image({ radius: 4, fit: "contain", w, h, preview: true, shrink: false }, { src: item.src, label, help: item.alt || item.src }, fallback);
+    }
+    if (state?.status === "loading") return ui.box({ w: 85, h: 24, radius: 4, fill: "surface-2" });
+    return ui.text(item.alt || item.src, { ...meta, color: "text-interactive", wrap: true });
+}
+
+// A comment body with GitHub's alerts, bot HTML, images and shortcodes handled.
+function proseBlocks(panel, list, size) {
+    const nodes = [];
+    for (const block of list) {
+        if (block.kind === "markdown") {
+            nodes.push(ui.markdown({ source: block.source, size, lineHeight: size + 7, w: "full" }));
+            continue;
+        }
+        if (block.kind === "images") {
+            nodes.push(ui.row({ ...row, gap: 8, wrap: true }, block.items.map((item) => picture(panel, item))));
+            continue;
+        }
+        const [icon, tone, fill, key] = alerts[block.tone] || alerts.note;
+        nodes.push(ui.col({ w: "full", gap: 6, radius: 7, fill, px: 10, py: 8 }, [
+            ui.row({ ...row, gap: 6 }, [
+                ui.icon(icon, { size: 14, color: tone }),
+                ui.text(panel.t(key), { ...meta, color: tone, weight: "semibold" }),
+            ]),
+            ...proseBlocks(panel, block.blocks, size),
+        ]));
+    }
+    return nodes;
+}
+
+function prose(panel, source, size = 13) {
+    return proseBlocks(panel, markup.blocks(source), size);
+}
+
+function note(panel, author, detail, body, options) {
+    const { t, at, state, color, tags, login, avatar } = options || {};
+    const head = [
+        avatarNode(author, login, avatar),
+        ui.text(`@${author || "—"}`, { weight: "medium", color: "text-strong", truncate: true, shrink: true, minW: 0, help: author || "" }),
+    ];
+    if (state) head.push(ui.text(state, { ...meta, color: color || "text-weak", weight: "medium" }));
+    if (tags?.length) head.push(...tags.map(([icon, tone, label]) => tag(icon, tone, label)));
+    head.push(ui.row({ grow: 1 }, []));
+    const when = at ? stamp(at, t) : null;
+    if (when) head.push(when);
+    const nodes = [ui.row({ ...row, align: "center", gap: 8 }, head)];
     if (detail) nodes.push(ui.text(detail, { ...meta, wrap: true }));
-    if (body) nodes.push(ui.markdown({ source: body, size: 13, lineHeight: 20, w: "full" }));
+    if (body) nodes.push(...prose(panel, body, 13));
     return ui.col({ w: "full", gap: 6 }, nodes);
+}
+
+// A review's verdict with its own colour, and its body when the reviewer wrote one.
+function reviewNote(panel, item, t) {
+    const state = reviews[item.state] ? t(reviews[item.state]) : item.state;
+    return note(panel, item.author, null, item.body, { t, at: item.at, state, color: tones[item.state], login: item.login });
+}
+
+// A commit between the conversation's comments, as GitHub's timeline draws it: the author and
+// co-author avatars, the title with how long ago it landed, and the short hash at the end.
+function commitNote(panel, item, t) {
+    const authors = item.authors?.length ? item.authors : [{ login: item.login || "", name: item.author || "" }];
+    const when = stamp(item.at, t);
+    const head = [
+        ui.icon("commit", { size: 14, color: "icon-weak" }),
+        ...authors.slice(0, 4).map((author) => avatarNode(author.name || author.login, author.login)),
+        ui.text(item.title || "", { size: 13, lineHeight: 20, color: "text-strong", truncate: true, shrink: true, minW: 0, help: item.title || "" }),
+    ];
+    if (when) {
+        head.push(ui.text("·", { ...meta, shrink: false, noWrap: true }));
+        head.push(when);
+    }
+    head.push(ui.row({ grow: 1 }, []));
+    head.push(ui.text(String(item.oid || "").slice(0, 7), { ...meta, mono: true, tabular: true, shrink: false, help: item.oid || "" }));
+    return ui.row({ ...row, align: "center", gap: 6 }, head);
 }
 
 function section(label) {
@@ -149,16 +346,14 @@ function summary(panel, pr) {
     ])];
     if (pr.reviewDecision) nodes.push(ui.text(t(reviews[pr.reviewDecision] || "required"), { ...meta, weight: "medium" }));
     if (pr.statusCheckRollup?.length) nodes.push(checks(panel, pr.statusCheckRollup));
-    if (pr.body) nodes.push(line(), section(t("description")), ui.markdown({ source: pr.body, size: 14, lineHeight: 21, w: "full" }));
-    const notes = [...pr.comments, ...pr.reviews].sort((a, b) => {
-        const left = a.createdAt || a.submittedAt || "";
-        const right = b.createdAt || b.submittedAt || "";
-        return left < right ? -1 : left > right ? 1 : 0;
-    });
-    nodes.push(line(), section(`${t("discussion")} · ${notes.length}`));
-    notes.forEach((item, index) => {
+    if (pr.body) nodes.push(line(), section(t("description")), ...prose(panel, pr.body, 14));
+    const events = client.timeline(pr);
+    nodes.push(line(), section(`${t("discussion")} · ${events.length}`));
+    events.forEach((item, index) => {
         if (index) nodes.push(line());
-        nodes.push(note(item.author?.login, reviews[item.state] ? t(reviews[item.state]) : item.state, item.body));
+        if (item.kind === "commit") nodes.push(commitNote(panel, item, t));
+        else if (item.kind === "review") nodes.push(reviewNote(panel, item, t));
+        else nodes.push(note(panel, item.author, null, item.body, { t, at: item.at, login: item.login }));
     });
     return nodes;
 }
@@ -172,7 +367,13 @@ function page(panel, data) {
     data.forEach((item, index) => {
         if (index) nodes.push(line());
         if (comments) {
-            nodes.push(note(item.author, `${item.path}${item.line ? ":" + item.line : ""}`, item.body));
+            const lineNo = item.line ?? item.original_line;
+            const detail = `${item.path}${lineNo != null ? ":" + lineNo : ""}`;
+            const tags = [];
+            if (item.resolved === true) tags.push(["circle-check", "status-success", t("resolved")]);
+            else if (item.resolved === false) tags.push(["comment", "text-weak", t("unresolved")]);
+            if (item.outdated) tags.push(["clock", "text-weak", t("outdated")]);
+            nodes.push(note(panel, item.author, detail, item.body, { t, at: item.created_at, tags, login: item.author, avatar: item.avatar }));
             return;
         }
         const expanded = state.expanded === index;
@@ -215,17 +416,16 @@ function render(panel, canChat, width, branchPr) {
     const { state, open, t } = panel;
     const route = state.route;
     const ready = state.kind === "ready";
-    const pr = ready && route.tab === "summary" ? state.data : route.pr?.title ? route.pr : null;
+    const pr = ready && route.tab === "summary" ? state.data : route.pr || null;
     const narrow = width < 420;
     const inset = narrow ? 12 : 18;
     const rows = ready && !pr ? client.filter(state.data?.items ?? [], state.data?.branch, panel.search.Text()) : [];
+    const linkable = pr && pr.url ? pr : null;
     const bar = [];
-    if (route.pr) {
-        bar.push(ui.iconButton({ key: "back", icon: "arrow-left", label: t("back"), onPress: () => open({ tab: route.from }) }));
-        bar.push(pr ? numberChip(pr, pr.isDraft ? "draft" : pr.state?.toLowerCase() || route.from)
-            : stat(`#${route.pr.number}`, "text-weak"));
+    if (pr) {
+        bar.push(numberChip(pr));
     } else {
-        bar.push(ui.text("Pull requests", heading));
+        bar.push(ui.text(t("panelTitle"), heading));
         if (ready) bar.push(stat(String(rows.length), "text-weak"));
     }
     bar.push(ui.row({ grow: 1 }, []));
@@ -236,41 +436,43 @@ function render(panel, canChat, width, branchPr) {
     }
     if (!route.pr && branchPr) {
         bar.push(ui.button({
-            key: "follow", text: `#${branchPr.number}`, icon: "pull-request", variant: "ghost-muted", size: "small",
-            help: t("branchPR"), onPress: () => open({ tab: "summary", pr: branchPr, from: route.tab }),
+            key: "follow", text: `#${branchPr.number}`, icon: statusIcon(branchPr), variant: "ghost-muted", size: "small",
+            help: t("branchPR"), onPress: () => panel.openPR(branchPr),
         }));
     }
-    if (pr) {
-        const isLinked = panel.linkedTo(pr);
+    if (linkable) {
+        const isLinked = panel.linkedTo(linkable);
         bar.push(narrow
             ? ui.iconButton({
                 key: "link", icon: isLinked ? "check" : "plus", label: t(isLinked ? "unlink" : "link"), pressed: isLinked,
-                onPress: () => (isLinked ? panel.unlink() : panel.link(pr)),
+                onPress: () => (isLinked ? panel.unlink() : panel.link(linkable)),
             })
             : ui.button({
                 key: "link", text: t(isLinked ? "unlink" : "link"), icon: isLinked ? "check" : "plus",
                 variant: isLinked ? "ghost-muted" : "ghost", size: "small",
-                onPress: () => (isLinked ? panel.unlink() : panel.link(pr)),
+                onPress: () => (isLinked ? panel.unlink() : panel.link(linkable)),
             }));
     }
-    if (pr && canChat) bar.push(ui.button({ key: "chat", text: t("chat"), icon: "comment", size: "small", onPress: () => panel.chat(pr) }));
-    if (pr) bar.push(ui.iconButton({ key: "github", icon: "arrow-up-right", label: t("external"), onPress: () => panel.external(pr) }));
+    if (linkable && canChat) bar.push(ui.button({ key: "chat", text: t("chat"), icon: "comment", size: "small", onPress: () => panel.chat(linkable) }));
+    if (linkable) bar.push(ui.iconButton({ key: "github", icon: "arrow-up-right", label: t("external"), onPress: () => panel.external(linkable) }));
     bar.push(ui.iconButton({ key: "refresh", icon: "refresh", label: t("refresh"), disabled: state.kind === "loading", onPress: () => open(route) }));
     const header = [ui.row({ ...row, gap: narrow ? 4 : 8 }, bar)];
     if (pr) {
-        const status = statuses[pr.isDraft ? "draft" : pr.state?.toLowerCase() || route.from];
-        header.push(ui.text(pr.title, { ...heading, wrap: true, maxLines: 3, help: pr.title }));
-        const info = [
-            ui.icon(status[0], { size: 15, color: status[1] }), stat(t(status[2]), status[1]),
-            ui.text(`@${pr.author?.login || "—"}`, { ...meta, maxW: 145, truncate: true }),
-        ];
-        if (panel.linkedTo(pr)) info.push(stat(t("linkedShort"), "text-interactive"));
-        if (!narrow) info.push(branch(pr));
-        header.push(ui.row(row, info));
-        if (narrow) header.push(ui.row(row, [branch(pr)]));
+        // The title shows while GitHub answers; its details once the answer is in.
+        header.push(ui.text(pr.title || `#${pr.number}`, { ...heading, wrap: true, maxLines: 3, help: pr.title || `#${pr.number}` }));
+        if (ready) {
+            const look = statuses[client.stateOf(pr)] || null;
+            const info = [];
+            if (look) info.push(ui.icon(look[0], { size: 15, color: look[1] }), stat(t(look[2]), look[1]));
+            info.push(ui.text(`@${pr.author?.login || "—"}`, { ...meta, maxW: 145, truncate: true }));
+            if (panel.linkedTo(pr)) info.push(stat(t("linkedShort"), "text-interactive"));
+            if (!narrow && pr.headRefName) info.push(branch(pr));
+            header.push(ui.row(row, info));
+            if (narrow && pr.headRefName) header.push(ui.row(row, [branch(pr)]));
+        }
     }
     const tabs = pr ? ["summary", "files", "comments"] : ["open", "merged", "closed"];
-    if (!route.pr || pr) header.push(ui.tabs({
+    header.push(ui.tabs({
         key: pr ? "detail" : "filters", variant: "underline", size: narrow ? "small" : "normal", value: route.tab,
         items: tabs.map((id) => ({ id, label: t(id) })),
         onChange: (event) => open({ ...route, tab: event.value, page: 1 }),
@@ -280,7 +482,7 @@ function render(panel, canChat, width, branchPr) {
     ]));
     const content = state.kind === "loading" ? [message(t("loading"), "clock")]
         : state.kind === "error" ? [message(
-            t(["timeout", "install", "login", "repository"].includes(state.error) ? state.error : "unavailable"),
+            t(errorKey(state.error)),
             "circle-exclamation", { text: t("retry"), run: () => open(route) },
         )]
         : !pr ? list(panel, rows, narrow)
@@ -290,10 +492,10 @@ function render(panel, canChat, width, branchPr) {
     return ui.col({ w: "full", h: "full" }, [
         ui.col({ w: "full", gap: 10, px: inset, pt: 14, pb: pr ? 0 : 8 }, header),
         ui.col({
-            key: `${route.tab}-${pr?.number || 0}-${route.page || 1}`, w: "full", grow: 1, minH: 0, scrollY: true,
+            key: `${panel.id}-${route.tab}-${pr?.number || 0}-${route.page || 1}`, w: "full", grow: 1, minH: 0, scrollY: true,
             px: prose ? inset : inset - 8, pt: prose ? 16 : 4, pb: 20, gap: prose ? 14 : 0,
         }, content),
     ]);
 }
 
-module.exports = { render };
+module.exports = { render, label, statusIcon, errorKey };

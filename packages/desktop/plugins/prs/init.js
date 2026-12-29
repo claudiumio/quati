@@ -1,6 +1,7 @@
-// O plugin GitHub: os pull requests do projeto numa aba da barra lateral direita, o PR da branch
-// ao lado do título da sessão e os links de PR no chat. Quem fala com o GitHub é o gh da pessoa,
-// e só depois que ela liga; o que pede escrita (comentar, fazer merge) continua no GitHub.
+// O plugin GitHub: os pull requests do projeto na aba Pull requests da barra lateral direita, um
+// por aba também, o PR da branch ao lado do título da sessão e os links de PR no chat. Quem fala
+// com o GitHub é o gh da pessoa, e só depois que ela liga; o que pede escrita (comentar, fazer
+// merge) continua no GitHub.
 
 const plugin = require("@quati/plugin");
 
