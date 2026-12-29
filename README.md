@@ -43,9 +43,9 @@ Baixe o arquivo do seu sistema na [página de versões](https://github.com/claud
 | Debian, Ubuntu e parecidos | `quati-code-*-linux-x64.deb` |
 | Outras distribuições de Linux | `quati-code-*-linux-x64.AppImage` ou `.tar.gz` |
 
-Se ainda não houver nenhuma versão lá, os mesmos arquivos saem do GitHub Actions, e baixar pede uma conta no GitHub:
-abra [Actions › Apps](https://github.com/claudiumio/quati/actions/workflows/apps.yml?query=branch%3Amain+is%3Asuccess), a
-execução mais recente, e pegue o do seu sistema em **Artifacts**.
+Se ainda não houver nenhuma versão estável lá, instale o Quati Dev do canal de desenvolvimento, logo abaixo: ele
+sai de todo merge na `main` e o instalador de cada sistema fica em **Assets** do bucket
+[dev](https://github.com/claudiumio/quati/releases/tag/dev).
 
 ### Canal de desenvolvimento
 

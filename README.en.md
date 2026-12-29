@@ -34,9 +34,9 @@ Download the file for your system from [Releases](https://github.com/claudiumio/
 | Debian, Ubuntu and similar | `quati-code-*-linux-x64.deb` |
 | Other Linux distributions | `quati-code-*-linux-x64.AppImage` or `.tar.gz` |
 
-If there is no release yet, the same files come from GitHub Actions, which needs a GitHub account: open
-[Actions › Apps](https://github.com/claudiumio/quati/actions/workflows/apps.yml?query=branch%3Amain+is%3Asuccess), pick
-the latest green run and download the artifact for your system.
+If there is no stable release yet, install Quati Dev from the development channel, just below: it comes out of every
+merge to `main`, and the installer for each system is in **Assets** of the
+[dev](https://github.com/claudiumio/quati/releases/tag/dev) bucket.
 
 ### Development channel
 
