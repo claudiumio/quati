@@ -1700,6 +1700,25 @@ describe("Permission path rules", () => {
     }),
   )
 
+  posix.effect("matches rules and tool policy against the other names a request gives its resource", () =>
+    Effect.gen(function* () {
+      const service = yield* Permission.Service
+      const id = "ip-legal:customize"
+      const effect = (aliases?: Permission.Aliases) =>
+        Effect.map(
+          service.ask(assertion({ id: Permission.ID.create(), action: "skill", resources: [id] }), { aliases }),
+          (result) => result.effect,
+        )
+      yield* setup([rule("skill", "*", "allow"), rule("skill", "customize", "deny")])
+      expect(yield* effect()).toBe("allow")
+      expect(yield* effect({ [id]: ["customize"] })).toBe("deny")
+      yield* setRules([rule("skill", "*", "deny"), rule("skill", "customize", "allow")])
+      expect(yield* effect({ [id]: ["customize"] })).toBe("allow")
+      yield* setPolicies(pol("tool.use", "skill:customize"))
+      expect(yield* effect({ [id]: ["customize"] })).toBe("deny")
+    }),
+  )
+
   posix.effect("resolves against CurrentWorkingDirectory, directory override, and reply aliases", () =>
     Effect.gen(function* () {
       yield* setup([rule("read", "*", "allow"), rule("read", "/other/secret.json", "deny")])

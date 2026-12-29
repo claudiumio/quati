@@ -51,7 +51,10 @@ export interface AssertInput extends Omit<Request, "id" | "message"> {
 export type Aliases = Readonly<Record<string, readonly string[]>>
 
 export interface AssertOptions {
-  /** Exact alternate forms for `resources`; when omitted, relative `read`/`edit` resources resolve lexically. */
+  /**
+   * Exact alternate forms for `resources` of `read`, `edit` and `skill` requests; when omitted, relative `read`/`edit`
+   * resources resolve lexically.
+   */
   readonly aliases?: Aliases
   /** Base directory for resolving relative `read`/`edit` resources when `aliases` is omitted. */
   readonly directory?: AbsolutePath
@@ -285,6 +288,7 @@ const layer = Layer.effect(
       input: AssertInput,
       assertOptions?: AssertOptions,
     ): Effect.fn.Return<PermissionPolicy.EvaluateOptions["aliases"]> {
+      if (input.action === "skill") return exactAliases(assertOptions?.aliases ?? {})
       if (input.action !== "read" && input.action !== "edit") return undefined
       if (assertOptions?.aliases !== undefined) return exactAliases(assertOptions.aliases)
       const directory = assertOptions?.directory ?? (yield* resolveDirectory)

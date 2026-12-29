@@ -71,8 +71,9 @@ const virtualLayer = (current: ReadonlyArray<Skill.Info>, flag: typeof lazy, che
         resolve: (id) => Effect.succeed(current.find((skill) => skill.id === id)),
         instructions: (id) => Effect.succeed(current.find((skill) => skill.id === id)?.content ?? ""),
         files: () => Effect.undefined,
-        approval: (id) => Effect.succeed({ resources: [id], save: [id] }),
+        approval: (id) => Effect.succeed({ resources: [id], save: [id], aliases: {} }),
         list: () => Effect.succeed([...current]),
+        aliases: () => Effect.succeed(new Map()),
       }),
     ),
   ])
@@ -172,8 +173,9 @@ describe("SkillTool", () => {
             resolve: (id) => Effect.succeed(current.find((skill) => skill.id === id)),
             instructions: (id) => Effect.succeed(current.find((skill) => skill.id === id)?.content ?? ""),
             files: () => Effect.undefined,
-            approval: (id) => Effect.succeed({ resources: [id], save: [id] }),
+            approval: (id) => Effect.succeed({ resources: [id], save: [id], aliases: {} }),
             list: () => Effect.succeed(current),
+            aliases: () => Effect.succeed(new Map()),
           })
           const skillToolLayer = AppNodeBuilder.build(LayerNode.group([Tool.node, skillToolNode]), [
             ...toolNodeReplacements(permission),
@@ -283,8 +285,9 @@ describe("SkillTool", () => {
       resolve: (id) => Effect.succeed([info].find((skill) => skill.id === id)),
       instructions: (id) => Effect.succeed([info].find((skill) => skill.id === id)?.content ?? ""),
       files: () => Effect.undefined,
-      approval: (id) => Effect.succeed({ resources: [id], save: [id] }),
+      approval: (id) => Effect.succeed({ resources: [id], save: [id], aliases: {} }),
       list: () => Effect.succeed([info]),
+      aliases: () => Effect.succeed(new Map()),
     })
     const layer = AppNodeBuilder.build(LayerNode.group([Tool.node, skillToolNode]), [
       ...toolNodeReplacements(permission),
@@ -338,7 +341,10 @@ describe("SkillTool", () => {
         const tools = yield* Tool.Service
         const [definition] = yield* toolDefinitions(tools)
         expect(definition.description).toBe(SkillTool.lazyDescription)
-        expect(definition.description).toContain("You MUST look for a skill before you start on each new request from the user")
+        expect(definition.description).toContain(
+          "You MUST look for a skill before you start on each new request from the user",
+        )
+        expect(definition.description).toContain(Skill.sharedNames)
         expect(Object.keys(definition.inputSchema.properties ?? {})).toEqual(["id", "query"])
         expect(definition.inputSchema.required ?? []).toEqual([])
       }).pipe(Effect.provide(virtualLayer([], lazy))),
@@ -387,6 +393,49 @@ describe("SkillTool", () => {
             ],
             lazy,
           ),
+        ),
+      ),
+    )
+
+    it.effect("finds plugin skills that share a name by subject, except one denied by its bare name", () =>
+      Effect.gen(function* () {
+        const skills = yield* Skill.Service
+        yield* skills.transform((editor) => {
+          for (const plugin of ["ip-legal", "commercial-legal", "hidden-legal"])
+            editor.add(virtual("customize", `Adapt the ${plugin} playbook`), undefined, {
+              type: "plugin",
+              name: plugin,
+            })
+        })
+        expect((yield* matchIDs({ query: "ip playbook" }))[0]).toBe("ip-legal:customize")
+        expect((yield* matchIDs({ query: "customize" })).toSorted()).toEqual([
+          "commercial-legal:customize",
+          "ip-legal:customize",
+        ])
+        expect(yield* run({ id: "customize" })).toMatchObject({
+          status: "error",
+          error: { message: expect.stringContaining("- ip-legal:customize: Adapt the ip-legal playbook") },
+        })
+      }).pipe(
+        Effect.provide(
+          AppNodeBuilder.build(LayerNode.group([Tool.node, skillToolNode, Skill.node, Bus.node]), [
+            ...toolNodeReplacements(
+              permissionLayer({
+                assert: () => Effect.void,
+                assertNotDenied: (input, options) =>
+                  options?.aliases?.["hidden-legal:customize"]?.includes("customize")
+                    ? Effect.fail(
+                        new Permission.BlockedError({
+                          rules: [],
+                          permission: input.action,
+                          resources: input.resources,
+                        }),
+                      )
+                    : Effect.void,
+              }),
+            ),
+            lazy,
+          ]),
         ),
       ),
     )
@@ -481,4 +530,100 @@ describe("SkillTool", () => {
       }).pipe(Effect.provide(virtualLayer([virtual("effect", "Use Effect")], lazy))),
     )
   })
+
+  it.effect("tells skills that share a name apart, and asks which one a bare name means", () => {
+    const asserted: (Permission.AssertOptions | undefined)[] = []
+    return Effect.gen(function* () {
+      const skills = yield* Skill.Service
+      const tools = yield* Tool.Service
+      const add = (editor: Skill.Editor, plugin: string, description: string) =>
+        editor.add(
+          Skill.Info.make({
+            id: Skill.ID.make("customize"),
+            name: Skill.Name.make("customize"),
+            description,
+            path: AbsolutePath.make(`/unavailable/${plugin}/customize.md`),
+            content: `Customize ${plugin}`,
+          }),
+          undefined,
+          { type: "plugin", name: plugin },
+        )
+      yield* skills.transform((editor) => {
+        add(editor, "ip-legal", "Trademarks\n  and patents")
+        add(editor, "commercial-legal", "Vendor contracts")
+        add(editor, "hidden-legal", "Hidden")
+      })
+      const load = (id: string) =>
+        executeTool(tools, {
+          sessionID,
+          ...toolIdentity,
+          call: { type: "tool-call", id: "call-shared-skill", name: "skill", input: { id } },
+        })
+
+      const description = (yield* toolDefinitions(tools))[0]?.description
+      expect(description).toContain(Skill.sharedNames)
+      expect(description).toContain("You MUST load the skill that fits before you start on the task")
+      expect(yield* load("customize")).toEqual({
+        status: "error",
+        error: {
+          type: "tool.execution",
+          message: [
+            "customize is the name of several different skills. Load the one that fits the subject of the request, by its whole ID:",
+            "- ip-legal:customize: Trademarks and patents",
+            "- commercial-legal:customize: Vendor contracts",
+          ].join("\n"),
+        },
+      })
+      const loaded = yield* load("ip-legal:customize")
+      expect(loaded).toMatchObject({
+        status: "completed",
+        output: {
+          content: expect.stringContaining(`<skill_content name="ip-legal:customize">`),
+        },
+      })
+      // A rule written for the bare name still applies.
+      expect(asserted).toEqual([{ aliases: { "ip-legal:customize": ["customize"] } }])
+    }).pipe(
+      Effect.provide(
+        AppNodeBuilder.build(LayerNode.group([Tool.node, skillToolNode, Skill.node, Bus.node]), [
+          ...toolNodeReplacements(
+            permissionLayer({
+              assert: (_input, options) => Effect.sync(() => void asserted.push(options)),
+              assertNotDenied: (input, options) =>
+                options?.aliases?.["hidden-legal:customize"]?.includes("customize")
+                  ? Effect.fail(
+                      new Permission.BlockedError({ rules: [], permission: input.action, resources: input.resources }),
+                    )
+                  : Effect.void,
+            }),
+          ),
+        ]),
+      ),
+    )
+  })
+
+  it.effect("checks a plugin skill's permission under all its names", () =>
+    Effect.gen(function* () {
+      const skills = yield* Skill.Service
+      yield* skills.transform((editor) => {
+        for (const plugin of ["ip-legal", "commercial-legal"])
+          editor.add(
+            Skill.Info.make({
+              id: Skill.ID.make("customize"),
+              name: Skill.Name.make("customize"),
+              description: plugin,
+              path: AbsolutePath.make(`/unavailable/${plugin}/customize.md`),
+              content: plugin,
+            }),
+            undefined,
+            { type: "plugin", name: plugin },
+          )
+      })
+      expect(yield* skills.approval(Skill.ID.make("ip-legal:customize"))).toEqual({
+        resources: ["ip-legal:customize"],
+        save: ["ip-legal:customize"],
+        aliases: { "ip-legal:customize": ["customize"] },
+      })
+    }).pipe(Effect.provide(AppNodeBuilder.build(Skill.node))),
+  )
 })

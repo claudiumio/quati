@@ -23,9 +23,9 @@ export const Output = Schema.Struct({
   content: Schema.String,
 })
 export const description = [
-  "Load a specialized skill's instructions and resources into the current conversation when the task at hand matches its description.",
+  "Load a specialized skill's instructions and resources into the current conversation when the task at hand matches its description. You MUST load the skill that fits before you start on the task, even if you already know how to do it.",
   "",
-  "The skill ID must match an available skill or a skill explicitly referenced by the user.",
+  `The skill ID must match an available skill or a skill explicitly referenced by the user. ${Skill.sharedNames}`,
 ].join("\n")
 
 const MATCH_LIMIT = 5
@@ -49,7 +49,7 @@ export const lazyDescription = [
   "Find and load skills: specialized instructions for specific kinds of work, often written for this user or project.",
   "",
   "You MUST look for a skill before you start on each new request from the user, even if you already know how to do the task: load it by ID when a listed ID clearly matches, otherwise search with a query.",
-  "- id: loads that skill's instructions and resources into the conversation. It must be an available skill or one the user explicitly referenced.",
+  `- id: loads that skill's instructions and resources into the conversation. It must be an available skill or one the user explicitly referenced. ${Skill.sharedNames}`,
   `- query: returns up to ${MATCH_LIMIT} skills with their descriptions, most relevant first, without loading any. Say what the request needs in English keywords, such as "review contract". If nothing fits, search again in the user's language.`,
   "Pass one of them, not both.",
 ].join("\n")
@@ -70,15 +70,48 @@ export const Plugin = {
     const permission = yield* Permission.Service
     const flags = yield* Flag.Service
 
+    // Same visibility as the skill list and loading by ID: a policy-denied skill never surfaces.
+    const visible = Effect.fnUntraced(function* (skill: Skill.Info, context: Tool.Context) {
+      const approval = yield* skills.approval(skill.id)
+      return yield* permission
+        .assertNotDenied(
+          { action: name, resources: approval.resources, ...Permission.invocation(context) },
+          { aliases: approval.aliases },
+        )
+        .pipe(
+          Effect.as(true),
+          Effect.catchTag("Permission.BlockedError", () => Effect.succeed(false)),
+          Effect.mapError((error) => unableToLoad(skill.id, error)),
+        )
+    })
+
+    /** Why no skill has this ID: when several share it as their name, the ones the agent may load. */
+    const notFound = Effect.fnUntraced(function* (id: string, context: Tool.Context) {
+      const aliases = yield* skills.aliases()
+      const named = yield* Effect.filter(
+        (yield* skills.list()).filter((skill) => aliases.get(skill.id)?.includes(id)),
+        (skill) => visible(skill, context),
+      )
+      if (named.length === 0) return unableToLoad(id)
+      return new ToolFailure({
+        message: [
+          `${id} is the name of several different skills. Load the one that fits the subject of the request, by its whole ID:`,
+          ...named.map((skill) =>
+            [`- ${skill.id}`, skill.description?.replace(/\s+/g, " ").trim()].filter(Boolean).join(": "),
+          ),
+        ].join("\n"),
+      })
+    })
+
     const load = Effect.fnUntraced(function* (id: Skill.ID, context: Tool.Context) {
       const skill = yield* skills.resolve(id).pipe(Effect.mapError((error) => unableToLoad(id, error)))
-      if (!skill) return yield* unableToLoad(id)
+      if (!skill) return yield* yield* notFound(id, context)
       return yield* Effect.gen(function* () {
-        yield* permission.assert({
-          action: name,
-          ...(yield* skills.approval(skill.id)),
-          ...Permission.invocation(context),
-        })
+        const approval = yield* skills.approval(skill.id)
+        yield* permission.assert(
+          { action: name, resources: approval.resources, save: approval.save, ...Permission.invocation(context) },
+          { aliases: approval.aliases },
+        )
         const { directory, output: content } = yield* Skill.prepare(
           fs,
           { ...skill, content: yield* skills.instructions(skill.id) },
@@ -90,21 +123,6 @@ export const Plugin = {
           metadata: { name: skill.name, directory },
         }
       }).pipe(Effect.mapError((error) => unableToLoad(id, error)))
-    })
-
-    // Same visibility as the skill list and loading by ID: a policy-denied skill never surfaces.
-    const visible = Effect.fnUntraced(function* (skill: Skill.Info, context: Tool.Context) {
-      return yield* permission
-        .assertNotDenied({
-          action: name,
-          ...(yield* skills.approval(skill.id)),
-          ...Permission.invocation(context),
-        })
-        .pipe(
-          Effect.as(true),
-          Effect.catchTag("Permission.BlockedError", () => Effect.succeed(false)),
-          Effect.mapError((error) => unableToLoad(skill.id, error)),
-        )
     })
 
     const search = Effect.fnUntraced(function* (query: string, context: Tool.Context) {

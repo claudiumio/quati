@@ -578,7 +578,6 @@ module.exports = function conversation(ctx, env) {
 
     ctx.AddCommand({
         id: "open", title: I18n.T("openPanel"), section: "session", requiresSession: true,
-        bind: "ctrl+alt+g",
         run() {
             const session = Sessions.Routed();
             if (session) Layout.OpenPanel("main", { sessionId: session.id, instance: HOME });
