@@ -337,13 +337,14 @@ export const layer = Layer.effect(
       if (trigger.reason !== "manual")
         yield* bus.publish(SessionEvent.Compaction.Started, { sessionID: context.session.id, reason: "auto" })
       const swapped = held ? yield* usePrecomputed(selected, held, Math.min(budget, ceiling), native) : undefined
-      // Kept beside the instructions and the summary, a tail near the ceiling makes the next step compact again.
-      const keep = Math.min(settings.keep, tailLimit(Math.min(budget, ceiling)))
+      // Kept beside the instructions and the summary, a tail near the ceiling makes the next step compact again. The
+      // user's own `/compact` keeps the full tail, so their latest request stays verbatim.
+      const most = trigger.reason === "manual" ? settings.keep : tailLimit(Math.min(budget, ceiling))
       const compaction = swapped
         ? Effect.succeed(swapped)
         : native
-          ? compactNatively(selected, budget, keep)
-          : summarize(selected, budget, keep)
+          ? compactNatively(selected, budget, Math.min(settings.keep, most))
+          : summarize(selected, budget, settings.keep, most)
       return yield* compaction.pipe(
         Effect.matchEffect({
           // A window replays only on the model it is stamped with. One a hook supplied for a summary was not written by
@@ -420,10 +421,16 @@ export const layer = Layer.effect(
 
       const model = yield* selectModel(context, settings, false)
       const usage: SessionUsage.Recorded[] = []
-      const fiber = yield* summarize({ reason: "auto", context: model.context }, model.cap, settings.keep, {
-        messages: context.messages.slice(0, anchorIndex),
-        usage: (recorded) => usage.push(recorded),
-      }).pipe(
+      const fiber = yield* summarize(
+        { reason: "auto", context: model.context },
+        model.cap,
+        settings.keep,
+        settings.keep,
+        {
+          messages: context.messages.slice(0, anchorIndex),
+          usage: (recorded) => usage.push(recorded),
+        },
+      ).pipe(
         Effect.tapCause((cause) =>
           Cause.hasInterruptsOnly(cause)
             ? Effect.void
@@ -519,11 +526,12 @@ export const layer = Layer.effect(
       trigger: Trigger,
       budget: number,
       keep: number,
+      most: number,
       background?: Background,
     ): Effect.fn.Return<Result, Failure> {
       const context = trigger.context
       const messages = background?.messages ?? context.messages
-      const split = splitConversation(messages, keep)
+      const split = splitConversation(messages, keep, most)
       if (split === undefined) return yield* Effect.fail(NOTHING_TO_COMPACT)
       // A background summary covers all of its messages; what follows them is kept when it is swapped in.
       const keepID = background ? undefined : split.keepID
@@ -1087,17 +1095,21 @@ const transcript = (context: SessionContext.Loaded, messages: ReadonlyArray<Sess
   })
 
 /**
- * The newest messages within `keep` tokens, from `keepID` on, are kept verbatim beside the summary.
+ * The newest messages within `keep` tokens, from `keepID` on, are kept verbatim beside the summary, up to `most`.
  * Undefined when there is nothing to compact.
  */
-const splitConversation = (messages: ReadonlyArray<SessionMessage.Info>, keep: number) => {
+const splitConversation = (messages: ReadonlyArray<SessionMessage.Info>, keep: number, most: number) => {
   const entries = messages.flatMap((message) => {
     const text = SessionRecentText.messageToText(message)
     return text ? [{ message, text }] : []
   })
   if (entries.length === 0) return undefined
 
-  const first = entries[recentStart(entries, keep, previousCompaction(messages))]
+  const start = Math.max(
+    recentStart(entries, keep, previousCompaction(messages)),
+    oldestToDrop(entries, entryTokens, most),
+  )
+  const first = entries[start]
   return {
     keepID: first?.message.id,
   }
@@ -1121,7 +1133,7 @@ const recentStart = (
   // The tail is sent as text and each message carries its own tool calls and results, so it can start at any
   // message. One token more per message covers the separator between them and rounding, so the joined text stays
   // within `keep`. A newest message larger than `keep` on its own is summarized with the rest.
-  const start = oldestToDrop(entries, (entry) => Token.estimate(entry.text) + 1, keep)
+  const start = oldestToDrop(entries, entryTokens, keep)
   if (start > 0) return start
 
   // Everything fits. Keep only the latest exchange rather than duplicating the whole conversation beside the summary.
@@ -1132,6 +1144,8 @@ const recentStart = (
   // kept recent text, in which case keep everything and summarize only the summary before it.
   return previous && SessionRecentText.kept(previous) ? 0 : entries.length
 }
+
+const entryTokens = (entry: { readonly text: string }) => Token.estimate(entry.text) + 1
 
 const oldestToDrop = <T>(items: ReadonlyArray<T>, size: (item: T) => number, budget: number) => {
   let total = 0
