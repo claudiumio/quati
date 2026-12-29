@@ -155,7 +155,6 @@ module.exports = function conversation(ctx, env) {
         if (badgeTimer) return;
         badgeTimer = task.delay(0.25, () => {
             badgeTimer = null;
-            forgetMovedTabs();
             refreshBadges();
         });
     }
@@ -568,8 +567,14 @@ module.exports = function conversation(ctx, env) {
         },
     });
 
-    // Moved sessions forget their tabs whether or not this host draws owner badges.
     if (typeof Sessions.Changed?.Connect === "function") Sessions.Changed.Connect(scheduleBadges);
-    if (typeof Sessions.RoutedChanged?.Connect === "function") Sessions.RoutedChanged.Connect(scheduleBadges);
+    // The routed session is the only strip on screen, and its signal carries its folder: a moved
+    // session forgets its tabs right away, whether or not this host draws owner badges.
+    if (typeof Sessions.RoutedChanged?.Connect === "function") {
+        Sessions.RoutedChanged.Connect(() => {
+            forgetMovedTabs();
+            scheduleBadges();
+        });
+    }
     if (typeof Sessions.SetOwner === "function") refreshBadges();
 };
