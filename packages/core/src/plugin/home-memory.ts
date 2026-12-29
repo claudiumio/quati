@@ -45,7 +45,7 @@ const description = (directory: string, skills: string) =>
     `- ${path.join(directory, "memory")}: what you know about the user and want to remember: preferences, people, accounts, decisions, corrections they gave you. Notes that only apply to one project go in a folder per project, ${path.join(directory, "memory", "projects", "<name>")}, named after the project. Rules every contributor should follow belong in the project's own AGENTS.md instead.`,
     `- ${path.join(directory, "docs")}: documents you write or manage for the user.`,
     `- ${path.join(directory, "scripts")}: reusable scripts you build for recurring tasks.`,
-    `- ${skills}: skills you write for the user's recurring workflows, one per ${path.join(skills, "<name>", "SKILL.md")} in the standard SKILL.md format. They load automatically as available skills across sessions.`,
+    `- ${skills}: skills you write for the user's recurring workflows, one per ${path.join(skills, "<name>", "SKILL.md")} in the standard SKILL.md format. Keep each SKILL.md at or under 8 KB and put detailed material in ${path.join(skills, "<name>", "references")}/. They load automatically as available skills across sessions.`,
     "Read, write, reorganize and delete anything in it whenever it helps. Keep files small and well named so grep finds them. Don't use it for throwaway scratch work.",
   ].join("\n")
 
@@ -60,7 +60,7 @@ Your personal workspace is ${directory}, with memory/ (including memory/projects
 1. Pick up anything worth remembering that isn't saved yet: preferences, facts about the user and the people and things in their life, decisions, corrections, recurring tasks. Put details that only apply to one project in memory/projects/<name>/, a folder named after the project; each conversation's directory tells you which project it came from. Skip one-off details and anything already saved.
 2. Update what changed and delete what's stale or wrong.
 3. Reorganize: merge duplicates, split files that grew too big, rename unclear files, keep the layout easy to grep.
-4. Keep skills accurate and working: fix steps, paths and commands that changed, and turn recurring workflows into skills.
+4. Keep skills accurate and working: fix steps, paths and commands that changed, and turn recurring workflows into skills. Keep each SKILL.md at or under 8 KB; move detailed examples, tables and reference material into the skill's references/ folder.
 
 Work only inside ${directory} and ${skills}. Finish with a short summary of what you added, changed and removed.
 
