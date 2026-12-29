@@ -2,6 +2,7 @@ import path from "path"
 import { describe, expect } from "bun:test"
 import { Effect, Layer } from "effect"
 import { Agent } from "@quati/core/agent"
+import { Flag } from "@quati/core/flag"
 import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
 import { PermissionPolicy } from "@quati/core/permission/policy"
 import { AbsolutePath } from "@quati/core/schema"
@@ -40,9 +41,10 @@ const manual = Skill.Info.make({
   content: "Manual guidance",
 })
 
-const layer = (list: () => Skill.Info[]) =>
+const layer = (list: () => Skill.Info[], overrides?: string) =>
   AppNodeBuilder.build(SkillInstructions.node, [
     Skill.node.replace(Layer.mock(Skill.Service, { list: () => Effect.succeed(list()) })),
+    Flag.node.replace(Flag.testLayer([], { overrides })),
   ])
 
 describe("SkillInstructions", () => {
@@ -81,6 +83,30 @@ describe("SkillInstructions", () => {
           .pipe(Effect.flatMap((context) => readUpdate(context, initialized))),
       ).toMatchObject({ text: "Skill guidance is no longer available. Do not use any previously listed skill." })
     }).pipe(Effect.provide(layer(() => skills)))
+  })
+
+  it.effect("shortens a description to one line when skill_lazy is on", () => {
+    const long = Skill.Info.make({
+      id: Skill.ID.make("long"),
+      name: Skill.Name.make("Long"),
+      description: "a".repeat(57) + " detail that belongs behind a query",
+      path: AbsolutePath.make(path.resolve("/skills/long/SKILL.md")),
+      content: "Long guidance",
+    })
+    const endless = Skill.Info.make({
+      id: Skill.ID.make("endless"),
+      name: Skill.Name.make("Endless"),
+      description: "x".repeat(160),
+      path: AbsolutePath.make(path.resolve("/skills/endless/SKILL.md")),
+      content: "Endless guidance",
+    })
+    return Effect.gen(function* () {
+      const instructions = yield* SkillInstructions.Service
+      const initialized = yield* instructions.load(PermissionPolicy.empty).pipe(Effect.flatMap(readInitial))
+      expect(initialized.text).toContain(`<description>${"a".repeat(57)}…</description>`)
+      expect(initialized.text).toContain(`<description>${"x".repeat(60)}…</description>`)
+      expect(initialized.text).not.toContain("belongs behind a query")
+    }).pipe(Effect.provide(layer(() => [long, endless], "skill_lazy")))
   })
 
   it.effect("announces added and removed skills as deltas without restating the list", () => {

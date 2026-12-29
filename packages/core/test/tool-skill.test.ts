@@ -206,4 +206,54 @@ describe("SkillTool", () => {
       ),
     ),
   )
+  it.effect("loads a skill from a Code Mode script", () => {
+    const info = Skill.Info.make({
+      id: Skill.ID.make("effect"),
+      name: Skill.Name.make("Effect"),
+      description: "Use Effect",
+      path: AbsolutePath.make("/virtual/effect.md"),
+      content: "# Effect\n\nGuidance",
+    })
+    const permission = permissionLayer({ assert: () => Effect.void })
+    const skills = Layer.mock(Skill.Service, {
+      get: (id) => Effect.succeed([info].find((skill) => skill.id === id)),
+      resolve: (id) => Effect.succeed([info].find((skill) => skill.id === id)),
+      instructions: (id) => Effect.succeed([info].find((skill) => skill.id === id)?.content ?? ""),
+      files: () => Effect.undefined,
+      approval: (id) => Effect.succeed({ resources: [id], save: [id] }),
+      list: () => Effect.succeed([info]),
+    })
+    const layer = AppNodeBuilder.build(LayerNode.group([Tool.node, skillToolNode]), [
+      ...toolNodeReplacements(permission),
+      Skill.node.replace(skills),
+    ])
+    return Effect.gen(function* () {
+      const tools = yield* Tool.Service
+      const snapshot = yield* tools.snapshot()
+      // Loading a skill is one call, not a script; Code Mode programs still reach it because a direct
+      // tool stays in the program's reachable set.
+      expect(snapshot.codeModeCatalog?.tools ?? []).not.toContainEqual(expect.objectContaining({ name: "skill" }))
+      expect(snapshot.definitions.map((definition) => definition.name)).toContain("skill")
+      const result = yield* executeTool(
+        tools,
+        {
+          sessionID,
+          ...toolIdentity,
+          call: {
+            type: "tool-call",
+            id: "call-skill-script",
+            name: "execute",
+            input: { code: 'return await tools.skill({ id: "effect" })' },
+          },
+        },
+        { mode: { full: false, agents: false } },
+      )
+      expect(result).toMatchObject({ status: "completed" })
+      if (result.status !== "completed") return
+      expect(JSON.parse(result.output.output)).toMatchObject({
+        directory: "/virtual",
+        content: Skill.toModelOutput(info, []),
+      })
+    }).pipe(Effect.provide(layer))
+  })
 })

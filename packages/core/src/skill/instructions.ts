@@ -2,6 +2,7 @@ export * as SkillInstructions from "./instructions.js"
 
 import { makeLocationNode } from "@quati/util/effect/app-node"
 import { Context, Effect, Layer, Schema } from "effect"
+import { Flag } from "../flag.js"
 import type { PermissionPolicy } from "../permission/policy.js"
 import { Skill } from "../skill.js"
 import { Instructions } from "../instructions/index.js"
@@ -12,6 +13,16 @@ const Summary = Schema.Struct({
   description: Schema.String,
 })
 type Summary = typeof Summary.Type
+// A skill's description opens with what it does and continues with when to use it; the skill tool matches the rest on a query.
+const SUMMARY_CHARS = 60
+
+function summary(description: string) {
+  const text = description.trim().replace(/\s+/g, " ")
+  if (text.length <= SUMMARY_CHARS) return text
+  const head = text.slice(0, SUMMARY_CHARS)
+  const at = head.lastIndexOf(" ")
+  return `${(at > 0 ? head.slice(0, at) : head).trimEnd()}…`
+}
 
 const entries = (skills: ReadonlyArray<Summary>) =>
   skills.flatMap((skill) => [
@@ -56,14 +67,22 @@ const layer = Layer.effect(
   Service,
   Effect.gen(function* () {
     const skills = yield* Skill.Service
+    const flags = yield* Flag.Service
 
     return Service.of({
       load: Effect.fn("SkillInstructions.load")(function* (policy) {
+        const lazy = yield* flags.enabled("skill_lazy")
         const available = Skill.available(yield* skills.list(), policy)
           .flatMap((skill) =>
             skill.description === undefined || skill.autoinvoke === false
               ? []
-              : [{ id: skill.id, name: skill.name, description: skill.description }],
+              : [
+                  {
+                    id: skill.id,
+                    name: skill.name,
+                    description: lazy ? summary(skill.description) : skill.description,
+                  },
+                ],
           )
           .toSorted((a, b) => a.id.localeCompare(b.id))
         return Instructions.make<ReadonlyArray<Summary>>({
@@ -81,4 +100,4 @@ const layer = Layer.effect(
   }),
 )
 
-export const node = makeLocationNode({ service: Service, layer, deps: [Skill.node] })
+export const node = makeLocationNode({ service: Service, layer, deps: [Skill.node, Flag.node] })
