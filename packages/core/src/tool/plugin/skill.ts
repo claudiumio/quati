@@ -4,6 +4,9 @@ import type { Context } from "@quati/plugin/effect/plugin"
 import { ToolFailure } from "@quati/ai/effect"
 import { Effect, Schema } from "effect"
 import { FSUtil } from "@quati/util/fs-util"
+import { ContextIndex } from "../../context-index/service.js"
+import { ContextIndexSkill } from "../../context-index/skill.js"
+import { Flag } from "../../flag.js"
 import { Skill } from "../../skill.js"
 import { Permission } from "../../permission.js"
 
@@ -34,6 +37,8 @@ export const Plugin = {
     const fs = yield* FSUtil.Service
     const skills = yield* Skill.Service
     const permission = yield* Permission.Service
+    const index = yield* ContextIndex.Service
+    const flags = yield* Flag.Service
     yield* ctx.tool
       .transform((editor) =>
         editor.add({
@@ -54,11 +59,15 @@ export const Plugin = {
                   ...(yield* skills.approval(skill.id)),
                   ...Permission.invocation(context),
                 })
+                const body = yield* skills.instructions(skill.id)
                 const { directory, output: content } = yield* Skill.prepare(
                   fs,
-                  { ...skill, content: yield* skills.instructions(skill.id) },
+                  { ...skill, content: body },
                   yield* skills.files(skill.id),
                 )
+                if (flags.current().context_index.enabled) {
+                  yield* ContextIndexSkill.capture({ index, skill, content: body }).pipe(Effect.asVoid)
+                }
                 return {
                   output: { directory, content },
                   content,

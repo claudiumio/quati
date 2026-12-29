@@ -78,6 +78,8 @@ export type Hit = {
   readonly snippet: string
   readonly score: number
   readonly pointer?: Pointer
+  /** Exact stored text for a content chunk (such as a skill section); pointer hits keep the bytes at their home. */
+  readonly content?: string
   /** Internal stamp; `ContextIndex.Service.search` compares it with the backing file and strips it. */
   readonly file?: FileStamp
 }
@@ -229,12 +231,13 @@ export const search = Effect.fn("ContextIndexStore.search")(function* (db: Db, i
       path: string | null
       start_line: number | null
       end_line: number | null
+      kind: string
       file_size: number | null
       file_mtime: number | null
       score: number
     }>(
       sql`SELECT c.source_id, c.title, c.body, c.path, c.start_line, c.end_line,
-          s.file_size, s.file_mtime, bm25(context_index_fts, 5.0, 1.0) AS score
+          s.kind, s.file_size, s.file_mtime, bm25(context_index_fts, 5.0, 1.0) AS score
         FROM context_index_fts
         JOIN context_index_chunk c ON c.id = context_index_fts.rowid
         JOIN context_index_source s ON s.id = c.source_id
@@ -263,6 +266,7 @@ export const search = Effect.fn("ContextIndexStore.search")(function* (db: Db, i
         : {
             pointer: { path: row.path, startLine: row.start_line ?? 1, endLine: row.end_line ?? row.start_line ?? 1 },
           }),
+      ...(row.kind === "content" ? { content: row.body } : {}),
       ...(row.file_size === null || row.file_mtime === null
         ? {}
         : { file: { size: row.file_size, mtimeMs: row.file_mtime } }),

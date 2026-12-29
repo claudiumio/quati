@@ -8,6 +8,8 @@ import { Permission } from "@quati/core/permission"
 import { AbsolutePath } from "@quati/core/schema"
 import { Session } from "@quati/core/session"
 import { Skill } from "@quati/core/skill"
+import { ContextIndex } from "@quati/core/context-index/service"
+import { Flag } from "@quati/core/flag"
 import { Config } from "@quati/core/config"
 import { Bus } from "@quati/core/bus"
 import { SkillTool } from "@quati/core/tool/plugin/skill"
@@ -19,13 +21,17 @@ import { imagePassthrough } from "./lib/image"
 import { permissionLayer } from "./lib/permission"
 import { makeLocationNode } from "@quati/util/effect/app-node"
 import { FSUtil } from "@quati/util/fs-util"
+import { Global } from "@quati/util/global"
+import { Location } from "@quati/core/location"
 import { toolIdentity, executeTool, registerToolPlugin, toolDefinitions, toolNodeReplacements } from "./lib/tool"
 import { registerIntegrationPolicy, setOrganizationPolicy } from "./fixture/policy"
+import { tempGlobalLayer } from "./fixture/global"
+import { tempLocationLayer } from "./fixture/location"
 
 const skillToolNode = makeLocationNode({
   name: "test/skill-tool-plugin",
   layer: Layer.effectDiscard(registerToolPlugin(SkillTool.Plugin)),
-  deps: [Tool.node, FSUtil.node, Skill.node, Permission.node],
+  deps: [Tool.node, FSUtil.node, Skill.node, Permission.node, ContextIndex.node, Flag.node],
 })
 
 const sessionID = Session.ID.make("ses_skill_tool_test")
@@ -59,6 +65,8 @@ describe("SkillTool", () => {
       Effect.provide(
         AppNodeBuilder.build(LayerNode.group([Tool.node, skillToolNode, Skill.node, Config.node, Bus.node]), [
           Config.node.replace(Config.testLayer()),
+          Location.node.replace(tempLocationLayer),
+          Global.node.replace(tempGlobalLayer),
           Permission.node.replace(permissionLayer({ assert: () => Effect.die("Blocked skill reached authorization") })),
           Image.node.replace(imagePassthrough),
         ]),
@@ -113,9 +121,12 @@ describe("SkillTool", () => {
             approval: (id) => Effect.succeed({ resources: [id], save: [id] }),
             list: () => Effect.succeed(current),
           })
-          const skillToolLayer = AppNodeBuilder.build(LayerNode.group([Tool.node, skillToolNode]), [
+          const skillToolLayer = AppNodeBuilder.build(LayerNode.group([Tool.node, skillToolNode, ContextIndex.node]), [
             ...toolNodeReplacements(permission),
             Skill.node.replace(skills),
+            Location.node.replace(tempLocationLayer),
+            Global.node.replace(tempGlobalLayer),
+            Flag.node.replace(Flag.testLayer([], { overrides: "context_index" })),
           ])
 
           return yield* Effect.gen(function* () {
@@ -135,6 +146,10 @@ describe("SkillTool", () => {
               content: [{ type: "text", text: Skill.toModelOutput(info, [reference]) }],
             })
             expect(Skill.toModelOutput(info, [reference])).toContain(`Base directory for this skill: ${directory}`)
+            const index = yield* ContextIndex.Service
+            expect(yield* index.search({ query: "Guidance" })).toMatchObject([
+              { source: "skill:effect", title: "Effect", content: "# Effect\n\nGuidance" },
+            ])
             expect(
               yield* executeTool(registry, {
                 sessionID,

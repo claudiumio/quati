@@ -64,6 +64,7 @@ import { ID } from "@quati/schema/shell"
 import { ShellPersistent } from "@quati/schema/shell-persistent"
 import { ShellTool } from "@quati/core/tool/plugin/shell"
 import { ContextSearchTools } from "@quati/core/tool/plugin/context-search"
+import { Skill } from "@quati/core/skill"
 import { ToolOutput } from "@quati/core/tool-output"
 import { CallID, Service, durable as durableExecute, durablePhases, node } from "@quati/core/tool"
 import type { Context, Info, Interface, Metadata } from "@quati/core/tool"
@@ -180,6 +181,7 @@ const shellPluginSupervisor = makeLocationNode({
     Flag.node,
     Permission.node,
     Session.node,
+    Skill.node,
     Job.node,
     Location.node,
     Shell.node,
