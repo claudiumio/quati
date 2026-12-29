@@ -43,6 +43,8 @@ function desktop() {
         Version: () => 0,
     };
     let replyState = "OPEN";
+    let failure = "";
+    const rendered: any[] = [];
     const services: Record<string, any> = {
         App: { Platform: "macos" },
         I18n: { T: (key: string) => key },
@@ -56,6 +58,7 @@ function desktop() {
         Process: {
             RunAsync: async ({ program, args }: { program: string; args: string[] }) => {
                 if (program === "git") return { ok: true, stdout: "main" };
+                if (failure) return { ok: false, stderr: failure };
                 const target = args[2] && !args[2].startsWith("--") ? args[2] : "";
                 calls.push(target);
                 const repo = /\/acme\/([a-z]+)\//.exec(target)?.[1] ?? "acme";
@@ -74,7 +77,12 @@ function desktop() {
         Composer: { Active: () => false },
         System: { OpenExternal() {} },
     };
-    const ui = new Proxy({}, { get: (_target, key) => (..._args: any[]) => ({ ui: String(key) }) });
+    const ui = new Proxy({}, {
+        get: (_target, key) => (...args: any[]) => {
+            rendered.push({ kind: String(key), props: args[0] });
+            return { ui: String(key) };
+        },
+    });
     const editor = () => ({ Changed: signal(), Text: () => "", SetText() {} });
     const ctx = {
         GetService: (name: string) => services[name],
@@ -127,8 +135,12 @@ function desktop() {
         calls,
         ligado,
         linked,
+        rendered,
         reply(state: string) {
             replyState = state;
+        },
+        fail(message: string) {
+            failure = message;
         },
         header() {
             contributions.slots.find((slot: any) => slot.id === "pull").render({}, { sessionId: "s1", directory: "/project", compact: false });
@@ -151,6 +163,15 @@ function desktop() {
         },
     };
 }
+
+test("falha do gh aparece no cabeçalho no lugar do PR", async () => {
+    const app = desktop();
+    app.fail("run gh auth login");
+    app.header();
+    await app.drain();
+    app.header();
+    expect(app.rendered.some((node: any) => node.props?.key === "github-pull-error" && node.props?.label === "login")).toBe(true);
+});
 
 test("mover a sessão de pasta esquece as abas da pasta antiga", async () => {
     const app = desktop();
