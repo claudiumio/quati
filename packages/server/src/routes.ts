@@ -21,6 +21,7 @@ import { Project } from "@quati/core/project"
 import { BlobStore } from "@quati/core/blob-store"
 import { VideoGeneration } from "@quati/core/video-generation"
 import { Worktree } from "@quati/core/worktree"
+import { WorktreeCleanup } from "@quati/core/worktree/cleanup"
 import { Session } from "@quati/core/session"
 import { Instance } from "@quati/core/instance/service"
 import { SessionAsset } from "@quati/core/session/asset"
@@ -97,6 +98,8 @@ const applicationServiceNodes = [
   Project.node,
   Project.sweepNode,
   Worktree.node,
+  WorktreeCleanup.node,
+  WorktreeCleanup.sweepNode,
   Session.node,
   Instance.node,
   SessionTransfer.node,

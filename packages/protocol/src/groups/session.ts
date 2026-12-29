@@ -291,6 +291,12 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
     .add(
       HttpApiEndpoint.delete("session.remove", "/api/session/:sessionID", {
         params: { sessionID: Session.ID },
+        query: Schema.Struct({
+          "experimental.worktree": Session.ListFilter.fields.archived.annotateKey({
+            description:
+              "Experimental: may change without compatibility guarantees. Whether to also delete the session's worktree once no other session or active automation uses it. Omit to follow the worktree cleanup settings.",
+          }),
+        }),
         success: HttpApiSchema.NoContent,
         error: SessionNotFoundError,
       }).annotateMerge(

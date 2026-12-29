@@ -176,7 +176,10 @@ export type SessionGetInput = { readonly sessionID: Session.ID }
 export type SessionGetOutput = Session.Info
 export type SessionGetOperation<E = never> = (input: SessionGetInput) => Effect.Effect<SessionGetOutput, E>
 
-export type SessionRemoveInput = { readonly sessionID: Session.ID }
+export type SessionRemoveInput = {
+  readonly sessionID: Session.ID
+  readonly "experimental.worktree"?: boolean | undefined
+}
 export type SessionRemoveOutput = void
 export type SessionRemoveOperation<E = never> = (input: SessionRemoveInput) => Effect.Effect<SessionRemoveOutput, E>
 
@@ -3176,6 +3179,28 @@ export interface WorktreeApi<E = never> {
   readonly refresh: WorktreeRefreshOperation<E>
 }
 
+export type ExperimentalWorktreeCleanupGetOutput = Worktree.CleanupSettings
+export type ExperimentalWorktreeCleanupGetOperation<E = never> = () => Effect.Effect<
+  ExperimentalWorktreeCleanupGetOutput,
+  E
+>
+
+export type ExperimentalWorktreeCleanupUpdateInput = {
+  readonly inactiveDays: number | null
+  readonly onSessionDelete: boolean
+}
+export type ExperimentalWorktreeCleanupUpdateOutput = Worktree.CleanupSettings
+export type ExperimentalWorktreeCleanupUpdateOperation<E = never> = (
+  input: ExperimentalWorktreeCleanupUpdateInput,
+) => Effect.Effect<ExperimentalWorktreeCleanupUpdateOutput, E>
+
+export interface ExperimentalWorktreeApi<E = never> {
+  readonly cleanup: {
+    readonly get: ExperimentalWorktreeCleanupGetOperation<E>
+    readonly update: ExperimentalWorktreeCleanupUpdateOperation<E>
+  }
+}
+
 export type VcsInitInput = {
   readonly location?: { readonly directory?: string | undefined } | undefined
   readonly provider?: string | undefined
@@ -3604,6 +3629,7 @@ export interface AppApi<E = never> {
     readonly integration: ExperimentalIntegrationApi<E>
     readonly mcp: ExperimentalMcpApi<E>
     readonly file: ExperimentalFileApi<E>
+    readonly worktree: ExperimentalWorktreeApi<E>
     readonly migration: ExperimentalMigrationApi<E>
     readonly usage: ExperimentalUsageApi<E>
     readonly flag: ExperimentalFlagApi<E>

@@ -1,5 +1,6 @@
 import { Git } from "@quati/core/git"
 import { Worktree } from "@quati/core/worktree"
+import { WorktreeCleanup } from "@quati/core/worktree/cleanup"
 import { Project } from "@quati/core/project"
 import { ProjectNotFoundError } from "@quati/protocol/errors"
 import { WorktreeError } from "@quati/protocol/groups/worktree"
@@ -10,6 +11,7 @@ import { Api } from "../api"
 export const WorktreeHandler = HttpApiBuilder.group(Api, "server.worktree", (handlers) =>
   Effect.gen(function* () {
     const worktrees = yield* Worktree.Service
+    const cleanup = yield* WorktreeCleanup.Service
     return handlers
       .handle("worktree.list", (ctx) =>
         worktrees.list(ctx.query).pipe(Effect.catchTag("Project.NotFoundError", missingProject)),
@@ -21,6 +23,8 @@ export const WorktreeHandler = HttpApiBuilder.group(Api, "server.worktree", (han
       .handle("worktree.refresh", (ctx) =>
         worktrees.refresh(ctx.payload).pipe(badRequest, Effect.as(HttpApiSchema.NoContent.make())),
       )
+      .handle("worktree.cleanup.get", () => cleanup.settings)
+      .handle("worktree.cleanup.update", (ctx) => cleanup.update(ctx.payload))
   }),
 )
 

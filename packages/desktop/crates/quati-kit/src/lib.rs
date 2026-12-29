@@ -26,6 +26,7 @@ pub mod pty;
 pub mod quote;
 pub mod servers;
 mod session_ops;
+pub use session_ops::WorktreeCleanup;
 pub mod wire_error;
 
 #[cfg(not(target_arch = "wasm32"))]

@@ -497,6 +497,8 @@ export type SpaceEpoch = string
 
 export type ReferenceGitSource = { type: "git"; repository: string; branch?: string }
 
+export type WorktreeCleanupSettings = { inactiveDays: number | null; onSessionDelete: boolean }
+
 export type VcsBranch = { current?: string; default?: string }
 
 export type VcsBase = { name: string; ref: string; source: "reflog" | "default" }
@@ -4098,7 +4100,7 @@ export type SessionGetInput = { readonly sessionID: string }
 
 export type SessionGetOutput = { data: SessionInfo }["data"]
 
-export type SessionRemoveInput = { readonly sessionID: string }
+export type SessionRemoveInput = { readonly sessionID: string; readonly "experimental.worktree"?: boolean | undefined }
 
 export type SessionRemoveOutput = void
 
@@ -5815,6 +5817,15 @@ export type WorktreeRemoveOutput = void
 export type WorktreeRefreshInput = { readonly projectID: string }
 
 export type WorktreeRefreshOutput = void
+
+export type ExperimentalWorktreeCleanupGetOutput = WorktreeCleanupSettings
+
+export type ExperimentalWorktreeCleanupUpdateInput = {
+  readonly inactiveDays: number | null
+  readonly onSessionDelete: boolean
+}
+
+export type ExperimentalWorktreeCleanupUpdateOutput = WorktreeCleanupSettings
 
 export type VcsInitInput = {
   readonly location?: { readonly directory?: string | undefined } | undefined

@@ -39,6 +39,9 @@ export type CreateInput = typeof CreateInput.Type
 export const RemoveInput = Worktree.RemoveInput
 export type RemoveInput = typeof RemoveInput.Type
 
+export const CleanupSettings = Worktree.CleanupSettings
+export type CleanupSettings = typeof CleanupSettings.Type
+
 export const Info = Worktree.Info
 export type Info = typeof Info.Type
 
@@ -96,6 +99,14 @@ export interface Interface {
   // The plugin bridge supplies its registry so canonical-project setup can use registrations made so far.
   readonly create: (input: CreateInput, current?: WorktreeStrategies.Interface) => Effect.Effect<Info, Error>
   readonly remove: (input: RemoveInput, current?: WorktreeStrategies.Interface) => Effect.Effect<void, Error>
+  /**
+   * Removes a worktree only when nothing would be lost: a git worktree in the project's worktree folder, clean, with
+   * every commit on a branch or tag. Returns whether it was removed. Whether anyone still uses it is up to the caller.
+   */
+  readonly reclaim: (
+    input: { projectID: Project.ID; directory: AbsolutePath },
+    current?: WorktreeStrategies.Interface,
+  ) => Effect.Effect<boolean, Error>
   readonly refresh: (
     input: { projectID: Project.ID },
     current?: WorktreeStrategies.Interface,
@@ -112,6 +123,7 @@ const layer = Layer.effect(
     const db = database.db
     const bus = yield* Bus.Service
     const processService = yield* AppProcess.Service
+    const git = yield* Git.Service
     const host = yield* EnvironmentHost.Service
     const local = host.available
     const locations = yield* LocationServiceMap.Service
@@ -306,6 +318,26 @@ const layer = Layer.effect(
       yield* changed(input.projectID, yield* ops.remove(input.projectID, worktreeDirectory))
     }, Effect.scoped)
 
+    const reclaim = Effect.fn("Worktree.reclaim")(function* (
+      input: { projectID: Project.ID; directory: AbsolutePath },
+      current?: WorktreeStrategies.Interface,
+    ) {
+      const row = yield* project(input.projectID)
+      const directory = yield* canonical(fs, input.directory)
+      // Only git worktrees can be checked for work that would be lost.
+      if ((yield* ops.find(input.projectID, directory))?.strategy !== "git") return false
+      // Discovery also lists worktrees the user made elsewhere with git; those are theirs to remove.
+      const parent = yield* fs.resolve((yield* load(row.worktree, current)).directory)
+      if (directory === parent || !FSUtil.contains(parent, directory)) return false
+      const repository = yield* git.repo.discover(directory)
+      if (!repository || (yield* git.worktree.orphans(repository))) return false
+      // Without force, git itself refuses modified, untracked and locked worktrees.
+      return yield* remove({ projectID: input.projectID, directory, force: false }, current).pipe(
+        Effect.as(true),
+        Effect.catchTag("Git.WorktreeError", (error) => (error.forceRequired ? Effect.succeed(false) : Effect.fail(error))),
+      )
+    }, Effect.scoped)
+
     const refresh = Effect.fn("Worktree.refresh")(function* (
       input: { projectID: Project.ID },
       current?: WorktreeStrategies.Interface,
@@ -371,6 +403,7 @@ const layer = Layer.effect(
       }),
       create,
       remove,
+      reclaim,
       refresh,
     })
   }),
@@ -379,7 +412,7 @@ const layer = Layer.effect(
 export const node: LayerNode.Provider<Service, never, typeof Node.tags.values.global> = Node.makeGlobalNode({
   service: Service,
   layer,
-  deps: [FSUtil.node, Bus.node, Database.node, AppProcess.node, EnvironmentHost.node, LocationServiceMap.node],
+  deps: [FSUtil.node, Bus.node, Database.node, AppProcess.node, EnvironmentHost.node, LocationServiceMap.node, Git.node],
 })
 
 function operationError(strategy: StrategyID, operation: string, error: unknown) {

@@ -1,6 +1,7 @@
 //! Bulk actions executed from the sidebar selection bar and bulk context menu
 //! (`packages/app/src/shell/titlebar/sidebar-selection.tsx`, `opencode#69476`).
 
+use quati_feature_session_menu::in_worktree;
 use quati_kernel::AppOverlays as _;
 use quati_kit::servers::ServerKey;
 use rune::Tx;
@@ -10,7 +11,7 @@ use crate::session_menu::preferences::{self, Kind};
 use crate::tabs::pins;
 
 use super::model::{HideAction, PinTarget};
-use super::{BULK_DELETE_OVERLAY_ID, SIDEBAR_SELECTION, clear, summary};
+use super::{BULK_DELETE_OVERLAY_ID, BulkDelete, SIDEBAR_SELECTION, clear, summary};
 
 pub(crate) fn unarchive_selected(s: &mut App, tx: &mut Tx) {
     let targets = summary(s).unarchivable;
@@ -149,9 +150,19 @@ pub(crate) fn confirm_delete_selected(s: &mut App, tx: &mut Tx) {
     if targets.is_empty() {
         return;
     }
-    s.kernel.slots.get_mut(&SIDEBAR_SELECTION).confirm_delete = Some(targets);
+    let worktree = targets.iter().find(|(server, id)| in_worktree(s, server, id)).map(|(server, _)| server.clone());
+    s.kernel.slots.get_mut(&SIDEBAR_SELECTION).confirm_delete = Some(BulkDelete { targets, worktrees: None });
     tx.instant();
     s.on_overlay_opened(BULK_DELETE_OVERLAY_ID, None);
+    if let Some(server) = worktree {
+        crate::session_menu::load_worktree_default(s, &server);
+    }
+}
+
+pub(crate) fn toggle_worktrees(s: &mut App, _: &mut Tx) {
+    if let Some(bulk) = &mut s.kernel.slots.get_mut(&SIDEBAR_SELECTION).confirm_delete {
+        bulk.worktrees = bulk.worktrees.map(|on| !on);
+    }
 }
 
 pub(crate) fn cancel_delete(s: &mut App, tx: &mut Tx) {
@@ -164,11 +175,15 @@ pub(crate) fn cancel_delete(s: &mut App, tx: &mut Tx) {
 }
 
 pub(crate) fn execute_delete_selected(s: &mut App, tx: &mut Tx) {
-    let Some(targets) = s.kernel.slots.get_mut(&SIDEBAR_SELECTION).confirm_delete.take() else {
+    let Some(BulkDelete { targets, worktrees }) = s.kernel.slots.get_mut(&SIDEBAR_SELECTION).confirm_delete.take() else {
         return;
     };
     s.on_overlay_closed(BULK_DELETE_OVERLAY_ID);
     clear(s, tx);
+    let menus = s.kernel.slots.get_mut(&crate::session_menu::MENUS);
+    for (server, id) in &targets {
+        menus.choose_worktree(server, id, worktrees);
+    }
     s.delete_sessions_bulk(targets, tx);
     tx.animated();
 }
