@@ -414,7 +414,7 @@ describe("SkillTool", () => {
         expect(yield* run({ id: "effect", query: "layers" })).toMatchObject(loaded)
         expect(yield* matchIDs({ id: "", query: "effect" })).toEqual(["effect"])
         const missing = {
-          status: "error",
+          status: "error" as const,
           error: { type: "tool.execution", message: "Pass a skill ID to load, or a query to search" },
         }
         expect(yield* run({ id: "", query: " " })).toEqual(missing)
@@ -437,6 +437,16 @@ describe("SkillTool", () => {
             lazy,
           ),
         ),
+      ),
+    )
+
+    it.effect("puts each result on one line", () =>
+      Effect.gen(function* () {
+        expect(yield* run({ query: "effect" })).toMatchObject({
+          content: [{ type: "text", text: "effect: Use Effect. Trigger: any service or layer." }],
+        })
+      }).pipe(
+        Effect.provide(virtualLayer([virtual("effect", "Use Effect.\n\nTrigger:\n  any service or layer.\n")], lazy)),
       ),
     )
 

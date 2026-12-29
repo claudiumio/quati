@@ -129,7 +129,7 @@ export const Plugin = {
         content:
           matches.length === 0
             ? `No skill matches ${JSON.stringify(query)}.`
-            : matches.map((skill) => `${skill.id}: ${skill.description}`).join("\n"),
+            : matches.map((skill) => `${skill.id}: ${skill.description.replace(/\s+/g, " ").trim()}`).join("\n"),
       }
     })
 
