@@ -3,60 +3,48 @@
   "app": "quati",
   "artifact": "desktop-rune",
   "channel": "dev",
-  "sequence": 1001,
-  "commit": "d90c9ad0ff1b174550f3de1d12336b379e6e797a",
+  "sequence": 1801,
+  "commit": "2235dd200fd01448aab818234cc065433a3412c0",
   "release": {
-    "version": "0.0.0-dev-10",
+    "version": "0.0.0-dev-18",
     "rollout_percent": 100,
-    "notes": "## What changed\n\nAutomatic development build from `main` at `d90c9ad` — Merge pull request #19 from claudiumio/compaction-limit.\n\n- **Choose when the conversation compacts** — Adds compaction.limit and a field in Settings › Models to set the token count where the conversation compacts; leaving it empty keeps the automatic behavior. ([#19](https://github.com/claudiumio/quati/pull/19))\n- **Code Mode and permission fixes from opencode** — Brings the opencode fixes after v2.6.7: absolute-path permission rules now match project files, llm() fails on an empty or truncated answer, fetch is no longer offered when webfetch is denied, and psychoscript plus anyOf and oneOf tool signatures are updated. ([#23](https://github.com/claudiumio/quati/pull/23))\n- **The model knows a restart may have finished a call** — The restart notice says in-flight calls may already have had effect and asks the model to check before repeating anything that changes state. ([#24](https://github.com/claudiumio/quati/pull/24))\n\n### Merged pull requests\n\n- [#19](https://github.com/claudiumio/quati/pull/19) — feat(core): permite escolher em quantos tokens a conversa compacta (@claudiumio)\n- [#23](https://github.com/claudiumio/quati/pull/23) — fix(core): bring Code Mode and permission fixes from opencode (@claudiumio)\n- [#24](https://github.com/claudiumio/quati/pull/24) — fix(core): tell the model a restart may have left running calls done (@claudiumio)",
+    "notes": "## What changed\n\nAutomatic development build from `main` at `2235dd2` — Merge pull request #33 from claudiumio/readme.\n\n- **Threads in the sidebar with PR badges** — Replaces the sidebar tabs with a list of threads that shows project, worktree, title and branch, and puts a clickable #123 badge on each row that opens the pull request in the GitHub tab. ([#18](https://github.com/claudiumio/quati/pull/18))\n- **Sign in to an MCP server and paste its key** — When a remote MCP server references an undefined variable in its headers, the connection error names it and the sign-in dialog opens a masked field for the key on the desktop, the TUI and quati mcp auth; the agent can request the sign-in without ever seeing the key. ([#20](https://github.com/claudiumio/quati/pull/20))\n- **Cheaper tiers inherit what the base model accepts** — A tier such as -eco, -economy, -fast or -highspeed inherits the input modalities of its base model when the provider list describes it, so DeepSeek V4.1 Flash Eco shows image support. ([#25](https://github.com/claudiumio/quati/pull/25))\n- **Full Code Mode on by default** — Full Code Mode ships enabled in every channel, with a Preferences selector for complete, MCP and plugins only, or disabled; commands that run inside scripts also get a timeout. ([#27](https://github.com/claudiumio/quati/pull/27))\n- **fix(dev): notas do canal dev começam no último build publicado** — fix(dev): notas do canal dev começam no último build publicado ([#30](https://github.com/claudiumio/quati/pull/30))\n- **fix(dev): falha a build quando não consegue ler o manifesto do canal** — fix(dev): falha a build quando não consegue ler o manifesto do canal ([#31](https://github.com/claudiumio/quati/pull/31))\n- **chore(ci): remove o build de Mac Intel do canal dev e das versões** — chore(ci): remove o build de Mac Intel do canal dev e das versões ([#32](https://github.com/claudiumio/quati/pull/32))\n- **docs: README sem Mac Intel e com o que chegou agora** — docs: README sem Mac Intel e com o que chegou agora ([#33](https://github.com/claudiumio/quati/pull/33))\n\n### Merged pull requests\n\n- [#18](https://github.com/claudiumio/quati/pull/18) — feat(desktop): sidebar thread rows and PRs in the GitHub tab (@claudiumio)\n- [#20](https://github.com/claudiumio/quati/pull/20) — feat(core): save MCP server keys from the sign-in dialog (@claudiumio)\n- [#25](https://github.com/claudiumio/quati/pull/25) — fix(core): um nível mais barato herda o que o modelo base aceita (@claudiumio)\n- [#27](https://github.com/claudiumio/quati/pull/27) — feat(core): turn full Code Mode on by default and add a setting for it (@claudiumio)\n- [#30](https://github.com/claudiumio/quati/pull/30) — fix(dev): notas do canal dev começam no último build publicado (@claudiumio)\n- [#31](https://github.com/claudiumio/quati/pull/31) — fix(dev): falha a build quando não consegue ler o manifesto do canal (@claudiumio)\n- [#32](https://github.com/claudiumio/quati/pull/32) — chore(ci): remove o build de Mac Intel do canal dev e das versões (@claudiumio)\n- [#33](https://github.com/claudiumio/quati/pull/33) — docs: README sem Mac Intel e com o que chegou agora (@claudiumio)\n",
     "targets": {
       "macos-arm64": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-10-macos-arm64.zip",
-        "size": 189793340,
-        "sha256": "4c644dcae9a02879e5f4a4ff71f53564d9321c2dbe210e2c97f65e0f347051ad",
-        "signature": "qt/OUNPFac1/w4kCjH3IuLskYK2fWjmkkUCJ0XG3Fqe3OjJcd5QSB0/APIrT9TEUIifhm0a73EN6kNVd3NZVDA=="
-      },
-      "macos-x64": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-10-macos-x64.zip",
-        "size": 193375727,
-        "sha256": "9f5841dcd5773a6030823ac8ef45cd0c7ff82220aa7fb89c27e120d79ededc2c",
-        "signature": "HxxWG/UhAO7RKurX3xKHY6/8fKef5Zx85+mBfChj2IEv90l1zya1rqnfXewpYJKj2eu5CpcZgSdueZPiBIrHAA=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-18-macos-arm64.zip",
+        "size": 189682061,
+        "sha256": "f13d8ffe7bc2bab4dcf14e92cfb8d20022e1c056d019c2d4f93247cf936290b4",
+        "signature": "13M4ZjxYBDbKletpGUxiA5I6ImkQ1HnBJKLtuiQv1d7nYb4+PtwrfuKkE8BU5FZyowUqX0FLsqgURfh21ZADAQ=="
       },
       "macos-arm64-dmg": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-10-macos-arm64.dmg",
-        "size": 142660815,
-        "sha256": "839c5cd7d63113699d038a33bca2db97fa2256464abba7f593f324eab884b2f1",
-        "signature": "frhkA8xSOEvgBqBIvMqDXXpYv1Hr80o0a4FsvohdGJQk6g4seYu4E9BQcMItkgW0ZLl8A4z78wdxL6UgHfjJBw=="
-      },
-      "macos-x64-dmg": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-10-macos-x64.dmg",
-        "size": 153481149,
-        "sha256": "93985966e9b55c1a96b01c9fd6cf0e0bdeb2bac99d29f35857ee0bbbaa9ce9cf",
-        "signature": "SCknoIGdJbhAzIxzoDJF9i8JwbPG4vK6OuGqZAZ/yD6O+nnJG2JwrxfryV81jGwp0erzgctDabvMA2TSRK0yBQ=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-18-macos-arm64.dmg",
+        "size": 142581129,
+        "sha256": "12a455f0636848c0c171b2020e53a7de18e846f48cc78107d54d38b7475a0309",
+        "signature": "AkNiS5TxrByZkWoDtn/9Tu7Ak8s2e64H9uhNE/RE5uLRTxWZMSW4iYkyneV725V6gVG/qvgFxL1IcOB20lBOCg=="
       },
       "windows-x64": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-10-windows-x64.zip",
-        "size": 208494843,
-        "sha256": "cab5c9777021924b282dbe6f85e2e437f316d195a943c68b26e03cf237b26d3b",
-        "signature": "ZXpJg3MPUA+ysBnShAJt4XQqAbKGVYnM3tMMRdiBDXDuK9DNlT4tAZEZ43Y2CWjK8w/N3HiLxakTRq9w1ChqAA=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-18-windows-x64.zip",
+        "size": 208333974,
+        "sha256": "3798c9959589fb4ead231adf1380160fd0d26ccd8faaefbba5745408883601ce",
+        "signature": "Z+2BUmtflcs1cla5tzZ+bAvBHXa7mAO69TmNQFA0OantYomVOvtYlj7QcQxwb+AHOQzrQZVgVcbNJmth7bnVBg=="
       },
       "windows-x64-setup": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-10-windows-x64-setup.exe",
-        "size": 209549312,
-        "sha256": "83ffeb98b32fb94aad6d6b833e988096915ec39ee855b49fe9fe7eabc36708cb",
-        "signature": "GEIHkze4RLCO9ltxdoX5BaO+7+bzQdFiPp2aVKyYs8hyaaemLnquSo33ZkJN4aB23dX/oVhxZ7BxNV3qBlkjCw=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-18-windows-x64-setup.exe",
+        "size": 209388544,
+        "sha256": "b938d6d69bd9acf62572158496d76b2ff4dcbad344e844fa3706a18a25d91b42",
+        "signature": "EiIP5FJ1KepW/FzHHz/m3pJdxA3C/0J9p/+QwWI3soqQpU6lajgOSig/PhXy8QbmVQsuIFvm8Y6CAmCloEltCA=="
       },
       "linux-x64-appimage": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-10-linux-x64.AppImage",
-        "size": 190962168,
-        "sha256": "1ee6ea1cf22877fa5a40cb651fb86711deadd0b186ddc9397d2f70c62b3d3912",
-        "signature": "THzyG4Lgfi7CxCaBedSETPwG3zxNOTJk5gI9Q9sSTkxJ2unQePvXzV+8ExqCsoGBuqaw8hcBfnw2A3PYSLIqAg=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-18-linux-x64.AppImage",
+        "size": 190917112,
+        "sha256": "323acff0203cb8ad0a316d7883bfa8eec59f1e00b7d1f6e1b6931439ed09ffc7",
+        "signature": "bXVkxsYPBuz8i5tRbxk/SnYPvBfJiPVituxZ5gMVLn1B45xgdYuGB+/LfUuGsmJv6+I8gwobhTQ4y9U0s7oTBQ=="
       },
       "linux-x64-deb": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-10-linux-x64.deb",
-        "size": 151211960,
-        "sha256": "2e8416b98ac09d4e2c7692e473bbe9419006a455269ea6e3fc7ff2aebf701a1e",
-        "signature": "44mg6TViMpIwybACTb37AnNUndcrNHjGWm0mC1G+MAvD+JbGUoLOht2qZPbezeDkBKu4MKIXqSe4nk+B6QP0CQ=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-18-linux-x64.deb",
+        "size": 151220812,
+        "sha256": "f2f8306dac944c9aba99b9e3e350aafa7f7d321fa3e0ec94ab757d4d81042692",
+        "signature": "tV0mfdHmleZMTrWLBg5vvKHji2yXPsa4Jp3Nn8Af1SVjiKEoQhsWTV/N6rid+GtMr+VBN+AVZebAGJXh2P7nBA=="
       }
     }
   }
