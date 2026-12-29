@@ -306,6 +306,13 @@ module.exports = function conversation(ctx, env) {
                     .load(Process, session.directory, { tab: "link", pr: pinned })
                     .catch(() => pinned);
                 if (pin !== request) return;
+                // The conversation may have unlinked, linked another pull request, or moved folders
+                // while GitHub answered: the reply belongs to the link that asked.
+                if (followed(session)?.url !== pinned.url) {
+                    pin = null;
+                    changed.Fire();
+                    return;
+                }
                 pin = pr == null ? null : { kind: "ready", directory: request.directory, url: request.url, pr, at: Date.now() };
                 if (pr == null) {
                     // Merged or closed: the branch may already carry the next pull request.

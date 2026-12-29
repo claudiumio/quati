@@ -30,7 +30,18 @@ function desktop() {
         Changed: signal(),
         Version: () => 0,
     };
-    const linked = { Get: () => null, Set() {}, Changed: signal(), Version: () => 0 };
+    const store = new Map<string, any>();
+    const linkedChanged = signal();
+    const linked = {
+        Get: (id: string) => store.get(id) ?? { pr: null },
+        Set: (id: string, value: any) => {
+            store.set(id, value);
+            linkedChanged.Fire(id, value);
+        },
+        Changed: linkedChanged,
+        Version: () => 0,
+    };
+    let replyState = "OPEN";
     const services: Record<string, any> = {
         App: { Platform: "macos" },
         I18n: { T: (key: string) => key },
@@ -51,7 +62,7 @@ function desktop() {
                     ok: true,
                     stdout: JSON.stringify({
                         number: 42, title: `PR do repositório ${repo}`, url: target,
-                        state: "OPEN", isDraft: false, isCrossRepository: false,
+                        state: replyState, isDraft: false, isCrossRepository: false,
                         headRefName: "main", baseRefName: "main", author: { login: "ana" },
                         body: "", additions: 1, deletions: 1, changedFiles: 1, reviewDecision: null,
                         statusCheckRollup: [], comments: [], reviews: [],
@@ -114,6 +125,13 @@ function desktop() {
         opened,
         calls,
         ligado,
+        linked,
+        reply(state: string) {
+            replyState = state;
+        },
+        header() {
+            contributions.slots.find((slot: any) => slot.id === "pull").render({}, { sessionId: "s1", directory: "/project", compact: false });
+        },
         render(instance: string) {
             panel.render({}, { sessionId: "s1", instance, directory: "/project", width: 480 });
         },
@@ -128,6 +146,33 @@ function desktop() {
         },
     };
 }
+
+test("desvincular durante a consulta do PR não traz o PR de volta", async () => {
+    const app = desktop();
+    app.linked.Set("s1", { pr: { number: 42, title: "PR antigo", url: "https://github.com/acme/a/pull/42", state: "OPEN" }, directory: "/project" });
+    app.header();
+    app.linked.Set("s1", { pr: null });
+    await app.drain();
+    expect(app.linked.Get("s1")).toEqual({ pr: null });
+});
+
+test("vincular outro PR durante a consulta não devolve o anterior", async () => {
+    const app = desktop();
+    app.linked.Set("s1", { pr: { number: 42, title: "PR antigo", url: "https://github.com/acme/a/pull/42", state: "OPEN" }, directory: "/project" });
+    app.header();
+    app.linked.Set("s1", { pr: { number: 43, title: "Novo", url: "https://github.com/acme/a/pull/43", state: "OPEN" }, directory: "/project" });
+    await app.drain();
+    expect(app.linked.Get("s1").pr.number).toBe(43);
+});
+
+test("quando o PR vinculado mescla, o vínculo cai", async () => {
+    const app = desktop();
+    app.linked.Set("s1", { pr: { number: 42, title: "PR do repositório a", url: "https://github.com/acme/a/pull/42", state: "OPEN" }, directory: "/project" });
+    app.reply("MERGED");
+    app.header();
+    await app.drain();
+    expect(app.linked.Get("s1").pr).toBeNull();
+});
 
 test("abrir o mesmo número em outro repositório recomeça a aba daquele PR", async () => {
     const app = desktop();
