@@ -305,7 +305,7 @@ live("deleting a session deletes its worktree when asked, or when the settings s
       // The worktree goes after the reply.
       const gone = async (target: string) => {
         while (await listed(target)) await Bun.sleep(20)
-        await expect(fs.stat(target)).rejects.toMatchObject({ code: "ENOENT" })
+        await expect(Bun.file(target).stat()).rejects.toMatchObject({ code: "ENOENT" })
       }
       expect(await api.experimental.worktree.cleanup.get()).toEqual({ inactiveDays: null, onSessionDelete: false })
 

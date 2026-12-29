@@ -85,10 +85,12 @@ const setup = Effect.fnUntraced(function* () {
 
 const exists = (directory: string) =>
   Effect.promise(() =>
-    fs.stat(directory).then(
-      () => true,
-      () => false,
-    ),
+    Bun.file(directory)
+      .stat()
+      .then(
+        () => true,
+        () => false,
+      ),
   )
 
 describe("WorktreeCleanup", () => {
