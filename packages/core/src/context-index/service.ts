@@ -5,7 +5,7 @@ import { FSUtil } from "@quati/util/fs-util"
 import { Global } from "@quati/util/global"
 import { Hash } from "@quati/util/hash"
 import { sql } from "drizzle-orm"
-import { Cause, Context, Effect, Layer } from "effect"
+import { Cause, Context, Effect, Layer, Scope } from "effect"
 import path from "node:path"
 import { sqliteLayer } from "#sqlite"
 import { restrictToOwner } from "../database/database.js"
@@ -43,26 +43,31 @@ const layer = Layer.effect(
     const location = yield* Location.Service
     const fs = yield* FSUtil.Service
     const filename = file(global.data, location.directory)
-    // Opened when the Location's service graph builds. A file it cannot open degrades to no index, never a failure.
-
-    const opened: Opened = yield* Effect.gen(function* () {
-      yield* fs.ensureDir(path.dirname(filename)).pipe(Effect.orDie)
-      yield* Effect.promise(() => restrictToOwner(filename))
-      const context = yield* Layer.build(sqliteLayer({ filename }))
-      const db = yield* EffectDrizzleSqlite.makeWithDefaults().pipe(Effect.provide(context))
-      yield* db.run(sql.raw("PRAGMA journal_mode = WAL")).pipe(Effect.orDie)
-      yield* db.run(sql.raw("PRAGMA synchronous = NORMAL")).pipe(Effect.orDie)
-      yield* db.run(sql.raw("PRAGMA busy_timeout = 5000")).pipe(Effect.orDie)
-      const ensured = yield* Store.ensure(db)
-      return ensured.status === "unsupported" ? { db, unavailable: ensured.reason } : { db }
-    }).pipe(
-      // The index is a cache: a file it cannot open degrades to no index, never to a failed request.
-      Effect.catchCause((cause) =>
-        Cause.hasInterruptsOnly(cause)
-          ? Effect.failCause(cause)
-          : Effect.logWarning("context index unavailable", { file: filename, cause }).pipe(
-              Effect.as({ unavailable: "the index file could not be opened" }),
-            ),
+    // Opened on the first enabled call, so the flag being off leaves no file behind. A file it cannot open degrades
+    // to no index, never a failure.
+    const scope = yield* Effect.scope
+    const opened = yield* Effect.cached(
+      Effect.gen(function* () {
+        yield* fs.ensureDir(path.dirname(filename)).pipe(Effect.orDie)
+        yield* Effect.promise(() => restrictToOwner(filename))
+        const context = yield* Layer.build(sqliteLayer({ filename }))
+        const db = yield* EffectDrizzleSqlite.makeWithDefaults().pipe(Effect.provide(context))
+        yield* db.run(sql.raw("PRAGMA journal_mode = WAL")).pipe(Effect.orDie)
+        yield* db.run(sql.raw("PRAGMA synchronous = NORMAL")).pipe(Effect.orDie)
+        yield* db.run(sql.raw("PRAGMA busy_timeout = 5000")).pipe(Effect.orDie)
+        const ensured = yield* Store.ensure(db)
+        if (ensured.status === "unsupported") return { db: undefined, unavailable: ensured.reason } satisfies Opened
+        return { db, unavailable: undefined } satisfies Opened
+      }).pipe(
+        // The index is a cache: a file it cannot open degrades to no index, never to a failed request.
+        Effect.catchCause((cause) =>
+          Cause.hasInterruptsOnly(cause)
+            ? Effect.failCause(cause)
+            : Effect.logWarning("context index unavailable", { file: filename, cause }).pipe(
+                Effect.as({ db: undefined, unavailable: "the index file could not be opened" } satisfies Opened),
+              ),
+        ),
+        Effect.provideService(Scope.Scope, scope),
       ),
     )
 
@@ -78,24 +83,30 @@ const layer = Layer.effect(
       add: (input) =>
         Effect.gen(function* () {
           if (!(yield* on)) return off.add
-          if (opened.db === undefined)
-            return { status: "refused", reason: opened.unavailable ?? "unavailable" } as const
-          return yield* Store.add(opened.db, input)
+          const index = yield* opened
+          if (index.db === undefined) return { status: "refused", reason: index.unavailable ?? "unavailable" } as const
+          return yield* Store.add(index.db, input)
         }),
       search: (input) =>
         Effect.gen(function* () {
-          if (!(yield* on) || input.query.trim() === "" || opened.db === undefined) return off.hits
-          return yield* Store.search(opened.db, input)
+          if (!(yield* on) || input.query.trim() === "") return off.hits
+          const index = yield* opened
+          if (index.db === undefined) return off.hits
+          return yield* Store.search(index.db, input)
         }),
       stats: () =>
         Effect.gen(function* () {
-          if (!(yield* on) || opened.db === undefined) return off.stats
-          return yield* Store.stats(opened.db)
+          if (!(yield* on)) return off.stats
+          const index = yield* opened
+          if (index.db === undefined) return off.stats
+          return yield* Store.stats(index.db)
         }),
       purge: (source) =>
         Effect.gen(function* () {
-          if (opened.db === undefined) return
-          yield* Store.purge(opened.db, source)
+          if (!(yield* on)) return
+          const index = yield* opened
+          if (index.db === undefined) return
+          yield* Store.purge(index.db, source)
         }),
     })
   }),

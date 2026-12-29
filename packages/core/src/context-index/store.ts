@@ -78,19 +78,36 @@ export type Stats = {
   readonly bytes: number
 }
 
-const Secret = /(^|\/)(\.env(\.[^/]*)?|\.npmrc|\.netrc|\.pgpass|id_(rsa|dsa|ecdsa|ed25519)|credentials(\.json)?)$/i
+const Secret =
+  /(^|\/)(\.env(\.[^/]*)?|\.npmrc|\.netrc|\.pgpass|\.pypirc|\.git-credentials|id_(rsa|dsa|ecdsa|ed25519)|authorized_keys|known_hosts|credentials(\.json)?|[^/]+\.(pem|key|p12|pfx|p8|crt|cer|der|jks|keystore))$/i
 const Generated = /(^|\/)(node_modules|\.git|dist|out|target|coverage|\.next|\.turbo|vendor|build)(\/|$)/i
+const Lockfile =
+  /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|Cargo\.lock|poetry\.lock|Pipfile\.lock|composer\.lock|Gemfile\.lock|go\.sum)$/i
+const BinaryMagic = /^(?:\x89PNG\r\n\x1a\n|\xff\xd8\xff|GIF8|\x7fELF|PK\x03\x04|\x1f\x8b|%PDF-)/
+
+/** A duplicate body inside one batch is stored once. See `docs/adr/0003`. */
+const uniqueChunks = (chunks: ReadonlyArray<Chunk>) =>
+  Array.from(new Map(chunks.map((chunk) => [digest(chunk.body), chunk])).values())
 
 /** What this source costs the index, not what it occupies at its home: a pointer stores only its projection. */
-export const stored = (input: AddInput) => input.chunks.reduce((total, chunk) => total + chunk.body.length, 0)
+export const stored = (input: AddInput) =>
+  uniqueChunks(input.chunks).reduce((total, chunk) => total + Buffer.byteLength(chunk.body), 0)
 
 /** Why this source is not indexable, or undefined when it is. Applied here, never in the caller. See `docs/adr/0005`. */
 export function refused(input: AddInput, caps: Caps = DefaultCaps) {
   const at = input.path ?? input.source
   if (Secret.test(at)) return "secret-shaped path"
-  if (Generated.test(at)) return "generated or vendored path"
-  if (stored(input) > caps.maxFileBytes) return "larger than the per-file cap"
-  if (input.chunks.some((chunk) => chunk.body.includes("\u0000"))) return "binary content"
+  if (Generated.test(at) || Lockfile.test(at)) return "generated or vendored path"
+  const bytes = stored(input)
+  if (bytes > caps.maxFileBytes) return "larger than the per-file cap"
+  if (bytes > caps.maxBytes) return "larger than the total index budget"
+  if (
+    input.chunks.some((chunk) => {
+      const head = chunk.body.slice(0, 16)
+      return chunk.body.includes("\u0000") || BinaryMagic.test(head)
+    })
+  )
+    return "binary content"
   return undefined
 }
 
@@ -119,6 +136,19 @@ export const ensure = Effect.fn("ContextIndexStore.ensure")(function* (db: Db) {
     .transaction(
       () =>
         Effect.gen(function* () {
+          if (before !== undefined && before < Version) {
+            yield* Effect.forEach(
+              [
+                "DROP TRIGGER IF EXISTS context_index_chunk_insert",
+                "DROP TRIGGER IF EXISTS context_index_chunk_delete",
+                "DROP TABLE IF EXISTS context_index_fts",
+                "DROP TABLE IF EXISTS context_index_chunk",
+                "DROP TABLE IF EXISTS context_index_source",
+                "DROP TABLE IF EXISTS context_index_meta",
+              ],
+              (statement) => db.run(sql.raw(statement)).pipe(Effect.orDie),
+            )
+          }
           yield* db.run(sql.raw(MetaTable))
           yield* db.run(sql.raw(SourceTable))
           yield* db.run(sql.raw(ChunkTable))
@@ -129,6 +159,7 @@ export const ensure = Effect.fn("ContextIndexStore.ensure")(function* (db: Db) {
             sql`INSERT INTO context_index_meta (key, value) VALUES ('version', ${String(Version)})
               ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
           )
+          yield* expire(db, Date.now(), DefaultCaps.ttlMs)
         }),
       { behavior: "immediate" },
     )
@@ -145,25 +176,26 @@ export const add = Effect.fn("ContextIndexStore.add")(function* (db: Db, input: 
       () =>
         Effect.gen(function* () {
           const now = yield* stamp(db)
-          const evicted = yield* admit(db, input.source, stored(input), now, caps)
+          const chunks = uniqueChunks(input.chunks)
+          const bytes = stored(input)
+          const evicted = yield* admit(db, input.source, bytes, now, caps)
           yield* db.run(sql`DELETE FROM context_index_chunk WHERE source_id = ${input.source}`).pipe(Effect.orDie)
           yield* db
             .run(
               sql`INSERT INTO context_index_source (id, kind, path, bytes, chunks, created_at, last_hit_at)
-              VALUES (${input.source}, ${input.kind}, ${input.path ?? null}, ${stored(input)}, ${input.chunks.length}, ${now}, ${now})
+              VALUES (${input.source}, ${input.kind}, ${input.path ?? null}, ${bytes}, ${chunks.length}, ${now}, ${now})
               ON CONFLICT (id) DO UPDATE SET kind = excluded.kind, path = excluded.path, bytes = excluded.bytes,
                 chunks = excluded.chunks, last_hit_at = excluded.last_hit_at`,
             )
             .pipe(Effect.orDie)
-          for (const chunk of input.chunks) {
+          for (const [ordinal, chunk] of chunks.entries()) {
             yield* db.run(
               sql`INSERT INTO context_index_chunk (source_id, hash, ordinal, title, body, path, start_line, end_line)
-                VALUES (${input.source}, ${digest(chunk.body)}, ${ordinal(input.chunks, chunk)}, ${chunk.title}, ${chunk.body},
-                  ${chunk.pointer?.path ?? null}, ${chunk.pointer?.startLine ?? null}, ${chunk.pointer?.endLine ?? null})
-                ON CONFLICT (source_id, hash) DO NOTHING`,
+                VALUES (${input.source}, ${digest(chunk.body)}, ${ordinal}, ${chunk.title}, ${chunk.body},
+                  ${chunk.pointer?.path ?? null}, ${chunk.pointer?.startLine ?? null}, ${chunk.pointer?.endLine ?? null})`,
             )
           }
-          return { status: "added", chunks: input.chunks.length, evicted } as const
+          return { status: "added", chunks: chunks.length, evicted } as const
         }),
       { behavior: "immediate" },
     )
@@ -174,7 +206,9 @@ export const add = Effect.fn("ContextIndexStore.add")(function* (db: Db, input: 
 export const search = Effect.fn("ContextIndexStore.search")(function* (db: Db, input: SearchInput) {
   const expression = matchExpression(input.query)
   if (expression === undefined) return [] as ReadonlyArray<Hit>
-  const limit = Math.min(input.limit ?? 8, 32)
+  const requested = input.limit ?? 8
+  if (!Number.isFinite(requested) || requested <= 0) return [] as ReadonlyArray<Hit>
+  const limit = Math.min(Math.floor(requested), 32)
   const rows = yield* db
     .all<{
       source_id: string
@@ -306,29 +340,49 @@ const capability = <A, E>(effect: Effect.Effect<A, E>) =>
     ),
   )
 
+const forget = Effect.fnUntraced(function* (db: Db, ids: ReadonlyArray<string>) {
+  yield* Effect.forEach(ids, (id) =>
+    Effect.gen(function* () {
+      yield* db.run(sql`DELETE FROM context_index_chunk WHERE source_id = ${id}`).pipe(Effect.orDie)
+      yield* db.run(sql`DELETE FROM context_index_source WHERE id = ${id}`).pipe(Effect.orDie)
+    }),
+  )
+})
+
+const expire = Effect.fnUntraced(function* (db: Db, now: number, ttlMs: number, keep?: string) {
+  const rows = yield* db
+    .all<{
+      id: string
+    }>(keep === undefined ? sql`SELECT id FROM context_index_source WHERE last_hit_at < ${now - ttlMs}` : sql`SELECT id FROM context_index_source WHERE id <> ${keep} AND last_hit_at < ${now - ttlMs}`)
+    .pipe(Effect.orDie)
+  const ids = rows.map((row) => row.id)
+  yield* forget(db, ids)
+  return ids
+})
+
 /**
  * Makes room before the insert: expired sources first, then least-recently-used sources until the incoming write fits.
- * Never evicts the source being written.
+ * Never evicts the source being written, and does not count its old bytes or row as taking space it will replace.
  */
 const admit = Effect.fnUntraced(function* (db: Db, source: string, bytes: number, now: number, caps: Caps) {
-  const evicted: string[] = []
-  yield* db
-    .run(sql`DELETE FROM context_index_source WHERE id <> ${source} AND last_hit_at < ${now - caps.ttlMs}`)
-    .pipe(Effect.orDie)
+  const evicted = [...(yield* expire(db, now, caps.ttlMs, source))]
   while (true) {
     const [total] = yield* db
       .all<{
         bytes: number
         sources: number
-      }>(sql`SELECT coalesce(sum(bytes), 0) AS bytes, count(*) AS sources FROM context_index_source`)
+      }>(
+        sql`SELECT coalesce(sum(bytes), 0) AS bytes, count(*) AS sources FROM context_index_source WHERE id <> ${source}`,
+      )
       .pipe(Effect.orDie)
     if (total.bytes + bytes <= caps.maxBytes && total.sources + 1 <= caps.maxSources) return evicted
     const [oldest] = yield* db
-      .all<{ id: string }>(sql`SELECT id FROM context_index_source WHERE id <> ${source} ORDER BY last_hit_at LIMIT 1`)
+      .all<{
+        id: string
+      }>(sql`SELECT id FROM context_index_source WHERE id <> ${source} ORDER BY last_hit_at, id LIMIT 1`)
       .pipe(Effect.orDie)
     if (oldest === undefined) return evicted
-    yield* db.run(sql`DELETE FROM context_index_chunk WHERE source_id = ${oldest.id}`).pipe(Effect.orDie)
-    yield* db.run(sql`DELETE FROM context_index_source WHERE id = ${oldest.id}`).pipe(Effect.orDie)
+    yield* forget(db, [oldest.id])
     evicted.push(oldest.id)
   }
 })
@@ -345,11 +399,10 @@ const stamp = Effect.fnUntraced(function* (db: Db) {
     .pipe(Effect.orDie)
   return Math.max(Date.now(), (row?.newest ?? 0) + 1)
 })
-const ordinal = (chunks: ReadonlyArray<Chunk>, chunk: Chunk) => chunks.indexOf(chunk)
+const fold = (text: string) => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "")
 
 const words = (query: string) =>
-  query
-    .toLowerCase()
+  fold(query)
     .split(/[^\p{L}\p{N}]+/u)
     .filter((word) => word !== "" && word !== "and" && word !== "or" && word !== "not")
 
@@ -368,9 +421,9 @@ const SnippetContext = 120
 /** Windows the text around the first matching term, so a hit shows why it matched rather than its first bytes. */
 function snippet(body: string, terms: ReadonlyArray<string>) {
   const flat = body.replaceAll(/\s+/g, " ").trim()
-  const lower = flat.toLowerCase()
-  const found = terms.map((term) => lower.indexOf(term)).find((at) => at >= 0)
-  const origin = found ?? 0
+  const folded = fold(flat)
+  const found = terms.map((term) => folded.indexOf(term)).find((at) => at >= 0)
+  const origin = Math.min(found ?? 0, flat.length)
   const start = Math.max(0, origin - SnippetContext)
   const end = Math.min(flat.length, origin + SnippetContext)
   return `${start > 0 ? "…" : ""}${flat.slice(start, end).trim()}${end < flat.length ? "…" : ""}`
