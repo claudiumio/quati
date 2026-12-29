@@ -150,18 +150,23 @@ pub(crate) fn confirm_delete_selected(s: &mut App, tx: &mut Tx) {
     if targets.is_empty() {
         return;
     }
-    let worktree = targets.iter().find(|(server, id)| in_worktree(s, server, id)).map(|(server, _)| server.clone());
-    s.kernel.slots.get_mut(&SIDEBAR_SELECTION).confirm_delete = Some(BulkDelete { targets, worktrees: None });
+    let mut servers: Vec<ServerKey> = vec![];
+    for (server, id) in &targets {
+        if !servers.contains(server) && in_worktree(s, server, id) {
+            servers.push(server.clone());
+        }
+    }
+    s.kernel.slots.get_mut(&SIDEBAR_SELECTION).confirm_delete = Some(BulkDelete { targets, worktrees: Default::default() });
     tx.instant();
     s.on_overlay_opened(BULK_DELETE_OVERLAY_ID, None);
-    if let Some(server) = worktree {
+    for server in servers {
         crate::session_menu::load_worktree_default(s, &server);
     }
 }
 
 pub(crate) fn toggle_worktrees(s: &mut App, _: &mut Tx) {
     if let Some(bulk) = &mut s.kernel.slots.get_mut(&SIDEBAR_SELECTION).confirm_delete {
-        bulk.worktrees = bulk.worktrees.map(|on| !on);
+        bulk.worktrees.toggle();
     }
 }
 
@@ -182,7 +187,7 @@ pub(crate) fn execute_delete_selected(s: &mut App, tx: &mut Tx) {
     clear(s, tx);
     let menus = s.kernel.slots.get_mut(&crate::session_menu::MENUS);
     for (server, id) in &targets {
-        menus.choose_worktree(server, id, worktrees);
+        menus.choose_worktree(server, id, Some(worktrees.applies_to(server)));
     }
     s.delete_sessions_bulk(targets, tx);
     tx.animated();

@@ -247,8 +247,9 @@ pub(crate) fn delete_dialog(s: &App, cx: &mut Cx<App>) -> Vec<El> {
                 .child(text(title).font(TITLE).color(p.text))
                 .child(text(confirm_text).font(BODY).color(p.muted).wrap().w_full()),
         )
-        .children(bulk.worktrees.map(|on| {
-            worktree_choice(Checkbox::new(on).label(t!("rune.session.delete.worktrees")).on_toggle_tx(actions::toggle_worktrees), k)
+        .children(bulk.worktrees.offered().then(|| {
+            let checked = bulk.worktrees.checked();
+            worktree_choice(Checkbox::new(checked == Some(true)).indeterminate(checked.is_none()).label(t!("rune.session.delete.worktrees")).on_toggle_tx(actions::toggle_worktrees), k)
         }))
         .child(
             row()

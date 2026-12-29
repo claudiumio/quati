@@ -35,12 +35,13 @@ impl Shown {
     }
 }
 
-/// One server's settings. A server that hasn't answered, or predates them, has none.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// One server's settings.
+#[derive(Clone, Debug, PartialEq)]
 enum Cleanup {
     Saved(Shown),
-    /// Shown at once; `previous` comes back if the server refuses.
-    Saving { next: Shown, previous: Shown },
+    /// `next` shows at once. `sent` is on its way, and `next` follows it if the user changed more since;
+    /// `previous` comes back if the server refuses.
+    Saving { next: Shown, sent: WorktreeCleanup, previous: Shown, since: f64 },
 }
 
 impl Cleanup {
@@ -52,66 +53,93 @@ impl Cleanup {
 }
 
 #[derive(Debug, Default)]
-pub struct State(BTreeMap<ServerKey, Cleanup>);
+struct Entry {
+    /// Counts the user's changes, so a read that started before one can't undo it.
+    changes: u64,
+    /// `None` until the server answers, and on one that predates these settings.
+    cleanup: Option<Cleanup>,
+}
+
+#[derive(Debug, Default)]
+pub struct State(BTreeMap<ServerKey, Entry>);
 
 enum Event {
-    Loaded(WorktreeCleanup),
-    Picked(WorktreeCleanup),
-    Settled { ok: bool },
+    Loaded { value: WorktreeCleanup, changes: u64 },
+    Picked { value: WorktreeCleanup, now: f64 },
+    Settled { ok: bool, now: f64 },
 }
+
+/// Seconds after which a save's reply is taken as lost with its connection.
+const SAVE_LOST: f64 = 30.0;
 
 impl State {
     /// Returns what to send to the server, if anything.
     fn step(&mut self, server: &ServerKey, event: Event) -> Option<WorktreeCleanup> {
-        match (self.0.remove(server), event) {
-            (_, Event::Loaded(value)) => {
-                self.0.insert(server.clone(), Cleanup::Saved(Shown::new(value)));
-                None
+        let entry = self.0.entry(server.clone()).or_default();
+        let (cleanup, send) = match (entry.cleanup.take(), event) {
+            (_, Event::Loaded { value, changes }) if changes == entry.changes => (Some(Cleanup::Saved(Shown::new(value))), None),
+            (Some(Cleanup::Saved(previous)), Event::Picked { value, now }) if previous.value() != value => {
+                entry.changes += 1;
+                (Some(Cleanup::Saving { next: Shown::new(value), sent: value, previous, since: now }), Some(value))
             }
-            (Some(Cleanup::Saved(previous)), Event::Picked(value)) if previous.value() != value => {
-                self.0.insert(server.clone(), Cleanup::Saving { next: Shown::new(value), previous });
-                Some(value)
+            (Some(Cleanup::Saving { sent, previous, since, .. }), Event::Picked { value, .. }) => {
+                (Some(Cleanup::Saving { next: Shown::new(value), sent, previous, since }), None)
             }
-            (Some(Cleanup::Saving { next, previous }), Event::Settled { ok }) => {
-                self.0.insert(server.clone(), Cleanup::Saved(if ok { next } else { previous }));
-                None
+            (Some(Cleanup::Saving { next, sent, .. }), Event::Settled { ok: true, now }) if next.value() != sent => {
+                let value = next.value();
+                (Some(Cleanup::Saving { next, sent: value, previous: Shown::new(sent), since: now }), Some(value))
             }
-            (state, _) => {
-                self.0.extend(state.map(|state| (server.clone(), state)));
-                None
+            (Some(Cleanup::Saving { next, previous, .. }), Event::Settled { ok, .. }) => (Some(Cleanup::Saved(if ok { next } else { previous })), None),
+            (cleanup, _) => (cleanup, None),
+        };
+        entry.cleanup = cleanup;
+        send
+    }
+
+    /// The change count a read starting now carries, or `None` while a save is on its way.
+    fn read(&mut self, server: &ServerKey, now: f64) -> Option<u64> {
+        let entry = self.0.entry(server.clone()).or_default();
+        if let Some(Cleanup::Saving { since, .. }) = entry.cleanup {
+            if now - since < SAVE_LOST {
+                return None;
             }
+            entry.cleanup = None;
         }
+        Some(entry.changes)
     }
 }
 
 #[derive(Clone, Debug)]
 pub enum Request {
-    Load(ServerKey),
+    Load { server: ServerKey, changes: u64 },
     Save(ServerKey, WorktreeCleanup),
 }
 
 #[derive(Clone, Debug)]
 pub enum Reply {
-    /// `None` when it couldn't be read, as on a server without these settings.
-    Loaded(ServerKey, Option<WorktreeCleanup>),
+    /// `value` is `None` when it couldn't be read, as on a server without these settings.
+    Loaded { server: ServerKey, changes: u64, value: Option<WorktreeCleanup> },
     Saved(ServerKey, Option<WireError>),
 }
 
 pub(crate) async fn execute(srv: &Server, request: Request) -> Reply {
     match request {
-        Request::Load(key) => Reply::Loaded(key, srv.worktree_cleanup().await.ok()),
+        Request::Load { server, changes } => Reply::Loaded { server, changes, value: srv.worktree_cleanup().await.ok() },
         Request::Save(key, value) => Reply::Saved(key, srv.set_worktree_cleanup(value).await.err()),
     }
 }
 
 pub fn apply(host: &mut dyn SettingsHost, reply: Reply, tx: &mut Tx) {
-    let (key, event, failed) = match reply {
-        Reply::Loaded(_, None) => return,
-        Reply::Loaded(key, Some(value)) => (key, Event::Loaded(value), None),
-        Reply::Saved(key, failed) => (key, Event::Settled { ok: failed.is_none() }, failed),
+    let now = host.clock();
+    let (server, event, failed) = match reply {
+        Reply::Loaded { value: None, .. } => return,
+        Reply::Loaded { server, changes, value: Some(value) } => (server, Event::Loaded { value, changes }, None),
+        Reply::Saved(server, failed) => (server, Event::Settled { ok: failed.is_none(), now }, failed),
     };
     tx.instant();
-    host.settings_pages_mut().worktree_cleanup.step(&key, event);
+    if let Some(value) = host.settings_pages_mut().worktree_cleanup.step(&server, event) {
+        send(host, server.clone(), Request::Save(server, value));
+    }
     if let Some(e) = failed {
         host.toast_failed_wire(t!("common.requestFailed").into(), &e);
     }
@@ -127,24 +155,24 @@ pub(crate) fn load(host: &mut dyn SettingsHost) {
         return;
     }
     let server = host.active_server_key();
-    send(host, server.clone(), Request::Load(server));
+    let now = host.clock();
+    if let Some(changes) = host.settings_pages_mut().worktree_cleanup.read(&server, now) {
+        send(host, server.clone(), Request::Load { server, changes });
+    }
 }
 
 fn change(host: &mut dyn SettingsHost, edit: impl FnOnce(&mut WorktreeCleanup)) {
     let server = host.active_server_key();
     let Some(mut value) = shown(host).map(Shown::value) else { return };
     edit(&mut value);
-    if let Some(value) = host.settings_pages_mut().worktree_cleanup.step(&server, Event::Picked(value)) {
+    let now = host.clock();
+    if let Some(value) = host.settings_pages_mut().worktree_cleanup.step(&server, Event::Picked { value, now }) {
         send(host, server.clone(), Request::Save(server, value));
     }
 }
 
-fn state(s: &dyn SettingsHost) -> Option<&Cleanup> {
-    s.settings_pages().worktree_cleanup.0.get(&s.active_server_key())
-}
-
 fn shown(s: &dyn SettingsHost) -> Option<&Shown> {
-    state(s).map(Cleanup::shown)
+    s.settings_pages().worktree_cleanup.0.get(&s.active_server_key())?.cleanup.as_ref().map(Cleanup::shown)
 }
 
 fn option_id(days: Option<u32>) -> String {
@@ -162,7 +190,7 @@ fn options(s: &dyn SettingsHost) -> Vec<(String, String)> {
 }
 
 fn visible(_: &crate::Settings, s: &dyn SettingsHost) -> bool {
-    state(s).is_some()
+    shown(s).is_some()
 }
 
 pub(crate) const INACTIVE: PreferenceRow = PreferenceRow::select(
@@ -175,7 +203,6 @@ pub(crate) const INACTIVE: PreferenceRow = PreferenceRow::select(
     ChoiceWrite::Host(|s, id, _| change(s, |value| value.inactive_days = id.parse().ok())),
 )
 .keywords("worktree delete remove clean cleanup automatic days inactive unused disk space")
-.choice_enabled(|s| matches!(state(s), Some(Cleanup::Saved(_))))
 .visible(visible);
 
 pub(crate) const ON_SESSION_DELETE: PreferenceRow = PreferenceRow::switch_host(
@@ -196,22 +223,61 @@ mod tests {
 
     const OFF: WorktreeCleanup = WorktreeCleanup { inactive_days: None, on_session_delete: false };
     const MONTH: WorktreeCleanup = WorktreeCleanup { inactive_days: Some(30), on_session_delete: false };
+    const BOTH: WorktreeCleanup = WorktreeCleanup { inactive_days: Some(30), on_session_delete: true };
+
+    fn loaded(value: WorktreeCleanup) -> (ServerKey, State) {
+        let server = ServerKey::sidecar();
+        let mut state = State::default();
+        let changes = state.read(&server, 0.0).unwrap();
+        state.step(&server, Event::Loaded { value, changes });
+        (server, state)
+    }
+
+    fn shown(state: &State, server: &ServerKey) -> WorktreeCleanup {
+        state.0[server].cleanup.as_ref().unwrap().shown().value()
+    }
 
     #[test]
     fn a_refused_save_goes_back_to_the_previous_settings() {
-        let server = ServerKey::sidecar();
-        let mut state = State::default();
-        assert_eq!(state.step(&server, Event::Picked(MONTH)), None);
-        state.step(&server, Event::Loaded(OFF));
-        assert_eq!(state.step(&server, Event::Picked(OFF)), None);
-        assert_eq!(state.step(&server, Event::Picked(MONTH)), Some(MONTH));
-        assert_eq!(state.0[&server].shown().value(), MONTH);
-        // Nothing else goes out until the server answers.
-        assert_eq!(state.step(&server, Event::Picked(OFF)), None);
-        state.step(&server, Event::Settled { ok: false });
-        assert_eq!(state.0[&server], Cleanup::Saved(Shown::new(OFF)));
-        state.step(&server, Event::Picked(MONTH));
-        state.step(&server, Event::Settled { ok: true });
-        assert_eq!(state.0[&server], Cleanup::Saved(Shown::new(MONTH)));
+        let (server, mut state) = loaded(OFF);
+        assert_eq!(state.step(&server, Event::Picked { value: OFF, now: 0.0 }), None);
+        assert_eq!(state.step(&server, Event::Picked { value: MONTH, now: 0.0 }), Some(MONTH));
+        assert_eq!(shown(&state, &server), MONTH);
+        state.step(&server, Event::Settled { ok: false, now: 1.0 });
+        assert_eq!(shown(&state, &server), OFF);
+    }
+
+    #[test]
+    fn a_change_made_during_a_save_is_sent_after_it() {
+        let (server, mut state) = loaded(OFF);
+        state.step(&server, Event::Picked { value: MONTH, now: 0.0 });
+        assert_eq!(state.step(&server, Event::Picked { value: BOTH, now: 0.5 }), None);
+        assert_eq!(shown(&state, &server), BOTH);
+        assert_eq!(state.step(&server, Event::Settled { ok: true, now: 1.0 }), Some(BOTH));
+        // The server kept the first change, so refusing the second goes back to it.
+        state.step(&server, Event::Settled { ok: false, now: 2.0 });
+        assert_eq!(shown(&state, &server), MONTH);
+    }
+
+    #[test]
+    fn a_read_from_before_a_change_does_not_undo_it() {
+        let (server, mut state) = loaded(OFF);
+        let changes = state.read(&server, 0.0).unwrap();
+        state.step(&server, Event::Picked { value: MONTH, now: 0.0 });
+        state.step(&server, Event::Loaded { value: OFF, changes });
+        assert_eq!(shown(&state, &server), MONTH);
+        state.step(&server, Event::Settled { ok: true, now: 1.0 });
+        state.step(&server, Event::Loaded { value: OFF, changes });
+        assert_eq!(shown(&state, &server), MONTH);
+    }
+
+    #[test]
+    fn a_save_whose_reply_was_lost_is_read_again() {
+        let (server, mut state) = loaded(OFF);
+        state.step(&server, Event::Picked { value: MONTH, now: 0.0 });
+        assert_eq!(state.read(&server, 1.0), None);
+        let changes = state.read(&server, SAVE_LOST).unwrap();
+        state.step(&server, Event::Loaded { value: OFF, changes });
+        assert_eq!(shown(&state, &server), OFF);
     }
 }

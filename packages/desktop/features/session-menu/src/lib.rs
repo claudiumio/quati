@@ -38,7 +38,7 @@ use quati_ui::popup::{self, Menu};
 use rune::machine::Seq;
 use rune::{El, Key, KeyEvent, PointerPress, PopupAnchor, TextEdit, Tx};
 
-pub use delete::{ask_delete, ask_delete_on, cancel_delete, delete_session, in_worktree, poll_delete, send_delete, send_deletes, toggle_worktree, undelete, worktree_default};
+pub use delete::{ask_delete, ask_delete_on, WorktreeChoice, cancel_delete, delete_session, in_worktree, poll_delete, send_delete, send_deletes, toggle_worktree, undelete, worktree_default};
 pub use export::{export_session_on, exporting};
 pub use host::{HostAction, HostDeliverer, MenuPick, Offered, SaveFileDone, SessionMarks, SessionMenuHost, TabSummary};
 pub use rename::{begin_rename, finish_rename, poll_rename, rename_session};
@@ -145,7 +145,7 @@ impl Menus {
         self.generating.has(server, session)
     }
 
-    /// Keeps whether `session`'s worktree goes with it until its delete is sent; `None` leaves it to the server.
+    /// Keeps whether `session`'s worktree goes with it until its delete is sent; with no choice it stays.
     pub fn choose_worktree(&mut self, server: &ServerKey, session: &str, choice: Option<bool>) {
         self.take_worktree(server, session);
         self.worktrees.extend(choice.map(|on| (server.clone(), session.to_owned(), on)));

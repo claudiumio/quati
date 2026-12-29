@@ -670,7 +670,7 @@ impl Server {
                 // A lost reply may be the only missing part of a successful first turn.
                 // Deleting the session then destroys both the message and its receipt.
                 if e.is_skill_load_error() || matches!(e.kind, WireKind::Status { status, .. } if (400..500).contains(&status) && ![408, 409, 425, 429].contains(&status)) {
-                    self.delete_session(id, Some(false)).await.ok();
+                    self.delete_session(id, false).await.ok();
                 }
                 Err(e)
             }
@@ -750,10 +750,9 @@ impl Server {
         Ok((location, projects))
     }
 
-    /// `worktree`: whether its worktree goes too, or `None` to follow the server's cleanup settings.
-    pub async fn delete_session(&self, session: &str, worktree: Option<bool>) -> Result<(), WireError> {
-        let query = worktree.map_or_else(String::new, |on| format!("?experimental.worktree={on}"));
-        self.write("DELETE", &format!("/api/session/{session}{query}"), None).await.map(|_| ())
+    /// `worktree`: whether its worktree goes too, whatever the server's cleanup settings say.
+    pub async fn delete_session(&self, session: &str, worktree: bool) -> Result<(), WireError> {
+        self.write("DELETE", &format!("/api/session/{session}?experimental.worktree={worktree}"), None).await.map(|_| ())
     }
 
     pub async fn cancel_inbox(&self, session: &str, item: &str) -> Result<(), WireError> {

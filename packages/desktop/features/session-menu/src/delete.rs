@@ -134,6 +134,46 @@ pub struct Asked {
     pub worktree: Option<bool>,
 }
 
+/// A bulk delete's worktree checkbox. Each server starts from its own setting until the user picks for them all.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct WorktreeChoice {
+    defaults: Vec<(ServerKey, bool)>,
+    picked: Option<bool>,
+}
+
+impl WorktreeChoice {
+    /// `server`'s setting arrived.
+    pub fn loaded(&mut self, server: &ServerKey, on: bool) {
+        if !self.defaults.iter().any(|(known, _)| known == server) {
+            self.defaults.push((server.clone(), on));
+        }
+    }
+
+    /// Whether any server has said, so there is a choice to offer.
+    pub fn offered(&self) -> bool {
+        !self.defaults.is_empty()
+    }
+
+    /// The checkbox's state, or `None` while the servers' settings differ.
+    pub fn checked(&self) -> Option<bool> {
+        self.picked.or_else(|| {
+            let (_, first) = self.defaults.first()?;
+            self.defaults.iter().all(|(_, on)| on == first).then_some(*first)
+        })
+    }
+
+    pub fn toggle(&mut self) {
+        if self.offered() {
+            self.picked = Some(!self.checked().unwrap_or(false));
+        }
+    }
+
+    /// Whether worktrees on `server` go too: not unless the user picked it or its own setting says so.
+    pub fn applies_to(&self, server: &ServerKey) -> bool {
+        self.picked.unwrap_or_else(|| self.defaults.iter().any(|(known, on)| known == server && *on))
+    }
+}
+
 /// The confirmation.
 #[derive(Clone, Debug, Default)]
 pub enum Delete {
@@ -454,7 +494,8 @@ pub fn send_deletes(host: &mut dyn SessionMenuHost, batch: Vec<(ServerKey, Strin
     for (server, session, hidden) in batch {
         sent_event(host, SentEvent::Sent { server: server.clone(), session: session.clone(), hidden, now }, "", tx);
         // A story's write goes nowhere and a build that can't write sends none: each answers at once.
-        let worktree = host.menus_mut().take_worktree(&server, &session);
+        // Never left to the server's setting: whoever deletes was shown that the worktree goes too.
+        let worktree = host.menus_mut().take_worktree(&server, &session).unwrap_or(false);
         let sent = on_server(host, &server, |h| h.write_server(Write::Delete { session: session.clone(), worktree })).unwrap_or(false);
         if stage || !sent {
             immediate.push((server, session, sent));
@@ -525,6 +566,22 @@ mod tests {
             Delete::Confirming { asked } => asked.worktree,
             Delete::Closed => None,
         }
+    }
+
+    #[test]
+    fn a_bulk_delete_follows_each_servers_setting_until_the_user_picks() {
+        let (a, b, silent) = (ServerKey::new("a"), ServerKey::new("b"), ServerKey::new("silent"));
+        let mut choice = WorktreeChoice::default();
+        choice.toggle();
+        assert!(!choice.offered() && !choice.applies_to(&a));
+        choice.loaded(&a, true);
+        choice.loaded(&b, false);
+        assert_eq!(choice.checked(), None);
+        assert_eq!([&a, &b, &silent].map(|server| choice.applies_to(server)), [true, false, false]);
+        choice.toggle();
+        assert_eq!([&a, &b].map(|server| choice.applies_to(server)), [true, true]);
+        choice.toggle();
+        assert_eq!([&a, &b].map(|server| choice.applies_to(server)), [false, false]);
     }
 
     #[test]

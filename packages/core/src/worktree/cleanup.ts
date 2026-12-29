@@ -66,6 +66,15 @@ const layer = Layer.effect(
       })
     })
 
+    /** Loaded local Locations. `ref` is the key as loaded; `directory` is its real path. */
+    const loaded = locations.keys.pipe(
+      Effect.flatMap((keys) =>
+        resolved(
+          [...keys].filter((ref) => !ref.workspaceID).map((ref) => ({ ref, directory: ref.directory as string })),
+        ),
+      ),
+    )
+
     /** What uses worktrees right now. */
     const usage = Effect.fnUntraced(function* () {
       return {
@@ -118,14 +127,10 @@ const layer = Layer.effect(
         const used = yield* usage()
         if ([...used.sessions, ...used.automations].some((row) => FSUtil.contains(worktree.directory, row.directory)))
           return
+        // Read before removal, since a symlink to a removed folder no longer resolves.
+        const inside = (yield* loaded).filter((item) => FSUtil.contains(worktree.directory, item.directory))
         if (!(yield* reclaim(session.projectID, worktree.directory))) return
-        yield* Effect.forEach(
-          (yield* locations.keys).filter(
-            (ref) => !ref.workspaceID && FSUtil.contains(worktree.directory, ref.directory),
-          ),
-          locations.invalidate,
-          { discard: true },
-        )
+        yield* Effect.forEach(inside, (item) => locations.invalidate(item.ref), { discard: true })
       },
       (effect) => lock.withPermit(effect),
     )
@@ -157,7 +162,7 @@ const layer = Layer.effect(
           )
             return
           // A loaded Location was used in the last hour, or a terminal or background job keeps it open.
-          if ((yield* locations.keys).some((ref) => !ref.workspaceID && inside(ref))) return
+          if ((yield* loaded).some(inside)) return
           yield* reclaim(row.project_id, row.directory)
         }),
         { discard: true },

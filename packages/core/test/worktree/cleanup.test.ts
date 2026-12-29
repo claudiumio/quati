@@ -5,6 +5,7 @@ import path from "path"
 import { Effect, Layer } from "effect"
 import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
 import { Database } from "@quati/core/database/database"
+import { LocationServiceMap } from "@quati/core/location-service-map"
 import { Project } from "@quati/core/project"
 import { ProjectTable } from "@quati/core/project/sql"
 import { AbsolutePath } from "@quati/core/schema"
@@ -25,7 +26,7 @@ const it = testEffect(
   Layer.unwrap(
     Effect.gen(function* () {
       const data = yield* tmpdirScoped()
-      return AppNodeBuilder.build(LayerNode.group([Database.node, Worktree.node, WorktreeCleanup.node]), [
+      return AppNodeBuilder.build(LayerNode.group([Database.node, LocationServiceMap.node, Worktree.node, WorktreeCleanup.node]), [
         Global.node.replace(Global.layerWith({ data: data.path })),
       ])
     }),
@@ -131,6 +132,30 @@ describe("WorktreeCleanup", () => {
       expect((yield* worktrees.list({ projectID: input.projectID })).map((item) => item.directory).toSorted()).toEqual(
         [input.canonical, fresh, active, nested, claimed].toSorted(),
       )
+    }),
+  )
+
+  it.live("keeps a worktree open through a symlink", () =>
+    Effect.gen(function* () {
+      const input = yield* setup()
+      const cleanup = yield* WorktreeCleanup.Service
+      const locations = yield* LocationServiceMap.Service
+      const links = yield* tmpdirScoped()
+      const open = yield* input.worktree("open")
+      const link = AbsolutePath.make(path.join(links.path, "link"))
+      yield* Effect.promise(() => fs.symlink(open, link, "junction"))
+      yield* cleanup.update({ inactiveDays: 7, onSessionDelete: false })
+
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          yield* Layer.build(locations.get({ directory: link }))
+          yield* cleanup.sweep
+          expect(yield* exists(open)).toBe(true)
+        }),
+      )
+      yield* locations.invalidate({ directory: link })
+      yield* cleanup.sweep
+      expect(yield* exists(open)).toBe(false)
     }),
   )
 

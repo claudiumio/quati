@@ -289,9 +289,8 @@ pub enum Write {
     Shell { session: String, id: Option<String>, command: String },
     /// Renames a session (`PATCH /api/session/:id`, as Desktop's `session.update`).
     Rename { session: String, title: String },
-    /// Deletes a session and its subagents (`DELETE /api/session/:id`), and its worktree as `worktree` says
-    /// (`None` follows the server's settings).
-    Delete { session: String, worktree: Option<bool> },
+    /// Deletes a session and its subagents (`DELETE /api/session/:id`), and its worktree when `worktree`.
+    Delete { session: String, worktree: bool },
     /// Archives a session (`PATCH /api/session/:id` with `{ archived: true }`).
     Archive(String),
     /// Brings an archived session back (`PATCH /api/session/:id` with `{ archived: false }`).

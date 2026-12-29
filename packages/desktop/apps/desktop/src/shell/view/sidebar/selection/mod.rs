@@ -70,17 +70,16 @@ enum PruneStamp {
 /// The sessions the bulk delete confirmation asks about.
 pub(crate) struct BulkDelete {
     pub(crate) targets: Vec<(ServerKey, String)>,
-    /// Whether their worktrees go too. `None` while the dialog doesn't offer it, as in the session menu's.
-    pub(crate) worktrees: Option<bool>,
+    pub(crate) worktrees: quati_feature_session_menu::WorktreeChoice,
 }
 
 /// `server`'s setting for deleting worktrees with their sessions arrived.
 pub(crate) fn worktree_default(s: &mut App, server: &ServerKey, on: bool) {
-    let waits = |bulk: &BulkDelete| bulk.worktrees.is_none() && bulk.targets.iter().any(|(srv, _)| srv == server);
+    let waits = |bulk: &BulkDelete| bulk.targets.iter().any(|(srv, _)| srv == server);
     if s.kernel.slots.untracked(&SIDEBAR_SELECTION).confirm_delete.as_ref().is_some_and(waits)
         && let Some(bulk) = &mut s.kernel.slots.get_mut(&SIDEBAR_SELECTION).confirm_delete
     {
-        bulk.worktrees = Some(on);
+        bulk.worktrees.loaded(server, on);
     }
 }
 
