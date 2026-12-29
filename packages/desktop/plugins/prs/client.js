@@ -95,8 +95,13 @@ async function load(Process, cwd, route, measure) {
         return JSON.parse(result.stdout);
     }
 
-    if (route.tab === "branch") {
-        const pr = await gh(["pr", "view", "--json", `${fields},state`]);
+    // The pull request a conversation follows, by branch or by pin. Null once it is not open
+    // anymore, so the header moves on to the next one or to nothing.
+    if (route.tab === "branch" || route.tab === "link") {
+        const args = ["pr", "view"];
+        if (route.tab === "link") args.push(route.pr?.url || String(route.pr?.number));
+        args.push("--json", `${fields},state`);
+        const pr = await gh(args);
         return pr.state === "OPEN" ? reference(pr) : null;
     }
     if (!route.pr) {

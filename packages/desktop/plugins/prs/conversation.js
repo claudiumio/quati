@@ -47,6 +47,8 @@ module.exports = function conversation(ctx, env) {
     // request pins another one, as a review of a branch that isn't checked out.
     const linked = Store.SessionValue("linked", { pr: null });
     let branch = null;
+    // The pinned pull request's own answer, on the same clock as the branch's.
+    let pin = null;
     const changed = ctx.CreateSignal();
     const search = ctx.CreateEditor("");
     search.Changed.Connect(() => changed.Fire());
@@ -54,7 +56,8 @@ module.exports = function conversation(ctx, env) {
         changed.Fire();
         refreshBadges();
     });
-    // One view per tab, `<sessionId>\n<tab>`: its route, loading state and diff.
+    // One view per tab, `<sessionId>\n<tab>`, holding the folder it was read in: its route,
+    // loading state and diff.
     const tabs = new Map();
     // The session whose query the filter editor holds.
     let querySession = null;
@@ -69,6 +72,7 @@ module.exports = function conversation(ctx, env) {
             tabs.clear();
             querySession = null;
             branch = null;
+            pin = null;
             badgeQueue.length = 0;
             badgeDirs.clear();
             badgeRefreshTimer?.cancel?.();
@@ -96,7 +100,7 @@ module.exports = function conversation(ctx, env) {
         const rows = env.ligado.Get() ? badgeSessions() : [];
         const wanted = new Map();
         for (const session of rows) {
-            const pinned = linked.Get(session.id)?.pr;
+            const pinned = followed(session);
             const pr = pinned?.number ? pinned : badgeDirs.get(session.directory)?.pr;
             if (pr?.number) wanted.set(session.id, `#${pr.number}`);
             if (!pinned?.number) queueBranchBadge(session.directory);
@@ -148,9 +152,10 @@ module.exports = function conversation(ctx, env) {
     }
 
     function scheduleBadges() {
-        if (typeof Sessions.SetOwner !== "function" || badgeTimer) return;
+        if (badgeTimer) return;
         badgeTimer = task.delay(0.25, () => {
             badgeTimer = null;
+            forgetMovedTabs();
             refreshBadges();
         });
     }
@@ -192,15 +197,28 @@ module.exports = function conversation(ctx, env) {
         }
     }
 
-    function record(sessionId, tab) {
+    // A session that moved keeps its ID, not its folder: the views read in the old folder go
+    // away, so the strip never draws another project's pull requests.
+    function forgetMovedTabs() {
+        let dropped = false;
+        for (const [key, tab] of tabs) {
+            const session = Sessions.Get(tab.sessionId);
+            if (session != null && session.directory === tab.directory) continue;
+            tabs.delete(key);
+            dropped = true;
+        }
+        if (dropped) changed.Fire();
+    }
+
+    function record(sessionId, directory, tab) {
         const key = `${sessionId}\n${tab}`;
         const held = tabs.get(key);
-        if (held) {
+        if (held && held.directory === directory) {
             tabs.delete(key);
             tabs.set(key, held);
             return held;
         }
-        const fresh = { key, sessionId, tab, ref: null, state: null, diff: null, query: "" };
+        const fresh = { key, sessionId, directory, tab, ref: null, state: null, diff: null, query: "" };
         tabs.set(key, fresh);
         trim(key);
         return fresh;
@@ -210,6 +228,13 @@ module.exports = function conversation(ctx, env) {
     // answered once the tab loaded.
     function remember(tab, pr) {
         if (pr == null || pr.number == null) return tab.ref;
+        // Another repository's pull request with the same number starts the tab over, and so does
+        // a newer URL for this one: the route, the data and the title all belong to the old one.
+        if (pr.url && tab.ref?.url && pr.url !== tab.ref.url) {
+            tab.ref = null;
+            tab.state = null;
+            tab.diff = null;
+        }
         const held = tab.ref || {};
         const next = { ...held, ...pr };
         next.url = pr.url || held.url;
@@ -219,9 +244,19 @@ module.exports = function conversation(ctx, env) {
         return next;
     }
 
+    // The pull request a conversation pins, while it still belongs to the folder it was pinned in.
+    // A session that moved keeps its ID but not its repository, so the pin waits for it to return.
+    function followed(session) {
+        const follow = linked.Get(session.id);
+        const pr = follow?.pr;
+        if (!pr?.number) return null;
+        if (follow.directory && follow.directory !== session.directory) return null;
+        return pr;
+    }
+
     function head(session, refresh) {
-        const pinned = linked.Get(session.id)?.pr;
-        if (pinned) return { pr: pinned, pinned: true };
+        const pinned = followed(session);
+        if (pinned) return pinHead(session, pinned, refresh);
         const cached = branch?.directory === session.directory ? branch : null;
         if (!cached || (cached.kind === "ready" && (refresh || Date.now() - cached.at >= HEAD_TTL_MS))) {
             const request = { kind: "loading", directory: session.directory, pr: cached?.pr };
@@ -252,10 +287,44 @@ module.exports = function conversation(ctx, env) {
         return { pr: cached?.pr, pinned: false };
     }
 
+    // The pin is asked again on the branch's clock: once it merges or closes, the header follows
+    // the branch again, which answers with the next pull request or with nothing.
+    function pinHead(session, pinned, refresh) {
+        const held = pin?.url === pinned.url ? pin : null;
+        if (!held || (held.kind === "ready" && (refresh || Date.now() - held.at >= HEAD_TTL_MS))) {
+            const request = { kind: "loading", directory: session.directory, url: pinned.url, pr: held?.pr ?? pinned };
+            pin = request;
+            task.defer(async () => {
+                if (pin !== request) return;
+                if (!routed(session.id, request.directory)) {
+                    pin = null;
+                    changed.Fire();
+                    return;
+                }
+                // GitHub being unreachable is not proof that the pull request went away.
+                const pr = await require("./client")
+                    .load(Process, session.directory, { tab: "link", pr: pinned })
+                    .catch(() => pinned);
+                if (pin !== request) return;
+                pin = pr == null ? null : { kind: "ready", directory: request.directory, url: request.url, pr, at: Date.now() };
+                if (pr == null) {
+                    // Merged or closed: the branch may already carry the next pull request.
+                    branch = null;
+                    badgeDirs.delete(request.directory);
+                    linked.Set(session.id, { pr: null, directory: request.directory });
+                } else if (pr.title !== pinned.title || pr.state !== pinned.state) {
+                    linked.Set(session.id, { pr: require("./client").reference(pr), directory: request.directory });
+                }
+                changed.Fire();
+            });
+        }
+        return { pr: held?.pr ?? pinned, pinned: true };
+    }
+
     function openPRTab(session, pr) {
         if (!localSession(session) || pr == null || pr.number == null) return;
         const tab = prTab(pr.number);
-        remember(record(session.id, tab), pr);
+        remember(record(session.id, session.directory, tab), pr);
         // The list keeps its own tab beside the pull request's.
         Layout.OpenPanel("main", { sessionId: session.id, instance: HOME, background: true, mode: "append" });
         Layout.OpenPanel("main", { sessionId: session.id, instance: tab });
@@ -266,7 +335,7 @@ module.exports = function conversation(ctx, env) {
         const session = Sessions.Routed();
         if (!localSession(session) || target == null || (!env.ligado.Get() && target.url)) return;
         // A badge click carries only the number: the pinned or cached reference adds its URL.
-        const known = target.url ? null : [linked.Get(session.id)?.pr, badgeDirs.get(session.directory)?.pr].find((pr) => pr?.number === target.number);
+        const known = target.url ? null : [followed(session), badgeDirs.get(session.directory)?.pr].find((pr) => pr?.number === target.number);
         openPRTab(session, known ? { ...known, number: target.number } : target);
     }
 
@@ -304,11 +373,11 @@ module.exports = function conversation(ctx, env) {
             changed,
             t: (key, variables) => I18n.T(key, variables),
             linkedTo(pr) {
-                return linked.Get(session.id)?.pr?.url === pr.url;
+                return followed(session)?.url === pr.url;
             },
             link(pr) {
                 if (!current()) return;
-                linked.Set(session.id, { pr: client.reference(pr) });
+                linked.Set(session.id, { pr: client.reference(pr), directory: session.directory });
                 changed.Fire();
             },
             unlink() {
@@ -389,10 +458,12 @@ module.exports = function conversation(ctx, env) {
                 ui.text(I18n.T("convite"), { wrap: true }),
                 ui.button({ text: I18n.T("ligar"), onPress: () => env.liga(true) }),
             ]);
-            if (!routed(props.sessionId, props.directory)) return null;
+            // The session carries its current folder; the panel was opened with the old one when
+            // it moved.
+            if (!routed(props.sessionId, session.directory)) return null;
             const tab = props.instance || HOME;
             if (tab !== HOME && tabNumber(tab) == null) return null;
-            const held = record(session.id, tab);
+            const held = record(session.id, session.directory, tab);
             if (tab === HOME) {
                 // The filter belongs to the session whose list shows.
                 if (querySession !== session.id) {
@@ -430,7 +501,7 @@ module.exports = function conversation(ctx, env) {
             const ui = require("@quati/ui");
             changed.Version();
             const session = Sessions.Routed();
-            if (!routed(props.sessionId, props.directory)) return null;
+            if (!routed(props.sessionId, session.directory)) return null;
             const state = head(session);
             if (state.pr == null) return null;
             const pr = state.pr;
@@ -487,9 +558,8 @@ module.exports = function conversation(ctx, env) {
         },
     });
 
-    if (typeof Sessions.SetOwner === "function") {
-        refreshBadges();
-        if (typeof Sessions.Changed?.Connect === "function") Sessions.Changed.Connect(scheduleBadges);
-        if (typeof Sessions.RoutedChanged?.Connect === "function") Sessions.RoutedChanged.Connect(scheduleBadges);
-    }
+    // Moved sessions forget their tabs whether or not this host draws owner badges.
+    if (typeof Sessions.Changed?.Connect === "function") Sessions.Changed.Connect(scheduleBadges);
+    if (typeof Sessions.RoutedChanged?.Connect === "function") Sessions.RoutedChanged.Connect(scheduleBadges);
+    if (typeof Sessions.SetOwner === "function") refreshBadges();
 };
