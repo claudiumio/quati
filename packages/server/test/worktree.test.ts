@@ -274,3 +274,55 @@ live(
     }),
   30_000,
 )
+
+live("deleting a session deletes its worktree only when asked, whatever the settings say", () =>
+  Effect.gen(function* () {
+    const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("quati-worktree-cleanup-")))
+    const directory = path.join(tmp.path, "repo")
+    yield* Effect.promise(async () => {
+      await fs.mkdir(directory)
+      await initRepo(directory)
+      await Bun.write(
+        path.join(directory, "quati.json"),
+        JSON.stringify({ worktree: { directory: path.join(tmp.path, "worktrees") } }),
+      )
+      await $`git add quati.json`.cwd(directory).quiet()
+      await $`git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -m config`
+        .cwd(directory)
+        .quiet()
+    })
+    const server = yield* startServer(path.join(tmp.path, "config"))
+    const api = Quati.make({ baseUrl: server.base, headers: server.headers })
+    yield* Effect.promise(async () => {
+      const projectID = (await api.session.create({ location: { directory } })).projectID
+      const start = async (name: string) => {
+        const worktree = await api.worktree.create({ projectID, name })
+        const session = await api.session.create({ location: { directory: worktree.directory } })
+        return { sessionID: session.id, directory: worktree.directory }
+      }
+      const listed = async (target: string) =>
+        (await api.worktree.list({ projectID })).some((item) => item.directory === target)
+      // The worktree goes after the reply.
+      const gone = async (target: string) => {
+        while (await listed(target)) await Bun.sleep(20)
+        await expect(Bun.file(target).stat()).rejects.toMatchObject({ code: "ENOENT" })
+      }
+      expect(await api.experimental.worktree.cleanup.get()).toEqual({ inactiveDays: null, onSessionDelete: false })
+
+      const settings = { inactiveDays: 30, onSessionDelete: true }
+      expect(await api.experimental.worktree.cleanup.update(settings)).toEqual(settings)
+      expect(await api.experimental.worktree.cleanup.get()).toEqual(settings)
+      const declined = await start("declined")
+      await api.session.remove({ sessionID: declined.sessionID, "experimental.worktree": false })
+      // The setting is only a default for clients to show: a request that doesn't ask keeps the worktree.
+      const omitted = await start("omitted")
+      await api.session.remove({ sessionID: omitted.sessionID })
+      // Cleanups run one at a time, so a wrong one above would finish before this.
+      const asked = await start("asked")
+      await api.session.remove({ sessionID: asked.sessionID, "experimental.worktree": true })
+      await gone(asked.directory)
+      expect(await listed(declined.directory)).toBe(true)
+      expect(await listed(omitted.directory)).toBe(true)
+    })
+  }),
+)

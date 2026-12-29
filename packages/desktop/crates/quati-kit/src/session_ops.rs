@@ -36,7 +36,27 @@ struct FormReplyBody<'a> {
     answer: &'a Value,
 }
 
+/// When the server deletes the worktrees it made (`/api/experimental/worktree/cleanup`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorktreeCleanup {
+    /// Days without session activity before a worktree is deleted; `None` never does.
+    pub inactive_days: Option<u32>,
+    /// Whether the option to delete a session's worktree with it starts checked.
+    pub on_session_delete: bool,
+}
+
+const WORKTREE_CLEANUP_PATH: &str = "/api/experimental/worktree/cleanup";
+
 impl Server {
+    pub async fn worktree_cleanup(&self) -> Result<WorktreeCleanup, WireError> {
+        self.get_json_with(WORKTREE_CLEANUP_PATH, |bytes| serde_json::from_slice(bytes).map_err(|e| e.to_string())).await
+    }
+
+    pub async fn set_worktree_cleanup(&self, value: WorktreeCleanup) -> Result<(), WireError> {
+        self.write("PUT", WORKTREE_CLEANUP_PATH, Some(serde_json::json!(value))).await.map(|_| ())
+    }
+
     /// Runs `command` in the session's directory; the server reports it as `shell.*` events.
     /// Waits until the command finishes (`packages/app/src/composer/submit.ts`), with no 15 s cap.
     pub async fn shell(&self, session: &str, id: Option<&str>, command: &str) -> Result<(), WireError> {

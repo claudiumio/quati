@@ -155,6 +155,8 @@ export interface Interface {
       force: boolean
     }) => Effect.Effect<void, WorktreeError>
     readonly list: (repository: Repository) => Effect.Effect<readonly Worktree[], WorktreeError>
+    /** Whether HEAD has commits no branch, remote branch or tag reaches, which removing the worktree would lose. */
+    readonly orphans: (repository: Repository) => Effect.Effect<boolean>
   }
   readonly index: {
     readonly ignored: (input: {
@@ -1443,12 +1445,26 @@ const layer = Layer.effect(
         )
     })
 
+    const worktreeOrphans = Effect.fn("Git.worktree.orphans")(function* (repository: Repository) {
+      const result = yield* run(repository.worktree, proc, [
+        "rev-list",
+        "--max-count=1",
+        "HEAD",
+        "--not",
+        "--branches",
+        "--remotes",
+        "--tags",
+      ])
+      // A HEAD git can't read counts as unsaved work.
+      return result.exitCode !== 0 || result.text.trim() !== ""
+    })
+
     return Service.of({
       repo: { discover, fingerprint, clone, create },
       remote: { get: remote },
       history: { head, branch, defaultRemoteBranch: remoteHead, rootCommits: roots },
       sync: { fetchRemotes: fetch, fetchBranch, checkoutRemoteBranch: checkout, resetHard: reset },
-      worktree: { create: worktreeCreate, remove: worktreeRemove, list: worktreeList },
+      worktree: { create: worktreeCreate, remove: worktreeRemove, list: worktreeList, orphans: worktreeOrphans },
       index: { ignored },
       tree: { capture: captureTree, files: treeFiles, diff: treeDiff, restore },
       objects: { pack: packObjects },

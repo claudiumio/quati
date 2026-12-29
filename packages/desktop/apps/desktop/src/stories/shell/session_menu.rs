@@ -13,7 +13,7 @@ use crate::view;
 use crate::{App, Route};
 
 pub const VARIANTS: &[(&str, usize)] =
-    &[("Tab menu", 0), ("Home row menu", 1), ("Header menu", 2), ("Renaming a tab", 3), ("Renaming a row", 4), ("Renaming the title", 5), ("Delete", 6)];
+    &[("Tab menu", 0), ("Home row menu", 1), ("Header menu", 2), ("Renaming a tab", 3), ("Renaming a row", 4), ("Renaming the title", 5), ("Delete", 6), ("Delete in a worktree", 7)];
 pub const KEYS: &[Trigger] = &[
     replay(open),
     Trigger { key: 'm', label: "Open the real menu", run: |s, tx| native(s, tx) },
@@ -54,7 +54,14 @@ fn open(s: &mut App, _: &mut Play<App>) {
             m.hot = Some("rename".into());
         }
         3..=5 => start(s, false),
-        _ => { let id = first(s); s.ask_delete(&id) }
+        v => {
+            let id = first(s);
+            s.ask_delete(&id);
+            if v == 7 {
+                let server = crate::servers::runtime::active(s).clone();
+                quati_feature_session_menu::worktree_default(s, server, true, &mut Tx::default());
+            }
+        }
     }
 }
 
