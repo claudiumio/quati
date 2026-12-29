@@ -3,48 +3,48 @@
   "app": "quati",
   "artifact": "desktop-rune",
   "channel": "dev",
-  "sequence": 2201,
-  "commit": "b393c186f47e78bbf6675918a873938fc832d470",
+  "sequence": 2701,
+  "commit": "4aaa55275ecf3a74c772c884fa1c6c2012f4926a",
   "release": {
-    "version": "0.0.0-dev-22",
+    "version": "0.0.0-dev-27",
     "rollout_percent": 100,
-    "notes": "## What changed\n\nAutomatic development build from `main` at `b393c18` — Merge pull request #38 from claudiumio/pull-requests-tabs.\n\n- **feat(desktop): open each pull request in its own sidebar tab** — feat(desktop): open each pull request in its own sidebar tab ([#38](https://github.com/claudiumio/quati/pull/38))\n\n### Merged pull requests\n\n- [#38](https://github.com/claudiumio/quati/pull/38) — feat(desktop): open each pull request in its own sidebar tab (@claudiumio)\n",
+    "notes": "## What changed\n\nAutomatic development build from `main` at `4aaa552` — Merge pull request #46 from claudiumio/prs-rich-comments.\n\n- **feat(core): delete unused worktrees automatically** — feat(core): delete unused worktrees automatically ([#37](https://github.com/claudiumio/quati/pull/37))\n- **fix(desktop): forget a moved session pull request tabs on route change** — fix(desktop): forget a moved session pull request tabs on route change ([#40](https://github.com/claudiumio/quati/pull/40))\n- **fix(desktop): tell the header when GitHub could not be read** — fix(desktop): tell the header when GitHub could not be read ([#41](https://github.com/claudiumio/quati/pull/41))\n- **feat(desktop): show commits and resolved threads in pull request conversation** — feat(desktop): show commits and resolved threads in pull request conversation ([#44](https://github.com/claudiumio/quati/pull/44))\n- **feat(desktop): render avatars, alerts and rich Markdown in PR comments** — feat(desktop): render avatars, alerts and rich Markdown in PR comments ([#46](https://github.com/claudiumio/quati/pull/46))\n\n### Merged pull requests\n\n- [#37](https://github.com/claudiumio/quati/pull/37) — feat(core): delete unused worktrees automatically (@claudiumio)\n- [#40](https://github.com/claudiumio/quati/pull/40) — fix(desktop): forget a moved session pull request tabs on route change (@claudiumio)\n- [#41](https://github.com/claudiumio/quati/pull/41) — fix(desktop): tell the header when GitHub could not be read (@claudiumio)\n- [#44](https://github.com/claudiumio/quati/pull/44) — feat(desktop): show commits and resolved threads in pull request conversation (@claudiumio)\n- [#46](https://github.com/claudiumio/quati/pull/46) — feat(desktop): render avatars, alerts and rich Markdown in PR comments (@claudiumio)\n",
     "targets": {
       "macos-arm64": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-22-macos-arm64.zip",
-        "size": 189648393,
-        "sha256": "33f2edb855626b595146edbb4cf9a9f9a35649386306026ca47ed588b2b4a475",
-        "signature": "9fIppvwbtfzzHL3NLDzzwzM5boQO40bMPi35+cegQQBXmVepUYncsp8cjw776p4jAmMvDm3bgubS+sAeAgEDDQ=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-27-macos-arm64.zip",
+        "size": 189818344,
+        "sha256": "3679bdb8c66a6c1d659b091c814ffe4e7c874513c2322cf5fecc04ad13c402cf",
+        "signature": "ZbSP5mKYSXDHCxdsE715uMWEewOfyB2pXvGTufDthXxIJiqWcLZIAcfY+ab1v41XXGLxwLwycNn2aPbEYoxIBg=="
       },
       "macos-arm64-dmg": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-22-macos-arm64.dmg",
-        "size": 142540841,
-        "sha256": "8c430a6608a392cb899d7ae63052787ac8683f289938ac4e1a7cc98c67a13748",
-        "signature": "q4fSR2SK5PEBf/LL9WpJiyZU/pLBwpYWwUtean1tFAJgSMHScA78KpJerDA2RK9ws/gZCU/PCuIoBwoD9gLxCg=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-27-macos-arm64.dmg",
+        "size": 142711075,
+        "sha256": "5ec1775b6f765be03e2615891b2985046f4c14d025197dad783d0e1f1bda977f",
+        "signature": "zq6TF7AD7mOX8cF0XjwAXP0kiVsuk1TQgxToK/AKQzGkmBIi9ZKLX8Nq3d/aV/lC3+JWxYU7Kk2lGW7R3nOYDg=="
       },
       "windows-x64": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-22-windows-x64.zip",
-        "size": 208909577,
-        "sha256": "02380e26e9c1a723a46f955663dfcbff5783ae7527ae1c616266af1b55b7bea7",
-        "signature": "S2m8Y9Sb+0B1H5gGXbC1IXUq98BWDuHe/r2wxTWdClhhvQ2mr68o3Sv5qMeDKt6oqsvUxyvv9EYa4f9bKF6iBg=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-27-windows-x64.zip",
+        "size": 209110818,
+        "sha256": "ed9cd3756809cf104b13099d24a54dd80248f33f4bb47fdb8a219720e38e64f1",
+        "signature": "Qz+dv/GWTRJTTGfgNN72qYowbyt1Ko+v9U2EoNJLuzt3Yk+FNcW9SZbeOZ70hYAz54tVS6QFVq+Sa/j1S9y0DQ=="
       },
       "windows-x64-setup": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-22-windows-x64-setup.exe",
-        "size": 209964032,
-        "sha256": "167f145f07241bdf4cccbbf1106a7de4bfaaeae7714485bcd46cb692b9d9ed6f",
-        "signature": "itip6pjSkiELHoM+/GOyBR/w2qkcZlbC5PTrrDWwIXU3LTq3RHOcpM5IKH5R4O16MafR+v0/a/GO2yHHxXvmBw=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-27-windows-x64-setup.exe",
+        "size": 210165248,
+        "sha256": "2b410368d1d7aa8f6c823a258a6acf4ae7236f4dcd1df9bb95784e3ad3a59e68",
+        "signature": "bKVko2LheelBNkbz8I8E3TURkl4UAd0vAOmT5hQ85sAAUaQNIdK7PvliUutW51c7KTo11KM3LkA8r7mwGOwaAg=="
       },
       "linux-x64-appimage": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-22-linux-x64.AppImage",
-        "size": 190859768,
-        "sha256": "5ebb9aa9a53bccf3b856a7ea16b991298c4c544b67cde57c03090337ae54c838",
-        "signature": "LKuwHDQDkUh8tZJodfiE70dwQnQ08B2A8se9AYCYi6c6WwnkLx9BfCsYoXawdU7SR36LD2NWnWiti4QNas0MCg=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-27-linux-x64.AppImage",
+        "size": 191089144,
+        "sha256": "9fca34faf3fa022b28ebb3c615cb639d8fb703919dc7acc4a1af4546231489bc",
+        "signature": "PnH7STD9TkIFigGJXW0YSwsgAf0+n7bZb7W2Wxe5h/vi7ducLQ9X6dRUzDB84EzmtBxu1NUH7PBJ6PFVtGglAQ=="
       },
       "linux-x64-deb": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-22-linux-x64.deb",
-        "size": 151193128,
-        "sha256": "861e70f66d158bec1940c67861bf07007e66ed24bd3b755b0bbad8a4fb069fab",
-        "signature": "ekrDQ6rY/XV4ZPeG+wIN5MsiDBXzgbY8JTPW0pHCoT+SpO5pQSdHft4NzmmQgsX2G9avPEQwj+2UD8t0iN10Bg=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-27-linux-x64.deb",
+        "size": 151312024,
+        "sha256": "967363d35a2342733b45c638c555bb4858bc4b022d2a365015c4f79eed1007bd",
+        "signature": "4vpURa83FzKDzTQLUNoIiDwqmdKjvDllOxCZFnPss+Eo2ZrjLpeN6AFnxwjCEElCR+7R0pgZMuLsjtVogTUBDw=="
       }
     }
   }
