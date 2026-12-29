@@ -17,6 +17,7 @@ import { Job } from "@quati/core/job"
 import { AbsolutePath } from "@quati/core/schema"
 import { Session } from "@quati/core/session"
 import { Snapshot } from "@quati/core/snapshot"
+import { ContextIndex } from "@quati/core/context-index/service"
 import { SessionCompaction } from "@quati/core/session/compaction"
 import { SessionContext } from "@quati/core/session/context"
 import { SessionInbox } from "@quati/core/session/inbox"
@@ -824,6 +825,7 @@ export class App {
         Config.node,
         Snapshot.node,
         SessionCompaction.node,
+        ContextIndex.node,
         SessionContext.node,
         LayerNodePlatform.aiClient,
         SessionRunnerLLM.node,

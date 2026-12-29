@@ -9,6 +9,8 @@ import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
 import { aiClient } from "@quati/core/effect/app-node-platform"
 import { LayerNode } from "@quati/util/effect/layer-node"
 import { Bus } from "@quati/core/bus"
+import { ContextIndex } from "@quati/core/context-index/service"
+import { ContextIndexMemory } from "@quati/core/context-index/memory"
 import { EventTable } from "@quati/core/event/sql"
 import { Instructions } from "@quati/core/instructions/index"
 import { Flag } from "@quati/core/flag"
@@ -35,6 +37,7 @@ import { Session } from "@quati/core/session"
 import { Location } from "@quati/core/location"
 import { Project } from "@quati/core/project"
 import { ProjectTable } from "@quati/core/project/sql"
+import { Global } from "@quati/util/global"
 import { App } from "@quati/core/app"
 import { Agent } from "@quati/core/agent"
 import { Model } from "@quati/core/model"
@@ -47,6 +50,7 @@ import { DateTime, Deferred, Effect, Fiber, Layer, Schema, Stream, Tracer } from
 import { TestClock } from "effect/testing"
 import { asc, eq, inArray, sql } from "drizzle-orm"
 import { testEffect } from "./lib/effect"
+import { tempGlobalLayer } from "./fixture/global"
 import { languageModel } from "../../ai/test/lib/model"
 
 let requests: LLMRequest[] = []
@@ -118,6 +122,7 @@ const layer = AppNodeBuilder.build(
     SessionProjector.node,
     SessionStore.node,
     SessionCompaction.node,
+    ContextIndex.node,
     SessionModelRequest.node,
     PluginHooks.node,
   ]),
@@ -125,11 +130,13 @@ const layer = AppNodeBuilder.build(
     Bus.node.replace(Bus.configured({ persist: true })),
     aiClient.replace(client),
     Location.node.replace(Location.boundNode({ directory: AbsolutePath.make("/project") })),
+    Global.node.replace(tempGlobalLayer),
   ],
 )
 // Tests channels keep flags off; the subagent tests turn theirs on.
 const it = testEffect(layer)
 const flagged = testEffect(layer.pipe(Layer.provide(Layer.succeed(Flag.Overrides, "compaction_jobs"))))
+const searchable = testEffect(layer.pipe(Layer.provide(Layer.succeed(Flag.Overrides, "context_index"))))
 
 it.effect("compaction describes tool media without embedding base64", () =>
   Effect.gen(function* () {
@@ -2036,5 +2043,56 @@ flagged.effect("a fork drops the subagents and background jobs its parent's chec
     expect(forked).toMatchObject({ type: "compaction", metadata: { recent: "[User]: Kept question" } })
     expect(forked?.metadata).not.toHaveProperty("subagents")
     expect(forked?.metadata).not.toHaveProperty("background")
+  }),
+)
+searchable.effect("searchable compaction indexes discarded messages and adds a search note", () =>
+  Effect.gen(function* () {
+    requests = []
+    const compaction = yield* SessionCompaction.Service
+    yield* compaction.transform((editor) => editor.configure({ mode: "searchable" }))
+    const session = yield* insertSession(Session.ID.make("ses_searchable_memory"))
+    const messages = [
+      textUser("The walrus_migration flag must stay disabled."),
+      textUser("Latest request should stay recent."),
+    ]
+    yield* storeMessages(session.id, messages)
+    expect(yield* compactManually(session, messages)).toEqual({ status: "completed" })
+
+    const [stored] = yield* SessionStore.Service.use((store) => store.context(session.id))
+    expect(stored).toMatchObject({
+      type: "compaction",
+      summary: expect.stringContaining("quati.context.search"),
+      metadata: { memory: { status: "indexed", messages: 1 } },
+    })
+
+    const index = yield* ContextIndex.Service
+    const hits = yield* index.search({ query: "walrus_migration" })
+    expect(hits).toHaveLength(1)
+    expect(hits[0]).toMatchObject({ source: ContextIndexMemory.source(session.id, messages[0]!.id) })
+    expect(hits[0]?.snippet).toContain("walrus_migration")
+    const storedMessage = yield* SessionStore.Service.use((store) => store.message(messages[0]!.id))
+    expect(storedMessage?.message.type === "user" ? ContextIndexMemory.text(storedMessage.message) : undefined).toBe(
+      "[User]: The walrus_migration flag must stay disabled.",
+    )
+  }),
+)
+
+it.effect("searchable compaction falls back to standard when the context index is off", () =>
+  Effect.gen(function* () {
+    requests = []
+    const compaction = yield* SessionCompaction.Service
+    yield* compaction.transform((editor) => editor.configure({ mode: "searchable" }))
+    const session = yield* insertSession(Session.ID.make("ses_searchable_fallback"))
+    const messages = [textUser("Old walrus_migration detail."), textUser("Latest request stays recent.")]
+    yield* storeMessages(session.id, messages)
+    expect(yield* compactManually(session, messages)).toEqual({ status: "completed" })
+
+    const [stored] = yield* SessionStore.Service.use((store) => store.context(session.id))
+    expect(stored).toMatchObject({
+      type: "compaction",
+      summary: expect.stringContaining("fell back to the standard mode"),
+      metadata: { memory: { status: "unavailable", reason: "the context index is turned off" } },
+    })
+    expect(yield* ContextIndex.Service.use((index) => index.search({ query: "walrus_migration" }))).toEqual([])
   }),
 )

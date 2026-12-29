@@ -2,16 +2,21 @@ export * as ContextSearchTools from "./context-search.js"
 
 import { ToolFailure } from "@quati/ai/effect"
 import type { Context } from "@quati/plugin/effect/plugin"
-import { Effect, Schema } from "effect"
+import { Effect, Schema, Stream } from "effect"
+import { Bus } from "../../bus.js"
 import { ContextIndex } from "../../context-index/service.js"
+import { ContextIndexMemory } from "../../context-index/memory.js"
 import { Flag } from "../../flag.js"
 import { Permission } from "../../permission.js"
+import { SessionEvent } from "../../session/event.js"
+import { SessionMessage } from "../../session/message.js"
+import { SessionStore } from "../../session/store.js"
 import { Skill } from "../../skill.js"
 
 export const SearchInput = Schema.Struct({
   query: Schema.String.annotate({
     description:
-      "Words or phrases to find in indexed output. Any word may match; rarer words rank first. Accents are ignored.",
+      "Words or phrases to find in indexed output, skill sections, or compacted session memory. Any word may match; rarer words rank first. Accents are ignored.",
   }),
   source: Schema.optionalKey(Schema.String).annotate({
     description: "Limit the search to one source ID, such as the one a previous hit returned.",
@@ -56,18 +61,26 @@ export const Plugin = {
     const skills = yield* Skill.Service
     const permission = yield* Permission.Service
     const flags = yield* Flag.Service
+    const bus = yield* Bus.Service
+    const store = yield* SessionStore.Service
+    yield* bus.subscribe(SessionEvent.Deleted).pipe(
+      Stream.runForEach((event) =>
+        index.purgePrefix(ContextIndexMemory.prefix(event.data.sessionID)).pipe(Effect.ignore),
+      ),
+      Effect.forkScoped({ startImmediately: true }),
+    )
     yield* ctx.tool
       .transform((editor) => {
         if (!flags.current().context_index.enabled) return
         editor.namespace({
           name: "quati.context",
           description:
-            "Search the project's context index of oversized tool output and skill sections. Pointer hits name the backing file and exact line range; skill hits return the stored section text.",
+            "Search the project's context index of oversized tool output, skill sections, and this session's compacted memory. Pointer hits name the backing file and exact line range; stored-content hits return the exact text.",
         })
         editor.add({
           name: "search",
           description:
-            "Search the project's index of oversized tool output and loaded skill sections. Matches words anywhere in the indexed skeleton and returns snippets with pointers to the full file, or the exact stored text of a skill section. A pointer gives path and startLine/endLine: read exact text with read({ path, offset: startLine, limit }). Use source to narrow to one item from a previous hit.",
+            "Search the project's index of oversized tool output, loaded skill sections, and this session's compacted memory. Matches words anywhere in the indexed skeleton and returns snippets with pointers to the full file, or the exact stored text of a skill section or compacted message. A pointer gives path and startLine/endLine: read exact text with read({ path, offset: startLine, limit }). Use source to narrow to one item from a previous hit.",
           input: SearchInput,
           output: SearchOutput,
           options: { namespace: "quati.context", codemode: { idempotent: true } },
@@ -83,6 +96,16 @@ export const Plugin = {
               })
               const checked = yield* Effect.forEach(hits, (hit) =>
                 Effect.gen(function* () {
+                  if (hit.source.startsWith("memory:")) {
+                    const prefix = ContextIndexMemory.prefix(context.sessionID)
+                    if (!hit.source.startsWith(prefix)) return undefined
+                    const messageID = SessionMessage.ID.make(hit.source.slice(prefix.length))
+                    const found = yield* store.message(messageID)
+                    if (found === undefined || found.sessionID !== context.sessionID) {
+                      return { ...hit, stale: true, snippet: "Stale: the session message was not found." }
+                    }
+                    return { ...hit, content: ContextIndexMemory.text(found.message) }
+                  }
                   if (!hit.source.startsWith("skill:")) return hit
                   const id = Skill.ID.make(hit.source.slice("skill:".length))
                   if ((yield* skills.get(id)) === undefined) return undefined

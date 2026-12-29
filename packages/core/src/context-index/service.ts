@@ -34,6 +34,8 @@ export interface Interface {
   readonly search: (input: Store.SearchInput) => Effect.Effect<ReadonlyArray<Hit>>
   readonly stats: () => Effect.Effect<Store.Stats>
   readonly purge: (source?: string) => Effect.Effect<void>
+  /** Removes every source whose ID begins with `prefix`. */
+  readonly purgePrefix: (prefix: string) => Effect.Effect<void>
 }
 
 export class Service extends Context.Service<Service, Interface>()("@quati/ContextIndex") {}
@@ -133,6 +135,13 @@ const layer = Layer.effect(
           const index = yield* opened
           if (index.db === undefined) return
           yield* Store.purge(index.db, source)
+        }),
+      purgePrefix: (prefix) =>
+        Effect.gen(function* () {
+          if (!(yield* on)) return
+          const index = yield* opened
+          if (index.db === undefined) return
+          yield* Store.purgePrefix(index.db, prefix)
         }),
     })
   }),

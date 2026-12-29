@@ -287,6 +287,28 @@ export const stats = Effect.fn("ContextIndexStore.stats")(function* (db: Db) {
   return row ?? { sources: 0, chunks: 0, bytes: 0 }
 })
 
+/** Removes every source whose ID starts with `prefix`, used for a session's indexed memory. */
+export const purgePrefix = Effect.fn("ContextIndexStore.purgePrefix")(function* (db: Db, prefix: string) {
+  yield* db
+    .transaction(
+      () =>
+        Effect.gen(function* () {
+          yield* db
+            .run(
+              sql`DELETE FROM context_index_chunk WHERE source_id IN (
+                SELECT id FROM context_index_source WHERE substr(id, 1, ${prefix.length}) = ${prefix}
+              )`,
+            )
+            .pipe(Effect.orDie)
+          yield* db
+            .run(sql`DELETE FROM context_index_source WHERE substr(id, 1, ${prefix.length}) = ${prefix}`)
+            .pipe(Effect.orDie)
+        }),
+      { behavior: "immediate" },
+    )
+    .pipe(Effect.orDie)
+})
+
 /** Removes one source, or every source. Nothing is left behind for a rebuild to inherit. */
 export const purge = Effect.fn("ContextIndexStore.purge")(function* (db: Db, source?: string) {
   yield* db

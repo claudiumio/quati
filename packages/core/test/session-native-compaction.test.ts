@@ -12,6 +12,7 @@ import { Location } from "@quati/core/location"
 import { Project } from "@quati/core/project"
 import { ProjectTable } from "@quati/core/project/sql"
 import { AbsolutePath } from "@quati/core/schema"
+import { ContextIndex } from "@quati/core/context-index/service"
 import { SessionCompaction } from "@quati/core/session/compaction"
 import { SessionEvent } from "@quati/core/session/event"
 import { SessionHistory } from "@quati/core/session/history"
@@ -39,6 +40,7 @@ const it = testEffect(
       SessionInbox.node,
       SessionStore.node,
       SessionCompaction.node,
+      ContextIndex.node,
       SessionModelRequest.node,
       PluginHooks.node,
       aiClient,
