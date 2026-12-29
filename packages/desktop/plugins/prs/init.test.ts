@@ -28,7 +28,10 @@ function desktop() {
         },
         Sessions: { Routed: () => ({ ...session }), Get: () => session },
         Server: { IsLocal: () => true },
-        Layout: { OpenPanel: (id: string, options: any) => opened.push([id, options?.sessionId]) },
+        Layout: {
+            OpenPanel: (id: string, options: any) =>
+                opened.push([id, options?.sessionId ?? null, options?.instance ?? null, options?.background === true]),
+        },
         Process: { RunAsync: async () => ({ ok: true, stdout: "[]" }) },
         Composer: { Active: () => false },
         System: { OpenExternal() {} },
@@ -78,7 +81,7 @@ function desktop() {
 
 test("os PRs ficam na barra lateral direita, sem UI de PR na esquerda", () => {
     const app = desktop();
-    expect(app.panels.map((panel) => [panel.id, panel.title, panel.icon])).toEqual([["main", "GitHub", "pull-request"]]);
+    expect(app.panels.map((panel) => [panel.id, panel.title, panel.icon])).toEqual([["main", "panelTitle", "pull-request"]]);
     expect(app.slots.map((slot) => [slot.id, slot.at])).toEqual([
         ["badges", "sidebar.header"],
         ["pull", "session.header"],
@@ -93,12 +96,24 @@ test("os PRs ficam na barra lateral direita, sem UI de PR na esquerda", () => {
     expect(app.dialogs).toEqual([]);
 });
 
-test("um link de PR no chat abre a aba GitHub da direita", () => {
+test("a lista e cada PR têm abas próprias", () => {
+    const app = desktop();
+    const panel = app.panels[0];
+    expect(panel.list("s1", ["main", "pr-42"]).map((tab: any) => [tab.instance, tab.title, tab.fallback === true, tab.pinned === true])).toEqual([
+        ["main", "panelTitle", true, false],
+        ["pr-42", "#42", false, false],
+    ]);
+});
+
+test("um link de PR no chat abre a aba daquele PR, com a lista ao lado", () => {
     const app = desktop();
     app.enable();
     const link = app.links[0];
     expect(link.match({ href: "https://github.com/example/project/pull/42" })).toBe(true);
     expect(link.match({ href: "https://github.com/example/project/issues/42" })).toBe(false);
     link.open({ href: "https://github.com/example/project/pull/42" });
-    expect(app.opened).toEqual([["main", "s1"]]);
+    expect(app.opened).toEqual([
+        ["main", "s1", "main", true],
+        ["main", "s1", "pr-42", false],
+    ]);
 });

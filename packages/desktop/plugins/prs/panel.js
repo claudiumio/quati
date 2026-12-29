@@ -9,20 +9,44 @@ const interactive = {
     role: "button", focusable: true, radius: 6,
     hover: "surface-hover", press: "surface-press", hoverTransition: "instant",
 };
+// GitHub's own reading of a pull request: open is green, merged purple, closed red, a draft quiet.
 const statuses = {
     open: ["pull-request", "status-success", "openState", "status-success-bg"],
-    draft: ["pull-request", "text-weak", "draft", "surface-1"],
-    merged: ["branch", "status-info", "mergedState", "status-info-bg"],
-    closed: ["circle-x", "status-danger", "closedState", "status-danger-bg"],
+    draft: ["pull-request-draft", "text-weak", "draft", "surface-1"],
+    merged: ["pull-request-merged", "avatar-purple", "mergedState", "surface-1"],
+    closed: ["pull-request-closed", "status-danger", "closedState", "status-danger-bg"],
 };
 const reviews = {
     APPROVED: "approved", REVIEW_REQUIRED: "required", CHANGES_REQUESTED: "changes",
     COMMENTED: "commented", DISMISSED: "dismissed", PENDING: "pending",
 };
+const labelText = {
+    size: 13, weight: "regular", lineHeight: 20, color: "text-muted",
+    truncate: true, shrink: true, minW: 0,
+};
 const groups = {
     failed: ["circle-x", "status-danger"], pending: ["clock", "status-warning"],
     passed: ["circle-check", "status-success"], skipped: ["circle-ban-sign", "text-weak"],
 };
+
+// The state icon of a pull request, for the strip, the header and the session header button.
+function statusIcon(pr) {
+    const look = statuses[client.stateOf(pr)];
+    return look ? look[0] : "pull-request";
+}
+
+// A tab's label in the strip: GitHub's state icon, then the same words the tab is titled with,
+// so the strip measures what it draws.
+function label(pr, number, title) {
+    const look = number == null ? null : statuses[client.stateOf(pr)] || null;
+    return ui.row(
+        { key: number == null ? "pr-label-list" : `pr-label-${number}`, shrink: true, minW: 0, gap: 6, align: "center", help: title },
+        [
+            ui.icon(look ? look[0] : "pull-request", { size: 16, color: look ? look[1] : "text-muted" }),
+            ui.text(title, { ...labelText, tabular: number != null }),
+        ]
+    );
+}
 
 function line() {
     return ui.box({ w: "full", h: 1, shrink: false, fill: "border-weak" });
@@ -38,13 +62,20 @@ function changes(item) {
     ]);
 }
 
+function checksIcon(item, t) {
+    const group = client.rollup(item.statusCheckRollup);
+    const look = groups[group];
+    if (!look) return null;
+    return ui.icon(look[0], { size: 14, color: look[1], help: `${t("checks")} · ${t(group)}` });
+}
+
 // The pull request's number, tinted by the state it is in, so a list reads by status before it
 // reads by title.
-function numberChip(pr, tab) {
-    const status = statuses[pr.isDraft && tab === "open" ? "draft" : tab];
-    return ui.box({ key: `num-${pr.number}`, shrink: false, radius: 5, fill: status[3], px: 5, py: 1 }, [
+function numberChip(pr) {
+    const look = statuses[client.stateOf(pr)] || null;
+    return ui.box({ key: `num-${pr.number}`, shrink: false, radius: 5, fill: look ? look[3] : "surface-1", px: 5, py: 1 }, [
         ui.text(`#${pr.number}`, {
-            size: 12, lineHeight: 18, weight: "semibold", mono: true, tabular: true, color: status[1],
+            size: 12, lineHeight: 18, weight: "semibold", mono: true, tabular: true, color: look ? look[1] : "text-weak",
         }),
     ]);
 }
@@ -60,29 +91,30 @@ function branch(pr) {
 
 function list(panel, rows, narrow) {
     const { t, state } = panel;
-    const from = state.route.tab;
     const nodes = [];
     for (const pr of rows) {
-        const current = from === "open" && client.current(pr, state.data?.branch);
-        const status = statuses[pr.isDraft && from === "open" ? "draft" : from];
+        const current = client.current(pr, state.data?.branch);
+        const look = statuses[client.stateOf(pr)] || statuses.open;
         const info = [
             ui.text(`@${pr.author?.login || "—"}`, { ...meta, truncate: true, maxW: narrow ? 112 : 166 }),
         ];
-        if (pr.isDraft && from === "open") info.push(stat(t("draft"), "text-weak"));
+        if (client.stateOf(pr) === "draft") info.push(stat(t("draft"), "text-weak"));
+        const checks = checksIcon(pr, t);
+        if (checks) info.push(checks);
         if (current) info.push(stat(t("current"), "text-interactive"));
         if (!narrow) info.push(branch(pr));
         const details = [
-            ui.row(row, [numberChip(pr, from), ...info]),
+            ui.row(row, [numberChip(pr), ...info]),
             ui.text(pr.title, { size: 14, lineHeight: 20, weight: "medium", color: "text-strong", wrap: true, maxLines: 3, help: pr.title }),
         ];
         if (narrow) details.push(ui.row(row, [branch(pr)]));
         if (nodes.length) nodes.push(line());
         nodes.push(ui.row({
             ...interactive, key: `pr-${pr.number}`, w: "full", px: 10, py: 12, gap: 10,
-            fill: current ? "accent-subtle" : undefined, label: `${pr.title} #${pr.number} · ${t(status[2])}`,
-            onPress: () => panel.open({ tab: "summary", pr, from }),
+            fill: current ? "accent-subtle" : undefined, label: `${pr.title} #${pr.number} · ${t(look[2])}`,
+            onPress: () => panel.openPR(pr),
         }, [
-            ui.icon(status[0], { size: 17, color: status[1], mt: 2, help: t(status[2]) }),
+            ui.icon(look[0], { size: 17, color: look[1], mt: 2, help: t(look[2]) }),
             ui.col({ ...flex, gap: 4 }, details),
         ]));
     }
@@ -101,9 +133,9 @@ function checks(panel, items) {
         const matches = items.filter((item) => client.checkGroup(item) === group);
         if (!matches.length) continue;
         const [icon, color] = groups[group];
-        const label = `${t(group)}: ${matches.length}`;
-        labels.push(label);
-        counts.push(ui.row({ align: "center", gap: 4, help: label }, [
+        const tip = `${t(group)}: ${matches.length}`;
+        labels.push(tip);
+        counts.push(ui.row({ align: "center", gap: 4, help: tip }, [
             ui.icon(icon, { size: 14, color }), stat(String(matches.length), "text-base"),
         ]));
         if (!expanded) continue;
@@ -215,17 +247,16 @@ function render(panel, canChat, width, branchPr) {
     const { state, open, t } = panel;
     const route = state.route;
     const ready = state.kind === "ready";
-    const pr = ready && route.tab === "summary" ? state.data : route.pr?.title ? route.pr : null;
+    const pr = ready && route.tab === "summary" ? state.data : route.pr || null;
     const narrow = width < 420;
     const inset = narrow ? 12 : 18;
     const rows = ready && !pr ? client.filter(state.data?.items ?? [], state.data?.branch, panel.search.Text()) : [];
+    const linkable = pr && pr.url ? pr : null;
     const bar = [];
-    if (route.pr) {
-        bar.push(ui.iconButton({ key: "back", icon: "arrow-left", label: t("back"), onPress: () => open({ tab: route.from }) }));
-        bar.push(pr ? numberChip(pr, pr.isDraft ? "draft" : pr.state?.toLowerCase() || route.from)
-            : stat(`#${route.pr.number}`, "text-weak"));
+    if (pr) {
+        bar.push(numberChip(pr));
     } else {
-        bar.push(ui.text("Pull requests", heading));
+        bar.push(ui.text(t("panelTitle"), heading));
         if (ready) bar.push(stat(String(rows.length), "text-weak"));
     }
     bar.push(ui.row({ grow: 1 }, []));
@@ -236,41 +267,43 @@ function render(panel, canChat, width, branchPr) {
     }
     if (!route.pr && branchPr) {
         bar.push(ui.button({
-            key: "follow", text: `#${branchPr.number}`, icon: "pull-request", variant: "ghost-muted", size: "small",
-            help: t("branchPR"), onPress: () => open({ tab: "summary", pr: branchPr, from: route.tab }),
+            key: "follow", text: `#${branchPr.number}`, icon: statusIcon(branchPr), variant: "ghost-muted", size: "small",
+            help: t("branchPR"), onPress: () => panel.openPR(branchPr),
         }));
     }
-    if (pr) {
-        const isLinked = panel.linkedTo(pr);
+    if (linkable) {
+        const isLinked = panel.linkedTo(linkable);
         bar.push(narrow
             ? ui.iconButton({
                 key: "link", icon: isLinked ? "check" : "plus", label: t(isLinked ? "unlink" : "link"), pressed: isLinked,
-                onPress: () => (isLinked ? panel.unlink() : panel.link(pr)),
+                onPress: () => (isLinked ? panel.unlink() : panel.link(linkable)),
             })
             : ui.button({
                 key: "link", text: t(isLinked ? "unlink" : "link"), icon: isLinked ? "check" : "plus",
                 variant: isLinked ? "ghost-muted" : "ghost", size: "small",
-                onPress: () => (isLinked ? panel.unlink() : panel.link(pr)),
+                onPress: () => (isLinked ? panel.unlink() : panel.link(linkable)),
             }));
     }
-    if (pr && canChat) bar.push(ui.button({ key: "chat", text: t("chat"), icon: "comment", size: "small", onPress: () => panel.chat(pr) }));
-    if (pr) bar.push(ui.iconButton({ key: "github", icon: "arrow-up-right", label: t("external"), onPress: () => panel.external(pr) }));
+    if (linkable && canChat) bar.push(ui.button({ key: "chat", text: t("chat"), icon: "comment", size: "small", onPress: () => panel.chat(linkable) }));
+    if (linkable) bar.push(ui.iconButton({ key: "github", icon: "arrow-up-right", label: t("external"), onPress: () => panel.external(linkable) }));
     bar.push(ui.iconButton({ key: "refresh", icon: "refresh", label: t("refresh"), disabled: state.kind === "loading", onPress: () => open(route) }));
     const header = [ui.row({ ...row, gap: narrow ? 4 : 8 }, bar)];
     if (pr) {
-        const status = statuses[pr.isDraft ? "draft" : pr.state?.toLowerCase() || route.from];
-        header.push(ui.text(pr.title, { ...heading, wrap: true, maxLines: 3, help: pr.title }));
-        const info = [
-            ui.icon(status[0], { size: 15, color: status[1] }), stat(t(status[2]), status[1]),
-            ui.text(`@${pr.author?.login || "—"}`, { ...meta, maxW: 145, truncate: true }),
-        ];
-        if (panel.linkedTo(pr)) info.push(stat(t("linkedShort"), "text-interactive"));
-        if (!narrow) info.push(branch(pr));
-        header.push(ui.row(row, info));
-        if (narrow) header.push(ui.row(row, [branch(pr)]));
+        // The title shows while GitHub answers; its details once the answer is in.
+        header.push(ui.text(pr.title || `#${pr.number}`, { ...heading, wrap: true, maxLines: 3, help: pr.title || `#${pr.number}` }));
+        if (ready) {
+            const look = statuses[client.stateOf(pr)] || null;
+            const info = [];
+            if (look) info.push(ui.icon(look[0], { size: 15, color: look[1] }), stat(t(look[2]), look[1]));
+            info.push(ui.text(`@${pr.author?.login || "—"}`, { ...meta, maxW: 145, truncate: true }));
+            if (panel.linkedTo(pr)) info.push(stat(t("linkedShort"), "text-interactive"));
+            if (!narrow && pr.headRefName) info.push(branch(pr));
+            header.push(ui.row(row, info));
+            if (narrow && pr.headRefName) header.push(ui.row(row, [branch(pr)]));
+        }
     }
     const tabs = pr ? ["summary", "files", "comments"] : ["open", "merged", "closed"];
-    if (!route.pr || pr) header.push(ui.tabs({
+    header.push(ui.tabs({
         key: pr ? "detail" : "filters", variant: "underline", size: narrow ? "small" : "normal", value: route.tab,
         items: tabs.map((id) => ({ id, label: t(id) })),
         onChange: (event) => open({ ...route, tab: event.value, page: 1 }),
@@ -290,10 +323,10 @@ function render(panel, canChat, width, branchPr) {
     return ui.col({ w: "full", h: "full" }, [
         ui.col({ w: "full", gap: 10, px: inset, pt: 14, pb: pr ? 0 : 8 }, header),
         ui.col({
-            key: `${route.tab}-${pr?.number || 0}-${route.page || 1}`, w: "full", grow: 1, minH: 0, scrollY: true,
+            key: `${panel.id}-${route.tab}-${pr?.number || 0}-${route.page || 1}`, w: "full", grow: 1, minH: 0, scrollY: true,
             px: prose ? inset : inset - 8, pt: prose ? 16 : 4, pb: 20, gap: prose ? 14 : 0,
         }, content),
     ]);
 }
 
-module.exports = { render };
+module.exports = { render, label, statusIcon };

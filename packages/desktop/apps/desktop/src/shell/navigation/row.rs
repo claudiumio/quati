@@ -215,7 +215,7 @@ pub(crate) fn shown_pull_request(s: &App, id: &str) -> Option<u32> {
 }
 
 /// The pull request a thread follows, clickable at the end of its branch line or pinned row:
-/// opens the session and then the pull request in its GitHub tab.
+/// opens the session and then the pull request in its own Pull requests tab.
 pub(crate) fn pull_request_badge(p: &Pal, number: u32, server: quati_kit::servers::ServerKey, id: &str) -> El {
     let label = pull_request_label(number);
     let id = id.to_owned();

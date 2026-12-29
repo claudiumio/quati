@@ -1,4 +1,8 @@
 const fields = "number,title,url,author,isDraft,isCrossRepository,headRefName,baseRefName";
+// A list row carries its own state and checks, so the list reads by what each pull request is,
+// not by the filter above it.
+const listFields = `${fields},state,statusCheckRollup`;
+const detailFields = `${fields},body,state,additions,deletions,changedFiles,reviewDecision,statusCheckRollup,comments,reviews`;
 
 function target(href) {
     const local = /^quati-pr:([1-9]\d{0,9})$/.exec(href);
@@ -25,12 +29,40 @@ function filter(items, branch, text) {
     ).sort((a, b) => Number(current(b, branch)) - Number(current(a, branch)));
 }
 
+// The state GitHub draws for a pull request: open, draft (open and marked), merged or closed.
+function stateOf(pr) {
+    if (pr == null) return null;
+    const state = String(pr.state || "").toLowerCase();
+    if (state === "open") return pr.isDraft ? "draft" : "open";
+    if (state === "merged" || state === "closed") return state;
+    return null;
+}
+
 function checkGroup(check) {
     const status = check.conclusion || check.state || check.status;
     if (status === "SUCCESS") return "passed";
     if (["SKIPPED", "NEUTRAL"].includes(status)) return "skipped";
     if (["FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STALE", "STARTUP_FAILURE"].includes(status)) return "failed";
     return "pending";
+}
+
+// The checks summary GitHub shows on a row: a failure wins, then a run still going, then success.
+function rollup(checks) {
+    if (!Array.isArray(checks) || checks.length === 0) return null;
+    let pending = false;
+    let passed = false;
+    let skipped = false;
+    for (const check of checks) {
+        const group = checkGroup(check);
+        if (group === "failed") return "failed";
+        if (group === "pending") pending = true;
+        else if (group === "passed") passed = true;
+        else skipped = true;
+    }
+    if (pending) return "pending";
+    if (passed) return "passed";
+    if (skipped) return "skipped";
+    return null;
 }
 
 function step(state, event) {
@@ -70,13 +102,19 @@ async function load(Process, cwd, route, measure) {
     if (!route.pr) {
         // gh's closed state also includes merged pull requests.
         const search = route.tab === "closed" ? ["--search", "is:unmerged"] : [];
-        const items = await gh(["pr", "list", "--state", route.tab, ...search, "--limit", "100", "--json", fields]);
+        const items = await gh(["pr", "list", "--state", route.tab, ...search, "--limit", "100", "--json", listFields]);
         const head = await Process.RunAsync({ program: "git", args: ["branch", "--show-current"], cwd, timeout: 5 });
         return { items, branch: head.ok ? head.stdout.trim() : "" };
     }
     const pr = route.pr;
     if (route.tab === "summary") {
-        return gh(["pr", "view", pr.url || String(pr.number), "--json", `${fields},body,state,additions,deletions,changedFiles,reviewDecision,statusCheckRollup,comments,reviews`]);
+        return gh(["pr", "view", pr.url || String(pr.number), "--json", detailFields]);
+    }
+    // A tab opened from a badge or a link may know only the number: ask GitHub for the URL the
+    // files and comments endpoints are built from.
+    if (!pr.url) {
+        const known = await gh(["pr", "view", String(pr.number), "--json", "url"]);
+        pr.url = known.url;
     }
     const endpoint = route.tab === "files" ? "files" : "comments";
     const parts = pr.url.split("/");
@@ -87,4 +125,4 @@ async function load(Process, cwd, route, measure) {
     return gh(["api", "--hostname", parts[2], path, "--jq", projection]);
 }
 
-module.exports = { load, step, current, filter, checkGroup, target, reference };
+module.exports = { load, step, current, filter, checkGroup, rollup, stateOf, target, reference };
