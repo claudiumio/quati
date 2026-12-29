@@ -198,11 +198,11 @@ export const make = (deps: Deps) => {
       const info = yield* deps.jobs.get(report.recovery.childSessionID)
       if (info?.status === "running") yield* deps.jobs.unhold(report.recovery.childSessionID)
     })
-    yield* Effect.gen(function* () {
-      const delivered = yield* SubagentCompletion.deliver(
-        {
-          synthetic: (notice) =>
-            deps.inbox.admit({
+    yield* SubagentCompletion.deliver(
+      {
+        synthetic: (notice) =>
+          Effect.gen(function* () {
+            yield* deps.inbox.admit({
               id: notice.id ?? report.notificationID,
               sessionID: notice.sessionID,
               item: {
@@ -215,47 +215,44 @@ export const make = (deps: Deps) => {
                 delivery: "steer",
               },
               wake: true,
-            }),
-        },
-        deps.jobs,
-        report,
-        { join },
-      ).pipe(
-        Effect.as(true),
-        // Retain the outbox row: the conflict proves the notification ID is already
-        // owned elsewhere, so deleting it would lose the report without admitting anything.
-        Effect.catchTag("SessionInbox.LifecycleConflict", (conflict) =>
-          Effect.logWarning("Subagent report notification ID conflicted in parent inbox", {
-            childSessionID: report.recovery.childSessionID,
-            parentSessionID: parentID,
-            notificationID: report.notificationID,
-            conflict,
-          }).pipe(Effect.as(false)),
-        ),
-        // The parent may be deleted in the microsecond after the read above. Treat a missing parent
-        // as acknowledged work (catch both typed NotFoundError from admission and any residual defect).
-        Effect.catchTag("Session.NotFoundError", () =>
-          deps.jobs.completeBackground(report.notificationID).pipe(Effect.as(false)),
-        ),
-        Effect.catchDefect((defect) =>
-          deps.store
-            .get(parentID)
-            .pipe(
-              Effect.flatMap((parent) =>
-                parent === undefined
-                  ? deps.jobs.completeBackground(report.notificationID).pipe(Effect.as(false))
-                  : Effect.die(defect),
-              ),
+            })
+            // Wake the parent before `deliver` acknowledges the job. Otherwise the job is gone while the parent
+            // still looks idle, and a client waiting on both takes the parent for finished without this report.
+            // Stateless: a stop that raced the admission silenced the doorbell, so this cannot revive the
+            // parent, busy or idle. A reverted parent's doorbell stays muted until the revert clears.
+            const parent = yield* deps.store.get(parentID)
+            if (parent && !parent.revert && options?.poke !== false && !(yield* hasInactiveWorkerAncestor(parentID)))
+              yield* deps.poke(parentID)
+          }),
+      },
+      deps.jobs,
+      report,
+      { join },
+    ).pipe(
+      // Retain the outbox row: the conflict proves the notification ID is already
+      // owned elsewhere, so deleting it would lose the report without admitting anything.
+      Effect.catchTag("SessionInbox.LifecycleConflict", (conflict) =>
+        Effect.logWarning("Subagent report notification ID conflicted in parent inbox", {
+          childSessionID: report.recovery.childSessionID,
+          parentSessionID: parentID,
+          notificationID: report.notificationID,
+          conflict,
+        }),
+      ),
+      // The parent may be deleted in the microsecond after the read above. Treat a missing parent
+      // as acknowledged work (catch both typed NotFoundError from admission and any residual defect).
+      Effect.catchTag("Session.NotFoundError", () => deps.jobs.completeBackground(report.notificationID)),
+      Effect.catchDefect((defect) =>
+        deps.store
+          .get(parentID)
+          .pipe(
+            Effect.flatMap((parent) =>
+              parent === undefined ? deps.jobs.completeBackground(report.notificationID) : Effect.die(defect),
             ),
-        ),
-      )
-      if (!delivered) return
-      // Stateless: a stop that raced the admission silenced the doorbell, so this cannot revive the
-      // parent, busy or idle. A reverted parent's doorbell stays muted until the revert clears.
-      const parent = yield* deps.store.get(parentID)
-      if (parent && !parent.revert && options?.poke !== false && !(yield* hasInactiveWorkerAncestor(parentID)))
-        yield* deps.poke(parentID)
-    }).pipe(Effect.ensuring(unhold))
+          ),
+      ),
+      Effect.ensuring(unhold),
+    )
   })
 
   const settleHeldReport = Effect.fnUntraced(function* (

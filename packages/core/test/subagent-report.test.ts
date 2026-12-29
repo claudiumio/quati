@@ -1460,7 +1460,7 @@ describe("SubagentReport outbox", () => {
     }),
   )
 
-  it.effect("commits the report and release before delivery, then acknowledges and wakes the parent", () =>
+  it.effect("commits the report and release before delivery, then wakes the parent and acknowledges", () =>
     Effect.gen(function* () {
       const database = yield* Database.Service
       const store = yield* SessionStore.Service
@@ -1564,6 +1564,62 @@ describe("SubagentReport outbox", () => {
       expect(wakes).toEqual([parent])
       expect(yield* jobs.pendingBackground).toEqual([])
       expect(revertJob.notificationID).toBeDefined()
+    }),
+  )
+
+  it.effect("keeps the parent active from the moment its report is acknowledged", () =>
+    Effect.gen(function* () {
+      const database = yield* Database.Service
+      const jobs = yield* Job.Service
+      const parent = sessionID("ses_handoff_parent")
+      const child = sessionID("ses_handoff_child")
+      yield* seedSessions(database, [parent])
+      yield* seedSessions(database, [child], { parent_id: parent, agent: "explore", title: "Handoff audit" })
+
+      const scope = yield* Scope.make()
+      yield* Effect.addFinalizer(() => Scope.close(scope, Exit.void))
+      const acknowledged = yield* Deferred.make<boolean>()
+      const reply = replies(database, child, "Handoff report")
+      // The parent's drain stays open until the acknowledgment is observed, so only the order decides the outcome.
+      const context: Context.Context<SessionExecution.Service> = yield* buildExecution(scope, (input) =>
+        input.sessionID === parent ? Deferred.await(acknowledged).pipe(Effect.asVoid) : reply(input),
+      ).pipe(
+        Effect.provideService(
+          Job.Service,
+          Job.Service.of({
+            ...jobs,
+            completeBackground: (notificationID) =>
+              jobs.completeBackground(notificationID).pipe(
+                Effect.andThen(Effect.suspend(() => execution.isActive(parent))),
+                Effect.flatMap((active) => Deferred.succeed(acknowledged, active)),
+                Effect.asVoid,
+              ),
+          }),
+        ),
+      )
+      const execution = Context.get(context, SessionExecution.Service)
+      yield* jobs.start({
+        id: child,
+        type: "subagent",
+        recovery: {
+          kind: "subagent",
+          parentSessionID: parent,
+          childSessionID: child,
+          agent: "explore",
+          description: "Handoff audit",
+        },
+        background: true,
+        run: execution.resume(child).pipe(Effect.as("")),
+      })
+
+      // Clients wait for the job to go and then for the parent to go idle: an idle parent here would look finished
+      // while its report still waits in the inbox.
+      expect(yield* Deferred.await(acknowledged)).toBe(true)
+      yield* execution.awaitIdle(parent)
+      expect(yield* jobs.pendingBackground).toEqual([])
+      expect((yield* SessionInbox.list(database.db, parent)).map(text)).toEqual([
+        expect.stringContaining("Handoff report"),
+      ])
     }),
   )
 
