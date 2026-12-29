@@ -1,16 +1,31 @@
 import { Marked } from "marked"
 
+function escapeAttribute(value: string) {
+  return value.replace(/[&<>"']/g, (char) => {
+    if (char === "&") return "&amp;"
+
+    if (char === "<") return "&lt;"
+
+    if (char === ">") return "&gt;"
+
+    if (char === '"') return "&quot;"
+
+    return "&#39;"
+  })
+}
+
 export function createMarkdownBase() {
   return new Marked({
     renderer: {
       link({ href, title, tokens }) {
-        const titleAttr = title ? ` title="${title}"` : ""
+        const titleAttr = title ? ` title="${escapeAttribute(title)}"` : ""
+        const url = escapeAttribute(href)
         const text = this.parser.parseInline(tokens)
 
         // A fragment link points within the document, so it stays in the page.
-        if (href.startsWith("#")) return `<a href="${href}"${titleAttr}>${text}</a>`
+        if (href.startsWith("#")) return `<a href="${url}"${titleAttr}>${text}</a>`
 
-        return `<a href="${href}"${titleAttr} class="external-link" target="_blank" rel="noopener noreferrer">${text}</a>`
+        return `<a href="${url}"${titleAttr} class="external-link" target="_blank" rel="noopener noreferrer">${text}</a>`
       },
     },
   })

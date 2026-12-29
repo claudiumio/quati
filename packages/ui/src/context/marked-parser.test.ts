@@ -165,3 +165,26 @@ test.each([
 ])("leaves code, math, and large Markdown to the worker: %s", (text) => {
   expect(parseSmallMarkdown(text)).toBeUndefined()
 })
+
+test("escapes link attributes so Markdown cannot inject HTML attributes", async () => {
+  const cases = [
+    [
+      '[click](<a" onmouseover="alert(1)>)',
+      '<p><a href="a&quot; onmouseover=&quot;alert(1)" class="external-link" target="_blank" rel="noopener noreferrer">click</a></p>\n',
+    ],
+    [
+      '[click](https://example.com "a \\" onmouseover=\\"alert(1)")',
+      '<p><a href="https://example.com" title="a &quot; onmouseover=&quot;alert(1)" class="external-link" target="_blank" rel="noopener noreferrer">click</a></p>\n',
+    ],
+    [
+      "[click](<a' onmouseover='alert(1)>)",
+      "<p><a href=\"a&#39; onmouseover=&#39;alert(1)\" class=\"external-link\" target=\"_blank\" rel=\"noopener noreferrer\">click</a></p>\n",
+    ],
+    ["[click](<https://example.com/?a=1&b=2>)", '<p><a href="https://example.com/?a=1&amp;b=2" class="external-link" target="_blank" rel="noopener noreferrer">click</a></p>\n'],
+  ]
+
+  for (const [markdown, expected] of cases) {
+    expect(await parser.parse(markdown)).toBe(expected)
+    expect(parseSmallMarkdown(markdown)).toBe(expected)
+  }
+})
