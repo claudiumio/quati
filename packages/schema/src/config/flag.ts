@@ -41,6 +41,8 @@ export const registry = {
     'Let Code Mode scripts call the Quati HTTP API with fetch("quati:///api/..."), in-process and already signed in, with calls checked as the equivalent quati api shell command. On by default in local and dev builds and unavailable in releases.',
   compaction_jobs:
     "List a session's subagents, with their session IDs, and its running background jobs in its compaction checkpoints, so the agent can still continue or account for them after compacting.",
+  skill_lazy:
+    "List skills by ID and a shortened one-line description instead of the whole description, and let the skill tool match a query against every skill's full description. Shorter skill lists cost fewer prompt tokens in sessions with many skills.",
   sqlite_fts:
     "Build an SQLite full-text index of session titles and message text in the background, and enable the quati.session.search and quati.session.read tools. The index covers every session in the database and starts while any loaded location enables it; SQLite keeps it current from then on, also after this is turned off.",
   litellm_gateways: "Connect named LiteLLM gateways separately, each with its own browser sign-in and model catalog.",
