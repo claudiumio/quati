@@ -46,7 +46,7 @@
   "rune.settings.general.row.closeToTray.title": "Fechar para a bandeja do sistema",
   "rune.settings.worktreeCleanup.days.one": "Após {{count}} dia",
   "rune.settings.worktreeCleanup.days.other": "Após {{count}} dias",
-  "rune.settings.worktreeCleanup.description": "Exclui os worktrees criados pelo Quati que nenhuma sessão usa há esse tempo. Mantém os que têm alterações sem commit, commits fora de uma branch, um terminal aberto ou uma automação ativa. Arquivos ignorados pelo Git, como .env, são excluídos junto.",
+  "rune.settings.worktreeCleanup.description": "Exclui os worktrees criados pelo Quati que nenhuma sessão usa há esse tempo. Mantém os que têm alterações sem commit, commits fora de uma branch, um terminal aberto ou uma automação ativa ou pausada. Arquivos ignorados pelo Git, como .env, são excluídos junto.",
   "rune.settings.worktreeCleanup.never": "Nunca",
   "rune.settings.worktreeCleanup.onSessionDelete.description": "Ao excluir uma sessão no app, a opção de excluir também o worktree já vem marcada. Você pode desmarcar a cada vez.",
   "rune.settings.worktreeCleanup.onSessionDelete.title": "Sugerir excluir o worktree com a sessão",

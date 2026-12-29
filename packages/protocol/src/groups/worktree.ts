@@ -96,7 +96,7 @@ export const WorktreeGroup = HttpApiGroup.make("server.worktree")
         identifier: "experimental.worktree.cleanup.update",
         summary: "Update worktree cleanup settings",
         description:
-          "Experimental: may change without compatibility guarantees. Choose when Quati deletes unused worktrees by itself. It only deletes git worktrees in the project's worktree folder, and keeps those with uncommitted changes, commits on no branch, or active automations.",
+          "Experimental: may change without compatibility guarantees. Choose when Quati deletes unused worktrees by itself. It only deletes git worktrees Quati created in the project's worktree folder, and keeps those with uncommitted changes, commits on no branch, or active or paused automations.",
       }),
     ),
   )

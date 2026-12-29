@@ -5,6 +5,8 @@ import path from "path"
 import { Context, Effect, Layer } from "effect"
 import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
 import { Database } from "@quati/core/database/database"
+import { Automation } from "@quati/core/automation"
+import { AutomationTable } from "@quati/core/automation/sql"
 import { LocationServiceMap } from "@quati/core/location-service-map"
 import { Project } from "@quati/core/project"
 import { ProjectTable } from "@quati/core/project/sql"
@@ -158,6 +160,79 @@ describe("WorktreeCleanup", () => {
       yield* locations.invalidate({ directory: link })
       yield* cleanup.sweep
       expect(yield* exists(open)).toBe(false)
+    }),
+  )
+
+  it.live("keeps worktrees the user made with git, even when the repository names their folder as its own", () =>
+    Effect.gen(function* () {
+      const input = yield* setup()
+      const cleanup = yield* WorktreeCleanup.Service
+      const worktrees = yield* Worktree.Service
+      const { db } = yield* Database.Service
+      const theirs = yield* tmpdirScoped()
+      const own = path.join(theirs.path, "own")
+      // A clean worktree the user made with git, outside Quati's folder.
+      yield* Effect.promise(() => $`git worktree add ${own} -b own`.cwd(input.canonical).quiet())
+      // The repository's own config widens its worktree folder to cover the user's worktree.
+      yield* Effect.promise(() =>
+        Bun.write(path.join(input.canonical, "quati.json"), JSON.stringify({ worktree: { directory: theirs.path } })),
+      )
+      yield* worktrees.refresh({ projectID: input.projectID })
+      yield* input.age(AbsolutePath.make(own), 30)
+      // Quati's own worktree in the same widened folder, for contrast.
+      const made = yield* input.worktree("made", 30, AbsolutePath.make(path.join(theirs.path, "made")))
+      expect(yield* exists(own)).toBe(true)
+
+      yield* cleanup.update({ inactiveDays: 7, onSessionDelete: false })
+      yield* cleanup.sweep
+      expect(yield* exists(own)).toBe(true)
+      expect(yield* exists(made)).toBe(false)
+      yield* db.delete(SessionTable).run().pipe(Effect.orDie)
+    }),
+  )
+
+  it.live("keeps worktrees of a paused automation", () =>
+    Effect.gen(function* () {
+      const input = yield* setup()
+      const cleanup = yield* WorktreeCleanup.Service
+      const { db } = yield* Database.Service
+      const sweep = yield* input.worktree("sweep")
+      const resumed = yield* input.worktree("resumed")
+      const deleted = yield* input.worktree("deleted")
+      const automation = (id: string, directory: string, status: "paused" | "done") =>
+        db
+          .insert(AutomationTable)
+          .values({
+            id: Automation.ID.make(id),
+            project_id: input.projectID,
+            directory: AbsolutePath.make(directory),
+            name: id,
+            trigger: { type: "at", at: new Date().toISOString() },
+            tz: "UTC",
+            action: { type: "prompt", prompt: "Run", to: { session: SessionSchema.ID.create() } },
+            status,
+          })
+          .run()
+          .pipe(Effect.orDie)
+      yield* automation("aut_sweep", sweep, "paused")
+      yield* automation("aut_done", sweep, "done")
+      yield* automation("aut_resumed", resumed, "paused")
+      yield* automation("aut_deleted", deleted, "paused")
+      yield* input.session(deleted, 90, { time_archived: Date.now() })
+
+      yield* cleanup.update({ inactiveDays: 7, onSessionDelete: false })
+      yield* cleanup.sweep
+      yield* cleanup.sessionDeleted({ projectID: input.projectID, location: { directory: deleted } })
+      expect(yield* exists(sweep)).toBe(true)
+      expect(yield* exists(resumed)).toBe(true)
+      expect(yield* exists(deleted)).toBe(true)
+
+      yield* db.delete(AutomationTable).run().pipe(Effect.orDie)
+      yield* cleanup.sweep
+      yield* cleanup.sessionDeleted({ projectID: input.projectID, location: { directory: deleted } })
+      expect(yield* exists(sweep)).toBe(false)
+      expect(yield* exists(resumed)).toBe(false)
+      expect(yield* exists(deleted)).toBe(false)
     }),
   )
 

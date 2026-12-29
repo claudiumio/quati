@@ -1,6 +1,6 @@
 export * as WorktreeCleanup from "./cleanup.js"
 
-import { and, eq, isNotNull } from "drizzle-orm"
+import { and, eq, inArray, isNotNull } from "drizzle-orm"
 import { Clock, Context, Duration, Effect, Layer, Schedule, Schema, Semaphore } from "effect"
 import { FSUtil } from "@quati/util/fs-util"
 import { makeGlobalNode } from "@quati/util/effect/app-node"
@@ -28,7 +28,7 @@ const isSettings = Schema.is(Worktree.CleanupSettings)
 export interface Interface {
   readonly settings: Effect.Effect<Worktree.CleanupSettings>
   readonly update: (settings: Worktree.CleanupSettings) => Effect.Effect<Worktree.CleanupSettings>
-  /** Removes the worktree a deleted session worked in, unless another session, an automation or a terminal still uses it. */
+  /** Removes the worktree a deleted session worked in, unless another session, an automation (paused ones too) or a terminal still uses it. */
   readonly sessionDeleted: (session: {
     readonly projectID: Project.ID
     readonly location: Location.Ref
@@ -114,7 +114,8 @@ const layer = Layer.effect(
           yield* db
             .select({ directory: AutomationTable.directory })
             .from(AutomationTable)
-            .where(eq(AutomationTable.status, "active"))
+            // Paused ones keep their folder for when they resume.
+            .where(inArray(AutomationTable.status, ["active", "paused"]))
             .all()
             .pipe(Effect.orDie),
         ),
@@ -139,7 +140,13 @@ const layer = Layer.effect(
         const rows = yield* db
           .select({ directory: WorktreeTable.directory })
           .from(WorktreeTable)
-          .where(and(eq(WorktreeTable.project_id, session.projectID), isNotNull(WorktreeTable.strategy)))
+          .where(
+            and(
+              eq(WorktreeTable.project_id, session.projectID),
+              isNotNull(WorktreeTable.strategy),
+              eq(WorktreeTable.managed, true),
+            ),
+          )
           .all()
           .pipe(Effect.orDie)
         const worktree = rows.find((row) => FSUtil.contains(row.directory, directory))
@@ -170,7 +177,7 @@ const layer = Layer.effect(
         .all()
         .pipe(Effect.orDie)
       yield* Effect.forEach(
-        rows.filter((row) => row.time_created < cutoff),
+        rows.filter((row) => row.managed && row.time_created < cutoff),
         Effect.fnUntraced(function* (row) {
           // Read again for each worktree: removing the ones before it can take a while.
           const used = yield* usage()
