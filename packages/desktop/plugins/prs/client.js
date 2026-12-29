@@ -51,22 +51,25 @@ function timeline(data) {
         items.push({
             kind: "comment", at: comment.createdAt,
             author: comment.author?.login || comment.author?.name || "",
-            body: comment.body,
+            login: comment.author?.login || "", body: comment.body,
         });
     }
     for (const review of data.reviews || []) {
         items.push({
             kind: "review", at: review.submittedAt || review.createdAt,
             author: review.author?.login || review.author?.name || "",
-            state: review.state, body: review.body,
+            login: review.author?.login || "", state: review.state, body: review.body,
         });
     }
     for (const commit of data.commits || []) {
-        const author = commit.authors?.[0];
+        const authors = (commit.authors || []).map((author) => ({
+            login: author?.login || "", name: author?.name || "",
+        }));
+        const first = authors[0];
         items.push({
             kind: "commit", at: commit.committedDate || commit.authoredDate,
-            author: author?.login || author?.name || "", oid: commit.oid,
-            title: commit.messageHeadline,
+            author: first?.login || first?.name || "", login: first?.login || "",
+            authors, oid: commit.oid, title: commit.messageHeadline,
         });
     }
     return items.sort((a, b) => timeOf(b.at) - timeOf(a.at));
@@ -163,7 +166,7 @@ async function load(Process, cwd, route, measure) {
     }
     // Newest first; the page holds the comments a reader wants first, not the oldest batch.
     const path = `${base}/comments?per_page=20&page=${route.page}&sort=created&direction=desc`;
-    const projection = "[.[] | {id,author:.user.login,path,line,original_line,body,created_at}]";
+    const projection = "[.[] | {id,author:.user.login,avatar:.user.avatar_url,path,line,original_line,body,created_at}]";
     const query = "query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){reviewThreads(first:100){nodes{isResolved isOutdated comments(first:100){nodes{databaseId}}}}}}}";
     const [comments, threads] = await Promise.all([
         gh(["api", "--hostname", parts[2], path, "--jq", projection]),

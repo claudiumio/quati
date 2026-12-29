@@ -67,5 +67,10 @@
   "time.month": "{{count}} month",
   "time.months": "{{count}} months",
   "time.year": "{{count}} year",
-  "time.years": "{{count}} years"
+  "time.years": "{{count}} years",
+  "alert.note": "Note",
+  "alert.tip": "Tip",
+  "alert.important": "Important",
+  "alert.warning": "Warning",
+  "alert.caution": "Caution"
 }

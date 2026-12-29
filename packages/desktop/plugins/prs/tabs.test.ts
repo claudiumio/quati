@@ -87,10 +87,14 @@ function desktop() {
         },
         Composer: { Active: () => false },
         System: { OpenExternal() {} },
+        Images: {
+            Load: (src: string) => src,
+            State: (src: string) => ({ status: "loaded", width: 85, height: 24, src }),
+        },
     };
     const ui = new Proxy({}, {
         get: (_target, key) => (...args: any[]) => {
-            rendered.push({ kind: String(key), props: args[0] });
+            rendered.push({ kind: String(key), props: args[0], args });
             return { ui: String(key) };
         },
     });
@@ -289,6 +293,58 @@ test("comentários inline mostram o estado da thread e vêm do mais atual para o
     expect(marks.includes("resolved")).toBe(true);
     expect(marks.includes("unresolved")).toBe(true);
     expect(marks.includes("outdated")).toBe(true);
+});
+
+test("comentários mostram avatar, alerta, emoji e imagens do corpo", async () => {
+    const app = desktop();
+    app.detail({
+        comments: [
+            {
+                author: { login: "ana" },
+                createdAt: "2026-12-28T14:00:00Z",
+                body: [
+                    "> [!NOTE]",
+                    "> Olá :rocket:",
+                    "",
+                    '<img alt="Selo" src="https://example.com/badge.svg">',
+                    "",
+                    "Texto :tada:.",
+                ].join("\n"),
+            },
+        ],
+        reviews: [],
+        commits: [
+            { oid: "1111111111111111111111111111111111111111", messageHeadline: "commit", committedDate: "2026-12-28T13:00:00Z", authors: [{ login: "duda" }, { login: "eva" }] },
+        ],
+    });
+    app.comments([
+        { id: 1, author: "bia", avatar: "https://avatars.githubusercontent.com/u/1?v=4", path: "src/a.js", line: 10, original_line: 10, body: "linha", created_at: "2026-12-28T12:00:00Z" },
+    ]);
+    app.links[0].open({ href: "https://github.com/acme/a/pull/42" });
+    app.render("pr-42");
+    await app.drain();
+    app.rendered.length = 0;
+    app.render("pr-42");
+    const images = app.rendered.filter((node: any) => node.kind === "image").map((node: any) => node.args[1]);
+    expect(images.some((props: any) => props?.src === "https://github.com/ana.png?size=64")).toBe(true);
+    expect(images.some((props: any) => props?.src === "https://github.com/duda.png?size=64")).toBe(true);
+    expect(images.some((props: any) => props?.src === "https://github.com/eva.png?size=64")).toBe(true);
+    const textsAfterCommit = app.rendered.filter((node: any) => node.kind === "text").map((node: any) => node.props);
+    expect(textsAfterCommit).toContain("·");
+    expect(textsAfterCommit).toContain("1111111");
+    expect(images.some((props: any) => props?.src === "https://example.com/badge.svg" && props?.label === "Selo")).toBe(true);
+    const texts = app.rendered.filter((node: any) => node.kind === "text").map((node: any) => node.props);
+    expect(texts).toContain("alert.note");
+    const markdown = app.rendered.filter((node: any) => node.kind === "markdown").map((node: any) => node.props.source).join("\n");
+    expect(markdown).toContain("Olá 🚀");
+    expect(markdown).toContain("Texto 🎉.");
+    const tabs = app.rendered.find((node: any) => node.kind === "tabs" && node.props?.key === "detail");
+    tabs.props.onChange({ value: "comments" });
+    await app.drain();
+    app.rendered.length = 0;
+    app.render("pr-42");
+    const inlineImages = app.rendered.filter((node: any) => node.kind === "image").map((node: any) => node.args[1]);
+    expect(inlineImages.some((props: any) => props?.src === "https://avatars.githubusercontent.com/u/1?v=4")).toBe(true);
 });
 
 test("abrir o mesmo número em outro repositório recomeça a aba daquele PR", async () => {

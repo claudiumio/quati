@@ -40,6 +40,7 @@ module.exports = function conversation(ctx, env) {
     const Server = ctx.GetService("Server");
     const Layout = ctx.GetService("Layout");
     const Process = ctx.GetService("Process");
+    const Images = ctx.GetService("Images");
     const Composer = ctx.GetService("Composer");
     const System = ctx.GetService("System");
     const Store = ctx.GetService("Store");
@@ -411,6 +412,7 @@ module.exports = function conversation(ctx, env) {
                 tab.diff = file?.patch ? require("./patch").prepare(file, first) : null;
                 changed.Fire();
             },
+            images: Images,
             chat(pr) {
                 if (!current() || !Composer.Active() || Composer.Directory() !== session.directory) return;
                 Composer.InsertText(`\n${I18n.T("prompt")} ${pr.url}\n`);

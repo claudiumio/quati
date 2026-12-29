@@ -1,5 +1,6 @@
 const ui = require("@quati/ui");
 const client = require("./client");
+const markup = require("./markup");
 
 const meta = { size: 12, lineHeight: 18, color: "text-weak" };
 const heading = { size: 17, lineHeight: 23, weight: "semibold", color: "text-strong", role: "heading" };
@@ -31,6 +32,26 @@ const groups = {
 const tones = {
     APPROVED: "status-success", REVIEW_REQUIRED: "status-warning", CHANGES_REQUESTED: "status-danger",
 };
+// GitHub alert quotes, drawn with the app's callout tokens and a label in the reader's language.
+const alerts = {
+    note: ["info", "status-info", "status-info-bg", "alert.note"],
+    tip: ["check", "status-success", "status-success-bg", "alert.tip"],
+    important: ["shield", "accent", "accent-subtle", "alert.important"],
+    warning: ["warning", "status-warning", "status-warning-bg", "alert.warning"],
+    caution: ["circle-exclamation", "status-danger", "status-danger-bg", "alert.caution"],
+};
+// The letter tile behind an avatar that is still loading or could not be fetched, as the app's
+// project tiles draw it.
+const avatarColors = [
+    "avatar-orange", "avatar-yellow", "avatar-cyan", "avatar-green",
+    "avatar-red", "avatar-pink", "avatar-blue", "avatar-purple",
+];
+const avatarStyle = Object.freeze({
+    w: 20, h: 20, radius: 10, fit: "cover", placeholder: "surface-2",
+});
+const avatarTileStyle = Object.freeze({ w: 20, h: 20, center: true, radius: 10, border: "avatar-ring", borderWidth: 0.5 });
+// Images load through the window's cache; their loaded size caps how large a comment picture draws.
+const pictureLimit = { width: 360, height: 180 };
 
 // The words a GitHub failure shows: the ones we name, and the rest as unavailable.
 function errorKey(error) {
@@ -199,10 +220,82 @@ function tag(icon, color, label) {
     ]);
 }
 
-function note(author, detail, body, options) {
-    const { t, at, state, color, tags } = options || {};
+function hashName(value) {
+    let hash = 2166136261;
+    for (const ch of value) {
+        hash = Math.imul(hash ^ ch.codePointAt(0), 16777619) >>> 0;
+    }
+    return hash;
+}
+
+function letterTile(author) {
+    const name = String(author || "?").replace(/\[bot\]$/i, "") || "?";
+    const first = [...name][0]?.toUpperCase() || "?";
+    const fill = avatarColors[hashName(name) % avatarColors.length];
+    return ui.row({ ...avatarTileStyle, fill }, [
+        ui.text(first, { size: 10, weight: "medium", lineHeight: 10, color: "avatar-text" }),
+    ]);
+}
+
+// The author's GitHub avatar when it can be fetched, with a letter tile while loading or when
+// the image fails.
+function avatarNode(author, login, src) {
+    const url = src || markup.avatarURL(login);
+    const tile = letterTile(author || login);
+    if (!url) return tile;
+    const props = { src: url, label: author || login || "", help: author ? `@${author}` : undefined };
+    return ui.image(avatarStyle, props, tile);
+}
+
+// A comment image, at its own size once the window's cache has it (capped to the panel),
+// with the alt text while it loads or when it cannot be fetched.
+function picture(panel, item) {
+    const label = item.alt || "image";
+    const images = panel.images;
+    const state = images?.Load ? images.State(images.Load(item.src)) : null;
+    if (state?.status === "loaded" && state.width > 0 && state.height > 0) {
+        const scale = Math.min(1, pictureLimit.width / state.width, pictureLimit.height / state.height);
+        const w = Math.max(1, Math.round(state.width * scale));
+        const h = Math.max(1, Math.round(state.height * scale));
+        const fallback = ui.text(item.alt || item.src, { ...meta, color: "text-interactive", wrap: true });
+        return ui.image({ radius: 4, fit: "contain", w, h, preview: true, shrink: false }, { src: item.src, label, help: item.alt || item.src }, fallback);
+    }
+    if (state?.status === "loading") return ui.box({ w: 85, h: 24, radius: 4, fill: "surface-2" });
+    return ui.text(item.alt || item.src, { ...meta, color: "text-interactive", wrap: true });
+}
+
+// A comment body with GitHub's alerts, bot HTML, images and shortcodes handled.
+function proseBlocks(panel, list, size) {
+    const nodes = [];
+    for (const block of list) {
+        if (block.kind === "markdown") {
+            nodes.push(ui.markdown({ source: block.source, size, lineHeight: size + 7, w: "full" }));
+            continue;
+        }
+        if (block.kind === "images") {
+            nodes.push(ui.row({ ...row, gap: 8, wrap: true }, block.items.map((item) => picture(panel, item))));
+            continue;
+        }
+        const [icon, tone, fill, key] = alerts[block.tone] || alerts.note;
+        nodes.push(ui.col({ w: "full", gap: 6, radius: 7, fill, px: 10, py: 8 }, [
+            ui.row({ ...row, gap: 6 }, [
+                ui.icon(icon, { size: 14, color: tone }),
+                ui.text(panel.t(key), { ...meta, color: tone, weight: "semibold" }),
+            ]),
+            ...proseBlocks(panel, block.blocks, size),
+        ]));
+    }
+    return nodes;
+}
+
+function prose(panel, source, size = 13) {
+    return proseBlocks(panel, markup.blocks(source), size);
+}
+
+function note(panel, author, detail, body, options) {
+    const { t, at, state, color, tags, login, avatar } = options || {};
     const head = [
-        ui.icon("comment", { size: 15, color: "icon-weak" }),
+        avatarNode(author, login, avatar),
         ui.text(`@${author || "—"}`, { weight: "medium", color: "text-strong", truncate: true, shrink: true, minW: 0, help: author || "" }),
     ];
     if (state) head.push(ui.text(state, { ...meta, color: color || "text-weak", weight: "medium" }));
@@ -212,30 +305,33 @@ function note(author, detail, body, options) {
     if (when) head.push(when);
     const nodes = [ui.row({ ...row, align: "center", gap: 8 }, head)];
     if (detail) nodes.push(ui.text(detail, { ...meta, wrap: true }));
-    if (body) nodes.push(ui.markdown({ source: body, size: 13, lineHeight: 20, w: "full" }));
+    if (body) nodes.push(...prose(panel, body, 13));
     return ui.col({ w: "full", gap: 6 }, nodes);
 }
 
 // A review's verdict with its own colour, and its body when the reviewer wrote one.
-function reviewNote(item, t) {
+function reviewNote(panel, item, t) {
     const state = reviews[item.state] ? t(reviews[item.state]) : item.state;
-    return note(item.author, null, item.body, { t, at: item.at, state, color: tones[item.state] });
+    return note(panel, item.author, null, item.body, { t, at: item.at, state, color: tones[item.state], login: item.login });
 }
 
-// A commit between the conversation's comments, as GitHub's timeline draws it.
-function commitNote(item, t) {
+// A commit between the conversation's comments, as GitHub's timeline draws it: the author and
+// co-author avatars, the title with how long ago it landed, and the short hash at the end.
+function commitNote(panel, item, t) {
+    const authors = item.authors?.length ? item.authors : [{ login: item.login || "", name: item.author || "" }];
     const when = stamp(item.at, t);
     const head = [
-        ui.icon("commit", { size: 15, color: "icon-weak" }),
-        ui.text(`@${item.author || "—"}`, { weight: "medium", color: "text-strong", truncate: true, shrink: true, minW: 0, help: item.author || "" }),
-        ui.text(String(item.oid || "").slice(0, 7), { ...meta, mono: true, tabular: true, shrink: false, help: item.oid || "" }),
-        ui.row({ grow: 1 }, []),
+        ui.icon("commit", { size: 14, color: "icon-weak" }),
+        ...authors.slice(0, 4).map((author) => avatarNode(author.name || author.login, author.login)),
+        ui.text(item.title || "", { size: 13, lineHeight: 20, color: "text-strong", truncate: true, shrink: true, minW: 0, help: item.title || "" }),
     ];
-    if (when) head.push(when);
-    return ui.col({ w: "full", gap: 4 }, [
-        ui.row({ ...row, align: "center", gap: 8 }, head),
-        ui.text(item.title || "", { size: 13, lineHeight: 20, weight: "medium", color: "text-strong", wrap: true }),
-    ]);
+    if (when) {
+        head.push(ui.text("·", { ...meta, shrink: false, noWrap: true }));
+        head.push(when);
+    }
+    head.push(ui.row({ grow: 1 }, []));
+    head.push(ui.text(String(item.oid || "").slice(0, 7), { ...meta, mono: true, tabular: true, shrink: false, help: item.oid || "" }));
+    return ui.row({ ...row, align: "center", gap: 6 }, head);
 }
 
 function section(label) {
@@ -250,14 +346,14 @@ function summary(panel, pr) {
     ])];
     if (pr.reviewDecision) nodes.push(ui.text(t(reviews[pr.reviewDecision] || "required"), { ...meta, weight: "medium" }));
     if (pr.statusCheckRollup?.length) nodes.push(checks(panel, pr.statusCheckRollup));
-    if (pr.body) nodes.push(line(), section(t("description")), ui.markdown({ source: pr.body, size: 14, lineHeight: 21, w: "full" }));
+    if (pr.body) nodes.push(line(), section(t("description")), ...prose(panel, pr.body, 14));
     const events = client.timeline(pr);
     nodes.push(line(), section(`${t("discussion")} · ${events.length}`));
     events.forEach((item, index) => {
         if (index) nodes.push(line());
-        if (item.kind === "commit") nodes.push(commitNote(item, t));
-        else if (item.kind === "review") nodes.push(reviewNote(item, t));
-        else nodes.push(note(item.author, null, item.body, { t, at: item.at }));
+        if (item.kind === "commit") nodes.push(commitNote(panel, item, t));
+        else if (item.kind === "review") nodes.push(reviewNote(panel, item, t));
+        else nodes.push(note(panel, item.author, null, item.body, { t, at: item.at, login: item.login }));
     });
     return nodes;
 }
@@ -277,7 +373,7 @@ function page(panel, data) {
             if (item.resolved === true) tags.push(["circle-check", "status-success", t("resolved")]);
             else if (item.resolved === false) tags.push(["comment", "text-weak", t("unresolved")]);
             if (item.outdated) tags.push(["clock", "text-weak", t("outdated")]);
-            nodes.push(note(item.author, detail, item.body, { t, at: item.created_at, tags }));
+            nodes.push(note(panel, item.author, detail, item.body, { t, at: item.created_at, tags, login: item.author, avatar: item.avatar }));
             return;
         }
         const expanded = state.expanded === index;
