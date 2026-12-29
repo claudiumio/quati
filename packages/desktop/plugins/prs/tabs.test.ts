@@ -39,6 +39,7 @@ function desktop() {
         Server: { IsLocal: () => true },
         Layout: {
             OpenPanel: (id: string, options: any) => opened.push([id, options?.instance ?? null, options?.background === true]),
+            PanelState: () => "closed",
         },
         Process: {
             RunAsync: async ({ program, args }: { program: string; args: string[] }) => {

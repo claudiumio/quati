@@ -325,8 +325,11 @@ module.exports = function conversation(ctx, env) {
         if (!localSession(session) || pr == null || pr.number == null) return;
         const tab = prTab(pr.number);
         remember(record(session.id, session.directory, tab), pr);
-        // The list keeps its own tab beside the pull request's.
-        Layout.OpenPanel("main", { sessionId: session.id, instance: HOME, background: true, mode: "append" });
+        // The list is the panel's home. It is added only when it is missing: once it is in the
+        // strip it stays quiet in the background instead of being opened again.
+        if (Layout.PanelState("main", session.id) === "closed") {
+            Layout.OpenPanel("main", { sessionId: session.id, instance: HOME, background: true, mode: "append" });
+        }
         Layout.OpenPanel("main", { sessionId: session.id, instance: tab });
         changed.Fire();
     }

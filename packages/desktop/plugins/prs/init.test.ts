@@ -15,6 +15,7 @@ function desktop() {
         dialogs: [] as any[],
     };
     const opened: any[] = [];
+    const strip = new Set<string>();
     const session = { id: "s1", serverId: "local", directory: "/project", projectId: "p1" };
     const signal = { Connect() {}, Fire() {}, Version: () => 0 };
     let enabled = false;
@@ -29,8 +30,11 @@ function desktop() {
         Sessions: { Routed: () => ({ ...session }), Get: () => session },
         Server: { IsLocal: () => true },
         Layout: {
-            OpenPanel: (id: string, options: any) =>
-                opened.push([id, options?.sessionId ?? null, options?.instance ?? null, options?.background === true]),
+            OpenPanel: (id: string, options: any) => {
+                opened.push([id, options?.sessionId ?? null, options?.instance ?? null, options?.background === true]);
+                if (options?.instance) strip.add(options.instance);
+            },
+            PanelState: (id: string) => (strip.has(id) ? "selected" : "closed"),
         },
         Process: { RunAsync: async () => ({ ok: true, stdout: "[]" }) },
         Composer: { Active: () => false },
@@ -76,7 +80,7 @@ function desktop() {
     }
 
     load("init.js")(ctx);
-    return { ...contributions, opened, enable: () => { enabled = true; } };
+    return { ...contributions, opened, enable: () => { enabled = true; }, close: (instance: string) => strip.delete(instance) };
 }
 
 test("os PRs ficam na barra lateral direita, sem UI de PR na esquerda", () => {
@@ -102,6 +106,25 @@ test("a lista e cada PR têm abas próprias", () => {
     expect(panel.list("s1", ["main", "pr-42"]).map((tab: any) => [tab.instance, tab.title, tab.fallback === true, tab.pinned === true])).toEqual([
         ["main", "panelTitle", true, false],
         ["pr-42", "#42", false, false],
+    ]);
+});
+
+test("a aba da lista é acrescentada uma vez e depois fica quieta", () => {
+    const app = desktop();
+    app.enable();
+    const link = app.links[0];
+    link.open({ href: "https://github.com/example/project/pull/42" });
+    link.open({ href: "https://github.com/example/project/pull/43" });
+    expect(app.opened).toEqual([
+        ["main", "s1", "main", true],
+        ["main", "s1", "pr-42", false],
+        ["main", "s1", "pr-43", false],
+    ]);
+    app.close("main");
+    link.open({ href: "https://github.com/example/project/pull/44" });
+    expect(app.opened.slice(3)).toEqual([
+        ["main", "s1", "main", true],
+        ["main", "s1", "pr-44", false],
     ]);
 });
 
