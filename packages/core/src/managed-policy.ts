@@ -38,8 +38,15 @@ export function match<Policy extends ConfigPolicy.Info>(
   )
 }
 
-export function decision(policies: readonly ConfigPolicy.Info[], action: ConfigPolicy.Action, resource: string) {
-  return match(policies, action, resource)?.effect ?? "allow"
+export function decision(
+  policies: readonly ConfigPolicy.Info[],
+  action: ConfigPolicy.Action,
+  resource: string,
+  /** Other names the resource answers to. The last statement for any of its names decides. */
+  aliases: readonly string[] = [],
+) {
+  const matched = policies.findLast((policy) => [resource, ...aliases].some((name) => match([policy], action, name)))
+  return matched?.effect ?? "allow"
 }
 
 export interface ToolRequest {

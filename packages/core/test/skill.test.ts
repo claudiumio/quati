@@ -32,6 +32,8 @@ const info = (id: string, description: string) =>
     content: `# ${id}`,
   })
 
+const plugin = (name: string) => ({ type: "plugin" as const, name })
+
 const file = (value: string) => {
   const parsed = Skill.parseFilePath(value)
   if (!parsed) throw new Error(`unsafe test path: ${value}`)
@@ -206,6 +208,83 @@ describe("Skill", () => {
     }),
   )
 
+  it.effect("answers to a plugin skill's short and full names, unless the short one is shared", () =>
+    Effect.gen(function* () {
+      const skill = yield* Skill.Service
+      yield* skill.transform((editor) => {
+        editor.add(info("plans", "Plans"), undefined, plugin("superpowers"))
+        editor.add(info("customize", "IP"), undefined, plugin("ip-legal"))
+        editor.add(info("customize", "Commercial"), undefined, plugin("commercial-legal"))
+        editor.add(info("customize", "IP"), undefined, plugin("ip-copy"))
+      })
+      const resolved = (id: string) => Effect.map(skill.resolve(id), (found) => found?.id && String(found.id))
+
+      expect((yield* skill.list()).map((item) => String(item.id))).toEqual([
+        "plans",
+        "ip-legal:customize",
+        "commercial-legal:customize",
+      ])
+      expect(yield* resolved("plans")).toBe("plans")
+      expect(yield* resolved("superpowers:plans")).toBe("plans")
+      expect(yield* resolved("commercial-legal:customize")).toBe("commercial-legal:customize")
+      expect(yield* resolved("ip-copy:customize")).toBe("ip-legal:customize")
+      expect(yield* resolved("customize")).toBeUndefined()
+      expect(yield* resolved("other:plans")).toBeUndefined()
+    }),
+  )
+
+  it.effect("keeps the user's own copy of a plugin's skill, whichever loads first", () =>
+    Effect.gen(function* () {
+      const skill = yield* Skill.Service
+      const own = (id: string) => ({ ...info(id, "Same"), path: AbsolutePath.make(`/mine/${id}/SKILL.md`) })
+      yield* skill.transform((editor) => {
+        editor.add(own("first"))
+        editor.add(info("first", "Same"), undefined, plugin("ip-legal"))
+        editor.add(info("last", "Same"), undefined, plugin("ip-legal"))
+        editor.add(own("last"))
+      })
+      expect(yield* skill.list()).toEqual([own("first"), own("last")])
+      expect((yield* skill.resolve("ip-legal:last"))?.path).toBe(own("last").path)
+    }),
+  )
+
+  it.effect("replaces a plugin's earlier copy of a skill", () =>
+    Effect.gen(function* () {
+      const skill = yield* Skill.Service
+      yield* skill.transform((editor) => {
+        editor.add(info("customize", "Old"), undefined, plugin("ip-legal"))
+        editor.add(info("customize", "New"), undefined, plugin("ip-legal"))
+      })
+      expect(yield* skill.list()).toEqual([info("customize", "New")])
+    }),
+  )
+
+  it.live("applies organization policy to a plugin skill by any of its names", () =>
+    Effect.gen(function* () {
+      const skills = yield* Skill.Service
+      const bus = yield* Bus.Service
+      yield* skills.transform((editor) => {
+        editor.add(info("customize", "IP"), undefined, plugin("ip-legal"))
+        editor.add(info("customize", "Commercial"), undefined, plugin("commercial-legal"))
+        editor.add(info("clearance", "Clearance"), undefined, plugin("ip-legal"))
+      })
+      yield* registerIntegrationPolicy({ skill: skills, events: bus.subscribe() })
+      const left = Effect.fnUntraced(function* (resource: string) {
+        yield* setOrganizationPolicy([{ action: "skill.use", resource, effect: "deny" }])
+        yield* bus.publish(Event.Updated, {})
+        yield* waitUntil(skills.list().pipe(Effect.map((list) => list.length < 3)))
+        const ids = (yield* skills.list()).map((item) => String(item.id))
+        yield* setOrganizationPolicy(undefined)
+        yield* bus.publish(Event.Updated, {})
+        yield* waitUntil(skills.list().pipe(Effect.map((list) => list.length === 3)))
+        return ids
+      })
+      expect(yield* left("customize")).toEqual(["clearance"])
+      expect(yield* left("ip-legal:customize")).toEqual(["commercial-legal:customize", "clearance"])
+      expect(yield* left("ip-legal:clearance")).toEqual(["ip-legal:customize", "commercial-legal:customize"])
+    }),
+  )
+
   it.effect("updates and removes registered values", () =>
     Effect.gen(function* () {
       const skill = yield* Skill.Service
@@ -318,7 +397,17 @@ describe("Skill", () => {
         }),
       )
       const agent = yield* agents.get(Agent.ID.make("reviewer"))
-      expect(Skill.available([info("deploy", "Deploy")], PermissionPolicy.fromRules(agent!.permissions))).toEqual([])
+      const policy = PermissionPolicy.fromRules(agent!.permissions)
+      expect(Skill.available([info("deploy", "Deploy")], policy, new Map())).toEqual([])
+      const skills = yield* Skill.Service
+      yield* skills.transform((editor) => {
+        editor.add(info("deploy", "Web"), undefined, plugin("web"))
+        editor.add(info("deploy", "Mobile"), undefined, plugin("mobile"))
+        editor.add(info("deployment", "Other"), undefined, plugin("web"))
+      })
+      expect(Skill.available(yield* skills.list(), policy, yield* skills.aliases()).map((item) => item.id)).toEqual([
+        Skill.ID.make("deployment"),
+      ])
     }),
   )
 

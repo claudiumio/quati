@@ -24,9 +24,12 @@ const entries = (skills: ReadonlyArray<Summary>) =>
 
 const render = (skills: ReadonlyArray<Summary>) =>
   [
-    "Skills provide specialized instructions and workflows for specific tasks.",
-    "Use the skill tool to load a skill when a task matches its description.",
+    "Skills provide specialized instructions and workflows for specific tasks, often written for this user or project.",
+    "You MUST look through the skills below before you start on each new request from the user. When one fits, load it with the skill tool before you do anything else.",
+    "Do not be lazy about this. Already knowing how to do the task, the task looking simple, or saving a step is never a reason to skip a skill that fits.",
+    "Only small talk, a follow-up that continues the same work, and a skill already loaded in this conversation need no new look.",
     "The user may also invoke a skill directly. When that happens, its instructions appear in the conversation as a <skill_content> block, the same shape the skill tool returns. A skill that is already present this way does not need to be invoked again.",
+    ...(skills.some((skill) => skill.id.includes(":")) ? [Skill.sharedNames] : []),
     ...(skills.length === 0
       ? ["No skills are currently available."]
       : ["<available_skills>", ...entries(skills), "</available_skills>"]),
@@ -59,7 +62,7 @@ const layer = Layer.effect(
 
     return Service.of({
       load: Effect.fn("SkillInstructions.load")(function* (policy) {
-        const available = Skill.available(yield* skills.list(), policy)
+        const available = Skill.available(yield* skills.list(), policy, yield* skills.aliases())
           .flatMap((skill) =>
             skill.description === undefined || skill.autoinvoke === false
               ? []
