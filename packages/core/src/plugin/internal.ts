@@ -14,6 +14,7 @@ import { Model } from "../model.js"
 import { Provider } from "../provider.js"
 import { Command } from "../command.js"
 import { Config } from "../config.js"
+import { ContextIndex } from "../context-index/service.js"
 import { Credential } from "../credential.js"
 import { Database } from "../database/database.js"
 import { aiClient, aiHttpClient } from "../effect/app-node-platform.js"
@@ -82,6 +83,7 @@ import { EditTool } from "../tool/plugin/edit.js"
 import { GlobTool } from "../tool/plugin/glob.js"
 import { GrepTool } from "../tool/plugin/grep.js"
 import { ClassifyTool } from "../tool/plugin/classify.js"
+import { ContextSearchTools } from "../tool/plugin/context-search.js"
 import { ImageGenerateTool } from "../tool/plugin/image-generate.js"
 import { VideoGenerateTool } from "../tool/plugin/video-generate.js"
 import { CdTool } from "../tool/plugin/cd.js"
@@ -154,6 +156,7 @@ const nodes = [
   Model.node,
   Command.node,
   Config.node,
+  ContextIndex.node,
   Credential.node,
   Database.node,
   Bus.node,
@@ -249,6 +252,7 @@ const pre = [
   ImageGenerateTool.Plugin,
   VideoGenerateTool.Plugin,
   ClassifyTool.Plugin,
+  ContextSearchTools.Plugin,
   QuatiTools.Plugin,
   McpAuthenticateTool.Plugin,
   McpEventTools.Plugin,

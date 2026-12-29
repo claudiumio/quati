@@ -5,7 +5,7 @@ import { FSUtil } from "@quati/util/fs-util"
 import { Global } from "@quati/util/global"
 import { Hash } from "@quati/util/hash"
 import { sql } from "drizzle-orm"
-import { Cause, Context, Effect, Layer, Scope } from "effect"
+import { Cause, Context, Effect, Layer, Option, Scope } from "effect"
 import path from "node:path"
 import { sqliteLayer } from "#sqlite"
 import { restrictToOwner } from "../database/database.js"
@@ -14,11 +14,22 @@ import { Flag } from "../flag.js"
 import { Location } from "../location.js"
 import * as Store from "./store.js"
 
-export type { AddInput, AddResult, Chunk, Hit, Pointer, SearchInput, Stats } from "./store.js"
+export type { AddInput, AddResult, Chunk, Pointer, SearchInput, Stats } from "./store.js"
+
+/** A search hit after the service checked whether its backing file still matches what was indexed. */
+export type Hit = {
+  readonly source: string
+  readonly title: string
+  readonly snippet: string
+  readonly score: number
+  readonly pointer?: Store.Pointer
+  /** The backing file changed or disappeared after indexing; its snippet and range can no longer be trusted. */
+  readonly stale?: true
+}
 
 export interface Interface {
   readonly add: (input: Store.AddInput) => Effect.Effect<Store.AddResult>
-  readonly search: (input: Store.SearchInput) => Effect.Effect<ReadonlyArray<Store.Hit>>
+  readonly search: (input: Store.SearchInput) => Effect.Effect<ReadonlyArray<Hit>>
   readonly stats: () => Effect.Effect<Store.Stats>
   readonly purge: (source?: string) => Effect.Effect<void>
 }
@@ -35,6 +46,18 @@ type Opened = {
   readonly db?: Effect.Success<ReturnType<typeof EffectDrizzleSqlite.makeWithDefaults>>
   readonly unavailable?: string
 }
+
+/** ADR 0002: a pointer hit whose backing file changed or disappeared reports stale instead of old text. */
+const check = Effect.fnUntraced(function* (fs: FSUtil.Interface, hit: Store.Hit) {
+  const { file, ...rest } = hit
+  if (file === undefined || hit.pointer === undefined) return rest
+  const info = yield* fs.stat(hit.pointer.path).pipe(Effect.orElseSucceed(() => undefined))
+  const mtime = info === undefined ? undefined : Option.getOrUndefined(info.mtime)?.getTime()
+  if (info === undefined || info.type !== "File" || Number(info.size) !== file.size || mtime !== file.mtimeMs) {
+    return { ...rest, snippet: "Stale: the backing file changed or was removed.", stale: true as const }
+  }
+  return rest
+})
 
 const layer = Layer.effect(
   Service,
@@ -73,7 +96,7 @@ const layer = Layer.effect(
 
     const off = {
       add: { status: "refused", reason: "the context index is turned off" } as const,
-      hits: [] as ReadonlyArray<Store.Hit>,
+      hits: [] as ReadonlyArray<Hit>,
       stats: Empty,
     }
     const flag = yield* Flag.Service
@@ -92,7 +115,8 @@ const layer = Layer.effect(
           if (!(yield* on) || input.query.trim() === "") return off.hits
           const index = yield* opened
           if (index.db === undefined) return off.hits
-          return yield* Store.search(index.db, input)
+          const hits = yield* Store.search(index.db, input)
+          return yield* Effect.forEach(hits, (hit) => check(fs, hit))
         }),
       stats: () =>
         Effect.gen(function* () {

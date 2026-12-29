@@ -33,6 +33,7 @@ import { CodeModeCatalog } from "@quati/core/codemode/catalog"
 import { CodeModeJob } from "@quati/core/codemode/job"
 import { CodeModeTool } from "@quati/core/codemode/tool"
 import { Config } from "@quati/core/config"
+import { ContextIndex } from "@quati/core/context-index/service"
 import { Environment } from "@quati/core/environment/index"
 import { FSUtil } from "@quati/util/fs-util"
 import { Global } from "@quati/util/global"
@@ -62,6 +63,7 @@ import { ShellResult } from "@quati/core/shell/result"
 import { ID } from "@quati/schema/shell"
 import { ShellPersistent } from "@quati/schema/shell-persistent"
 import { ShellTool } from "@quati/core/tool/plugin/shell"
+import { ContextSearchTools } from "@quati/core/tool/plugin/context-search"
 import { ToolOutput } from "@quati/core/tool-output"
 import { CallID, Service, durable as durableExecute, durablePhases, node } from "@quati/core/tool"
 import type { Context, Info, Interface, Metadata } from "@quati/core/tool"
@@ -162,11 +164,18 @@ const executionNode = makeGlobalNode({
 
 const shellPluginSupervisor = makeLocationNode({
   name: "test/shell-plugins",
-  layer: Layer.effectDiscard(registerToolPlugin(ShellTool.Plugin)),
+  layer: Layer.effectDiscard(
+    Effect.all(
+      [registerToolPlugin(ShellTool.Plugin), registerToolPlugin(ContextSearchTools.Plugin)],
+      { discard: true },
+    ),
+  ),
   deps: [
     Agent.node,
     Config.node,
+    ContextIndex.node,
     Environment.node,
+    Global.node,
     FileAccess.node,
     Flag.node,
     Permission.node,
@@ -227,6 +236,12 @@ const codeModeIt = testEffect(
   shellLayer.pipe(Layer.provide(Layer.succeed(Flag.Overrides, "full_codemode,codemode_shell_timeout"))),
 )
 const noCodeModeTimeoutIt = testEffect(shellLayer.pipe(Layer.provide(Layer.succeed(Flag.Overrides, "full_codemode,-codemode_shell_timeout"))))
+const contextIndexIt = testEffect(
+  shellLayer.pipe(Layer.provide(Layer.succeed(Flag.Overrides, "context_index,-full_codemode,-codemode_shell_timeout"))),
+)
+const noContextIndexIt = testEffect(
+  shellLayer.pipe(Layer.provide(Layer.succeed(Flag.Overrides, "-context_index,-full_codemode,-codemode_shell_timeout"))),
+)
 const subagentJoinIt = testEffect(shellLayer.pipe(Layer.provide(Layer.succeed(Flag.Overrides, "subagent_join,-full_codemode,-codemode_shell_timeout"))))
 const subagentJoinCodeModeIt = testEffect(
   shellLayer.pipe(Layer.provide(Layer.succeed(Flag.Overrides, "full_codemode,subagent_join,codemode_shell_timeout"))),
@@ -2236,7 +2251,9 @@ describe("ShellTool", () => {
           deps: [
             Agent.node,
             Config.node,
+            ContextIndex.node,
             Environment.node,
+            Global.node,
             FileAccess.node,
             Flag.node,
             Permission.node,
@@ -2378,6 +2395,99 @@ describe("ShellTool", () => {
         )
       }),
     { timeout: 15_000 },
+  )
+
+  contextIndexIt.live("indexes truncated output and returns an exact pointer range for search", () =>
+    withTempDir((tmp) => {
+      reset()
+      const markerLine = 1_234
+      const lines = Array.from({ length: 4_000 }, (_, index) =>
+        index + 1 === markerLine
+          ? "TypeError: unique_walrus_error at widget.ts:42"
+          : `noise line ${index + 1} ${"x".repeat(24)}`,
+      )
+      const file = path.join(tmp.path, "walrus.log")
+      return Effect.gen(function* () {
+        yield* Effect.promise(() => Bun.write(file, lines.join("\n") + "\n"))
+        return yield* withSession(tmp.path, (registry) =>
+          Effect.gen(function* () {
+            const result = yield* executeTool(
+              registry,
+              call({ command: catCommand(file) }, "call-indexed-shell"),
+            )
+            expect(result.status).toBe("completed")
+            expect(result.metadata).toMatchObject({ exit: 0, truncated: true })
+            const fullOutputPath = (result.output as { fullOutputPath?: string }).fullOutputPath
+            expect(fullOutputPath).toEqual(expect.any(String))
+            expect(
+              result.content?.some(
+                (part) => part.type === "text" && part.text === ShellTool.CONTEXT_SEARCH_HINT,
+              ),
+            ).toBe(true)
+
+            const searched = yield* runScript(registry, "call-context-search", {
+              code: 'return await tools.quati.context.search({ query: "unique_walrus_error" })',
+            })
+            expect(searched.status).toBe("completed")
+            const parsed = JSON.parse(searched.output.output)
+            expect(parsed.results).toHaveLength(1)
+            const hit = parsed.results[0]
+            expect(hit.pointer).toEqual({
+              path: fullOutputPath,
+              startLine: markerLine,
+              endLine: markerLine,
+            })
+            const exact = yield* Effect.promise(async () => {
+              const text = await Bun.file(hit.pointer.path).text()
+              return text.replaceAll(/\r\n/g, "\n").split("\n").slice(hit.pointer.startLine - 1, hit.pointer.endLine).join("\n")
+            })
+            expect(exact).toBe("TypeError: unique_walrus_error at widget.ts:42")
+
+            const narrowed = yield* runScript(registry, "call-context-search-source", {
+              code: `return await tools.quati.context.search({ query: "unique_walrus_error", source: ${JSON.stringify(hit.source)} })`,
+            })
+            expect(narrowed.status).toBe("completed")
+            expect(JSON.parse(narrowed.output.output).results).toHaveLength(1)
+
+            const blank = yield* runScript(registry, "call-context-search-blank", {
+              code: 'return await tools.quati.context.search({ query: "   " })',
+            })
+            expect(blank.status).toBe("completed")
+            expect(blank.metadata).toMatchObject({
+              error: true,
+              toolCalls: [{ tool: "quati.context.search", status: "error" }],
+            })
+            expect(blank.content?.[0]).toMatchObject({
+              type: "text",
+              text: expect.stringContaining("Search query must not be empty"),
+            })
+          }),
+        )
+      })
+    }),
+  )
+
+  noContextIndexIt.live("hides context search and the search hint while context_index is off", () =>
+    withTempDir((tmp) => {
+      reset()
+      const file = path.join(tmp.path, "walrus.log")
+      const lines = Array.from({ length: 4_000 }, (_, index) => `noise line ${index + 1} ${"x".repeat(24)}`)
+      return Effect.gen(function* () {
+        yield* Effect.promise(() => Bun.write(file, lines.join("\n") + "\n"))
+        return yield* withSession(tmp.path, (registry) =>
+          Effect.gen(function* () {
+            const definitions = yield* toolDefinitions(registry)
+            expect(definitions.map((tool) => tool.name)).not.toContain("quati_context_search")
+            const result = yield* executeTool(registry, call({ command: catCommand(file) }, "call-unindexed-shell"))
+            expect(result.status).toBe("completed")
+            expect(result.metadata).toMatchObject({ exit: 0, truncated: true })
+            expect(
+              result.content?.some((part) => part.type === "text" && part.text === ShellTool.CONTEXT_SEARCH_HINT),
+            ).toBe(false)
+          }),
+        )
+      })
+    }),
   )
 
   it.live("moves a foreground timeout to the background and delivers its original process result once", () =>

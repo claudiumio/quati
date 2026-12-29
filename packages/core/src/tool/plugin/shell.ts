@@ -7,16 +7,20 @@ import { ID } from "@quati/schema/shell"
 import type { Shell as ShellSchema } from "@quati/schema/shell"
 import { ShellPersistent } from "@quati/schema/shell-persistent"
 import { Tool } from "@quati/schema/tool"
+import { Global } from "@quati/util/global"
 import path from "path"
 import { Clock, Deferred, Effect, Exit, Fiber, Option, PlatformError, Schema, Stream, Struct } from "effect"
 import { Agent } from "../../agent.js"
 import { Bus } from "../../bus.js"
 import { CodeModeAgents } from "../../codemode/agents.js"
 import { CodeModeTool } from "../../codemode/tool.js"
+import { ContextIndex } from "../../context-index/service.js"
+import { ContextIndexShell } from "../../context-index/shell.js"
 import { Environment } from "../../environment/index.js"
 import { Flag } from "../../flag.js"
 import { Job } from "../../job.js"
 import { FileAccess } from "../../file-access.js"
+import { Location } from "../../location.js"
 import { Machine } from "../../machine/index.js"
 import { Permission } from "../../permission.js"
 import { RipgrepBinary } from "../../ripgrep/binary.js"
@@ -39,6 +43,8 @@ const MAX_TIMEOUT_MS = 10 * 60 * 1_000
 export const CODEMODE_TIMEOUT_MS = 10 * 60 * 1_000
 export const CODEMODE_MAX_TIMEOUT_MS = 2 * 60 * 60 * 1_000
 export const CODEMODE_MAX_BYTES = 1024 * 1024 // 1 MiB
+export const CONTEXT_SEARCH_HINT =
+  'Search this output with quati.context.search({ query: "..." }); each hit gives the file and line range to read.'
 // How long a call the user interrupted waits for its stopped command to exit before settling with the output so far.
 const INTERRUPT_WAIT = "500 millis"
 
@@ -52,13 +58,22 @@ const OS =
       : process.platform === "linux"
         ? "Linux"
         : process.platform
-const description = (shell?: string, codeMode = false, codeModeTimeout = false, persistent = false) =>
+const description = (
+  shell?: string,
+  codeMode = false,
+  codeModeTimeout = false,
+  persistent = false,
+  contextSearch = false,
+) =>
   [
     "Execute a shell command and return its output.",
     ...(shell ? [`Commands run on ${OS} using ${shell}.`] : []),
     "Quote file paths containing spaces or special characters.",
     "Prefer dedicated tools over shell commands when possible.",
     "When output is large, the full result is saved to a file and a truncated preview is returned.",
+    ...(contextSearch
+      ? ["Truncated output is indexed for search: quati.context.search finds matching lines and the range to read."]
+      : []),
     "Rely on automatic truncation unless filtering the output is more useful.",
     // Code Mode has no background parameter, and no timeout without codemode_shell_timeout.
     ...(codeMode
@@ -169,18 +184,22 @@ type Output = ReturnType<typeof ShellResult.output> & {
   pid?: number
 }
 
-const resultMessages = (output: Output, timeout?: number) => {
+const resultMessages = (output: Output, timeout?: number, contextSearch = false) => {
   const notice = output.status === "running" ? BACKGROUND_INSTRUCTION : ShellResult.notice(output, timeout)
-  return [output.output || ShellResult.noOutput(output.exit), ...(notice ? [notice] : [])]
+  return [
+    output.output || ShellResult.noOutput(output.exit),
+    ...(notice ? [notice] : []),
+    ...(contextSearch && output.truncated && output.fullOutputPath !== undefined ? [CONTEXT_SEARCH_HINT] : []),
+  ]
 }
 
-const toolResult = (output: Output, timeout?: number, structured = output) => {
+const toolResult = (output: Output, timeout?: number, structured = output, contextSearch = false) => {
   return {
     output: {
       ...Struct.omit(structured, ["exit", "status", "timeout"]),
       exitCode: structured.exit ?? null,
     },
-    content: resultMessages(output, timeout).map((text) => ({
+    content: resultMessages(output, timeout, contextSearch).map((text) => ({
       type: "text" as const,
       text,
     })),
@@ -312,6 +331,8 @@ const startJob = Effect.fnUntraced(function* (
     readonly background?: boolean
     readonly notificationID?: SessionMessage.ID
     readonly timeout?: () => number
+    readonly capture?: (info: ShellSchema.Info, output: Output) => Effect.Effect<void>
+    readonly searchHint?: () => boolean
   },
 ) {
   const info = input.info
@@ -339,8 +360,11 @@ const startJob = Effect.fnUntraced(function* (
     ...(input.notificationID ? { notificationID: input.notificationID } : {}),
     background: input.background,
     run: finished(shell, info).pipe(
+      Effect.tap((output) => input.capture?.(info, output) ?? Effect.void),
       Effect.tap((output) => Deferred.succeed(settled, output)),
-      Effect.map((output) => resultMessages(output, input.timeout?.()).join("\n\n")),
+      Effect.map((output) =>
+        resultMessages(output, input.timeout?.(), input.searchHint?.() === true).join("\n\n"),
+      ),
       // Interrupting the job (its registry closing) stops the command too, unless the server is handing this daemon
       // command over: then it keeps running for the next server, which still needs its result.
       Effect.onInterrupt(() =>
@@ -390,6 +414,8 @@ export const reattach = Effect.fnUntraced(function* (input: {
   readonly info: ShellSchema.Info
   // The job's existing durable row, if the previous server had backgrounded it.
   readonly notificationID?: SessionMessage.ID
+  readonly capture?: (info: ShellSchema.Info, output: Output) => Effect.Effect<void>
+  readonly searchHint?: () => boolean
 }) {
   const ids = reattached.get(input.jobs) ?? new Set<ShellSchema.ID>()
   if (!reattached.has(input.jobs)) reattached.set(input.jobs, ids)
@@ -431,6 +457,28 @@ export const Plugin = {
     const permission = yield* Permission.Service
     const flags = yield* Flag.Service
     const ripgrep = yield* RipgrepBinary.Service
+    const contextIndex = yield* ContextIndex.Service
+    const global = yield* Global.Service
+    const location = yield* Location.Service
+    const localOutputDirectory = path.join(global.data, Shell.DIRECTORY, location.project.id)
+    const captured = new Set<string>()
+
+    // Capture an oversized output once per shell at the tool boundary, never from the model's own call. The backing
+    // file stays the source of truth; only its bounded skeleton enters the index.
+    const indexOutput = (info: ShellSchema.Info, output: Output) =>
+      Effect.gen(function* () {
+        if (!flags.current().context_index.enabled) return
+        if (!output.truncated || output.fullOutputPath === undefined) return
+        if (captured.has(info.id)) return
+        captured.add(info.id)
+        yield* ContextIndexShell.capture({
+          index: contextIndex,
+          shell,
+          info,
+          fullOutputPath: output.fullOutputPath,
+          localDirectory: localOutputDirectory,
+        }).pipe(Effect.asVoid)
+      })
 
     const isPairedMachine = (target: FileAccess.Target) =>
       target.machine !== undefined && !Workspace.isID(target.machine)
@@ -709,6 +757,8 @@ export const Plugin = {
                     info,
                     background: persistent,
                     timeout: () => finalTimeout.value,
+                    capture: indexOutput,
+                    searchHint: () => flags.current().context_index.enabled,
                   })
                 : undefined
             }).pipe(
@@ -775,7 +825,12 @@ export const Plugin = {
               context.codemode === true && flags.current().codemode_shell_timeout.enabled,
             ),
           })
-        return toolResult(settled.model, timeout.value, settled.structured)
+        return toolResult(
+          settled.model,
+          timeout.value,
+          settled.structured,
+          flags.current().context_index.enabled,
+        )
       }).pipe(
         // Shell spans, including the job that waits for a backgrounded command, name the call that started them.
         Effect.annotateSpans({
@@ -796,6 +851,7 @@ export const Plugin = {
           const { info, stopped, started } = entry
           if (started === undefined) {
             const model = yield* restore(finished(shell, info))
+            yield* indexOutput(info, model)
             return yield* restore(resolveOutput(info, model, context.codemode === true))
           }
           const { job, settled } = started
@@ -882,6 +938,8 @@ export const Plugin = {
             sessionID: context.sessionID,
             info,
             ...(pending ? { notificationID: pending.notificationID } : {}),
+            capture: indexOutput,
+            searchHint: () => flags.current().context_index.enabled,
           })
         }
         return unexpanded(backgroundResult(info, yield* Clock.currentTimeMillis))
@@ -891,6 +949,7 @@ export const Plugin = {
           Effect.fail(new ToolFailure({ message: `Shell command ${id} ended and its output is no longer available.` })),
         ),
       )
+      yield* indexOutput(info, model)
       return yield* resolveOutput(info, model, context.codemode === true)
     })
 
@@ -941,6 +1000,7 @@ export const Plugin = {
         const state = flags.current()
         const codeModeTimeout = state.codemode_shell_timeout.enabled
         const join = state.subagent_join.enabled
+        const contextSearch = state.context_index.enabled
         editor.add({
           name,
           // With full_codemode, shell is allowed in Code Mode and pinned so the catalog always lists it.
@@ -948,7 +1008,7 @@ export const Plugin = {
             ? {
                 codemode: {
                   pinned: true,
-                  description: description(shellName, true, codeModeTimeout, join),
+                  description: description(shellName, true, codeModeTimeout, join, contextSearch),
                   input: join
                     ? codeModeTimeout
                       ? CodeModePersistentTimeoutInput
@@ -960,7 +1020,7 @@ export const Plugin = {
                 },
               }
             : { codemode: false },
-          description: description(shellName, false, false, join),
+          description: description(shellName, false, false, join, contextSearch),
           input: join ? PersistentInput : Input,
           output: StructuredOutput,
           execute,

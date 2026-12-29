@@ -9,9 +9,11 @@ import { makeLocationNode } from "@quati/util/effect/app-node"
 import { Global } from "@quati/util/global"
 import { Agent } from "@quati/core/agent"
 import { Config } from "@quati/core/config"
+import { ContextIndex } from "@quati/core/context-index/service"
 import { Environment } from "@quati/core/environment/index"
 import { FileAccess } from "@quati/core/file-access"
 import { Flag } from "@quati/core/flag"
+import { FSUtil } from "@quati/util/fs-util"
 import { Job } from "@quati/core/job"
 import { Location } from "@quati/core/location"
 import { Permission } from "@quati/core/permission"
@@ -39,9 +41,12 @@ const shellToolNode = makeLocationNode({
   deps: [
     Agent.node,
     Config.node,
+    ContextIndex.node,
     Environment.node,
     FileAccess.node,
     Flag.node,
+    FSUtil.node,
+    Global.node,
     Permission.node,
     Session.node,
     Job.node,
