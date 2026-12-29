@@ -100,13 +100,37 @@ describe("SkillInstructions", () => {
       path: AbsolutePath.make(path.resolve("/skills/endless/SKILL.md")),
       content: "Endless guidance",
     })
+    const emoji = Skill.Info.make({
+      id: Skill.ID.make("emoji"),
+      name: Skill.Name.make("Emoji"),
+      description: "e".repeat(59) + "😀 tail",
+      path: AbsolutePath.make(path.resolve("/skills/emoji/SKILL.md")),
+      content: "Emoji guidance",
+    })
     return Effect.gen(function* () {
       const instructions = yield* SkillInstructions.Service
       const initialized = yield* instructions.load(PermissionPolicy.empty).pipe(Effect.flatMap(readInitial))
       expect(initialized.text).toContain(`<description>${"a".repeat(57)}…</description>`)
       expect(initialized.text).toContain(`<description>${"x".repeat(60)}…</description>`)
+      expect(initialized.text).toContain(`<description>${"e".repeat(59)}😀…</description>`)
       expect(initialized.text).not.toContain("belongs behind a query")
-    }).pipe(Effect.provide(layer(() => [long, endless], "skill_lazy")))
+      expect(initialized.text).not.toContain("tail")
+    }).pipe(Effect.provide(layer(() => [long, endless, emoji], "skill_lazy")))
+  })
+
+  it.effect("keeps the full description when skill_lazy is off", () => {
+    const long = Skill.Info.make({
+      id: Skill.ID.make("long"),
+      name: Skill.Name.make("Long"),
+      description: "a".repeat(57) + " detail that belongs behind a query",
+      path: AbsolutePath.make(path.resolve("/skills/long/SKILL.md")),
+      content: "Long guidance",
+    })
+    return Effect.gen(function* () {
+      const instructions = yield* SkillInstructions.Service
+      const initialized = yield* instructions.load(PermissionPolicy.empty).pipe(Effect.flatMap(readInitial))
+      expect(initialized.text).toContain(`<description>${long.description}</description>`)
+    }).pipe(Effect.provide(layer(() => [long])))
   })
 
   it.effect("announces added and removed skills as deltas without restating the list", () => {

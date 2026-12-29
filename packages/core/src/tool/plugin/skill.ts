@@ -43,6 +43,7 @@ export const toModelOutput = Skill.toModelOutput
 const MATCH_LIMIT = 10
 
 const described = (skill: Skill.Info): skill is Skill.Info & { description: string } => skill.description !== undefined
+const fold = (text: string) => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "")
 const unableToLoad = (name: string, error?: unknown) =>
   new ToolFailure({ message: `Unable to load skill ${name}`, error })
 
@@ -63,15 +64,34 @@ export const Plugin = {
           execute: (input, context) =>
             Effect.gen(function* () {
               if (input.query !== undefined) {
-                const words = input.query.toLowerCase().split(/\s+/).filter(Boolean)
+                const words = fold(input.query).split(/\s+/).filter(Boolean)
+                if (words.length === 0) return yield* new ToolFailure({ message: "Pass words to match against skills" })
                 const found = yield* skills.list()
-                const matches = found
+                const candidates = found
                   .filter(described)
-                  .filter((skill) =>
-                    words.every((word) => `${skill.name} ${skill.description}`.toLowerCase().includes(word)),
-                  )
+                  .filter((skill) => skill.autoinvoke !== false)
+                  .filter((skill) => words.every((word) => fold(`${skill.name} ${skill.description}`).includes(word)))
+                  .toSorted((a, b) => a.id.localeCompare(b.id))
+                // Same visibility as the skill list and loading by ID: a policy-denied skill never surfaces.
+                const allowed = yield* Effect.forEach(candidates, (skill) =>
+                  Effect.gen(function* () {
+                    const visible = yield* permission
+                      .assertNotDenied({
+                        action: name,
+                        ...(yield* skills.approval(skill.id)),
+                        ...Permission.invocation(context),
+                      })
+                      .pipe(
+                        Effect.as(true),
+                        Effect.catchTag("Permission.BlockedError", () => Effect.succeed(false)),
+                        Effect.mapError((error) => unableToLoad(skill.id, error)),
+                      )
+                    return visible ? { id: skill.id, name: skill.name, description: skill.description } : undefined
+                  }),
+                )
+                const matches = allowed
+                  .filter((match): match is NonNullable<typeof match> => match !== undefined)
                   .slice(0, MATCH_LIMIT)
-                  .map((skill) => ({ id: skill.id, name: skill.name, description: skill.description }))
                 const text =
                   matches.length === 0
                     ? `No skill matches ${JSON.stringify(input.query)}.`

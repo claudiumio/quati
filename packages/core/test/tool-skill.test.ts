@@ -256,4 +256,92 @@ describe("SkillTool", () => {
       })
     }).pipe(Effect.provide(layer))
   })
+  it.effect("searches full descriptions by query and hides skills the model may not invoke", () => {
+    const info = (
+      id: string,
+      description: string | undefined,
+      extra?: { readonly autoinvoke?: boolean },
+    ): Skill.Info => ({
+      id: Skill.ID.make(id),
+      name: Skill.Name.make(id),
+      ...(description === undefined ? {} : { description }),
+      ...extra,
+      path: AbsolutePath.make(`/virtual/${id}.md`),
+      content: `${id} guidance`,
+    })
+    const effect = info(
+      "effect",
+      "Build applications with Effect, including layers and services that the short list cannot show",
+    )
+    const hidden = info("hidden", "Hidden Effect guidance", { autoinvoke: false })
+    const denied = info("denied", "Denied Effect guidance")
+    const undescribed = info("undescribed", undefined)
+    const accented = info("accented", "Redação legislativa em português")
+    const current = [effect, hidden, denied, undescribed, accented]
+    const permission = permissionLayer({
+      assert: () => Effect.void,
+      assertNotDenied: (input) =>
+        input.resources.includes("denied")
+          ? Effect.fail(
+              new Permission.BlockedError({
+                rules: [],
+                permission: input.action,
+                resources: input.resources,
+                reason: "Denied by policy",
+              }),
+            )
+          : Effect.void,
+    })
+    const skills = Layer.mock(Skill.Service, {
+      get: (id) => Effect.succeed(current.find((skill) => skill.id === id)),
+      resolve: (id) => Effect.succeed(current.find((skill) => skill.id === id)),
+      instructions: (id) => Effect.succeed(current.find((skill) => skill.id === id)?.content ?? ""),
+      files: () => Effect.undefined,
+      approval: (id) => Effect.succeed({ resources: [id], save: [id] }),
+      list: () => Effect.succeed(current),
+    })
+    const layer = AppNodeBuilder.build(LayerNode.group([Tool.node, skillToolNode]), [
+      ...toolNodeReplacements(permission),
+      Skill.node.replace(skills),
+    ])
+    return Effect.gen(function* () {
+      const tools = yield* Tool.Service
+      const run = (id: string, input: { readonly id?: string; readonly query?: string }) =>
+        executeTool(tools, {
+          sessionID,
+          ...toolIdentity,
+          call: { type: "tool-call", id, name: "skill", input },
+        })
+      expect(yield* run("call-skill-query", { query: "EFFECT" })).toMatchObject({
+        status: "completed",
+        output: { matches: [{ id: "effect", description: effect.description, name: "effect" }] },
+        content: [{ type: "text", text: `effect: ${effect.description}` }],
+      })
+      expect(yield* run("call-skill-query-words", { query: "layers   services" })).toMatchObject({
+        status: "completed",
+        output: { matches: [{ id: "effect" }] },
+      })
+      expect(yield* run("call-skill-query-accent", { query: "redacao legislativa" })).toMatchObject({
+        status: "completed",
+        output: { matches: [{ id: "accented", description: accented.description }] },
+      })
+      expect(yield* run("call-skill-query-hidden", { query: "hidden" })).toMatchObject({
+        status: "completed",
+        output: { matches: [] },
+        content: [{ type: "text", text: 'No skill matches "hidden".' }],
+      })
+      expect(yield* run("call-skill-query-denied", { query: "denied" })).toMatchObject({
+        status: "completed",
+        output: { matches: [] },
+      })
+      expect(yield* run("call-skill-query-undescribed", { query: "undescribed" })).toMatchObject({
+        status: "completed",
+        output: { matches: [] },
+      })
+      expect(yield* run("call-skill-query-blank", { query: "  " })).toEqual({
+        status: "error",
+        error: { type: "tool.execution", message: "Pass words to match against skills" },
+      })
+    }).pipe(Effect.provide(layer))
+  })
 })

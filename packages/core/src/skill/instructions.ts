@@ -18,8 +18,9 @@ const SUMMARY_CHARS = 60
 
 function summary(description: string) {
   const text = description.trim().replace(/\s+/g, " ")
-  if (text.length <= SUMMARY_CHARS) return text
-  const head = text.slice(0, SUMMARY_CHARS)
+  const chars = Array.from(text)
+  if (chars.length <= SUMMARY_CHARS) return text
+  const head = chars.slice(0, SUMMARY_CHARS).join("")
   const at = head.lastIndexOf(" ")
   return `${(at > 0 ? head.slice(0, at) : head).trimEnd()}…`
 }
