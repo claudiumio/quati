@@ -129,6 +129,18 @@ export function webSearchProviderLabel(provider: unknown) {
   return name ? `Web Search via ${name}` : "Web Search"
 }
 
+/** The title of a skill call, or undefined while its input has neither an ID nor a query. */
+export function skillToolTitle(input: Record<string, unknown>, metadata: Record<string, unknown>) {
+  const name = nonBlank(metadata.name) ?? nonBlank(input.id)
+  if (name) return `Skill "${name}"`
+  const query = nonBlank(input.query)
+  return query ? `Skill search "${query}"` : undefined
+}
+
+function nonBlank(value: unknown) {
+  return typeof value === "string" && value.trim() ? value : undefined
+}
+
 export function toolDisplayMetadata(state: unknown): Record<string, unknown> {
   if (!state || typeof state !== "object" || Array.isArray(state)) return {}
   if (!("status" in state) || state.status === "streaming") return {}

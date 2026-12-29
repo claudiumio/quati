@@ -104,6 +104,33 @@ describe("Mini tool presentation", () => {
     ).toBe('→ Skill "effect"')
   })
 
+  test("renders a skill search by its query", () => {
+    const search = (input: { query?: string }) =>
+      canonicalToolPart(
+        "skill",
+        { status: "completed", input, metadata: {}, content: [{ type: "text", text: "" }] },
+        "call-skill-search",
+      )
+    const start = (input: { query?: string }) =>
+      toolScroll("start", {
+        directory: "/work/project",
+        raw: "",
+        name: "skill",
+        input,
+        meta: {},
+        state: {},
+        status: "completed",
+        error: "",
+        output: "",
+        time: {},
+      })
+
+    expect(toolInlineInfo(search({ query: "review contract" })).title).toBe('Skill search "review contract"')
+    expect(start({ query: "review contract" })).toBe('→ Skill search "review contract"')
+    expect(toolInlineInfo(search({})).title).toBe("Skill")
+    expect(start({})).toBe("→ Skill")
+  })
+
   test("renders compact search metadata", () => {
     expect(
       toolInlineInfo(
