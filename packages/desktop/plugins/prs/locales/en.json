@@ -30,7 +30,10 @@
   "mergedState": "Merged",
   "closedState": "Closed",
   "noComments": "No comments on lines of code.",
-  "discussion": "Discussion and reviews",
+  "discussion": "Conversation",
+  "resolved": "Resolved",
+  "unresolved": "Unresolved",
+  "outdated": "Outdated",
   "current": "Current branch",
   "draft": "Draft",
   "search": "Search title, number, author or branch",
@@ -55,5 +58,14 @@
   "linkedShort": "Linked",
   "previousHunk": "Previous hunk",
   "nextHunk": "Next hunk",
-  "lines": "lines"
+  "lines": "lines",
+  "time.now": "now",
+  "time.minutes": "{{count}} min",
+  "time.hours": "{{count}} h",
+  "time.days": "{{count}} d",
+  "time.weeks": "{{count}} w",
+  "time.month": "{{count}} month",
+  "time.months": "{{count}} months",
+  "time.year": "{{count}} year",
+  "time.years": "{{count}} years"
 }

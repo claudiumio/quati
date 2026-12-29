@@ -30,7 +30,10 @@
   "mergedState": "Integrado",
   "closedState": "Fechado",
   "noComments": "Nenhum comentário em linhas de código.",
-  "discussion": "Conversa e revisões",
+  "discussion": "Conversa",
+  "resolved": "Resolvido",
+  "unresolved": "Não resolvido",
+  "outdated": "Desatualizado",
   "current": "Branch atual",
   "draft": "Rascunho",
   "search": "Buscar por título, número, autor ou branch",
@@ -55,5 +58,14 @@
   "linkedShort": "Vinculado",
   "previousHunk": "Trecho anterior",
   "nextHunk": "Próximo trecho",
-  "lines": "linhas"
+  "lines": "linhas",
+  "time.now": "agora",
+  "time.minutes": "{{count}} min",
+  "time.hours": "{{count}} h",
+  "time.days": "{{count}} d",
+  "time.weeks": "{{count}} sem",
+  "time.month": "{{count}} mês",
+  "time.months": "{{count}} meses",
+  "time.year": "{{count}} ano",
+  "time.years": "{{count}} anos"
 }

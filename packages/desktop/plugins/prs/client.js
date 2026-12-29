@@ -2,7 +2,7 @@ const fields = "number,title,url,author,isDraft,isCrossRepository,headRefName,ba
 // A list row carries its own state and checks, so the list reads by what each pull request is,
 // not by the filter above it.
 const listFields = `${fields},state,statusCheckRollup`;
-const detailFields = `${fields},body,state,additions,deletions,changedFiles,reviewDecision,statusCheckRollup,comments,reviews`;
+const detailFields = `${fields},body,state,additions,deletions,changedFiles,reviewDecision,statusCheckRollup,comments,reviews,commits`;
 
 function target(href) {
     const local = /^quati-pr:([1-9]\d{0,9})$/.exec(href);
@@ -36,6 +36,40 @@ function stateOf(pr) {
     if (state === "open") return pr.isDraft ? "draft" : "open";
     if (state === "merged" || state === "closed") return state;
     return null;
+}
+
+function timeOf(value) {
+    const time = Date.parse(value || "");
+    return Number.isNaN(time) ? 0 : time;
+}
+
+// The pull request's conversation: comments, reviews and commits, newest first so the latest
+// answer is the first one read.
+function timeline(data) {
+    const items = [];
+    for (const comment of data.comments || []) {
+        items.push({
+            kind: "comment", at: comment.createdAt,
+            author: comment.author?.login || comment.author?.name || "",
+            body: comment.body,
+        });
+    }
+    for (const review of data.reviews || []) {
+        items.push({
+            kind: "review", at: review.submittedAt || review.createdAt,
+            author: review.author?.login || review.author?.name || "",
+            state: review.state, body: review.body,
+        });
+    }
+    for (const commit of data.commits || []) {
+        const author = commit.authors?.[0];
+        items.push({
+            kind: "commit", at: commit.committedDate || commit.authoredDate,
+            author: author?.login || author?.name || "", oid: commit.oid,
+            title: commit.messageHeadline,
+        });
+    }
+    return items.sort((a, b) => timeOf(b.at) - timeOf(a.at));
 }
 
 function checkGroup(check) {
@@ -121,13 +155,32 @@ async function load(Process, cwd, route, measure) {
         const known = await gh(["pr", "view", String(pr.number), "--json", "url"]);
         pr.url = known.url;
     }
-    const endpoint = route.tab === "files" ? "files" : "comments";
     const parts = pr.url.split("/");
-    const path = `repos/${parts[3]}/${parts[4]}/pulls/${pr.number}/${endpoint}?per_page=20&page=${route.page}`;
-    const projection = endpoint === "files"
-        ? "[.[] | {filename,additions,deletions,patch}]"
-        : "[.[] | {author:.user.login,path,line,body}]";
-    return gh(["api", "--hostname", parts[2], path, "--jq", projection]);
+    const base = `repos/${parts[3]}/${parts[4]}/pulls/${pr.number}`;
+    if (route.tab === "files") {
+        const path = `${base}/files?per_page=20&page=${route.page}`;
+        return gh(["api", "--hostname", parts[2], path, "--jq", "[.[] | {filename,additions,deletions,patch}]"]);
+    }
+    // Newest first; the page holds the comments a reader wants first, not the oldest batch.
+    const path = `${base}/comments?per_page=20&page=${route.page}&sort=created&direction=desc`;
+    const projection = "[.[] | {id,author:.user.login,path,line,original_line,body,created_at}]";
+    const query = "query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){reviewThreads(first:100){nodes{isResolved isOutdated comments(first:100){nodes{databaseId}}}}}}}";
+    const [comments, threads] = await Promise.all([
+        gh(["api", "--hostname", parts[2], path, "--jq", projection]),
+        gh(["api", "graphql", "--hostname", parts[2], "-f", `query=${query}`, "-f", `owner=${parts[3]}`, "-f", `name=${parts[4]}`, "-F", `number=${pr.number}`]),
+    ]);
+    const states = new Map();
+    for (const thread of threads.data?.repository?.pullRequest?.reviewThreads?.nodes || []) {
+        for (const node of thread.comments?.nodes || []) {
+            states.set(node.databaseId, thread);
+        }
+    }
+    return comments
+        .map((comment) => {
+            const thread = states.get(comment.id);
+            return { ...comment, resolved: thread ? thread.isResolved : null, outdated: thread ? thread.isOutdated : false };
+        })
+        .sort((a, b) => timeOf(b.created_at) - timeOf(a.created_at));
 }
 
-module.exports = { load, step, current, filter, checkGroup, rollup, stateOf, target, reference };
+module.exports = { load, step, current, filter, checkGroup, rollup, stateOf, target, reference, timeline };

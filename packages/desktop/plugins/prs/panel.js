@@ -28,6 +28,9 @@ const groups = {
     failed: ["circle-x", "status-danger"], pending: ["clock", "status-warning"],
     passed: ["circle-check", "status-success"], skipped: ["circle-ban-sign", "text-weak"],
 };
+const tones = {
+    APPROVED: "status-success", REVIEW_REQUIRED: "status-warning", CHANGES_REQUESTED: "status-danger",
+};
 
 // The words a GitHub failure shows: the ones we name, and the rest as unavailable.
 function errorKey(error) {
@@ -164,14 +167,75 @@ function checks(panel, items) {
     ]);
 }
 
-function note(author, detail, body) {
-    const nodes = [ui.row(row, [
+// How old a timestamp is, in GitHub's few words; the exact instant stays in the tooltip.
+function ago(value, t) {
+    const parsed = Date.parse(value || "");
+    if (!Number.isFinite(parsed)) return "";
+    const minutes = Math.max(0, Math.floor((Date.now() - parsed) / 60_000));
+    if (minutes < 1) return t("time.now");
+    if (minutes < 60) return t("time.minutes", { count: minutes });
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return t("time.hours", { count: hours });
+    const days = Math.floor(hours / 24);
+    if (days < 7) return t("time.days", { count: days });
+    const weeks = Math.floor(days / 7);
+    if (weeks < 5) return t("time.weeks", { count: weeks });
+    const months = Math.floor(days / 30);
+    if (months < 12) return t(months === 1 ? "time.month" : "time.months", { count: months });
+    const years = Math.floor(days / 365);
+    return t(years === 1 ? "time.year" : "time.years", { count: years });
+}
+
+function stamp(value, t) {
+    const label = ago(value, t);
+    if (!label) return null;
+    return ui.text(label, { ...meta, tabular: true, shrink: false, noWrap: true, help: value });
+}
+
+function tag(icon, color, label) {
+    return ui.row({ shrink: false, align: "center", gap: 4, help: label }, [
+        ui.icon(icon, { size: 13, color }),
+        ui.text(label, { ...meta, color, weight: "medium", noWrap: true }),
+    ]);
+}
+
+function note(author, detail, body, options) {
+    const { t, at, state, color, tags } = options || {};
+    const head = [
         ui.icon("comment", { size: 15, color: "icon-weak" }),
-        ui.text(`@${author || "—"}`, { weight: "medium", color: "text-strong", wrap: true }),
-    ])];
+        ui.text(`@${author || "—"}`, { weight: "medium", color: "text-strong", truncate: true, shrink: true, minW: 0, help: author || "" }),
+    ];
+    if (state) head.push(ui.text(state, { ...meta, color: color || "text-weak", weight: "medium" }));
+    if (tags?.length) head.push(...tags.map(([icon, tone, label]) => tag(icon, tone, label)));
+    head.push(ui.row({ grow: 1 }, []));
+    const when = at ? stamp(at, t) : null;
+    if (when) head.push(when);
+    const nodes = [ui.row({ ...row, align: "center", gap: 8 }, head)];
     if (detail) nodes.push(ui.text(detail, { ...meta, wrap: true }));
     if (body) nodes.push(ui.markdown({ source: body, size: 13, lineHeight: 20, w: "full" }));
     return ui.col({ w: "full", gap: 6 }, nodes);
+}
+
+// A review's verdict with its own colour, and its body when the reviewer wrote one.
+function reviewNote(item, t) {
+    const state = reviews[item.state] ? t(reviews[item.state]) : item.state;
+    return note(item.author, null, item.body, { t, at: item.at, state, color: tones[item.state] });
+}
+
+// A commit between the conversation's comments, as GitHub's timeline draws it.
+function commitNote(item, t) {
+    const when = stamp(item.at, t);
+    const head = [
+        ui.icon("commit", { size: 15, color: "icon-weak" }),
+        ui.text(`@${item.author || "—"}`, { weight: "medium", color: "text-strong", truncate: true, shrink: true, minW: 0, help: item.author || "" }),
+        ui.text(String(item.oid || "").slice(0, 7), { ...meta, mono: true, tabular: true, shrink: false, help: item.oid || "" }),
+        ui.row({ grow: 1 }, []),
+    ];
+    if (when) head.push(when);
+    return ui.col({ w: "full", gap: 4 }, [
+        ui.row({ ...row, align: "center", gap: 8 }, head),
+        ui.text(item.title || "", { size: 13, lineHeight: 20, weight: "medium", color: "text-strong", wrap: true }),
+    ]);
 }
 
 function section(label) {
@@ -187,15 +251,13 @@ function summary(panel, pr) {
     if (pr.reviewDecision) nodes.push(ui.text(t(reviews[pr.reviewDecision] || "required"), { ...meta, weight: "medium" }));
     if (pr.statusCheckRollup?.length) nodes.push(checks(panel, pr.statusCheckRollup));
     if (pr.body) nodes.push(line(), section(t("description")), ui.markdown({ source: pr.body, size: 14, lineHeight: 21, w: "full" }));
-    const notes = [...pr.comments, ...pr.reviews].sort((a, b) => {
-        const left = a.createdAt || a.submittedAt || "";
-        const right = b.createdAt || b.submittedAt || "";
-        return left < right ? -1 : left > right ? 1 : 0;
-    });
-    nodes.push(line(), section(`${t("discussion")} · ${notes.length}`));
-    notes.forEach((item, index) => {
+    const events = client.timeline(pr);
+    nodes.push(line(), section(`${t("discussion")} · ${events.length}`));
+    events.forEach((item, index) => {
         if (index) nodes.push(line());
-        nodes.push(note(item.author?.login, reviews[item.state] ? t(reviews[item.state]) : item.state, item.body));
+        if (item.kind === "commit") nodes.push(commitNote(item, t));
+        else if (item.kind === "review") nodes.push(reviewNote(item, t));
+        else nodes.push(note(item.author, null, item.body, { t, at: item.at }));
     });
     return nodes;
 }
@@ -209,7 +271,13 @@ function page(panel, data) {
     data.forEach((item, index) => {
         if (index) nodes.push(line());
         if (comments) {
-            nodes.push(note(item.author, `${item.path}${item.line ? ":" + item.line : ""}`, item.body));
+            const lineNo = item.line ?? item.original_line;
+            const detail = `${item.path}${lineNo != null ? ":" + lineNo : ""}`;
+            const tags = [];
+            if (item.resolved === true) tags.push(["circle-check", "status-success", t("resolved")]);
+            else if (item.resolved === false) tags.push(["comment", "text-weak", t("unresolved")]);
+            if (item.outdated) tags.push(["clock", "text-weak", t("outdated")]);
+            nodes.push(note(item.author, detail, item.body, { t, at: item.created_at, tags }));
             return;
         }
         const expanded = state.expanded === index;

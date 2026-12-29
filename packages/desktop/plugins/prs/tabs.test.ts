@@ -44,6 +44,9 @@ function desktop() {
     };
     let replyState = "OPEN";
     let failure = "";
+    let view: any = null;
+    let apiComments: any[] = [];
+    let threads: any[] = [];
     const rendered: any[] = [];
     const services: Record<string, any> = {
         App: { Platform: "macos" },
@@ -59,6 +62,13 @@ function desktop() {
             RunAsync: async ({ program, args }: { program: string; args: string[] }) => {
                 if (program === "git") return { ok: true, stdout: "main" };
                 if (failure) return { ok: false, stderr: failure };
+                if (args[0] === "api" && args[1] === "graphql") {
+                    return {
+                        ok: true,
+                        stdout: JSON.stringify({ data: { repository: { pullRequest: { reviewThreads: { nodes: threads } } } } }),
+                    };
+                }
+                if (args[0] === "api") return { ok: true, stdout: JSON.stringify(apiComments) };
                 const target = args[2] && !args[2].startsWith("--") ? args[2] : "";
                 calls.push(target);
                 const repo = /\/acme\/([a-z]+)\//.exec(target)?.[1] ?? "acme";
@@ -70,6 +80,7 @@ function desktop() {
                         headRefName: "main", baseRefName: "main", author: { login: "ana" },
                         body: "", additions: 1, deletions: 1, changedFiles: 1, reviewDecision: null,
                         statusCheckRollup: [], comments: [], reviews: [],
+                        ...(view || {}),
                     }),
                 };
             },
@@ -142,6 +153,15 @@ function desktop() {
         fail(message: string) {
             failure = message;
         },
+        detail(data: any) {
+            view = data;
+        },
+        comments(list: any[]) {
+            apiComments = list;
+        },
+        threads(list: any[]) {
+            threads = list;
+        },
         header() {
             contributions.slots.find((slot: any) => slot.id === "pull").render({}, { sessionId: "s1", directory: "/project", compact: false });
         },
@@ -208,6 +228,67 @@ test("quando o PR vinculado mescla, o vínculo cai", async () => {
     app.header();
     await app.drain();
     expect(app.linked.Get("s1").pr).toBeNull();
+});
+
+test("a conversa intercala commits e comentários do mais atual para o mais antigo", async () => {
+    const app = desktop();
+    app.detail({
+        comments: [
+            { author: { login: "ana" }, body: "comentário antigo", createdAt: "2026-12-28T10:00:00Z" },
+            { author: { login: "bia" }, body: "comentário novo", createdAt: "2026-12-28T14:00:00Z" },
+        ],
+        reviews: [
+            { author: { login: "caio" }, state: "CHANGES_REQUESTED", body: "revisão intermediária", submittedAt: "2026-12-28T12:30:00Z" },
+        ],
+        commits: [
+            { oid: "1111111111111111111111111111111111111111", messageHeadline: "commit entre", committedDate: "2026-12-28T13:00:00Z", authors: [{ login: "duda" }] },
+            { oid: "2222222222222222222222222222222222222222", messageHeadline: "commit antigo", committedDate: "2026-12-28T09:00:00Z", authors: [{ login: "eva" }] },
+        ],
+    });
+    app.links[0].open({ href: "https://github.com/acme/a/pull/42" });
+    app.render("pr-42");
+    await app.drain();
+    app.rendered.length = 0;
+    app.render("pr-42");
+    const marks = app.rendered
+        .map((node: any) => (node.kind === "markdown" ? node.props.source : node.kind === "text" ? node.props : null))
+        .filter((text: any) => typeof text === "string");
+    const order = ["comentário novo", "commit entre", "revisão intermediária", "comentário antigo", "commit antigo"];
+    const positions = order.map((text) => marks.indexOf(text));
+    expect(positions.every((position) => position >= 0)).toBe(true);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    expect(marks.filter((text: string) => text.startsWith("time.")).length).toBe(5);
+});
+
+test("comentários inline mostram o estado da thread e vêm do mais atual para o mais antigo", async () => {
+    const app = desktop();
+    app.comments([
+        { id: 1, author: "greptile-apps", path: "src/a.js", line: 10, original_line: 10, body: "pedido antigo", created_at: "2026-12-28T10:00:00Z" },
+        { id: 2, author: "greptile-apps", path: "src/b.js", line: null, original_line: 20, body: "pedido novo", created_at: "2026-12-28T12:00:00Z" },
+    ]);
+    app.threads([
+        { isResolved: true, isOutdated: false, comments: { nodes: [{ databaseId: 1 }] } },
+        { isResolved: false, isOutdated: true, comments: { nodes: [{ databaseId: 2 }] } },
+    ]);
+    app.links[0].open({ href: "https://github.com/acme/a/pull/42" });
+    app.render("pr-42");
+    await app.drain();
+    app.rendered.length = 0;
+    app.render("pr-42");
+    const tabs = app.rendered.find((node: any) => node.kind === "tabs" && node.props?.key === "detail");
+    tabs.props.onChange({ value: "comments" });
+    await app.drain();
+    app.rendered.length = 0;
+    app.render("pr-42");
+    const marks = app.rendered
+        .map((node: any) => (node.kind === "markdown" ? node.props.source : node.kind === "text" ? node.props : null))
+        .filter((text: any) => typeof text === "string");
+    expect(marks.indexOf("pedido novo")).toBeLessThan(marks.indexOf("pedido antigo"));
+    expect(marks.includes("src/b.js:20")).toBe(true);
+    expect(marks.includes("src/a.js:10")).toBe(true);
+    expect(marks.includes("resolved")).toBe(true);
+    expect(marks.includes("unresolved")).toBe(true);
+    expect(marks.includes("outdated")).toBe(true);
 });
 
 test("abrir o mesmo número em outro repositório recomeça a aba daquele PR", async () => {
