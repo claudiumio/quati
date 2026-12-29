@@ -60,19 +60,23 @@ pub(super) fn append_panel_in_background(
             .map(|p| p.home_pane(app))
     });
     let st = crate::panels::session_side_mut(app, &root);
+    // Already in the strip: it stays where it is, and the strip is not re-placed. The check reads
+    // the stored strip, not what the active server shows, so a tab of another server is not
+    // added twice either.
+    if st.tab_state.tabs.all.iter().any(|k| k == key) {
+        return;
+    }
     let mut next = st.tab_state.tabs.clone();
-    if !next.all.iter().any(|k| k == key) {
-        if preview
-            && let Some(prev_key) = st.tab_state.preview.as_deref()
-            && let Some(pos) = next.all.iter().position(|k| k == prev_key)
-        {
-            next.all[pos] = key.to_owned();
+    if preview
+        && let Some(prev_key) = st.tab_state.preview.as_deref()
+        && let Some(pos) = next.all.iter().position(|k| k == prev_key)
+    {
+        next.all[pos] = key.to_owned();
+        st.tab_state.preview = Some(key.to_owned());
+    } else {
+        next.all.push(key.to_owned());
+        if preview {
             st.tab_state.preview = Some(key.to_owned());
-        } else {
-            next.all.push(key.to_owned());
-            if preview {
-                st.tab_state.preview = Some(key.to_owned());
-            }
         }
     }
     st.tab_state.tabs = crate::panels::tabs::place_session_tabs(&st.tab_state.tabs, next, default_pane);

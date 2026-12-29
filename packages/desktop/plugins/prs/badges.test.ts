@@ -162,6 +162,7 @@ function desktop() {
     return {
         owners,
         calls,
+        sessions,
         ligado,
         linkedStore,
         linkedChanged,
@@ -186,7 +187,7 @@ test("cada thread com PR vinculado ganha um badge no dono da sessão", async () 
 test("vincular outro PR troca o badge, desvincular volta ao da branch e desligar limpa tudo", async () => {
     const app = desktop();
     await app.drain();
-    app.linkedStore.Set("a", { pr: { number: 9, url: "https://github.com/acme/app/pull/9", title: "Pinned" } });
+    app.linkedStore.Set("a", { pr: { number: 9, url: "https://github.com/acme/app/pull/9", title: "Pinned" }, directory: "/project-a" });
     expect(app.owners.get("a")).toEqual({ badge: "#9", icon: "pull-request" });
     app.linkedStore.Set("a", { pr: null });
     expect(app.owners.get("a")).toEqual({ badge: "#42", icon: "pull-request" });
@@ -195,6 +196,18 @@ test("vincular outro PR troca o badge, desvincular volta ao da branch e desligar
     app.ligado.Set(true);
     await app.drain();
     expect(app.owners.get("a")).toEqual({ badge: "#42", icon: "pull-request" });
+});
+
+test("o PR vinculado não acompanha a sessão que mudou de pasta", async () => {
+    const app = desktop();
+    await app.drain();
+    app.linkedStore.Set("a", { pr: { number: 9, url: "https://github.com/acme/app/pull/9", title: "Pinned" }, directory: "/project-a" });
+    await app.flushTimers();
+    expect(app.owners.get("a")).toEqual({ badge: "#9", icon: "pull-request" });
+    app.sessions[0].directory = "/project-b";
+    app.sessionsChanged.Fire();
+    await app.flushTimers();
+    expect(app.owners.get("a")).toEqual({ badge: "#77", icon: "pull-request" });
 });
 
 test("o badge se atualiza quando o cache expira, mesmo sem evento de sessão", async () => {
