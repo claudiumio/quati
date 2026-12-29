@@ -24,6 +24,7 @@ function desktop() {
     const jobs: Array<() => any> = [];
     let enabled = true;
     const session = { id: "s1", serverId: "local", directory: "/project", projectId: "p1" };
+    const routedChanged = signal();
     const ligado = {
         Get: () => enabled,
         Set: (value: boolean) => { enabled = value; },
@@ -46,7 +47,7 @@ function desktop() {
         App: { Platform: "macos" },
         I18n: { T: (key: string) => key },
         Store: { Value: () => ligado, SessionValue: () => linked },
-        Sessions: { Routed: () => session, Get: () => session, Changed: signal(), RoutedChanged: signal() },
+        Sessions: { Routed: () => session, Get: () => session, Changed: signal(), RoutedChanged: routedChanged },
         Server: { IsLocal: () => true },
         Layout: {
             OpenPanel: (id: string, options: any) => opened.push([id, options?.instance ?? null, options?.background === true]),
@@ -132,6 +133,10 @@ function desktop() {
         header() {
             contributions.slots.find((slot: any) => slot.id === "pull").render({}, { sessionId: "s1", directory: "/project", compact: false });
         },
+        move(directory: string) {
+            session.directory = directory;
+            routedChanged.Fire();
+        },
         render(instance: string) {
             panel.render({}, { sessionId: "s1", instance, directory: "/project", width: 480 });
         },
@@ -146,6 +151,16 @@ function desktop() {
         },
     };
 }
+
+test("mover a sessão de pasta esquece as abas da pasta antiga", async () => {
+    const app = desktop();
+    app.links[0].open({ href: "https://github.com/acme/a/pull/42" });
+    app.render("pr-42");
+    await app.drain();
+    expect(app.list()).toEqual([["main", "panelTitle"], ["pr-42", "#42 PR do repositório a"]]);
+    app.move("/project-b");
+    expect(app.list()).toEqual([["main", "panelTitle"], ["pr-42", "#42"]]);
+});
 
 test("desvincular durante a consulta do PR não traz o PR de volta", async () => {
     const app = desktop();
