@@ -205,8 +205,12 @@ type Prepared<R = never> = {
   readonly searchIndex: ReadonlyArray<SearchEntry>
 }
 
-type SearchEntry = {
-  readonly description: ToolDescription
+type SearchEntry = RankEntry & { readonly description: ToolDescription }
+
+/** What ranking reads from an indexed item. */
+type RankEntry = {
+  /** Breaks score ties by path. */
+  readonly description: { readonly path: string }
   /** Position in the full search index, for scoring through the word index. */
   readonly position: number
   /** The tool's searchable text by field, read when the word index is built. */
@@ -284,7 +288,7 @@ type WordIndex = {
 }
 
 // Built once per search index on the first query.
-const wordIndexes = new WeakMap<ReadonlyArray<SearchEntry>, WordIndex>()
+const wordIndexes = new WeakMap<ReadonlyArray<RankEntry>, WordIndex>()
 
 // Locations with the same tools (global MCP servers) share one word index, keyed by a hash of the indexed text. An
 // index lives while some search index uses it; once none does it can be collected and its key is removed. A hash
@@ -301,7 +305,7 @@ const shared =
         }),
       }
 
-const wordIndexFor = (index: ReadonlyArray<SearchEntry>): WordIndex => {
+const wordIndexFor = (index: ReadonlyArray<RankEntry>): WordIndex => {
   const cached = wordIndexes.get(index)
   if (cached) return cached
   const texts = index.map((entry) => entry.text())
@@ -406,11 +410,11 @@ const prefixMatches = (words: WordIndex, term: string): Array<readonly [string, 
   return matches
 }
 
-const rank = (
-  entries: ReadonlyArray<SearchEntry>,
+const rank = <Entry extends RankEntry>(
+  entries: ReadonlyArray<Entry>,
   query: string,
-  index: ReadonlyArray<SearchEntry>,
-): Array<SearchEntry> => {
+  index: ReadonlyArray<Entry>,
+): Array<Entry> => {
   const terms = searchWords(query)
   if (terms.length === 0)
     return [...entries].sort((left, right) => compareText(left.description.path, right.description.path))
@@ -444,6 +448,39 @@ const rank = (
         right.score - left.score || compareText(left.entry.description.path, right.entry.description.path),
     )
     .map(({ entry }) => entry)
+}
+
+/**
+ * Items that share a word with the query, ranked with the tool search scoring. An item whose ID is the query comes
+ * first. A query without words matches nothing.
+ */
+export const rankByText = <A>(
+  items: ReadonlyArray<A>,
+  query: string,
+  text: (item: A) => { readonly id: string; readonly name: string; readonly description: string },
+): ReadonlyArray<A> => {
+  if (searchWords(query).length === 0) return []
+  const index = items.map((item, position) => {
+    const fields = text(item)
+    return {
+      item,
+      description: { path: fields.id },
+      position,
+      text: () => ({
+        namespace: [],
+        name: fields.name === fields.id ? [fields.id] : [fields.id, fields.name],
+        description: [fields.description],
+        parameters: [],
+        namespaceDescription: [],
+      }),
+      nameLength: splitWords(fields.id).length,
+    }
+  })
+  const exact = query.trim().toLowerCase()
+  const isExact = (entry: RankEntry) => Number(entry.description.path.toLowerCase() === exact)
+  return rank(index, query, index)
+    .toSorted((left, right) => isExact(right) - isExact(left))
+    .map((entry) => entry.item)
 }
 
 // Each tool by its path and by the expression that calls it, for exact-match lookups. Both are unique per tool.
