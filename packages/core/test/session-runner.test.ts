@@ -6716,6 +6716,52 @@ describe("SessionRunnerLLM", () => {
     ])
   })
 
+  const loopWarnings = (request: LLMRequest | undefined) =>
+    request?.messages.filter((message) => JSON.stringify(message.content).includes("repeat the same calls")).length
+
+  scenario("warns about repeated tool calls, stops the turn, and starts over on a new message", function* (s) {
+    s.experimental = new ConfigExperimental.Info({ tool_loop_guard: true })
+    let count = 0
+    yield* s.llm.serve(() => TestLLM.toolCall(`call-${++count}`, "echo", { text: "same" }))
+
+    expect(yield* s.runPrompt("Loop").pipe(Effect.flip)).toMatchObject({ error: { type: "tool-loop" } })
+    expect(s.executions).toHaveLength(25)
+    expect(s.requests).toHaveLength(25)
+    expect(loopWarnings(s.requests[2])).toBe(0)
+    expect(loopWarnings(s.requests[3])).toBe(1)
+    expect(loopWarnings(s.requests[24])).toBe(1)
+
+    yield* s.llm.serve(() => TestLLM.text("Done", "done"))
+    yield* s.runPrompt("Try something else")
+    expect(s.requests).toHaveLength(26)
+  })
+
+  scenario("warns about a repeated cycle of tool calls but not about varied ones", function* (s) {
+    s.experimental = new ConfigExperimental.Info({ tool_loop_guard: true })
+    const inputs = ["a", "b", "c", "d", "a", "b", "a", "b", "a", "b"]
+    let count = 0
+    yield* s.llm.serve(() => {
+      const text = inputs[count++]
+      return text === undefined ? TestLLM.text("Done", "done") : TestLLM.toolCall(`call-${count}`, "echo", { text })
+    })
+
+    yield* s.runPrompt("Alternate")
+    expect(s.executions).toEqual(inputs)
+    expect(s.requests.map(loopWarnings)).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1])
+  })
+
+  scenario("leaves repeated tool calls alone without the loop guard", function* (s) {
+    s.experimental = new ConfigExperimental.Info({ tool_loop_guard: false })
+    let count = 0
+    yield* s.llm.serve(() =>
+      ++count > 30 ? TestLLM.text("Done", "done") : TestLLM.toolCall(`call-${count}`, "echo", { text: "same" }),
+    )
+
+    yield* s.runPrompt("Poll")
+    expect(s.executions).toHaveLength(30)
+    expect(loopWarnings(s.requests.at(-1))).toBe(0)
+  })
+
   scenario("forces a text response on an agent's configured final step", function* (s) {
     const agents = yield* Agent.Service
     yield* agents.transform((editor) =>

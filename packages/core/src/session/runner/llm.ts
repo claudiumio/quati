@@ -38,6 +38,7 @@ import { aiClient } from "../../effect/app-node-platform.js"
 import { StepFailedError } from "../error.js"
 import { SessionRunnerRetry } from "./retry.js"
 import { SessionStep } from "./step.js"
+import { ToolLoop } from "./tool-loop.js"
 import { PersistentPty } from "../../persistent-pty/index.js"
 import { ToolOutput } from "../../tool-output.js"
 import { Plugin } from "../../plugin.js"
@@ -288,6 +289,25 @@ const layer = Layer.effect(
 
     const loadContext = Effect.fn("SessionRunner.loadContext")(function* (selected: SessionContext.Selection) {
       const loaded = yield* context.load(selected)
+      if (yield* flags.enabled("tool_loop_guard")) {
+        const repeats = ToolLoop.repeats(loaded.messages)
+        if (repeats >= ToolLoop.STOP_AT)
+          return yield* new StepFailedError({
+            error: {
+              type: "tool-loop",
+              message: `Stopped after the same tool calls ran ${ToolLoop.STOP_AT} times in a row. Send a message to continue.`,
+            },
+          })
+        if (repeats === ToolLoop.WARN_AT && !ToolLoop.warned(loaded.messages)) {
+          yield* bus.publish(SessionEvent.Synthetic, {
+            sessionID: selected.session.id,
+            text: ToolLoop.WARNING,
+            description: "Repeated tool calls",
+            metadata: { notice: ToolLoop.NOTICE_KIND },
+          })
+          return yield* context.load(selected)
+        }
+      }
       if (selected.replModeKey !== undefined && CodeModeRepl.needsEmptyNotice(loaded.messages)) {
         if (yield* repl.isEmpty(db, selected.session.id, selected.replModeKey)) {
           yield* bus.publish(SessionEvent.Synthetic, {
