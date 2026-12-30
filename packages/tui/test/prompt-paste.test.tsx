@@ -20,6 +20,18 @@ test("the prompt keeps pasted control characters and drops escape sequences", as
   expect(setup.renderer.currentFocusedEditor?.plainText).toBe("xa\fbc\0d")
 })
 
+test("the prompt keeps pasted text after a C1 control character", async () => {
+  takeDraft(undefined)
+  await using setup = await createAppFixture()
+  await setup.ready
+  await setup.waitForFrame((frame) => frame.includes("commands"))
+  await setup.mockInput.typeText("hello")
+  await setup.mockInput.pasteBracketedText("plain")
+  await setup.mockInput.pasteBracketedText("before\u009fafter")
+  await setup.waitFor(() => setup.renderer.currentFocusedEditor?.plainText?.startsWith("helloplainbefore") ?? false)
+  expect(setup.renderer.currentFocusedEditor?.plainText).toBe("helloplainbefore\u009fafter")
+})
+
 async function promptApp(seed?: PromptInfo) {
   const sessionID = `ses_paste_${crypto.randomUUID()}`
   const prompted = Promise.withResolvers<any>()
