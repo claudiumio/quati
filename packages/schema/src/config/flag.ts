@@ -57,7 +57,7 @@ export const registry = {
   mcp_apps:
     "Show MCP Apps (the io.modelcontextprotocol/ui extension) in the desktop app: the interactive view an MCP server attaches to a tool draws in a sandboxed frame under the call, and can call that server's tools with the session's permissions. Tools the server shows only to its app are hidden from the model.",
   tool_loop_guard:
-    "Tell the agent when it repeats the same tool calls three times in a row, or the same short cycle of calls, and stop its turn with an error after 25 repeats. A new user message starts the count again.",
+    "Tell the agent when it repeats the same tool calls three times in a row, or the same short cycle of calls, interrupt it with a loop notice after 25 repeats, and stop its turn with an error only if it loops for another 25. A new user message starts over.",
   mcp_authenticate:
     "Let the agent ask the user to sign in to an MCP server, or save its API key, in the client's own dialog. The agent learns only whether the server connected, never the key.",
   no_project: "Start desktop sessions without choosing a project, each in its own persistent working directory.",

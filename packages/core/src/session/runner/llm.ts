@@ -290,16 +290,29 @@ const layer = Layer.effect(
     const loadContext = Effect.fn("SessionRunner.loadContext")(function* (selected: SessionContext.Selection) {
       const loaded = yield* context.load(selected)
       if (yield* flags.enabled("tool_loop_guard")) {
-        const repeats = ToolLoop.repeats(
-          yield* SessionHistory.recentSteps(db, selected.session.id, ToolLoop.HISTORY_LIMIT).pipe(Effect.orDie),
-        )
-        if (repeats >= ToolLoop.STOP_AT)
+        const recent = yield* SessionHistory.recentSteps(
+          db,
+          selected.session.id,
+          ToolLoop.HISTORY_LIMIT,
+          ToolLoop.LOOP_NOTICE_KIND,
+        ).pipe(Effect.orDie)
+        const repeats = ToolLoop.repeats(recent.steps)
+        if (repeats >= ToolLoop.LOOP_AT && recent.noticed)
           return yield* new StepFailedError({
             error: {
               type: "tool-loop",
-              message: `Stopped after the same tool calls ran ${ToolLoop.STOP_AT} times in a row. Send a message to continue.`,
+              message: `Stopped after a second loop: the same tool calls ran ${ToolLoop.LOOP_AT} times in a row again. Send a message to continue.`,
             },
           })
+        if (repeats >= ToolLoop.LOOP_AT) {
+          yield* bus.publish(SessionEvent.Synthetic, {
+            sessionID: selected.session.id,
+            text: ToolLoop.LOOP_NOTICE,
+            description: "Tool call loop detected",
+            metadata: { notice: ToolLoop.LOOP_NOTICE_KIND },
+          })
+          return yield* context.load(selected)
+        }
         if (repeats === ToolLoop.WARN_AT && !ToolLoop.warned(loaded.messages)) {
           yield* bus.publish(SessionEvent.Synthetic, {
             sessionID: selected.session.id,

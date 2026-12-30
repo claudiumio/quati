@@ -4,15 +4,18 @@ import { isDeepStrictEqual } from "node:util"
 import type { SessionMessage } from "../message.js"
 
 export const NOTICE_KIND = "tool-loop"
+export const LOOP_NOTICE_KIND = "tool-loop-detected"
 export const WARN_AT = 3
 /** High enough for an agent that polls a slow job with one call per step. */
-export const STOP_AT = 25
+export const LOOP_AT = 25
 const MAX_CYCLE = 4
-/** Enough steps to count the longest cycle up to the stop. */
-export const HISTORY_LIMIT = STOP_AT * MAX_CYCLE
+/** Enough steps to count the longest cycle up to a loop. */
+export const HISTORY_LIMIT = LOOP_AT * MAX_CYCLE
 
 export const WARNING =
   "Your last tool calls repeat the same calls with the same input. Their results are already above. Do not make them again unless you expect a different result: use what you have, try a different approach, or tell the user what is blocking you."
+
+export const LOOP_NOTICE = `Loop detected: the same tool calls ran ${LOOP_AT} times in a row, so you were interrupted. Decide whether this is intended. If the user or a skill asked for the repetition, or you are waiting on something, you may continue; prefer one call that waits or runs the whole loop. Otherwise change your approach, or tell the user what is blocking you. If another loop is detected before the next user message, your turn ends.`
 
 /**
  * How many times in a row a turn's messages end with the same steps, for cycles of up to four steps. Fractional while
