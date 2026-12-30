@@ -6,6 +6,7 @@ import { IconButton } from "@quati/ui/icon-button"
 import { Icon } from "@quati/ui/icon"
 import { Tooltip } from "@quati/ui/tooltip"
 import {
+  createTextFieldValue,
   INITIAL_TEXT_FIELD_COPY_STATE,
   selectTextFieldCopied,
   selectTextFieldCopyIcon,
@@ -66,6 +67,7 @@ export function TextField(props: TextFieldProps) {
   ])
 
   const [copyState, setCopyState] = createSignal(INITIAL_TEXT_FIELD_COPY_STATE)
+  const field = createTextFieldValue(() => local.value, local.defaultValue)
   let timer: ReturnType<typeof setTimeout> | undefined
 
   const dispatch = (event: TextFieldCopyEvent) => {
@@ -104,7 +106,7 @@ export function TextField(props: TextFieldProps) {
   const requestCopy = () =>
     dispatch({
       type: "copy.requested",
-      value: local.value ?? local.defaultValue ?? "",
+      value: field.current(),
       enabled: !!local.copyable && !local.disabled,
     })
 
@@ -115,7 +117,10 @@ export function TextField(props: TextFieldProps) {
       name={local.name}
       defaultValue={local.defaultValue}
       value={local.value}
-      onChange={local.onChange}
+      onChange={(next) => {
+        field.update(next)
+        local.onChange?.(next)
+      }}
       onKeyDown={local.onKeyDown}
       onClick={requestCopy}
       required={local.required}
