@@ -13,7 +13,7 @@ trap 'kill $x 2>/dev/null || true; pkill -f "quati[^ /]* serve --service" || tru
 abrir_xvfb() {
   kill "$x" 2>/dev/null || true
   wait "$x" 2>/dev/null || true
-  Xvfb :77 -screen 0 1280x800x24 -ac > "$telas/xvfb.log" 2>&1 & x=$!
+  Xvfb :77 -screen 0 1280x800x24 -ac -noreset > "$telas/xvfb.log" 2>&1 & x=$!
   for _ in $(seq 1 100); do
     DISPLAY=:77 xdotool getdisplaygeometry > /dev/null 2>&1 && return 0
     kill -0 "$x" 2>/dev/null || break
