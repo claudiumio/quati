@@ -576,8 +576,10 @@ pub(crate) fn open_change_impl(s: &mut App, sid: &str, path: &str, anchor: Optio
 mod tests {
     use super::*;
 
-    // `lib.rs` calls mimalloc's `mi_collect`, but only `main.rs` references the `mimalloc`
-    // crate; a lib test binary needs a reference to link it on Linux.
+    // `lib.rs` calls mimalloc's `mi_collect` on Unix outside macOS, but only `main.rs`
+    // references the `mimalloc` crate; a lib test binary needs a reference to link it on Linux.
+    // Same target condition as the dependency in Cargo.toml.
+    #[cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))]
     #[allow(dead_code)]
     type MimallocLinked = mimalloc::MiMalloc;
 
