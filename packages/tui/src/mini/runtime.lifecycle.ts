@@ -18,7 +18,7 @@ import {
 } from "@opentui/core"
 import { isFallbackTitle } from "@quati/util/session-title-fallback"
 import { createSignal } from "solid-js"
-import { setTerminalTitle } from "../util/renderer"
+import { formatTerminalTitle, setTerminalTitle } from "../util/renderer"
 import { monoSnapshot } from "./mono"
 import { entrySplash, exitSplash } from "./splash"
 import { resolveRunTheme } from "./theme"
@@ -181,7 +181,7 @@ export async function createRuntimeLifecycle(input: LifecycleInput): Promise<Lif
     setSession({ id: input.getSessionID?.() ?? input.sessionID, title })
     if (input.host.platform !== "linux") return
     if (!title || isFallbackTitle(title)) return setTerminalTitle(renderer, "Quati")
-    setTerminalTitle(renderer, `OC | ${title.length > 40 ? title.slice(0, 37) + "…" : title}`)
+    setTerminalTitle(renderer, formatTerminalTitle(title))
   }
   setTitle(input.sessionTitle)
   const theme = await resolveRunTheme(renderer, tuiConfig.theme, mono)
