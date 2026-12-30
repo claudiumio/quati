@@ -90,7 +90,10 @@ function desktop() {
         System: { OpenExternal() {} },
         Images: {
             Load: (src: string) => src,
-            State: (src: string) => ({ status: "loaded", width: 85, height: 24, src }),
+            State: (src: string) =>
+                src === "https://example.com/badge.svg"
+                    ? { status: "loaded", width: 232, height: 56, intrinsicWidth: 116, intrinsicHeight: 28, src }
+                    : { status: "loaded", width: 85, height: 24, src },
         },
     };
     const ui = new Proxy({}, {
@@ -338,10 +341,11 @@ test("comentários mostram avatar, alerta, emoji e imagens do corpo", async () =
     expect(textsAfterCommit).toContain("1111111");
     expect(images.some((props: any) => props?.src === "https://example.com/badge.svg" && props?.label === "Selo")).toBe(true);
     const badge = app.rendered.find((node: any) => node.kind === "image" && node.args[1]?.src === "https://example.com/badge.svg");
-    expect(badge.props.w).toBeUndefined();
-    expect(badge.props.h).toBeUndefined();
-    expect(badge.props.maxW).toBe(360);
-    expect(badge.props.maxH).toBe(180);
+    expect(badge.props.w).toBe(116);
+    expect(badge.props.h).toBe(28);
+    const avatar = app.rendered.find((node: any) => node.kind === "image" && node.args[1]?.src === "https://github.com/ana.png?size=64");
+    expect(avatar.props.w).toBe(20);
+    expect(avatar.props.h).toBe(20);
     const texts = app.rendered.filter((node: any) => node.kind === "text").map((node: any) => node.props);
     expect(texts).toContain("alert.note");
     const markdown = app.rendered.filter((node: any) => node.kind === "markdown").map((node: any) => node.props.source).join("\n");

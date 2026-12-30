@@ -1,6 +1,6 @@
 {
   "$comment": "The Quati plugin contract: the single source of truth for TypeScript plugin declarations (plugins/quati.d.ts), plugin.toml schema, API docs and the host's Rust decoders. Edit this file, then run `cargo run -p quati-plugin-spec -- --write`. Type strings use the canonical contract DSL; `integer` is a whole number (JS `number`), `buffer` maps to `Uint8Array`, and `*Async` methods return `Promise<T>`.",
-  "contract": "1.23",
+  "contract": "1.24",
   "versioning": {
     "format": "MAJOR.MINOR",
     "rules": [
@@ -2044,8 +2044,10 @@
     ] },
     { "name": "ImageState", "kind": "record", "rust": true, "doc": "Where an image stands, from `Images.State`.", "fields": [
       { "name": "status", "type": "ImageStatus", "doc": "Loading, loaded or failed." },
-      { "name": "width", "type": "number?", "doc": "Its width in pixels, once loaded." },
-      { "name": "height", "type": "number?", "doc": "Its height in pixels, once loaded." },
+      { "name": "width", "type": "number?", "doc": "Its decoded width in pixels, once loaded." },
+      { "name": "height", "type": "number?", "doc": "Its decoded height in pixels, once loaded." },
+      { "name": "intrinsicWidth", "type": "number?", "since": "1.24", "doc": "Its layout width before raster scaling, once loaded: an SVG's own width, or the same as `width` for other images." },
+      { "name": "intrinsicHeight", "type": "number?", "since": "1.24", "doc": "Its layout height before raster scaling, once loaded: an SVG's own height, or the same as `height` for other images." },
       { "name": "error", "type": "string?", "doc": "Why it failed." }
     ] },
     { "name": "VideoOpenOptions", "kind": "record", "rust": true, "fieldDecode": true, "doc": "Initial playback options for `Video.Open`.", "fields": [

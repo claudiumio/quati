@@ -1063,14 +1063,18 @@ impl_record!(QrCode, ["size", "modules", "icon"], [], []);
 pub struct ImageState {
     /// Loading, loaded or failed.
     pub status: ImageStatus,
-    /// Its width in pixels, once loaded.
+    /// Its decoded width in pixels, once loaded.
     pub width: Option<f64>,
-    /// Its height in pixels, once loaded.
+    /// Its decoded height in pixels, once loaded.
     pub height: Option<f64>,
+    /// Its layout width before raster scaling, once loaded: an SVG's own width, or the same as `width` for other images.
+    pub intrinsic_width: Option<f64>,
+    /// Its layout height before raster scaling, once loaded: an SVG's own height, or the same as `height` for other images.
+    pub intrinsic_height: Option<f64>,
     /// Why it failed.
     pub error: Option<String>,
 }
-impl_record!(ImageState, ["status", "width", "height", "error"], [], []);
+impl_record!(ImageState, ["status", "width", "height", "intrinsicWidth", "intrinsicHeight", "error"], [], []);
 
 /// Initial playback options for `Video.Open`.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

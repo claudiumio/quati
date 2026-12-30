@@ -58,7 +58,7 @@ const avatarStyle = Object.freeze({
     w: 20, h: 20, radius: 10, fit: "cover", placeholder: "surface-2",
 });
 const avatarTileStyle = Object.freeze({ w: 20, h: 20, center: true, radius: 10, border: "avatar-ring", borderWidth: 0.5 });
-// The host sizes pictures from their intrinsic dimensions within these bounds.
+// Comment pictures draw at their intrinsic size, capped to fit the panel.
 const pictureLimit = { width: 360, height: 180 };
 
 // The words a GitHub failure shows: the ones we name, and the rest as unavailable.
@@ -325,9 +325,14 @@ function picture(panel, item) {
     const label = item.alt || "image";
     const images = panel.images;
     const state = images?.Load ? images.State(images.Load(item.src)) : null;
-    if (state?.status === "loaded" && state.width > 0 && state.height > 0) {
+    const width = state?.intrinsicWidth ?? state?.width;
+    const height = state?.intrinsicHeight ?? state?.height;
+    if (state?.status === "loaded" && width > 0 && height > 0) {
+        const scale = Math.min(1, pictureLimit.width / width, pictureLimit.height / height);
+        const w = Math.max(1, Math.round(width * scale));
+        const h = Math.max(1, Math.round(height * scale));
         const fallback = ui.text(item.alt || item.src, { ...meta, color: "text-interactive", wrap: true });
-        return ui.image({ radius: 4, fit: "contain", maxW: pictureLimit.width, maxH: pictureLimit.height, preview: true, shrink: false }, { src: item.src, label, help: item.alt || item.src }, fallback);
+        return ui.image({ radius: 4, fit: "contain", w, h, preview: true, shrink: false }, { src: item.src, label, help: item.alt || item.src }, fallback);
     }
     if (state?.status === "loading") return ui.box({ w: 85, h: 24, radius: 4, fill: "surface-2" });
     return ui.text(item.alt || item.src, { ...meta, color: "text-interactive", wrap: true });

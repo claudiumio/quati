@@ -1,4 +1,4 @@
-// Quati plugin contract 1.23: TypeScript ambient declarations for Psychoscript JS plugins.
+// Quati plugin contract 1.24: TypeScript ambient declarations for Psychoscript JS plugins.
 // Generated from crates/quati-plugin-spec/contract.json by `cargo run -p quati-plugin-spec -- --write`. Do not edit.
 // Type-check plugins with `tsc --noEmit -p plugins/tsconfig.json`.
 
@@ -9320,10 +9320,20 @@ interface QrCode {
 interface ImageState {
     /** Loading, loaded or failed. */
     status: ImageStatus;
-    /** Its width in pixels, once loaded. */
+    /** Its decoded width in pixels, once loaded. */
     width?: number;
-    /** Its height in pixels, once loaded. */
+    /** Its decoded height in pixels, once loaded. */
     height?: number;
+    /**
+     * Its layout width before raster scaling, once loaded: an SVG's own width, or the same as `width` for other images.
+     * @since 1.24
+     */
+    intrinsicWidth?: number;
+    /**
+     * Its layout height before raster scaling, once loaded: an SVG's own height, or the same as `height` for other images.
+     * @since 1.24
+     */
+    intrinsicHeight?: number;
     /** Why it failed. */
     error?: string;
 }

@@ -68,18 +68,31 @@ impl binding::Service for ImagesHost {
         with_app("Images.State", |app| {
             let mut images = app.plugins.shared.images.borrow_mut();
             let state = match images.get(plugin, image.0) {
-                Some(Load::Loaded { size: [w, h], .. } | Load::Surface { size: [w, h], .. }) => {
+                Some(Load::Loaded { image, size: [w, h], .. }) => {
+                    let intrinsic = intrinsic_dimensions(image, [*w, *h]);
                     spec::ImageState {
                         status: spec::ImageStatus::Loaded,
                         width: Some(f64::from(*w)),
                         height: Some(f64::from(*h)),
+                        intrinsic_width: Some(f64::from(intrinsic[0])),
+                        intrinsic_height: Some(f64::from(intrinsic[1])),
                         error: None,
                     }
                 }
+                Some(Load::Surface { size: [w, h], .. }) => spec::ImageState {
+                    status: spec::ImageStatus::Loaded,
+                    width: Some(f64::from(*w)),
+                    height: Some(f64::from(*h)),
+                    intrinsic_width: Some(f64::from(*w)),
+                    intrinsic_height: Some(f64::from(*h)),
+                    error: None,
+                },
                 Some(Load::Failed(why)) => spec::ImageState {
                     status: spec::ImageStatus::Failed,
                     width: None,
                     height: None,
+                    intrinsic_width: None,
+                    intrinsic_height: None,
                     error: Some(why.clone()),
                 },
                 Some(Load::Decoding { size: Some([w, h]), .. } | Load::Dehydrated { size: [w, h], .. }) => {
@@ -87,6 +100,8 @@ impl binding::Service for ImagesHost {
                         status: spec::ImageStatus::Loading,
                         width: Some(f64::from(*w)),
                         height: Some(f64::from(*h)),
+                        intrinsic_width: None,
+                        intrinsic_height: None,
                         error: None,
                     }
                 }
@@ -94,12 +109,16 @@ impl binding::Service for ImagesHost {
                     status: spec::ImageStatus::Loading,
                     width: None,
                     height: None,
+                    intrinsic_width: None,
+                    intrinsic_height: None,
                     error: None,
                 },
                 None => spec::ImageState {
                     status: spec::ImageStatus::Failed,
                     width: None,
                     height: None,
+                    intrinsic_width: None,
+                    intrinsic_height: None,
                     error: Some("no such image".to_owned()),
                 },
             };
@@ -468,15 +487,6 @@ pub fn node(a: &mut NodeArgs) -> Result<El, String> {
         let label = a.string("label").map(str::to_owned);
         let loaded = matches!(state, Some(Load::Loaded { .. }));
         let mut out = el().role("img");
-        if a.get("w").is_none() && a.get("h").is_none()
-            && a.get("maxW").is_some() && a.get("maxH").is_some()
-            && let Some(size) = state.and_then(Load::image).and_then(rune::Image::intrinsic_size)
-        {
-            let max_w = a.number("maxW").map(|n| n as f32).unwrap_or(f32::INFINITY);
-            let max_h = a.number("maxH").map(|n| n as f32).unwrap_or(f32::INFINITY);
-            let [width, height] = fit_intrinsic(size, [max_w, max_h]);
-            out = out.size(width, height);
-        }
         if let Some(label) = &label {
             out = out.label(label.clone());
         }
@@ -532,9 +542,8 @@ pub fn node(a: &mut NodeArgs) -> Result<El, String> {
     .ok_or_else(|| "ui.image draws only in a window".to_owned())?
 }
 
-fn fit_intrinsic(size: [f32; 2], bounds: [f32; 2]) -> [f32; 2] {
-    let scale = 1.0_f32.min(bounds[0] / size[0]).min(bounds[1] / size[1]);
-    [size[0] * scale, size[1] * scale]
+fn intrinsic_dimensions(image: &rune::Image, size: [u32; 2]) -> [f32; 2] {
+    image.intrinsic_size().unwrap_or([size[0] as f32, size[1] as f32])
 }
 
 #[cfg(test)]
@@ -542,12 +551,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn image_uses_intrinsic_svg_size_and_fits_large_images() {
+    fn svg_state_reports_intrinsic_dimensions_not_raster_scale() {
         let cache = rune::ImageCache::new(std::sync::Arc::new(|| {}));
         let badge = cache.load(br#"<svg xmlns="http://www.w3.org/2000/svg" width="116" height="28"></svg>"#.as_slice());
         assert_eq!(badge.wait().unwrap(), [232, 56]);
-        assert_eq!(fit_intrinsic(badge.intrinsic_size().unwrap(), [360.0, 180.0]), [116.0, 28.0]);
-        assert_eq!(fit_intrinsic([720.0, 360.0], [360.0, 180.0]), [360.0, 180.0]);
-        assert_eq!(fit_intrinsic([20.0, 10.0], [360.0, 180.0]), [20.0, 10.0]);
+        assert_eq!(intrinsic_dimensions(&badge, [232, 56]), [116.0, 28.0]);
     }
 }
