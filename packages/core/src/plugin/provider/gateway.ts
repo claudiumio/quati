@@ -72,6 +72,27 @@ export const chatAuth = Effect.fnUntraced(function* (
   }
 })
 
+// `eco`, `economy`, `fast` and `highspeed` name tiers at another price or speed.
+export const tier = /-(?:eco(?:nomy)?|fast|highspeed)(?=-\d+$|$)/
+
+/** The effort levels models.dev lists for a model. `thinking` only switches reasoning on, so it isn't a level. */
+export function catalogEfforts(model: Model.Info | undefined) {
+  const efforts = model?.variants.map((variant): string => variant.id).filter((id) => id !== "thinking")
+  return efforts?.length ? efforts : undefined
+}
+
+/**
+ * Effort levels for a listed model's catalog entry. A tier (`-eco`, `-fast`...) can cap reasoning below its base
+ * (for example Kimi `-eco` stopping at `high`), so without levels declared by the gateway it never borrows levels
+ * above `high` from the base model's catalog entry.
+ */
+export function catalogTierEfforts(model: Model.Info | undefined) {
+  const efforts = catalogEfforts(model)
+  if (!efforts) return undefined
+  const standard = ["low", "medium", "high"].filter((value) => efforts.includes(value))
+  return standard.length ? standard : efforts.filter((value) => value === "none" || value === "minimal")
+}
+
 /**
  * A gateway's model ID's entry on models.dev, from the catalog a `<provider>/` prefix names, then the model makers'.
  * A Portkey-style `@<slug>/` prefix names no catalog. A model none of them lists under that name is described as most
@@ -88,12 +109,6 @@ export function catalogModel(editor: ProviderEditor, id: string, self: string) {
       .flatMap((candidate) => catalogs.map((catalog) => editor.get(Provider.ID.make(catalog))?.models.get(candidate)))
       .find((model) => model !== undefined && model.enabled) ?? sharedModel(editor, id, self)
   )
-}
-
-/** The effort levels models.dev lists for a model. `thinking` only switches reasoning on, so it isn't a level. */
-export function catalogEfforts(model: Model.Info | undefined) {
-  const efforts = model?.variants.map((variant): string => variant.id).filter((id) => id !== "thinking")
-  return efforts?.length ? efforts : undefined
 }
 
 type Shared = { readonly providerID: string; readonly model: Model.Info }
