@@ -656,7 +656,7 @@ fn row_height(s: &App, r: &Row, design: Design, under_project: bool, under_serve
         Row::Draft(_) => 28.0,
         Row::Session(sr) => {
             if sr.depth == 0 {
-                return super::row::leads_thread_height(s, sr, design, under_project)
+                return super::row::leads_thread_height(s, sr, design, under_project, under_server)
                     + sr.more.len() as f32 * (ROW_GAP + 28.0);
             }
             let has_pull = sr.depth == 0 && super::row::shown_pull_request(s, &sr.session.id).is_some();

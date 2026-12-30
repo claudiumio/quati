@@ -6,7 +6,7 @@ use quati_kit::servers::ServerKey;
 use quati_ui::palette::Pal;
 use rune::{Color, El, col, el, row, text};
 
-use super::super::row_actions::{ActionRow, ROW_END_PAD, STATUS_OVERHANG, action_bar, actions_clear, visible_action_count};
+use super::super::row_actions::{ACTION_BTN, ActionRow, ROW_END_PAD, STATUS_OVERHANG, action_bar, actions_clear, visible_action_count};
 use super::{AgeBucket, Design, Shown};
 use crate::App;
 use crate::view::sidebar::section_head;
@@ -130,7 +130,7 @@ impl<'a> PinDetails<'a> {
         };
         let row_h = 6.0 + f32::from(lines) * super::design::TITLE_LINE_H + super::design::LINE_GAP + super::design::META_H + 6.0;
         let inline = bar_el.map(|bar| {
-            let pinned = bar.pin(None, Some(f32::from(lines) * super::design::TITLE_LINE_H), Some(ACTIONS_END), None);
+            let pinned = bar.pin(None, Some((super::design::META_H - ACTION_BTN) * 0.5), Some(ACTIONS_END), None);
             if always_show { pinned } else { pinned.group_opacity(0.0, 1.0) }
         });
         let font = section_head::row_font(p, highlighted);

@@ -353,6 +353,12 @@ pub(super) fn meta_text(s: &str, color: Color) -> El {
     fade(text(s.to_owned()).font(SUB_META).color(color).shrink().min_w(0.0), SUB_META).dir(rune::Direction::Auto)
 }
 
+/// A metadata label that keeps its width up to `HOST_MAX`, so a title-leads row's project name
+/// stays readable while the branch beside it gives way.
+pub(super) fn project_text(s: &str, color: Color) -> El {
+    fade(text(s.to_owned()).font(SUB_META).color(color), SUB_META).shrink_by(0.0).max_w(HOST_MAX).dir(rune::Direction::Auto)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -281,24 +281,31 @@ fn render_subagent_more(p: &Pal, nesting: Nesting, more: &SubagentMore, next_dep
     })
 }
 
-/// Width available to a title-leads row's title at the sidebar's current width.
-pub(crate) fn leads_title_width(s: &App, start: f32, end_pad: f32, trailing: f32) -> f32 {
+/// Width available to a title-leads row's title at the sidebar's current width. `indent` is the
+/// group container's leading inset when the row sits under a project or server rail.
+pub(crate) fn leads_title_width(s: &App, start: f32, end_pad: f32, trailing: f32, indent: f32) -> f32 {
     (crate::view::sidebar::effective_w(s)
         - crate::view::sidebar::INSET_START
         - crate::view::sidebar::INSET_END
+        - indent
         - start
         - end_pad
         - trailing)
         .max(24.0)
 }
 
+/// The leading inset a section's rows column adds under a project or server rail.
+fn group_indent(under_project: bool, under_server: bool) -> f32 {
+    if under_project || under_server { section_head::GROUP_INDENT } else { 0.0 }
+}
+
 /// Height of a thread row that leads with its title, matching [`render_session_row`]; used by
 /// the list's virtual band to place rows it hasn't built.
-pub(crate) fn leads_thread_height(s: &App, sr: &SessionRow, design: Design, under_project: bool) -> f32 {
+pub(crate) fn leads_thread_height(s: &App, sr: &SessionRow, design: Design, under_project: bool, under_server: bool) -> f32 {
     let nesting = nesting_of(design, under_project);
     let end_pad = ROW_END_PAD + if sr.subagents.is_some() { TOGGLE_SIZE + 4.0 } else { 0.0 };
     let trailing = if sr.subagents.is_some() { TOGGLE_SIZE + 8.0 } else { 0.0 };
-    let width = leads_title_width(s, row_start(nesting, sr.depth), end_pad, trailing);
+    let width = leads_title_width(s, row_start(nesting, sr.depth), end_pad, trailing, group_indent(under_project, under_server));
     design::leads_height(design::title_lines(&crate::tabs::tab_title(&sr.session.title), width), sr.hidden_until_reply)
 }
 
@@ -337,6 +344,7 @@ fn render_session_row(
         row_start(nesting, sr.depth),
         end_pad,
         if sr.subagents.is_some() { TOGGLE_SIZE + 8.0 } else { 0.0 },
+        group_indent(under_project, under_server),
     );
     let target_mark = Target::on(&info.server, &info.id, Spot::Row);
     let marked = s.kernel.slots.get(&crate::session_menu::MENUS).on.as_ref() == Some(&target_mark);
@@ -423,13 +431,7 @@ fn render_session_row(
             } else {
                 (actions_clear(act_count) - STATUS_OVERHANG - trail_w - 6.0).max(0.0)
             };
-            let inline = inline_actions(
-                p,
-                sr,
-                actions,
-                always_show_actions,
-                if leads { title_rows as f32 * design::TITLE_LINE_H } else { -3.0 },
-            );
+            let inline = inline_actions(p, sr, actions, always_show_actions, design::META_H);
             let highlighted = selected || multi_selected;
             // Active rows use text ink; inactive rows stay calm muted ink.
             let title_color = if sr.archived { p.faint } else { section_head::row_ink(p, highlighted) };
@@ -463,8 +465,8 @@ fn render_session_row(
                             .map(|name| design::meta_text(name, meta)),
                     )
                     .children(
-                        (design.shows_project() && !under_project && !info.project_name.is_empty())
-                            .then(|| design::meta_text(&info.project_name, meta)),
+                        (!under_project && !info.project_name.is_empty())
+                            .then(|| design::project_text(&info.project_name, meta)),
                     )
                     .children(
                         info.worktree
