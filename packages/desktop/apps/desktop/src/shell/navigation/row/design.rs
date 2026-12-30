@@ -358,7 +358,7 @@ pub(super) fn meta_text(s: &str, color: Color) -> El {
 /// The project a thread row belongs to when no project heading names it: its badge beside its
 /// name in one quiet capsule, so it reads as a project rather than as another checkout fact. The
 /// capsule keeps its width up to `HOST_MAX`, while the worktree and branch after it give way.
-pub(super) fn project_mark(s: &App, p: &Pal, project: Option<&Project>, name: &str, meta: Color) -> El {
+pub(super) fn project_mark(s: &App, p: &Pal, project: Option<&Project>, name: &str) -> El {
     row()
         .key("project")
         .h(16.0)
@@ -370,7 +370,7 @@ pub(super) fn project_mark(s: &App, p: &Pal, project: Option<&Project>, name: &s
         .center_y()
         .fill(p.layer2)
         .child(el().key("badge").size(14.0, 14.0).center().a11y_hidden().child(crate::icons::badge_at(s, p, project, name, 14.0)))
-        .child(fade(text(name.to_owned()).font(SUB_META).color(meta), SUB_META).shrink_by(0.0).max_w(HOST_MAX).dir(rune::Direction::Auto))
+        .child(fade(text(name.to_owned()).font(SUB_META).color(p.muted), SUB_META).shrink_by(0.0).max_w(HOST_MAX).dir(rune::Direction::Auto))
 }
 
 #[cfg(test)]
