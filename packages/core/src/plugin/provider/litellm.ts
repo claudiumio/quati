@@ -495,7 +495,8 @@ function register(ctx: Context, id: string, gateway: Gateway) {
           // LiteLLM forwards Claude's `cache_control` breakpoints to Anthropic, Bedrock and Vertex.
           if ((item.upstream ?? item.id).toLowerCase().includes("claude"))
             model.compatibility = { cacheFormat: "anthropic", ...model.compatibility }
-          const isTier = tier.test(item.id)
+          const target = item.upstream ?? item.targets?.[0] ?? item.id
+          const isTier = tier.test(target)
           const effort = item.efforts ?? (isTier ? catalogTierEfforts(known) : catalogEfforts(known))
           const reasoning = item.reasoning ?? effort !== undefined
           model.variants = reasoning
