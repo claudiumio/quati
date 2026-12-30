@@ -144,6 +144,9 @@ pub const DOCK_W: f32 = CONTENT_W + 2.0 * DOCK_SIDE;
 /// The composer box's corner radius: Desktop's form is `rounded-xl`, 10 px (`editor.tsx:254`).
 /// The new-session Easter egg's paddle grows out of the composer from this radius.
 pub const COMPOSER_RADIUS: f32 = 10.0;
+/// The corner radius of the window's cards: the page, the side panel and the bottom panel. Whatever
+/// paints or clips at a card's edge takes it from here, or its corners show past the card's.
+pub const PANEL_RADIUS: f32 = 16.0;
 
 /// The composer surface's background fill: `layer1` in dark mode, `bg_base` in light mode.
 pub fn composer_fill(p: &Pal) -> Color {
