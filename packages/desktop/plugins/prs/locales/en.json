@@ -72,5 +72,19 @@
   "alert.tip": "Tip",
   "alert.important": "Important",
   "alert.warning": "Warning",
-  "alert.caution": "Caution"
+  "alert.caution": "Caution",
+  "review": "Review",
+  "noChecks": "None",
+  "count.passed": "{{count}} passed",
+  "count.pending": "{{count}} pending",
+  "count.failed": "{{count}} failed",
+  "count.skipped": "{{count}} skipped",
+  "descriptionMore": "Read full description",
+  "descriptionLess": "Collapse description",
+  "need.review": "Your review was requested",
+  "need.failed.one": "{{name}} failed",
+  "need.failed.other": "{{count}} checks failed",
+  "need.changes": "@{{name}} requested changes",
+  "need.reply": "@{{name}} is waiting for your reply",
+  "need.ready": "Approved, ready to merge on GitHub"
 }

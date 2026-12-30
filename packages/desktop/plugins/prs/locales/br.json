@@ -72,5 +72,21 @@
   "alert.tip": "Dica",
   "alert.important": "Importante",
   "alert.warning": "Aviso",
-  "alert.caution": "Cuidado"
+  "alert.caution": "Cuidado",
+  "review": "Revisão",
+  "noChecks": "Nenhuma",
+  "count.passed": "{{count}} com sucesso",
+  "count.pending.one": "{{count}} pendente",
+  "count.pending.other": "{{count}} pendentes",
+  "count.failed": "{{count}} com falha",
+  "count.skipped.one": "{{count}} ignorada",
+  "count.skipped.other": "{{count}} ignoradas",
+  "descriptionMore": "Ler descrição inteira",
+  "descriptionLess": "Recolher descrição",
+  "need.review": "Pediram sua revisão",
+  "need.failed.one": "{{name}} falhou",
+  "need.failed.other": "{{count}} verificações falharam",
+  "need.changes": "@{{name}} pediu alterações",
+  "need.reply": "@{{name}} espera sua resposta",
+  "need.ready": "Aprovado, pronto para integrar no GitHub"
 }
