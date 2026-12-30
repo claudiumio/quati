@@ -255,7 +255,7 @@ fn drawer_for_height_inner(s: &dyn NarrowHost, p: &Pal, win_h: f32, ops: &dyn Ta
         DrawerAction::Search,
     );
     let settings = ops.wire_drawer_action(
-        button("narrow-tabs-settings", None, &ic::SETTINGS_GEAR, 14.0, t!("sidebar.settings"), p.faint, p.icon_faint)
+        button("narrow-tabs-settings", None, &quati_ui::quati::ENGRENAGEM, 14.0, t!("sidebar.settings"), p.faint, p.icon_faint)
             .grow(1.0)
             .shrink()
             .min_w(0.0)
