@@ -246,9 +246,30 @@ const layer = Layer.effect(
       return toInfo(row)
     })
 
+    const released = new Set<Hash>()
+    const release = (hashes: Iterable<Hash>) =>
+      Effect.sync(() => {
+        for (const hash of hashes) released.add(hash)
+      })
+    // In its own write transaction, rechecking that no row names the bytes, so a write committing a row with them
+    // can't land between the check and the unlink.
+    const reclaimHash = (hash: Hash) =>
+      db.transaction((tx) =>
+        Effect.gen(function* () {
+          const named = yield* tx
+            .select({ id: BlobV2Table.id })
+            .from(BlobV2Table)
+            .where(eq(BlobV2Table.hash, hash))
+            .limit(1)
+            .get()
+          if (named === undefined) yield* unlink(file(hash))
+        }),
+      )
+
     // In one write transaction with the check, so a write of the same bytes can't land between them and lose its file.
     const remove = Effect.fn("BlobStore.remove")(function* (id: ID) {
-      yield* db
+      // After the commit, so a transaction that fails leaves the row and its file together.
+      const unshared = yield* db
         .transaction((tx) =>
           Effect.gen(function* () {
             const shown = yield* tx
@@ -271,7 +292,7 @@ const layer = Layer.effect(
               .where(eq(BlobV2Table.hash, removed.hash))
               .limit(1)
               .get()
-            if (shared === undefined) yield* unlink(file(removed.hash))
+            return shared === undefined ? removed.hash : undefined
           }),
         )
         .pipe(
@@ -279,6 +300,8 @@ const layer = Layer.effect(
             error instanceof NotFoundError || error instanceof InUseError ? Effect.fail(error) : Effect.die(error),
           ),
         )
+      if (unshared !== undefined)
+        yield* reclaimHash(unshared).pipe(Effect.catchCause(() => Effect.sync(() => released.add(unshared))))
     })
 
     const store = Effect.fnUntraced(function* <E>(id: ID, stream: Stream.Stream<Uint8Array, E>, options: WriteOptions) {
@@ -366,29 +389,13 @@ const layer = Layer.effect(
     // here and the files go after: each in its own write transaction that rechecks no row names it, so a write
     // committing a row with those bytes can't race it. Only hashes released here are touched, never the whole folder,
     // since other databases in the same data folder may use files this one doesn't know.
-    const released = new Set<Hash>()
-    const release = (hashes: Iterable<Hash>) =>
-      Effect.sync(() => {
-        for (const hash of hashes) released.add(hash)
-      })
     const reclaim = Effect.gen(function* () {
       const hashes = [...released]
       released.clear()
       yield* Effect.forEach(
         hashes,
         (hash) =>
-          db
-            .transaction((tx) =>
-              Effect.gen(function* () {
-                const named = yield* tx
-                  .select({ id: BlobV2Table.id })
-                  .from(BlobV2Table)
-                  .where(eq(BlobV2Table.hash, hash))
-                  .limit(1)
-                  .get()
-                if (named === undefined) yield* unlink(file(hash))
-              }),
-            )
+          reclaimHash(hash)
             // Tried again on the next pass, such as when the database was busy.
             .pipe(Effect.catchCause(() => Effect.sync(() => released.add(hash)))),
         { discard: true },
