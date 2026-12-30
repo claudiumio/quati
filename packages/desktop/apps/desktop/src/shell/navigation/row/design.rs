@@ -2,6 +2,7 @@
 //! and branch, with Show on row's optional age and server.
 
 use quati_feature_settings::new_navigation::NavigationSettings;
+use quati_kit::model::Project;
 use quati_ui::metrics_cache::StampCache;
 use quati_ui::palette::Pal;
 use rune::{Color, El, TextStyle, icon, row, text};
@@ -9,6 +10,7 @@ use rune_theme_opencode::icons as ic;
 
 use super::super::model::NavSession;
 use super::items::SUB_META;
+use crate::App;
 use crate::view::sidebar::section_head::fade;
 
 /// The gap between a two-line row's lines: 3 pt more than the review's mocks, so the lines read apart.
@@ -353,10 +355,22 @@ pub(super) fn meta_text(s: &str, color: Color) -> El {
     fade(text(s.to_owned()).font(SUB_META).color(color).shrink().min_w(0.0), SUB_META).dir(rune::Direction::Auto)
 }
 
-/// A metadata label that keeps its width up to `HOST_MAX`, so a title-leads row's project name
-/// stays readable while the branch beside it gives way.
-pub(super) fn project_text(s: &str, color: Color) -> El {
-    fade(text(s.to_owned()).font(SUB_META).color(color), SUB_META).shrink_by(0.0).max_w(HOST_MAX).dir(rune::Direction::Auto)
+/// The project a thread row belongs to when no project heading names it: its badge beside its
+/// name in one quiet capsule, so it reads as a project rather than as another checkout fact. The
+/// capsule keeps its width up to `HOST_MAX`, while the worktree and branch after it give way.
+pub(super) fn project_mark(s: &App, p: &Pal, project: Option<&Project>, name: &str, meta: Color) -> El {
+    row()
+        .key("project")
+        .h(16.0)
+        .shrink_by(0.0)
+        .gap(4.0)
+        .pl(1.0)
+        .pr(5.0)
+        .radius(5.0)
+        .center_y()
+        .fill(p.layer2)
+        .child(el().key("badge").size(14.0, 14.0).center().a11y_hidden().child(crate::icons::badge_at(s, p, project, name, 14.0)))
+        .child(fade(text(name.to_owned()).font(SUB_META).color(meta), SUB_META).shrink_by(0.0).max_w(HOST_MAX).dir(rune::Direction::Auto))
 }
 
 #[cfg(test)]

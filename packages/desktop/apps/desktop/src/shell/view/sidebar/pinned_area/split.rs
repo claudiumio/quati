@@ -318,7 +318,7 @@ fn vertical_session(s: &App, p: &Pal, r: &PinRef, nav_order: &[&str], ctx: Verti
     let (drag_offset, drag_lifted) = if editing_field.is_none() { ctx.drag.state_for(&r.server, &r.session_id) } else { (0.0, false) };
     let panel_controls =
         d.active && !s.narrow() && s.nav_surface() == crate::tabs::actions::NavSurface::Tabs;
-    let details = PinDetails::of(s, &r.server, &r.session_id, d.project.map(|pr| pr.name.as_str()), ctx.recent, ctx.actions.contains(&RowAction::HideUntilReply));
+    let details = PinDetails::of(s, &r.server, &r.session_id, d.project, ctx.recent, ctx.actions.contains(&RowAction::HideUntilReply));
     // A shortcut hint leads the row while Mod hints show; the project's name sits in the metadata
     // line as on the approved sidebar rows.
     let leads = ctx.show_hints && d.shortcut.is_some();
@@ -393,7 +393,7 @@ fn vertical_session(s: &App, p: &Pal, r: &PinRef, nav_order: &[&str], ctx: Verti
             let badge = crate::shell::navigation::row::pull_request_badge(p, number, r.server.clone(), &r.session_id);
             (badge, crate::shell::navigation::row::pull_request_badge_width(number))
         });
-        let item = details.lay_out(p, item, title, pull, draft, mark, highlighted, pin_actions.as_ref(), title_w);
+        let item = details.lay_out(s, p, item, title, pull, draft, mark, highlighted, pin_actions.as_ref(), title_w);
         match drag_uid {
             Some(uid) => pin_drag::attach_area(item, uid, drag_offset, drag_lifted),
             None => item,
