@@ -742,3 +742,6 @@ pub(super) fn is_word_boundary_before(bytes: &[u8], at: usize) -> bool {
 pub(super) fn is_ident_byte(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
 }
+
+#[cfg(test)]
+mod tests;

@@ -134,19 +134,22 @@ pub(super) fn scrub_headers_and_kv(
         let key = &input[key_start..key_end];
 
         // 1. `Bearer <token>` / `Basic <token>`
-        if (key.eq_ignore_ascii_case("bearer") || key.eq_ignore_ascii_case("basic"))
-            && bytes.get(key_end) == Some(&b' ')
-        {
-            let val_start = key_end + 1;
-            let mut val_end = val_start;
-            while val_end < bytes.len() && is_token_byte(bytes[val_end]) {
-                val_end += 1;
+        if key.eq_ignore_ascii_case("bearer") || key.eq_ignore_ascii_case("basic") {
+            let mut val_start = key_end;
+            while val_start < bytes.len() && matches!(bytes[val_start], b' ' | b'\t') {
+                val_start += 1;
             }
-            if val_end - val_start >= 8 && &input[val_start..val_end] != "<REDACTED>" {
-                push_replacement(&mut out, input, copy_from, val_start, "<REDACTED>");
-                i = val_end;
-                copy_from = i;
-                continue;
+            if val_start > key_end {
+                let mut val_end = val_start;
+                while val_end < bytes.len() && is_token_byte(bytes[val_end]) {
+                    val_end += 1;
+                }
+                if val_end - val_start >= 8 && &input[val_start..val_end] != "<REDACTED>" {
+                    push_replacement(&mut out, input, copy_from, val_start, "<REDACTED>");
+                    i = val_end;
+                    copy_from = i;
+                    continue;
+                }
             }
             i = key_end;
             continue;
