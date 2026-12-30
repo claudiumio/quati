@@ -64,7 +64,7 @@ export const registry = {
   sidebar_multi_select:
     "In the desktop and web app sidebar, select several sessions or tabs with shift-click and cmd/ctrl-click and act on them together: archive, delete, pin, mute, mark read, regenerate titles and close tabs.",
   second_thread_dock:
-    "In the desktop app, dock a second session beside the open one by dragging it from the sidebar, showing its latest messages in a read-only preview.",
+    "In the desktop app, drag sessions from the sidebar to work with several side by side: each keeps its live timeline, and clicking one moves the composer to it.",
 } as const satisfies Record<string, string>
 export type Key = keyof typeof registry
 

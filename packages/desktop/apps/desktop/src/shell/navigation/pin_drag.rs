@@ -272,15 +272,21 @@ pub(crate) fn note_rect(s: &App, uid: &str, rect: [f32; 4]) {
 
 /// Whether a pinned row was just let go after a drag, this frame or the last.
 pub(crate) fn dropped(s: &App) -> bool {
-    matches!(s.kernel.slots.untracked(&PIN_DRAG), PinDrag::Dropped { .. })
+    matches!(s.kernel.slots.untracked(&PIN_DRAG), PinDrag::Dropped { .. }) || crate::view::second_thread::dropped(s)
+}
+
+/// Whether a pinned row is following the pointer.
+pub(crate) fn lifted_any(s: &App) -> bool {
+    matches!(s.kernel.slots.untracked(&PIN_DRAG), PinDrag::Lifted { .. })
 }
 
 /// Swallows the press that ends a drag on row `uid`.
 pub(crate) fn take_press(s: &mut App, uid: &str) -> bool {
+    let docked = crate::view::second_thread::take_press(s, uid);
     if s.kernel.slots.untracked(&PIN_DRAG) == &PinDrag::Idle {
-        return false;
+        return docked;
     }
-    s.kernel.slots.get_mut(&PIN_DRAG).step(Event::Press { uid }) == Effect::Swallow
+    docked | (s.kernel.slots.get_mut(&PIN_DRAG).step(Event::Press { uid }) == Effect::Swallow)
 }
 
 /// Clears `Dropped` on the next tick when no trailing press consumed it (for example a drag
@@ -331,6 +337,14 @@ fn handle_drag(
     if tx.button() != rune::PointerButton::Primary {
         return;
     }
+    // Out of the sidebar and over the main area, the same drag docks the thread there instead: the
+    // row goes back to its place, so letting go leaves the order alone.
+    let pin = get_rows(s).into_iter().find(|(row, _)| row == uid).map(|(_, pin)| pin);
+    if let Some(pin) = pin {
+        let thread = crate::view::second_thread::ThreadRef::new(pin.server, &pin.session_id);
+        crate::view::second_thread::on_row_drag(s, uid, &thread, d, tx);
+    }
+    let docks = crate::view::second_thread::over_target(s);
     let effect = match d.phase {
         Phase::Down => {
             let mods = tx.mods();
@@ -351,7 +365,8 @@ fn handle_drag(
                 }
                 PinDrag::Lifted { .. } => Vec::new(),
             };
-            s.kernel.slots.get_mut(&PIN_DRAG).step(Event::Move { dx: d.dx, dy: d.dy, rows: &rows })
+            let dy = if docks { 0.0 } else { d.dy };
+            s.kernel.slots.get_mut(&PIN_DRAG).step(Event::Move { dx: d.dx, dy, rows: &rows })
         }
         Phase::Up => s.kernel.slots.get_mut(&PIN_DRAG).step(Event::Up { cancelled: d.cancelled() }),
     };

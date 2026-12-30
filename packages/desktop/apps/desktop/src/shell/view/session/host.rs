@@ -251,8 +251,8 @@ impl session_view::TimelineHost for App {
         state::composer_rim_card(self)
     }
     fn content_width(&self) -> f32 {
-        crate::view::second_thread::split_content_width(self)
-            .unwrap_or_else(|| narrow::content_width(self).unwrap_or_else(|| self.settings.timeline_width.width().content()))
+        let full = narrow::content_width(self).unwrap_or_else(|| self.settings.timeline_width.width().content());
+        crate::view::second_thread::split_content_width(self).map_or(full, |split| split.min(full))
     }
     fn timeline_frame(&self) -> Option<&'static str> {
         Some("session")

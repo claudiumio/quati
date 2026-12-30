@@ -259,7 +259,7 @@ pub(super) fn header_with_context(
         s.kernel.slots.version(&crate::new_worktree::NEW_WORKTREE),
         crate::servers::runtime::active_server_semantic_stamp(s),
         info_hash,
-        toggle_in_strip,
+        (toggle_in_strip, super::second_thread::is_split(s)),
         (
             plugins::version(s),
             ctx_snap.map(|snap| snap.stamp),
@@ -422,6 +422,10 @@ fn header_in_with_toggle(
     } else {
         build_crumbs()
     };
+    let crumbs = match info {
+        Some(info) if scope.is_empty() => super::second_thread::focused_handle(s, crumbs, &info.id),
+        _ => crumbs,
+    };
     // The actions: the Find bar and the `session.header` triggers (native context ring &
     // details triggers interleaved with third-party plugin slots), 8 apart, 6 after the title
     // (`.session-header-actions`).
@@ -437,6 +441,7 @@ fn header_in_with_toggle(
         .children(status_el)
         .children(find_el.map(|bar| bar.shrink().min_w(0.0)))
         .children(slots)
+        .children(scope.is_empty().then(|| super::second_thread::focused_close(s, p)).flatten())
         // Pulled back over its gap, so with the side region open it takes no room at all: the
         // actions end 12 from the header's end, as Desktop's do.
         .children(s.fixture_run.stage.is_none().then(|| {

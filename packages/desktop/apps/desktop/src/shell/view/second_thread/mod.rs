@@ -1,18 +1,18 @@
-//! The second-thread dock's views: the main area as one card or two, the docked thread's header
-//! and read-only preview, the drop highlight and the drag ghost.
+//! The main area's split: the focused card with the open session, and beside it any number of
+//! docked threads with their live timelines, the drop highlight and the drag ghost.
 //!
-//! State, geometry and drag wiring live in [`state`].
+//! The layout rules live in [`grid`], the state and drag wiring in [`state`].
 
+mod grid;
 mod state;
 
+pub(crate) use grid::{Cell, Edge, Grid, Spot};
 pub(crate) use state::{
-    DOCK, Dock, DropSpot, SecondThreadFeature, Side, ThreadRef, attach_row, docked_id_for,
-    is_docked_on_active, scene_drag, shown_on_server, split_content_width, take_press,
+    DOCK, SecondThreadFeature, ThreadRef, attach_row, docked_ids_for, dropped, is_docked_on_active, on_row_drag,
+    over_target, scene_drag, shown_on_server, split_content_width, take_press,
 };
-use state::{
-    DOCK_DRAG, DOCK_GAP, DOCK_LIVE, DockDrag, can_dock, close, current, drop_rect,
-    is_active_server, note_main,
-};
+use grid::GAP;
+use state::{DOCK_DRAG, DOCK_LIVE, DockDrag, can_dock, cell_of, close, close_focused, current, focus, focus_later, is_active_server, note_main};
 
 use quati_i18n::t;
 use quati_kit::model::{Message, Part, Transcript};
@@ -32,10 +32,13 @@ const DOCK_BODY_X: f32 = 26.0;
 const DOCK_BODY_TOP: f32 = 22.0;
 const DOCK_BODY_BOTTOM: f32 = 8.0;
 const MESSAGE_GAP: f32 = 18.0;
-/// The preview keeps the last few user/assistant messages of the docked thread.
+/// A thread on a server that isn't the active one shows its last few messages instead of a timeline.
 const PREVIEW_MESSAGES: usize = 4;
 const PREVIEW_CHARS: usize = 360;
 const GHOST_MAX_W: f32 = 250.0;
+const REPLY_H: f32 = 44.0;
+const REPLY_X: f32 = 12.0;
+const REPLY_TEXT: TextStyle = TextStyle::new(13.0, 440.0).lh(18.0);
 
 const HEADER_PROJECT: TextStyle = TextStyle::new(12.5, 500.0).lh(16.0);
 const HEADER_TITLE: TextStyle = TextStyle::new(12.5, 560.0).lh(16.0);
@@ -65,32 +68,10 @@ pub(super) fn main(
     } else {
         page
     };
-    let open = current(s);
-    let equal = open.is_some();
-    let main_card = surface(page, p, sb, switching, sw, equal);
-    let content = match &open {
-        Some(open) => {
-            let live = s.kernel.slots.untracked(&DOCK_LIVE).main.get();
-            let card_w = if live[2].is_finite() && live[2] > 0.0 {
-                (live[2] - DOCK_GAP) * 0.5
-            } else {
-                0.0
-            };
-            let md_w = if card_w > 0.0 { (card_w - DOCK_BODY_X * 2.0).max(200.0) } else { 560.0 };
-            let dock_card = surface(dock_panel(s, p, &open.thread, md_w), p, sb, switching, sw, true);
-            let pair = row()
-                .key("second-thread-split")
-                .w_full()
-                .grow(1.0)
-                .shrink()
-                .min_w(0.0)
-                .min_h(0.0)
-                .gap(DOCK_GAP);
-            match open.side {
-                Side::Left => pair.child(dock_card).child(main_card),
-                Side::Right => pair.child(main_card).child(dock_card),
-            }
-        }
+    let grid = current(s);
+    let main_card = surface(page, p, sb, switching, sw, grid.is_some());
+    let content = match &grid {
+        Some(grid) => split(s, p, grid, main_card, &|card| surface(card, p, sb, switching, sw, true)),
         None => main_card,
     };
     let wrapper = col()
@@ -112,17 +93,48 @@ pub(super) fn main(
         .child(content);
     let drag = s.kernel.slots.get(&DOCK_DRAG);
     let main_rect = s.kernel.slots.untracked(&DOCK_LIVE).main.get();
-    let dock = s.kernel.slots.untracked(&DOCK).clone();
     let overlay = match drag {
-        DockDrag::Dragging { spot: Some(spot), .. } if can_dock(s) => drop_overlay(p, &dock, *spot, main_rect),
+        DockDrag::Dragging { thread, spot: Some(spot), .. } if can_dock(s) => {
+            let grid = grid.unwrap_or_default();
+            let dragged = cell_of(s, thread);
+            grid.landing(&dragged, *spot, main_rect).map(|rect| drop_overlay(p, spot.edge, rect, main_rect))
+        }
         _ => None,
     };
     wrapper.children(overlay).children(ghost(s, p, drag, main_rect))
 }
 
+/// Lays the cards out in the grid's equal columns and rows. `focused` is the open session's card.
+fn split(s: &App, p: &Pal, grid: &Grid, focused: El, frame: &dyn Fn(El) -> El) -> El {
+    let card_w = grid.card_w(s.kernel.slots.untracked(&DOCK_LIVE).main.get()[2]);
+    let last = grid.columns().len() - 1;
+    let ring = el()
+        .key("second-thread-focus")
+        .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+        .paint_order(1)
+        .radius(PANEL_RADIUS)
+        .border(1.0, p.accent)
+        .inert()
+        .a11y_hidden();
+    let mut focused = Some(focused.child(ring));
+    let columns = grid.columns().iter().enumerate().map(|(c, rows)| {
+        let cards = rows.iter().enumerate().filter_map(|(r, cell)| match cell {
+            Cell::Focused => focused.take(),
+            // The side region's toggle floats over the main area's top end corner.
+            Cell::Thread(thread) => Some(frame(dock_panel(s, p, thread, card_w, c == last && r == 0))),
+        });
+        cell_box(col().key(format!("second-thread-column-{c}"))).w(0.0).h_full().gap(GAP).children(cards.collect::<Vec<_>>())
+    });
+    cell_box(row().key("second-thread-split")).w_full().gap(GAP).children(columns.collect::<Vec<_>>())
+}
+
+fn cell_box(el: El) -> El {
+    el.grow(1.0).shrink().min_w(0.0).min_h(0.0)
+}
+
 fn surface(frame: El, p: &Pal, sb: &super::safe_area::ShellBleed, switching: bool, sw: bool, equal: bool) -> El {
     let frame = if equal {
-        frame.w(0.0).grow(1.0).shrink().min_w(0.0).min_h(0.0)
+        frame.w_full().h(0.0).grow(1.0).shrink().min_w(0.0).min_h(0.0)
     } else {
         frame.grow(1.0).shrink().min_w(0.0).min_h(0.0)
     };
@@ -206,59 +218,144 @@ fn thread_title(s: &App, thread: &ThreadRef) -> String {
         .unwrap_or_else(missing_title)
 }
 
-fn dock_panel(s: &App, p: &Pal, thread: &ThreadRef, md_w: f32) -> El {
+fn close_button(p: &Pal, key: String) -> El {
+    let label = t!("rune.secondThread.close");
+    row()
+        .key(key)
+        .role("button")
+        .label_static(label)
+        .help(label)
+        .size(28.0, 28.0)
+        .shrink()
+        .center()
+        .radius(6.0)
+        .focus_inset(p)
+        .hover(p.hover)
+        .press(p.pressed)
+        .child(icon(&ic::CLOSE, 16.0).color(p.icon_muted))
+}
+
+pub(super) fn is_split(s: &App) -> bool {
+    current(s).is_some()
+}
+
+/// Lets the open session's card be moved by its title while the main area is split. The rest of
+/// the header still drags the window.
+pub(super) fn focused_handle(s: &App, title: El, id: &str) -> El {
+    if !is_split(s) {
+        return title;
+    }
+    attach_row(title.no_window_drag(), "second-thread-focused", crate::servers::runtime::active(s), id)
+}
+
+/// The open session's own close button, for its header while the main area is split.
+pub(super) fn focused_close(s: &App, p: &Pal) -> Option<El> {
+    current(s)?;
+    Some(close_button(p, "second-thread-close-focused".to_owned()).on_press(close_focused))
+}
+
+fn dock_panel(s: &App, p: &Pal, thread: &ThreadRef, card_w: f32, under_toggle: bool) -> El {
     let DockView { present, project, title, lines } = dock_view(s, thread);
     let has_project = project.is_some();
-    let close_label = t!("rune.secondThread.close");
+    let uid = format!("second-thread-{}-{}", thread.server.as_str(), thread.id);
+    let toggle_w = if under_toggle && !crate::panels::view::toggle_in_strip(s) { 36.0 } else { 0.0 };
+    let (press_uid, press_thread, close_thread) = (uid.clone(), thread.clone(), thread.clone());
     let header = row()
-        .key("second-thread-header")
+        .key(format!("{uid}-header"))
+        .role("button")
+        .label(title.clone())
         .w_full()
         .h(DOCK_HEADER_H)
         .shrink()
         .pl(DOCK_PAD_X)
-        .pr(10.0)
+        .pr(10.0 + toggle_w)
         .gap(6.0)
         .center_y()
         .border_sides([0.0, 0.0, 1.0, 0.0], p.border)
+        .focus_inset(p)
+        .on_press(move |s: &mut App, tx: &mut rune::Tx| {
+            if !take_press(s, &press_uid) {
+                focus(s, &press_thread, tx);
+            }
+        })
         .children(project.map(|name| text(name).font(HEADER_PROJECT).color(p.muted).truncate().max_w(180.0)))
         .children(has_project.then(|| text("/").font(HEADER_PROJECT).color(p.faint)))
         .child(text(title).font(HEADER_TITLE).color(p.text).truncate().shrink().min_w(0.0))
         .child(el().grow(1.0))
         .child(
-            row()
-                .key("second-thread-close")
-                .role("button")
-                .label_static(close_label)
-                .help(close_label)
-                .size(28.0, 28.0)
-                .shrink()
-                .center()
-                .radius(6.0)
-                .focus_inset(p)
-                .hover(p.hover)
-                .press(p.pressed)
-                .on_press(close)
-                .child(icon(&ic::CLOSE, 16.0).color(p.icon_muted)),
+            close_button(p, format!("{uid}-close"))
+                .on_press(move |s: &mut App, tx: &mut rune::Tx| close(s, &close_thread, tx)),
         );
-    let note = present.then(|| {
-        row()
-            .key("second-thread-note")
-            .w_full()
-            .shrink()
-            .px(DOCK_BODY_X)
-            .pb(10.0)
-            .child(text(t!("rune.secondThread.readOnly")).font(READ_ONLY).color(p.faint))
-    });
-    col()
-        .key("second-thread")
+    let header = attach_row(header, &uid, &thread.server, &thread.id);
+    let live = is_active_server(s, &thread.server);
+    let body = if live {
+        live_body(s, p, &uid, &thread.id)
+    } else {
+        dock_body(p, present, &lines, (card_w - DOCK_BODY_X * 2.0).max(200.0))
+    };
+    let body_thread = thread.clone();
+    cell_box(col().key(uid.clone()))
         .w_full()
-        .grow(1.0)
-        .shrink()
-        .min_w(0.0)
-        .min_h(0.0)
+        .on_background_press(move |s: &mut App| focus_later(s, &body_thread))
         .child(header)
-        .child(dock_body(p, present, &lines, md_w))
-        .children(note)
+        .child(body)
+        .children(present.then(|| reply_box(s, p, &uid, thread)))
+}
+
+/// A docked thread's timeline as its own page draws it, streaming while the focus is elsewhere.
+///
+/// It skips `session_view::timeline_area`, whose `"timeline-area"` key other views read as the
+/// open session's.
+fn live_body(s: &App, p: &Pal, uid: &str, id: &str) -> El {
+    let area = cell_box(col().key(format!("{uid}-timeline"))).w_full();
+    // While a session loads, the focused card still draws the one it came from: one timeline can't
+    // be on screen twice.
+    let drawn = s.active_session_id().and_then(|active| s.displayed_session(active)) == Some(id);
+    if drawn {
+        return area;
+    }
+    let _tier = session_view::style::enter_render_tier(s.render_tier());
+    let transcript = rune::Tracked::untracked(&s.transcripts).get(id);
+    let lane = session_view::jump::lane(false);
+    let scroll = session_view::timeline::timeline_with_top(s, p, id, transcript, lane, 0.0);
+    rune_kit::ScrollBar::scroll_bar_hover(
+        area.child(session_view::jump::timeline_scroll_with_top(s, p, id, scroll, 0.0)),
+        &format!("scroll-{id}"),
+    )
+}
+
+/// Stands where the composer will be once this card has the focus: what waits for the user, else
+/// the words they left in it.
+fn reply_box(s: &App, p: &Pal, uid: &str, thread: &ThreadRef) -> El {
+    let live = is_active_server(s, &thread.server);
+    let waiting = live && session_view::TimelineHost::session_waiting(s, &thread.id).is_some();
+    let draft = crate::view::sidebar::pins::session_has_draft(s, &thread.server, &thread.id, false)
+        .then(|| crate::shell::navigation::drafts::draft_text_untracked(s, &thread.id))
+        .flatten()
+        .and_then(|draft| draft.lines().find(|line| !line.trim().is_empty()));
+    let (words, color) = match draft {
+        _ if waiting => (t!("rune.secondThread.needsYou").to_owned(), p.accent),
+        Some(draft) => (draft.trim().to_owned(), p.text),
+        None => (t!("rune.secondThread.reply").to_owned(), p.faint),
+    };
+    let target = thread.clone();
+    row()
+        .key(format!("{uid}-reply"))
+        .role("button")
+        .label(words.clone())
+        .h(REPLY_H)
+        .shrink()
+        .mx(REPLY_X)
+        .mb(REPLY_X)
+        .px(14.0)
+        .center_y()
+        .radius(12.0)
+        .border(1.0, p.border)
+        .fill(p.layer2)
+        .hover(p.hover)
+        .focus_inset(p)
+        .on_press(move |s: &mut App, tx: &mut rune::Tx| focus(s, &target, tx))
+        .child(text(words).font(REPLY_TEXT).color(color).truncate().shrink().min_w(0.0))
 }
 
 fn dock_body(p: &Pal, present: bool, lines: &[PreviewLine], md_w: f32) -> El {
@@ -371,38 +468,47 @@ fn assistant_line(p: &Pal, body: &str, md_w: f32, index: usize) -> El {
     col().key("second-thread-assistant").w_full().min_w(0.0).child(markdown)
 }
 
-fn drop_overlay(p: &Pal, dock: &Dock, spot: DropSpot, main: [f32; 4]) -> Option<El> {
-    let rect = drop_rect(dock, spot, main)?;
-    let left = (rect[0] - main[0]).max(0.0);
-    let top = (rect[1] - main[1]).max(0.0);
-    Some(
-        col()
-            .key("second-thread-drop-zone")
-            .pin(Some(left), Some(top), None, None)
-            .w(rect[2])
-            .h(rect[3])
-            .radius(PANEL_RADIUS)
-            .border(1.5, p.accent)
-            .fill(p.accent.alpha(0.14))
-            .center()
-            .inert()
-            .a11y_hidden()
-            .child(
-                row()
-                    .key("second-thread-drop-label")
-                    .px(11.0)
-                    .py(7.0)
-                    .radius(9.0)
-                    .fill(p.layer2)
-                    .border(1.0, p.border)
-                    .center_y()
-                    .child(text(spot.label()).font(DROP_LABEL).color(p.text)),
-            ),
-    )
+fn drop_label(edge: Edge) -> &'static str {
+    match edge {
+        Edge::Left => t!("rune.secondThread.dockLeft"),
+        Edge::Right => t!("rune.secondThread.dockRight"),
+        Edge::Top => t!("rune.secondThread.dockTop"),
+        Edge::Bottom => t!("rune.secondThread.dockBottom"),
+        Edge::Center => t!("rune.secondThread.replace"),
+    }
+}
+
+fn drop_overlay(p: &Pal, edge: Edge, rect: [f32; 4], main: [f32; 4]) -> El {
+    col()
+        .key("second-thread-drop-zone")
+        .pin(Some((rect[0] - main[0]).max(0.0)), Some((rect[1] - main[1]).max(0.0)), None, None)
+        .w(rect[2])
+        .h(rect[3])
+        .radius(PANEL_RADIUS)
+        .border(1.5, p.accent)
+        .fill(p.accent.alpha(0.14))
+        .center()
+        .inert()
+        .a11y_hidden()
+        .child(
+            row()
+                .key("second-thread-drop-label")
+                .px(11.0)
+                .py(7.0)
+                .radius(9.0)
+                .fill(p.layer2)
+                .border(1.0, p.border)
+                .center_y()
+                .child(text(drop_label(edge)).font(DROP_LABEL).color(p.text)),
+        )
 }
 
 fn ghost(s: &App, p: &Pal, drag: &DockDrag, main: [f32; 4]) -> Option<El> {
-    let DockDrag::Dragging { thread, x, y, .. } = drag else { return None };
+    let DockDrag::Dragging { thread, x, y, spot, .. } = drag else { return None };
+    // A pinned row lifted to reorder follows the pointer itself until it leaves the sidebar.
+    if spot.is_none() && crate::shell::navigation::pin_drag::lifted_any(s) {
+        return None;
+    }
     if !x.is_finite() || !y.is_finite() {
         return None;
     }
