@@ -1258,6 +1258,17 @@ export function createData(config: CreateDataInput) {
           time: { created: event.created },
         })
         return
+      case "session.skill.activated":
+        message.insert(event.data.sessionID, {
+          id: SessionMessage.ID.fromEvent(event.id),
+          type: "skill",
+          skill: event.data.id,
+          name: event.data.name,
+          text: event.data.text,
+          metadata: event.metadata,
+          time: { created: event.created },
+        })
+        return
       case "session.shell.started":
         message.insert(event.data.sessionID, {
           id: SessionMessage.ID.fromEvent(event.id),

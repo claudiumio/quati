@@ -6,7 +6,7 @@ import {
   type IndicatorBox,
   type SegmentedIndicatorState,
 } from "./machine"
-import { measureOffset, SEGMENTED_CONTROL_SPRING, type OffsetElement } from "./segmented-control"
+import { measureOffset, nextSegmentIndex, SEGMENTED_CONTROL_SPRING, type OffsetElement } from "./segmented-control"
 
 const measured = (value: string | null, box: IndicatorBox | null, reducedMotion = false) =>
   ({ type: "measured", value, box, reducedMotion }) as const
@@ -119,5 +119,23 @@ describe("SegmentedControl", () => {
     }
 
     expect(measureOffset(root, button)).toEqual({ x: 64, width: 64 })
+  })
+})
+
+describe("nextSegmentIndex", () => {
+  test("moves focus between neighboring segments", () => {
+    expect(nextSegmentIndex(1, 3, 1)).toBe(2)
+    expect(nextSegmentIndex(1, 3, -1)).toBe(0)
+  })
+
+  test("wraps focus around both ends", () => {
+    expect(nextSegmentIndex(2, 3, 1)).toBe(0)
+    expect(nextSegmentIndex(0, 3, -1)).toBe(2)
+    expect(nextSegmentIndex(0, 1, 1)).toBe(0)
+  })
+
+  test("ignores an empty group or a missing current segment", () => {
+    expect(nextSegmentIndex(-1, 3, 1)).toBe(-1)
+    expect(nextSegmentIndex(0, 0, 1)).toBe(-1)
   })
 })

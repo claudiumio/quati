@@ -101,6 +101,18 @@ describe("ContextIndexSkill.capture", () => {
     }),
   )
 
+  indexed.effect("refuses a skill from a generated or vendored path", () =>
+    Effect.gen(function* () {
+      const index = yield* ContextIndex.Service
+      const before = yield* index.stats()
+      const vendored = { ...skill("vendored"), path: AbsolutePath.make("/project/vendor/skills/deploy/SKILL.md") }
+      expect(yield* ContextIndexSkill.capture({ index, skill: vendored, content: "# Deploy\nVendor text" })).toMatchObject({
+        status: "refused",
+      })
+      expect(yield* index.stats()).toEqual(before)
+    }),
+  )
+
   indexed.effect("refuses an empty skill without touching the index", () =>
     Effect.gen(function* () {
       const index = yield* ContextIndex.Service

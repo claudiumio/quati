@@ -295,6 +295,8 @@ type LiveRun = {
   readonly full: boolean
   /** Cancels this run through the execute call's own path, after it leaves this process. */
   readonly cancel: Effect.Effect<void>
+  /** Stops the inner durable work recorded in a run state, for a suspended run that can't be saved. */
+  readonly stopWork: (state: RunState) => Effect.Effect<void>
   readonly program: CodeMode.Program<RunServices, unknown>
   readonly repl?: CodeModeRepl.Interface
   // Undefined once the run was suspended.
@@ -568,7 +570,10 @@ export const suspend: (
       }
       if (failed) {
         for (const [id] of writtenRuns) yield* store.remove(id).pipe(Effect.ignoreCause)
-        for (const [id, entry] of targets) forget(id, entry)
+        for (const [id, entry] of targets) {
+          yield* entry.stopWork(entry.state()).pipe(Effect.ignoreCause)
+          forget(id, entry)
+        }
         yield* Deferred.succeed(saving, undefined)
         return false
       }
@@ -933,6 +938,7 @@ export const create = (options: {
           durable: options.durable,
           repl: options.repl,
         }),
+        stopWork: (state) => cancelWork({ state, context, tools: cancelTools, durable: options.durable }),
         program: run,
         repl: options.repl,
         fiber: yield* Effect.forkDetach(settled),

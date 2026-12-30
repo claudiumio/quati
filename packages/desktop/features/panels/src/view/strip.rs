@@ -164,19 +164,31 @@ fn prepare_tab_bar(
     // A panel's own label (`PanelTab.label`) takes the icon's and the title's place, dimmed when the pane is unfocused (`tabs.css:561-582`).
     let leads: Vec<Option<El>> = entries
         .iter()
-        .map(|e| e.provider.lead(host, p, &e.tab, active_of(e) && focused))
+        .map(|e| e.provider.lead(host, p, &e.tab, active_of(e), focused))
         .collect();
+    // A tab with a short title measures that one while another tab is selected, and keeps that
+    // width: the selected tab opens wide, the rest stay as narrow as their short titles.
+    let selected = |e: &ResolvedEntry| shown_new_id.is_none() && pane_active == Some(e.key.as_str());
     let naturals: Vec<f32> = entries
         .iter()
         .zip(&leads)
-        .map(|(e, l)| tab_natural(e, l.is_some()) + host.panel_tab_extra_w(e.plugin, &e.tab))
+        .map(|(e, l)| {
+            let extra = host.panel_tab_extra_w(e.plugin, &e.tab);
+            tab_natural(e, l.is_some(), e.tab.short.is_some() && !selected(e)) + extra
+        })
         .chain(std::iter::repeat_n(new_natural, live_new_len))
+        .collect();
+    let floors: Vec<f32> = entries
+        .iter()
+        .zip(&leads)
+        .map(|(e, l)| if e.tab.short.is_some() { tab_natural(e, l.is_some(), true) } else { TAB_MIN_W })
+        .chain(std::iter::repeat_n(TAB_MIN_W, live_new_len))
         .collect();
     let total_tabs = naturals.len();
     let slot = pane as usize;
     let hold = host.side().width_holds[slot].active(session_id, pane_w, total_tabs);
     let gaps = 8.0 * total_tabs.saturating_sub(1) as f32;
-    let widths = strip_widths(&naturals, (room - hold).max(0.0) - gaps);
+    let widths = strip_widths(&naturals, &floors, (room - hold).max(0.0) - gaps);
     let total_drawn_w: f32 = widths.iter().sum::<f32>() + gaps;
     let overflowing = total_drawn_w > room + 0.5;
     let lead = entries

@@ -530,7 +530,7 @@ fn show(s: &mut App, info: &quati_kit::model::SessionInfo, tx: &mut Tx) {
         menu = menu.submenu_icon("path", t!("desktop.dialog.files"), &ic::FOLDER, folder);
     } else {
         menu = menu.submenu_path("path", dir.clone(), &ic::FOLDER, folder)
-            .separator().item(Item::new("settings", t!("dialog.project.edit.title")).icon(&ic::SETTINGS_GEAR).enabled(project.is_some()));
+            .separator().item(Item::new("settings", t!("dialog.project.edit.title")).icon(&quati_ui::quati::ENGRENAGEM).enabled(project.is_some()));
     }
 
     menu = menu.tag(format!("session.location\0{sid}\0{dir}"));

@@ -337,8 +337,8 @@ async fn handle_write(w: Write, server: Server, inbox_tx: Sender<Incoming>, wake
             let res = server.rename_session(&session, &title).await;
             return finish_session_write(SessionWriteTag::Rename { session, title }, ticket, res, &inbox_tx, &wake);
         }
-        Write::Delete(session) => {
-            let res = server.delete_session(&session).await;
+        Write::Delete { session, worktree } => {
+            let res = server.delete_session(&session, worktree).await;
             return finish_session_write(SessionWriteTag::Delete(session), ticket, res, &inbox_tx, &wake);
         }
         Write::Archive(session) => {

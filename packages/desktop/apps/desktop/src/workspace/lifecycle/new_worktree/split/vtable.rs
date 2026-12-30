@@ -12,7 +12,6 @@ use std::collections::HashSet;
 
 #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
 use quati_feature_workspace_tools::home_search::Status;
-use quati_feature_workspace_tools::new_worktree::TriggerBranch;
 use quati_feature_workspace_tools::{home_search, new_worktree};
 use quati_kit::client::{Prompt, Write};
 use quati_kit::model::{Project, SessionInfo};
@@ -53,7 +52,6 @@ pub(crate) struct WorkspaceToolsModule {
     pub(crate) open_branch_picker: fn(&mut App, &mut Tx),
     pub(crate) close_branch_picker: fn(&mut App, &mut Tx),
     pub(crate) poll_branch_picker: fn(&mut App, f64, &mut Tx) -> bool,
-    pub(crate) trigger: for<'a> fn(&App, &Pal, TriggerBranch<'a>) -> El,
     pub(crate) picker: fn(&App, &Pal) -> Option<[El; 2]>,
 
     #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
@@ -90,10 +88,6 @@ fn source_dir_impl(s: &App) -> &str {
 
 fn draft_base_impl(s: &App) -> Option<&str> {
     new_worktree::draft_base(s)
-}
-
-fn trigger_impl(s: &App, p: &Pal, current: TriggerBranch<'_>) -> El {
-    new_worktree::trigger::<App>(s, p, current)
 }
 
 fn home_sessions_impl<'a>(s: &'a App, selected: Option<&Project>) -> Vec<&'a SessionInfo> {
@@ -173,7 +167,6 @@ pub(super) fn build_module() -> WorkspaceToolsModule {
         open_branch_picker: |s, tx| new_worktree::open_branch_picker(s, tx),
         close_branch_picker: |s, tx| new_worktree::close_branch_picker(s, tx),
         poll_branch_picker: |s, now, tx| new_worktree::poll_branch_picker(s, now, tx),
-        trigger: trigger_impl,
         picker: new_worktree::picker::<App>,
 
         #[cfg(all(target_arch = "wasm32", rune_wasm_split))]

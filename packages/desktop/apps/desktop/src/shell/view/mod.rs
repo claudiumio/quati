@@ -10,12 +10,14 @@ use rune::{
 
 use rune_theme_opencode::icons as ic;
 use quati_ui::focus::FocusExt;
+use quati_ui::style::PANEL_RADIUS;
 use quati_ui::tab::TabExt;
 use quati_kit::model::{self, SessionInfo, Transcript};
 use crate::palette::{Elevate as _, Pal, pal};
 use crate::{App, Route, TabStatus};
 use crate::pickers::Kind;
 
+mod bandeja;
 mod chrome;
 mod composer;
 mod draft;
@@ -36,6 +38,7 @@ mod regions;
 #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
 mod rhythm_stories;
 mod safe_area;
+pub(crate) mod second_thread;
 mod session;
 mod settings_window;
 pub(crate) mod server_unavailable;
@@ -509,25 +512,16 @@ fn shell(s: &App, p: &Pal, cx: &mut Cx<App>, zoom: f32) -> El {
         _ => s.sidebar_shown_w(),
     };
     let main = [main_x, chrome().main_top()];
-    // `session/screen.tsx`'s frame: bg-base, 10 pt corners, `--v2-elevation-raised`. Its edge rides
+    // `session/screen.tsx`'s frame: bg-base, `PANEL_RADIUS` corners, `--v2-elevation-raised`. Its edge rides
     // the side region's flight by layout in Desktop too, on whole device pixels. Under a phone's
     // side insets the frame reaches the screen's edge and the page (`panel`) sits inside them.
     let sw = quati_ui::style::settled_software();
-    let surface = |frame: El| {
-        let frame = frame.grow(1.0).shrink().min_w(0.0).min_h(0.0).ml(sb.panel_inset_x).mt(chrome().top()).mr(sb.panel_inset_x).mb(sb.panel_mb)
-            .fill(p.bg_base).elevate(p.raised);
-        let frame = if sb.narrow_bleed_x { frame.corners([10.0, 10.0, 0.0, 0.0]) } else { frame.radius(10.0) };
-        if sw {
-            let frame = frame.motion(Spring::NONE).motion_snaps();
-            if switching { frame.raise() } else { frame }
-        } else if switching { frame.motion(GLIDE).raise() } else { frame.motion(crate::panels::view::SIDE_SPRING).motion_snaps() }
-    };
-    let top_r = if !s.narrow() && !s.settings_open() && session::pose::timeline_owns_pose(s).is_some() { 0.0 } else { 10.0 };
+    let top_r = if !s.narrow() && !s.settings_open() && session::pose::timeline_owns_pose(s).is_some() { 0.0 } else { PANEL_RADIUS };
     let bottom_switcher_shown = chrome().bottom && kb <= 0.0 && !kb_resizes;
-    let drop_bot_r = if sb.narrow_bleed_x { 0.0 } else { 10.0 };
-    let bot_r = if sb.narrow_bleed_x || (!bottom_switcher_shown && crate::surfaces::files::narrow_owns_pose(s)) { 0.0 } else { 10.0 };
+    let drop_bot_r = if sb.narrow_bleed_x { 0.0 } else { PANEL_RADIUS };
+    let bot_r = if sb.narrow_bleed_x || (!bottom_switcher_shown && crate::surfaces::files::narrow_owns_pose(s)) { 0.0 } else { PANEL_RADIUS };
     // On wide desktop `Route::Session` with no bottom panel/dock or debug bar touching the outer
-    // 10 pt bottom corners, the centered composer dock sits inset on `p.bg_base` inside `surface`'s
+    // rounded bottom corners, the centered composer dock sits inset on `p.bg_base` inside `surface`'s
     // rounded frame; using axis-aligned `clip_soft(0.0)` avoids a full-panel rounded-clip render pass.
     let panel_soft_clip = !s.narrow()
         && !s.settings_open()
@@ -569,7 +563,7 @@ fn shell(s: &App, p: &Pal, cx: &mut Cx<App>, zoom: f32) -> El {
             Route::Session { id, .. } => session_page(s, p, id),
             Route::Draft(_) => draft_region(s, p, panel_sz),
         } });
-    let drop_overlay = crate::dropzone::overlay(s, p, panel_sz).clip_corners([10.0, 10.0, drop_bot_r, drop_bot_r]);
+    let drop_overlay = crate::dropzone::overlay(s, p, panel_sz).clip_corners([PANEL_RADIUS, PANEL_RADIUS, drop_bot_r, drop_bot_r]);
     let page = col()
         .key("panel")
         .role("main")
@@ -582,11 +576,7 @@ fn shell(s: &App, p: &Pal, cx: &mut Cx<App>, zoom: f32) -> El {
         .child(drop_overlay);
     #[cfg(not(target_arch = "wasm32"))]
     let page = crate::dropzone::page(page);
-    let panel = if area.inset_l + area.inset_r + area.inset_b > 0.0 || sb.narrow_bleed_x {
-        surface(col().key("panel-frame").pl(area.inset_l).pr(area.inset_r).pb(sb.panel_pb)).child(page.grow(1.0).w_full().min_h(0.0))
-    } else {
-        surface(page)
-    };
+    let panel = second_thread::main(s, p, &sb, &area, page, switching, sw);
     // Ground comes from `zoom`, leaving `root` transparent at `0..chrome().row_h` so the
     // full-width `titlebar-band` and `drag-inset` pinned on `window-body` stay visible above both
     // `window-main` and `plugin-window-right` (keeping native caption buttons on the true top-right

@@ -2,6 +2,7 @@ import path from "path"
 import { existsSync, mkdirSync, renameSync, utimesSync, writeFileSync } from "node:fs"
 import { readdir, rm, stat } from "node:fs/promises"
 import { pathToFileURL } from "node:url"
+import { Flock } from "@quati/util/flock"
 import { measureEditText, type WidthMethod } from "@opentui/core"
 import { onMount, useContext } from "solid-js"
 import { createStore, produce, unwrap } from "solid-js/store"
@@ -279,17 +280,55 @@ const { use: useHistoryEntries, provider: PromptHistoryProvider } = createSimple
     const historyPath = path.join(paths.state, "prompt-history.jsonl")
     const loaded = Promise.withResolvers<void>()
     onMount(async () => {
-      const lines = parsePromptHistory(await readText(historyPath).catch(() => ""))
+      // Read and rewrite under the lock persist() takes, so the self-heal rewrite (which drops corrupt lines and
+      // enforces the limit) cannot overwrite a prompt another terminal saves between the read and the write.
+      const lines = await Flock.withLock(
+        historyPath,
+        async () => {
+          const lines = parsePromptHistory(await readText(historyPath).catch(() => ""))
+          if (lines.length > 0)
+            await writeText(historyPath, lines.map((line) => JSON.stringify(line)).join("\n") + "\n").catch(() => {})
+          return lines
+        },
+        { dir: path.join(paths.state, "locks") },
+      ).catch(async () => parsePromptHistory(await readText(historyPath).catch(() => "")))
       setStore("history", lines)
-
-      // Rewrite valid retained entries to self-heal corruption and enforce the limit.
-      if (lines.length > 0)
-        writeText(historyPath, lines.map((line) => JSON.stringify(line)).join("\n") + "\n").catch(() => {})
       await prunePromptMedia(paths.state)
       loaded.resolve()
     })
 
     const [store, setStore] = createStore({ history: [] as PromptInfo[] })
+    let pending = Promise.resolve()
+
+    // Lock the history file and trim what it holds now, never this terminal's cached list, so a full history keeps
+    // what other terminals saved since this one loaded. Returns whether it rewrote.
+    function persist(entry: PromptInfo) {
+      const result = pending.then(() =>
+        Flock.withLock(
+          historyPath,
+          async () => {
+            const text = await readText(historyPath).catch((error) => {
+              if (error?.code === "ENOENT") return ""
+              throw error
+            })
+            const entries = parsePromptHistory(text)
+            if (entries.length < MAX_HISTORY_ENTRIES) {
+              await appendText(historyPath, JSON.stringify(entry) + "\n")
+              return false
+            }
+            const kept = [...entries, entry].slice(-MAX_HISTORY_ENTRIES)
+            await writeText(historyPath, kept.map((line) => JSON.stringify(line)).join("\n") + "\n")
+            return true
+          },
+          { dir: path.join(paths.state, "locks") },
+        ),
+      )
+      pending = result.then(
+        () => undefined,
+        () => undefined,
+      )
+      return result
+    }
 
     return {
       /** Settles once the entries are read and the kept videos none of them name are pruned. */
@@ -301,22 +340,18 @@ const { use: useHistoryEntries, provider: PromptHistoryProvider } = createSimple
       append(item: PromptInfo) {
         const entry = structuredClone(persistablePrompt(unwrap(item), paths.state, promptServer(client?.url)))
         if (isDuplicateEntry(store.history.at(-1), entry)) return Promise.resolve()
-        let trimmed = false
         setStore(
           produce((draft) => {
             draft.history.push(entry)
-            if (draft.history.length > MAX_HISTORY_ENTRIES) {
-              draft.history = draft.history.slice(-MAX_HISTORY_ENTRIES)
-              trimmed = true
-            }
+            if (draft.history.length > MAX_HISTORY_ENTRIES) draft.history = draft.history.slice(-MAX_HISTORY_ENTRIES)
           }),
         )
 
-        if (trimmed)
-          return writeText(historyPath, store.history.map((line) => JSON.stringify(line)).join("\n") + "\n")
-            .then(() => prunePromptMedia(paths.state))
-            .catch(() => {})
-        return appendText(historyPath, JSON.stringify(entry) + "\n").catch(() => {})
+        return persist(entry)
+          .then(async (rewritten) => {
+            if (rewritten) await prunePromptMedia(paths.state)
+          })
+          .catch(() => {})
       },
     }
   },

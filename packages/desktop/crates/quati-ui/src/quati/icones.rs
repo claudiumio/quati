@@ -6,6 +6,9 @@ use rune_theme_opencode::icons as ic;
 static RELOGIO: Icon = Icon { name: "clock", view: 16.0, body: r#"<path d="M8 1.75A6.25 6.25 0 1 0 8 14.25A6.25 6.25 0 1 0 8 1.75ZM8 4.25V8H11" stroke="currentColor" stroke-width="1.5" fill="none"/>"# };
 static ALFINETE: Icon = Icon { name: "pin", view: 16.0, body: r#"<path d="M5 1.75H11M6 1.75V6.5L3.75 9.25H12.25L10 6.5V1.75M8 9.25V12.25M8 13.25V14.75" stroke="currentColor" stroke-width="1.5" fill="none"/>"# };
 
+/// Configurações. O `settings-gear` do tema é um círculo com um anel tracejado, que parece um sol.
+pub static ENGRENAGEM: Icon = Icon { name: "settings-gear", view: 16.0, body: r#"<path d="M6.44 3.36L6.63 1.54L9.37 1.54L9.56 3.36L11.24 4.32L12.90 3.58L14.28 5.96L12.80 7.03L12.80 8.97L14.28 10.04L12.90 12.42L11.24 11.68L9.56 12.64L9.37 14.46L6.63 14.46L6.44 12.64L4.76 11.68L3.10 12.42L1.72 10.04L3.20 8.97L3.20 7.03L1.72 5.96L3.10 3.58L4.76 4.32ZM5.9 8A2.1 2.1 0 1 1 10.1 8A2.1 2.1 0 1 1 5.9 8Z" stroke="currentColor" stroke-width="1.5" fill="none"/>"# };
+
 pub fn icone(id: &str) -> Option<&'static Icon> {
     Some(match id {
         "session.new" => &ic::NEW_SESSION,
@@ -20,7 +23,7 @@ pub fn icone(id: &str) -> Option<&'static Icon> {
         "auto-accept" => &ic::SHIELD,
         "sidebar" => &ic::SIDEBAR,
         "side" => &ic::LAYOUT_RIGHT,
-        "settings" | "settings.openWindow" => &ic::SETTINGS_GEAR,
+        "settings" | "settings.openWindow" => &ENGRENAGEM,
         "open-project" | "session.cd" => &ic::FOLDER_ADD_LEFT,
         "select-project" | "open-folder" => &ic::FOLDER,
         "sessions" | "find" | "tab.closedSearch" => &ic::MAGNIFYING_GLASS,

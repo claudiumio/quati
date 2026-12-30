@@ -497,6 +497,8 @@ export type SpaceEpoch = string
 
 export type ReferenceGitSource = { type: "git"; repository: string; branch?: string }
 
+export type WorktreeCleanupSettings = { inactiveDays: number | null; onSessionDelete: boolean }
+
 export type VcsBranch = { current?: string; default?: string }
 
 export type VcsBase = { name: string; ref: string; source: "reflog" | "default" }
@@ -3171,6 +3173,7 @@ export type ConfigEntry =
           project_overlay?: boolean
           quati_api?: boolean
           compaction_jobs?: boolean
+          skill_lazy?: boolean
           sqlite_fts?: boolean
           litellm_gateways?: boolean
           portkey?: boolean
@@ -3178,9 +3181,11 @@ export type ConfigEntry =
           browser_stream_tunnel?: boolean
           rich_media?: boolean
           mcp_apps?: boolean
+          tool_loop_guard?: boolean
           mcp_authenticate?: boolean
           no_project?: boolean
           sidebar_multi_select?: boolean
+          second_thread_dock?: boolean
           video_generate?:
             | boolean
             | { model?: ConfigModelShort | { providerID: string; model: string; variant?: string }; duration?: number }
@@ -3728,6 +3733,15 @@ export type MessageNotFoundError = {
 export const isMessageNotFoundError = (value: unknown): value is MessageNotFoundError =>
   typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "MessageNotFoundError"
 
+export type ModelNotFoundError = {
+  readonly _tag: "ModelNotFoundError"
+  readonly providerID: string
+  readonly modelID: string
+  readonly message: string
+}
+export const isModelNotFoundError = (value: unknown): value is ModelNotFoundError =>
+  typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "ModelNotFoundError"
+
 export type ConflictError = {
   readonly _tag: "ConflictError"
   readonly message: string
@@ -3819,15 +3833,6 @@ export type ProviderNotFoundError = {
 }
 export const isProviderNotFoundError = (value: unknown): value is ProviderNotFoundError =>
   typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "ProviderNotFoundError"
-
-export type ModelNotFoundError = {
-  readonly _tag: "ModelNotFoundError"
-  readonly providerID: string
-  readonly modelID: string
-  readonly message: string
-}
-export const isModelNotFoundError = (value: unknown): value is ModelNotFoundError =>
-  typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "ModelNotFoundError"
 
 export type UnsupportedModelError = {
   readonly _tag: "UnsupportedModelError"
@@ -4098,7 +4103,7 @@ export type SessionGetInput = { readonly sessionID: string }
 
 export type SessionGetOutput = { data: SessionInfo }["data"]
 
-export type SessionRemoveInput = { readonly sessionID: string }
+export type SessionRemoveInput = { readonly sessionID: string; readonly "experimental.worktree"?: boolean | undefined }
 
 export type SessionRemoveOutput = void
 
@@ -5815,6 +5820,15 @@ export type WorktreeRemoveOutput = void
 export type WorktreeRefreshInput = { readonly projectID: string }
 
 export type WorktreeRefreshOutput = void
+
+export type ExperimentalWorktreeCleanupGetOutput = WorktreeCleanupSettings
+
+export type ExperimentalWorktreeCleanupUpdateInput = {
+  readonly inactiveDays: number | null
+  readonly onSessionDelete: boolean
+}
+
+export type ExperimentalWorktreeCleanupUpdateOutput = WorktreeCleanupSettings
 
 export type VcsInitInput = {
   readonly location?: { readonly directory?: string | undefined } | undefined

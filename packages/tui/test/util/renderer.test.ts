@@ -1,7 +1,13 @@
 import { expect, test } from "bun:test"
 import { RendererControlState } from "@opentui/core"
 import { createTestRenderer } from "@opentui/core/testing"
-import { destroyRenderer, setTerminalTitle } from "../../src/util/renderer"
+import { destroyRenderer, formatTerminalTitle, setTerminalTitle } from "../../src/util/renderer"
+
+test("formats session titles with the Quati name and truncates long ones", () => {
+  expect(formatTerminalTitle("Demo session")).toBe("Quati | Demo session")
+  expect(formatTerminalTitle("x".repeat(40))).toBe(`Quati | ${"x".repeat(40)}`)
+  expect(formatTerminalTitle("x".repeat(41))).toBe(`Quati | ${"x".repeat(37)}…`)
+})
 
 test("sets a title that contains control characters", async () => {
   await using setup = await createTestRenderer({ width: 10, height: 2 })

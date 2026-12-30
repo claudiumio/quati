@@ -317,6 +317,7 @@ fn tab_trigger_inner(
             entry.tab.file.as_deref(),
             entry.tab.badge.as_deref(),
             (entry.tab.missing, entry.tab.pinned, entry.tab.draggable, entry.tab.closable as u8),
+            entry.tab.short.as_deref(),
         ),
     )
         .hash(&mut h);
@@ -422,6 +423,7 @@ fn build_tab_trigger<H: PanelsHost + 'static>(
 fn build_tab_trigger_inner(p: &Pal, args: TabTriggerArgs<'_>, hooks: &TabTriggerHooks<'_>) -> El {
     let TabTriggerArgs { pane, entry, lead, pill_key, width, active, focused, dragging } = args;
 
+    let title = entry.tab.short.as_deref().filter(|_| !active).unwrap_or(&entry.tab.title);
     let label_color = if entry.tab.missing {
         p.faint
     } else if active && focused {
@@ -483,7 +485,7 @@ fn build_tab_trigger_inner(p: &Pal, args: TabTriggerArgs<'_>, hooks: &TabTrigger
             });
         }
         visual = visual.child(
-            text(one_line(&entry.tab.title).into_owned())
+            text(one_line(title).into_owned())
                 .font(FILE_TAB_UI)
                 .color(label_color)
                 .truncate_fade()
@@ -495,7 +497,7 @@ fn build_tab_trigger_inner(p: &Pal, args: TabTriggerArgs<'_>, hooks: &TabTrigger
             pill = pill.child(icon(glyph, 16.0).color(if active { p.icon } else { p.icon_muted }));
         }
         pill = pill.child(
-            text(one_line(&entry.tab.title).into_owned())
+            text(one_line(title).into_owned())
                 .font(TAB_UI)
                 .color(label_color)
                 .truncate_fade()

@@ -662,7 +662,7 @@ fn wrap_html_view(
         .min_h(0.0)
         .fill(p.bg_base);
     let view = if has_pose {
-        view.corners([0.0, 0.0, 10.0, 10.0]).clip_soft(0.0)
+        view.corners([0.0, 0.0, quati_ui::style::PANEL_RADIUS, quati_ui::style::PANEL_RADIUS]).clip_soft(0.0)
     } else {
         view
     };

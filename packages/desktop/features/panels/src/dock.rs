@@ -281,7 +281,7 @@ fn bottom_dock_inner(
                 e.tab.transient,
                 e.tab.draggable,
             ),
-            e.provider.lead_stamp(host, p, &e.tab, active),
+            e.provider.lead_stamp(host, p, &e.tab, active, active),
         )
             .hash(&mut eh);
     }
@@ -324,8 +324,8 @@ fn bottom_dock_inner(
         rune::region_with(body_key, body_inputs, || {
             let mut frame = col().key("bottom-body").w_full().grow(1.0).min_h(0.0);
             frame = match bottom_corners {
-                Some([br, bl]) => frame.clip_corners([10.0, 10.0, br, bl]),
-                None => frame.clip_rounded(10.0),
+                Some([br, bl]) => frame.clip_corners([quati_ui::style::PANEL_RADIUS, quati_ui::style::PANEL_RADIUS, br, bl]),
+                None => frame.clip_rounded(quati_ui::style::PANEL_RADIUS),
             };
             // The dock spans the window past the sidebar, 8 in from each side.
             let inner = frame.child(
@@ -363,7 +363,7 @@ fn bottom_dock_inner(
             .w_full()
             .h(h)
             .paint_contained_self()
-            .radius(10.0)
+            .radius(quati_ui::style::PANEL_RADIUS)
             .fill(p.bg_base)
             .elevate(p.raised),
     )

@@ -6,6 +6,7 @@ import { Bus } from "../../bus.js"
 import { Config } from "../../config.js"
 import { Credential } from "../../credential.js"
 import { ManagedPolicy } from "../../managed-policy.js"
+import { Skill } from "../../skill.js"
 import { State } from "../../state.js"
 import { WebSearch } from "../../websearch.js"
 import { ConfigIntegration } from "../integration.js"
@@ -17,6 +18,7 @@ export const Plugin = define({
     const config = yield* Config.Service
     const credentials = yield* Credential.Service
     const websearch = yield* WebSearch.Service
+    const skill = yield* Skill.Service
     const bus = yield* Bus.Service
     const reload = State.batch(
       Effect.all([ctx.provider.reload(), ctx.mcp.reload(), ctx.skill.reload(), websearch.reload()], {
@@ -88,10 +90,11 @@ export const Plugin = define({
         if (ManagedPolicy.decision(statements, "mcp.use", name) === "deny") servers.remove(name)
       }
     })
-    yield* ctx.skill.transform((skills) => {
+    // Skill.Service rather than ctx.skill, whose editor doesn't list the other names a skill answers to.
+    yield* skill.transform((skills) => {
       const statements = policies()
-      for (const skill of skills.list()) {
-        if (ManagedPolicy.decision(statements, "skill.use", skill.id) === "deny") skills.remove(skill.id)
+      for (const { id } of skills.list()) {
+        if (ManagedPolicy.decision(statements, "skill.use", id, skills.aliases(id)) === "deny") skills.remove(id)
       }
     })
   }),

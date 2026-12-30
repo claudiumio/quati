@@ -211,7 +211,8 @@ impl ColdPackHost for App {
     }
 
     fn other_windows_shown(&self) -> Vec<String> {
-        crate::windows::other_windows_shown(
+        crate::view::second_thread::shown_on_server(
+            self,
             &Tracked::untracked(&self.window).id,
             self.checkout.active_untracked(),
         )

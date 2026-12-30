@@ -1170,6 +1170,25 @@ it.effect("native compaction fails without a model call on a route that cannot c
   }),
 )
 
+it.effect("the text kept beside a summary leaves room under a small configured limit", () =>
+  Effect.gen(function* () {
+    const compaction = yield* SessionCompaction.Service
+    const store = yield* SessionStore.Service
+    yield* compaction.transform((editor) => editor.configure({ limit: 20_000 }))
+    const session = yield* insertSession(Session.ID.make("ses_small_limit_keep"))
+    const messages = Array.from({ length: 10 }, () => textUser(tokenText(2_000)))
+    yield* storeMessages(session.id, messages)
+    expect(yield* compaction.compact({ reason: "auto", context: loaded(session, messages) })).toEqual({
+      status: "completed",
+    })
+    const [stored] = yield* store.context(session.id)
+    if (stored?.type !== "compaction") throw new Error("Expected a compaction")
+    const kept = messages.findIndex((message) => message.id === stored.metadata?.keepID)
+    // 40% of the limit holds three of these messages; the default `keep` alone would hold seven.
+    expect(messages.length - kept).toBe(3)
+  }),
+)
+
 it.effect("native compaction sends a conversation past the configured limit whole when the model has room", () =>
   Effect.gen(function* () {
     requests = []

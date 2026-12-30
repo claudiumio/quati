@@ -106,7 +106,7 @@ fn draft_heading() -> El {
 }
 
 /// The new-session page, as Desktop's `new-session/view.tsx`: the wordmark about a quarter of
-/// the way down, the composer 32 below it with where the session will start under that, and the
+/// the way down, the composer 32 below it with the Bandeja bar tucked under that, and the
 /// wordmark's Easter egg (`egg`) about them while it's out.
 /// `panel_sz`: the panel's `(width, height)` last frame, so Frame 1 positions the wordmark at
 /// exact `25.375%` without waiting a frame for `layout_with("draft")` (preventing any mid-fade jump).
@@ -138,11 +138,10 @@ pub(crate) fn draft_page(s: &App, p: &Pal, panel_sz: (f32, f32)) -> El {
     let fallback_h = (panel_h > 0.0).then(|| if *s.diag.debug { (panel_h - 28.0).max(0.0) } else { panel_h });
     let draft_h = rune::memo::layout_with("draft", |r| r[3]).or(fallback_h);
     let above_h = draft_h.map(|h| (0.25375 * h - 48.0).max(0.0));
-    // Isolate `draft-composer` from raw `panel_sz`: only the folder path visibility
-    // (`width > 560.0`) depends on panel width, so wide-window sidebar toggles still update
-    // `egg::view::wordmark` with exact `width` (preserving `#3720` splash alignment and egg
-    // pointer geometry) while reusing the entire composer + location subtree untouched.
-    let show_folder = width > 560.0;
+    // Isolate `draft-composer` from raw `panel_sz`: only the wordmark depends on panel width, so
+    // wide-window sidebar toggles still update `egg::view::wordmark` with exact `width`
+    // (preserving `#3720` splash alignment and egg pointer geometry) while reusing the entire
+    // composer + Bandeja subtree untouched.
     let missing = crate::location_missing::replaces_composer(s);
     let egg = egg_live(s);
     if let Some(slot) = s.kernel.slots.try_untracked(&super::composer::COMPOSER_EDITOR_REGION) {
@@ -154,7 +153,7 @@ pub(crate) fn draft_page(s: &App, p: &Pal, panel_sz: (f32, f32)) -> El {
             slot.last_draft_multiline_fade.set(false);
         }
     }
-    let wrap = rune::region_with("draft-composer", (composer_stamp(s, p), show_folder), || {
+    let wrap = rune::region_with("draft-composer", composer_stamp(s, p), || {
         let primary = if missing {
             crate::location_missing::panel(s, p).max_w(880.0)
         } else if !egg
@@ -168,18 +167,13 @@ pub(crate) fn draft_page(s: &App, p: &Pal, panel_sz: (f32, f32)) -> El {
             super::shell_region_stamp(p),
             super::project_servers_stamp(),
             s.kernel.slots.version(&crate::new_worktree::NEW_WORKTREE),
+            rune::Tracked::version(&s.popup),
+            rune::Tracked::version(&s.sidebar_inbox.branches),
             super::draft_location::used_state(),
             s.draft_project().is_some_and(|proj| quati_kit::model::project_git(&proj.id)),
-            show_folder,
         );
-        // Sibling region keeps `has_retained` from propagating onto the location bar; the inner
-        // wrapper preserves `"location"` as the row's layout key for `draft_location::folder`.
-        let location = rune::region_with("draft-location", location_inputs, || {
-            col()
-                .transition(rune::Transition::none())
-                .w_full()
-                .child(super::draft_location::location(s, p, show_folder))
-        });
+        // Sibling region keeps `has_retained` from propagating onto the Bandeja bar.
+        let location = rune::region_with("draft-location", location_inputs, || super::bandeja::draft(s, p));
         #[cfg(not(target_arch = "wasm32"))]
         {
             let composer = crate::egg::view::composer_part(s, primary);
@@ -189,7 +183,7 @@ pub(crate) fn draft_page(s: &App, p: &Pal, panel_sz: (f32, f32)) -> El {
                 .key("draft-composer")
                 .w_full()
                 .mt(32.0)
-                .gap(4.0)
+                .gap(0.0)
                 .child(composer)
                 .child(tray)
                 .children(crate::egg::view::front(s));
@@ -200,7 +194,7 @@ pub(crate) fn draft_page(s: &App, p: &Pal, panel_sz: (f32, f32)) -> El {
             .key("draft-composer")
             .w_full()
             .mt(32.0)
-            .gap(4.0)
+            .gap(0.0)
             .child(primary)
             .child(location)
     });

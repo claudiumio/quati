@@ -289,8 +289,8 @@ pub enum Write {
     Shell { session: String, id: Option<String>, command: String },
     /// Renames a session (`PATCH /api/session/:id`, as Desktop's `session.update`).
     Rename { session: String, title: String },
-    /// Deletes a session and its subagents (`DELETE /api/session/:id`).
-    Delete(String),
+    /// Deletes a session and its subagents (`DELETE /api/session/:id`), and its worktree when `worktree`.
+    Delete { session: String, worktree: bool },
     /// Archives a session (`PATCH /api/session/:id` with `{ archived: true }`).
     Archive(String),
     /// Brings an archived session back (`PATCH /api/session/:id` with `{ archived: false }`).
@@ -381,7 +381,7 @@ impl Write {
             | Self::Compact { session, .. }
             | Self::RevertStage { session, .. } | Self::SendFromRevert { session, .. }
             | Self::Fork { session, .. } | Self::StartInNewWorktree { session, .. }
-            | Self::Interrupt(session) | Self::Delete(session) | Self::Archive(session)
+            | Self::Interrupt(session) | Self::Delete { session, .. } | Self::Archive(session)
             | Self::Unarchive(session) | Self::RevertClear(session)
             | Self::RevertCommit(session) => Some(session),
             Self::Tracked { write, .. } => write.session(),

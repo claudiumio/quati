@@ -20,7 +20,7 @@ import { SharedCache } from "../../shared-cache.js"
 import { Variant } from "../../variant.js"
 import type { PluginInternal } from "../internal.js"
 import { configuredAPIKey, foldProvider } from "./configured.js"
-import { catalogEfforts, catalogModel, chatAuth, fingerprint } from "./gateway.js"
+import { catalogEfforts, catalogModel, catalogTierEfforts, chatAuth, fingerprint, tier } from "./gateway.js"
 
 export { catalogModel }
 
@@ -409,7 +409,8 @@ export const GatewayDiscoveryPlugin = define({
             // Only the gateway's own prices: it may charge more or less than the model's maker.
             model.cost = item.cost ? [item.cost] : []
             const spelled = { ...model, package: model.package ?? providerPackage }
-            const effort = item.efforts ?? catalogEfforts(known)
+            const effort =
+              item.efforts ?? (tier.test(item.id) ? catalogTierEfforts(known) : catalogEfforts(known))
             const reasoning = item.reasoning ?? effort !== undefined
             model.variants = reasoning
               ? [...Variant.resolve(spelled, effort ? Variant.supports({ supported: true, effort }) : undefined)]
@@ -680,8 +681,6 @@ function litellm(deployments: readonly (typeof Deployment.Type)[]) {
 }
 
 // `eco`, `economy`, `fast` and `highspeed` name the same weights at another price or speed.
-const tier = /-(eco(?:nomy)?|fast|highspeed)(?=-\d+$|$)/
-
 function tiers(models: readonly Listed[]) {
   const found = new Map(models.map((model) => [model.id, model]))
   return models.map((model) => {

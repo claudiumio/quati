@@ -366,6 +366,9 @@ import type {
   WorktreeRemoveOutput,
   WorktreeRefreshInput,
   WorktreeRefreshOutput,
+  ExperimentalWorktreeCleanupGetOutput,
+  ExperimentalWorktreeCleanupUpdateInput,
+  ExperimentalWorktreeCleanupUpdateOutput,
   VcsInitInput,
   VcsInitOutput,
   VcsGetInput,
@@ -560,7 +563,10 @@ const EndpointSessionGet = (raw: RawClient["server.session"]) => (input: Session
 
 const EndpointSessionRemove = (raw: RawClient["server.session"]) => (input: SessionRemoveInput) =>
   preserveEffect<SessionRemoveOutput>()(
-    raw["session.remove"]({ params: { sessionID: input["sessionID"] } }).pipe(Effect.mapError(mapClientError)),
+    raw["session.remove"]({
+      params: { sessionID: input["sessionID"] },
+      query: { "experimental.worktree": input["experimental.worktree"] },
+    }).pipe(Effect.mapError(mapClientError)),
   )
 
 const EndpointSessionFork = (raw: RawClient["server.session"]) => (input: SessionForkInput) =>
@@ -2377,6 +2383,23 @@ const adaptGroupWorktree = (raw: RawClient["server.worktree"]) => ({
   refresh: EndpointWorktreeRefresh(raw),
 })
 
+const EndpointExperimentalWorktreeCleanupGet = (raw: RawClient["server.worktree"]) => () =>
+  preserveEffect<ExperimentalWorktreeCleanupGetOutput>()(
+    raw["worktree.cleanup.get"]({}).pipe(Effect.mapError(mapClientError)),
+  )
+
+const EndpointExperimentalWorktreeCleanupUpdate =
+  (raw: RawClient["server.worktree"]) => (input: ExperimentalWorktreeCleanupUpdateInput) =>
+    preserveEffect<ExperimentalWorktreeCleanupUpdateOutput>()(
+      raw["worktree.cleanup.update"]({
+        payload: { inactiveDays: input["inactiveDays"], onSessionDelete: input["onSessionDelete"] },
+      }).pipe(Effect.mapError(mapClientError)),
+    )
+
+const adaptGroupExperimentalWorktree = (raw: RawClient["server.worktree"]) => ({
+  cleanup: { get: EndpointExperimentalWorktreeCleanupGet(raw), update: EndpointExperimentalWorktreeCleanupUpdate(raw) },
+})
+
 const EndpointVcsInit = (raw: RawClient["server.vcs"]) => (input?: VcsInitInput) =>
   preserveEffect<VcsInitOutput>()(
     raw["vcs.init"]({ query: { location: input?.["location"], provider: input?.["provider"] } }).pipe(
@@ -2533,6 +2556,7 @@ const adaptClient = (raw: RawClient) => {
       integration: adaptGroupExperimentalIntegration(raw["server.integration"]),
       mcp: adaptGroupExperimentalMcp(raw["server.mcp"]),
       file: adaptGroupExperimentalFile(raw["server.fs"]),
+      worktree: adaptGroupExperimentalWorktree(raw["server.worktree"]),
       migration: adaptGroupExperimentalMigration(raw["server.migration"]),
       usage: adaptGroupExperimentalUsage(raw["server.usage"]),
       flag: adaptGroupExperimentalFlag(raw["server.flag"]),

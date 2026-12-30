@@ -39,6 +39,9 @@ export type CreateInput = typeof CreateInput.Type
 export const RemoveInput = Worktree.RemoveInput
 export type RemoveInput = typeof RemoveInput.Type
 
+export const CleanupSettings = Worktree.CleanupSettings
+export type CleanupSettings = typeof CleanupSettings.Type
+
 export const Info = Worktree.Info
 export type Info = typeof Info.Type
 
@@ -86,6 +89,7 @@ interface StoredInput {
   readonly directory: AbsolutePath
   readonly strategy?: StrategyID
   readonly replace?: boolean
+  readonly managed?: boolean
 }
 
 type DatabaseClient = EffectDrizzleSqlite.EffectSQLiteDatabase
@@ -96,6 +100,12 @@ export interface Interface {
   // The plugin bridge supplies its registry so canonical-project setup can use registrations made so far.
   readonly create: (input: CreateInput, current?: WorktreeStrategies.Interface) => Effect.Effect<Info, Error>
   readonly remove: (input: RemoveInput, current?: WorktreeStrategies.Interface) => Effect.Effect<void, Error>
+  /**
+   * Removes a worktree Quati made only when nothing would be lost: a git worktree in the project's worktree folder,
+   * clean, with every commit on a branch or tag. Worktrees the user made with Git, even inside that folder, are not
+   * reclaimed. Returns whether it was removed. Whether anyone still uses it is up to the caller.
+   */
+  readonly reclaim: (input: { projectID: Project.ID; directory: AbsolutePath }) => Effect.Effect<boolean, Error>
   readonly refresh: (
     input: { projectID: Project.ID },
     current?: WorktreeStrategies.Interface,
@@ -112,6 +122,7 @@ const layer = Layer.effect(
     const db = database.db
     const bus = yield* Bus.Service
     const processService = yield* AppProcess.Service
+    const git = yield* Git.Service
     const host = yield* EnvironmentHost.Service
     const local = host.available
     const locations = yield* LocationServiceMap.Service
@@ -149,12 +160,16 @@ const layer = Layer.effect(
       }),
       find: Effect.fnUntraced(function* (projectID: Project.ID, directory: AbsolutePath) {
         const row = yield* db
-          .select({ directory: WorktreeTable.directory, strategy: WorktreeTable.strategy })
+          .select({
+            directory: WorktreeTable.directory,
+            strategy: WorktreeTable.strategy,
+            managed: WorktreeTable.managed,
+          })
           .from(WorktreeTable)
           .where(and(eq(WorktreeTable.project_id, projectID), eq(WorktreeTable.directory, directory)))
           .get()
           .pipe(Effect.orDie)
-        return row ? { directory: row.directory, strategy: row.strategy ?? undefined } : undefined
+        return row ? { directory: row.directory, strategy: row.strategy ?? undefined, managed: row.managed } : undefined
       }),
       create: (projectID: Project.ID, input: StoredInput, tx?: Transaction) =>
         (tx ?? db)
@@ -163,11 +178,13 @@ const layer = Layer.effect(
             project_id: projectID,
             directory: input.directory,
             strategy: input.strategy,
+            managed: input.managed ?? false,
           })
           .onConflictDoUpdate({
             target: [WorktreeTable.project_id, WorktreeTable.directory],
             set: {
               strategy: input.strategy ?? null,
+              ...(input.managed ? { managed: input.managed } : {}),
             },
             // Discovery may claim an unowned row, but never replace another strategy's ownership.
             setWhere: input.replace ? undefined : input.strategy ? isNull(WorktreeTable.strategy) : sql`false`,
@@ -236,6 +253,7 @@ const layer = Layer.effect(
           directory: result.directory,
           strategy: selected.id,
           replace: true,
+          managed: true,
         }),
       )
       const command = row.commands?.start?.trim()
@@ -306,6 +324,30 @@ const layer = Layer.effect(
       yield* changed(input.projectID, yield* ops.remove(input.projectID, worktreeDirectory))
     }, Effect.scoped)
 
+    const reclaim = Effect.fn("Worktree.reclaim")(function* (input: {
+      projectID: Project.ID
+      directory: AbsolutePath
+    }) {
+      const row = yield* project(input.projectID)
+      const directory = yield* canonical(fs, input.directory)
+      // Only git worktrees can be checked for work that would be lost, and only those Quati made are ours to delete.
+      // Discovery lists the worktrees the user made with git, wherever they are; a repository's config can widen its
+      // worktree folder to cover them, so the folder alone can't tell them apart.
+      const stored = yield* ops.find(input.projectID, directory)
+      if (stored?.strategy !== "git" || !stored.managed) return false
+      const parent = yield* fs.resolve((yield* load(row.worktree)).directory)
+      if (directory === parent || !FSUtil.contains(parent, directory)) return false
+      const repository = yield* git.repo.discover(directory)
+      if (!repository || (yield* git.worktree.orphans(repository))) return false
+      // Without force, git itself refuses modified, untracked and locked worktrees.
+      return yield* remove({ projectID: input.projectID, directory, force: false }).pipe(
+        Effect.as(true),
+        Effect.catchTag("Git.WorktreeError", (error) =>
+          error.forceRequired ? Effect.succeed(false) : Effect.fail(error),
+        ),
+      )
+    }, Effect.scoped)
+
     const refresh = Effect.fn("Worktree.refresh")(function* (
       input: { projectID: Project.ID },
       current?: WorktreeStrategies.Interface,
@@ -371,6 +413,7 @@ const layer = Layer.effect(
       }),
       create,
       remove,
+      reclaim,
       refresh,
     })
   }),
@@ -379,7 +422,15 @@ const layer = Layer.effect(
 export const node: LayerNode.Provider<Service, never, typeof Node.tags.values.global> = Node.makeGlobalNode({
   service: Service,
   layer,
-  deps: [FSUtil.node, Bus.node, Database.node, AppProcess.node, EnvironmentHost.node, LocationServiceMap.node],
+  deps: [
+    FSUtil.node,
+    Bus.node,
+    Database.node,
+    AppProcess.node,
+    EnvironmentHost.node,
+    LocationServiceMap.node,
+    Git.node,
+  ],
 })
 
 function operationError(strategy: StrategyID, operation: string, error: unknown) {

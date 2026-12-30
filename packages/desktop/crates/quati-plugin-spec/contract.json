@@ -2180,11 +2180,13 @@
       { "name": "sessionId", "type": "string", "doc": "The routed session." },
       { "name": "instance", "type": "string?", "doc": "An instance panel's tab." },
       { "name": "active", "type": "boolean", "doc": "The tab is selected." },
+      { "name": "focused", "type": "boolean", "since": "1.23", "doc": "The pane that holds the tab strip also holds the keyboard." },
       { "name": "preview", "type": "boolean", "doc": "The tab is the replaceable preview tab." }
     ] },
     { "name": "PanelTab", "kind": "record", "rust": true, "doc": "One tab an instance panel lists.", "fields": [
       { "name": "instance", "type": "string", "doc": "The instance id." },
       { "name": "title", "type": "string", "doc": "The accessible name, and the label without a `label` render." },
+      { "name": "short", "type": "string?", "since": "1.23", "doc": "The tab's shorter name while another tab is selected, such as just its number. The strip measures this one, so the selected tab opens wide and the others stay narrow." },
       { "name": "pinned", "type": "boolean?", "doc": "Listed before every other tab, never closed or dragged." },
       { "name": "missing", "type": "boolean?", "doc": "Struck through, such as a deleted file." },
       { "name": "file", "type": "string?", "doc": "The workspace file the tab shows." },

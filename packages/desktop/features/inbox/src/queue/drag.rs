@@ -96,12 +96,13 @@ impl Drag {
                 *self = Drag::Lifted { session, id, ids: ids.to_vec(), from, to: from, dy: 0.0, by: By::Pointer };
                 self.step(Event::Move { dx, dy, ids })
             }
-            (Drag::Lifted { session, id, ids, from, by: By::Pointer, .. }, Event::Move { dy, .. }) => {
+            (Drag::Lifted { session, id, by: By::Pointer, .. }, Event::Move { dy, ids, .. }) => {
                 // It stays inside the list, and lands on the slot under it.
+                let Some(from) = ids.iter().position(|i| *i == id) else { return None; };
                 let last = ids.len().saturating_sub(1);
                 let dy = dy.clamp(-(from as f32) * PITCH, (last - from) as f32 * PITCH);
                 let to = (from as f32 + dy / PITCH).round().clamp(0.0, last as f32) as usize;
-                *self = Drag::Lifted { session, id, ids, from, to, dy, by: By::Pointer };
+                *self = Drag::Lifted { session, id, ids: ids.to_vec(), from, to, dy, by: By::Pointer };
                 None
             }
             (Drag::Lifted { session, id, ids, from, to, by: By::Pointer, .. }, Event::Up { cancelled }) => drop_row(session, id, ids, from, to, cancelled),
@@ -135,4 +136,26 @@ fn drop_row(session: String, id: String, mut ids: Vec<String>, from: usize, to: 
     let moved = ids.remove(from);
     ids.insert(to, moved);
     Some(Effect::Reorder { session, ids })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Drag, Effect, Event, PITCH};
+
+    #[test]
+    fn lifted_move_uses_fresh_ids_after_queue_grows() {
+        let mut drag = Drag::Idle;
+        let initial = vec!["A".to_owned(), "B".to_owned()];
+        drag.step(Event::Down { session: "s", id: "A" });
+        drag.step(Event::Move { dx: 0.0, dy: 5.0, ids: &initial });
+        let fresh = vec!["A".to_owned(), "B".to_owned(), "C".to_owned()];
+        drag.step(Event::Move { dx: 0.0, dy: PITCH, ids: &fresh });
+        assert_eq!(
+            drag.step(Event::Up { cancelled: false }),
+            Some(Effect::Reorder {
+                session: "s".to_owned(),
+                ids: vec!["B".to_owned(), "A".to_owned(), "C".to_owned()],
+            })
+        );
+    }
 }

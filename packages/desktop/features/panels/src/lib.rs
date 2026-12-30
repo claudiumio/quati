@@ -115,6 +115,8 @@ pub struct PanelTabDesc {
     pub id: String,
     /// Accessible title and visible label in the tab strip.
     pub title: String,
+    /// Shorter title while another tab is selected, which the strip measures instead.
+    pub short: Option<String>,
     /// Leading 14pt icon in the tab trigger.
     pub icon: Option<IconSource>,
     /// Optional short count or status badge after the title (e.g. changed file count).
@@ -146,6 +148,7 @@ impl PanelTabDesc {
         Self {
             id: id.into(),
             title: title.into(),
+            short: None,
             icon: None,
             badge: None,
             pinned: false,
@@ -159,6 +162,11 @@ impl PanelTabDesc {
             closable: CloseButtonMode::Standard,
             draggable: true,
         }
+    }
+
+    pub fn short(mut self, short: impl Into<String>) -> Self {
+        self.short = Some(short.into());
+        self
     }
 
     pub fn icon(mut self, icon: impl Into<IconSource>) -> Self {
@@ -418,12 +426,12 @@ impl PanelRegistration {
     }
 
     /// A tab's own strip label, if it draws one.
-    pub fn lead(&self, host: &dyn PanelsHost, p: &Pal, tab: &PanelTabDesc, selected: bool) -> Option<El> {
-        host.panel_tab_lead(p, self.plugin, tab, selected)
+    pub fn lead(&self, host: &dyn PanelsHost, p: &Pal, tab: &PanelTabDesc, selected: bool, focused: bool) -> Option<El> {
+        host.panel_tab_lead(p, self.plugin, tab, selected, focused)
     }
 
-    pub fn lead_stamp(&self, host: &dyn PanelsHost, p: &Pal, tab: &PanelTabDesc, selected: bool) -> Option<u64> {
-        host.panel_tab_lead_stamp(p, self.plugin, tab, selected)
+    pub fn lead_stamp(&self, host: &dyn PanelsHost, p: &Pal, tab: &PanelTabDesc, selected: bool, focused: bool) -> Option<u64> {
+        host.panel_tab_lead_stamp(p, self.plugin, tab, selected, focused)
     }
 
     /// The pane a new tab of this panel opens in beside none of its others.

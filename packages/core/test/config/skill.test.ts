@@ -44,6 +44,16 @@ description: ${description}
   )
 }
 
+/** A plugin folder with a `skills` folder, each skill described as given. */
+async function writePlugin(directory: string, manifest: string, skills: Record<string, string>) {
+  await fs.mkdir(path.join(directory, ".claude-plugin"), { recursive: true })
+  await fs.writeFile(path.join(directory, ".claude-plugin", "plugin.json"), manifest)
+  for (const [name, description] of Object.entries(skills)) {
+    await fs.mkdir(path.join(directory, "skills", name), { recursive: true })
+    await write(path.join(directory, "skills"), name, description)
+  }
+}
+
 const startEntries = Effect.fnUntraced(function* (
   entries: Entry[],
   directory: string,
@@ -245,6 +255,162 @@ describe("ConfigSkillPlugin.Plugin", () => {
           expect((yield* skill.list()).find((item) => item.id === "deploy")?.description).toBe("Deploy")
           expect((yield* skill.list()).find((item) => item.id === "review")?.description).toBe("Second")
           expect(pulls).toEqual(["https://example.test/skills/"])
+        }),
+      ),
+    ),
+  )
+
+  it.live("keeps every plugin's skill when names repeat, and one of each identical copy", () =>
+    Effect.acquireDisposable(Effect.promise(() => tmpdir())).pipe(
+      Effect.flatMap((tmp) =>
+        Effect.gen(function* () {
+          const plugins = path.join(tmp.path, "plugins")
+          const own = path.join(tmp.path, "own")
+          yield* Effect.promise(async () => {
+            await writePlugin(path.join(plugins, "a"), JSON.stringify({ name: "ip-legal" }), {
+              customize: "Trademarks and patents",
+              clearance: "Clear a name",
+              "xlsx-author": "Write a workbook",
+            })
+            await writePlugin(path.join(plugins, "b"), JSON.stringify({ name: "commercial-legal" }), {
+              customize: "Vendor contracts",
+              "xlsx-author": "Write a workbook",
+            })
+            await fs.mkdir(path.join(own, "customize"), { recursive: true })
+            await write(own, "customize", "My own")
+          })
+          const expected = {
+            clearance: "Clear a name",
+            "commercial-legal:customize": "Vendor contracts",
+            "ip-legal:customize": "Trademarks and patents",
+            "xlsx-author": "Write a workbook",
+          }
+          const found = (sources: string[], compatibility?: string) =>
+            Effect.gen(function* () {
+              const skill = yield* startEntries(
+                [new Document({ type: "document", info: decode({ skills: sources }) })],
+                tmp.path,
+                tmp.path,
+                emptyDiscovery,
+                { claude: compatibility ? [AbsolutePath.make(compatibility)] : [], agents: [] },
+              )
+              return Object.fromEntries((yield* skill.list()).map((item) => [item.id, item.description]))
+            }).pipe(Effect.provide(AppNodeBuilder.build(LayerNode.group([Skill.node, Bus.node]))))
+
+          expect(yield* found([plugins])).toEqual(expected)
+          // The user's own skill keeps the name whichever source loads last, even from another config plugin.
+          expect(yield* found([own, plugins])).toEqual({ ...expected, customize: "My own" })
+          expect(yield* found([plugins, own])).toEqual({ ...expected, customize: "My own" })
+          yield* Effect.promise(() => fs.rename(own, path.join(tmp.path, "skills")))
+          expect(yield* found([plugins], tmp.path)).toEqual({ ...expected, customize: "My own" })
+        }),
+      ),
+    ),
+  )
+
+  it.live("keeps plugin skills with the same SKILL.md apart when their folders have files", () =>
+    Effect.acquireDisposable(Effect.promise(() => tmpdir())).pipe(
+      Effect.flatMap((tmp) =>
+        Effect.gen(function* () {
+          const fsService = yield* FSUtil.Service
+          const ip = path.join(tmp.path, "ip")
+          const commercial = path.join(tmp.path, "commercial")
+          const own = path.join(tmp.path, "own")
+          yield* Effect.promise(async () => {
+            await writePlugin(ip, JSON.stringify({ name: "ip-legal" }), { customize: "Same" })
+            await writePlugin(commercial, JSON.stringify({ name: "commercial-legal" }), { customize: "Same" })
+            await fs.mkdir(path.join(ip, "skills", "customize", "references"), { recursive: true })
+            await fs.mkdir(path.join(commercial, "skills", "customize", "references"), { recursive: true })
+            await fs.writeFile(path.join(ip, "skills", "customize", "references", "ip.md"), "IP")
+            await fs.writeFile(
+              path.join(commercial, "skills", "customize", "references", "commercial.md"),
+              "Commercial",
+            )
+            await fs.mkdir(path.join(own, "customize"), { recursive: true })
+            await write(own, "customize", "Same")
+          })
+
+          const find = (sources: string[]) =>
+            Effect.gen(function* () {
+              const skill = yield* startEntries(
+                [new Document({ type: "document", info: decode({ skills: sources }) })],
+                tmp.path,
+                tmp.path,
+                emptyDiscovery,
+              )
+              const ids = (yield* skill.list()).map((item) => String(item.id)).toSorted()
+              const resolved = yield* Effect.forEach(
+                [
+                  { id: "ip-legal:customize", root: ip, file: "references/ip.md" },
+                  { id: "commercial-legal:customize", root: commercial, file: "references/commercial.md" },
+                ],
+                (item) =>
+                  Effect.gen(function* () {
+                    const found = yield* skill.resolve(item.id)
+                    const prepared = yield* Skill.prepare(fsService, found!)
+                    return {
+                      id: item.id,
+                      path: found?.path,
+                      expectedPath: AbsolutePath.make(path.join(item.root, "skills", "customize", "SKILL.md")),
+                      hasFile: prepared.output.includes(path.join(item.root, "skills", "customize", item.file)),
+                    }
+                  }),
+              )
+              return { ids, resolved, ownPath: (yield* skill.resolve("customize"))?.path }
+            }).pipe(Effect.provide(AppNodeBuilder.build(LayerNode.group([Skill.node, Bus.node]))))
+
+          for (const sources of [[ip, commercial], [commercial, ip], [ip, own, commercial], [commercial, ip, own]]) {
+            const result = yield* find(sources)
+            const hasOwn = sources.includes(own)
+            expect(result.ids).toEqual(
+              hasOwn
+                ? ["commercial-legal:customize", "customize", "ip-legal:customize"]
+                : ["commercial-legal:customize", "ip-legal:customize"],
+            )
+            for (const item of result.resolved) {
+              expect(item.path).toBe(item.expectedPath)
+              expect(item.hasFile).toBe(true)
+            }
+            expect(result.ownPath).toBe(hasOwn ? AbsolutePath.make(path.join(own, "customize", "SKILL.md")) : undefined)
+          }
+        }),
+      ),
+    ),
+  )
+
+  it.live("finds the plugin above a source that points at its skills folder", () =>
+    Effect.acquireDisposable(Effect.promise(() => tmpdir())).pipe(
+      Effect.flatMap((tmp) =>
+        Effect.gen(function* () {
+          yield* Effect.promise(async () => {
+            await writePlugin(path.join(tmp.path, "a"), JSON.stringify({ name: "ip-legal" }), { customize: "IP" })
+            await writePlugin(path.join(tmp.path, "b"), JSON.stringify({ name: "commercial-legal" }), {
+              customize: "Commercial",
+            })
+          })
+          const skill = yield* start([path.join(tmp.path, "a", "skills"), path.join(tmp.path, "b", "skills")], tmp.path)
+          expect((yield* skill.list()).map((item) => String(item.id)).toSorted()).toEqual([
+            "commercial-legal:customize",
+            "ip-legal:customize",
+          ])
+        }),
+      ),
+    ),
+  )
+
+  it.live("lets a later source win when no plugin.json names the plugin", () =>
+    Effect.acquireDisposable(Effect.promise(() => tmpdir())).pipe(
+      Effect.flatMap((tmp) =>
+        Effect.gen(function* () {
+          yield* Effect.promise(async () => {
+            await writePlugin(path.join(tmp.path, "a"), "not json", { customize: "First" })
+            await writePlugin(path.join(tmp.path, "b"), "{}", { customize: "Second" })
+            await writePlugin(path.join(tmp.path, "c"), JSON.stringify({ name: "../c" }), { customize: "Third" })
+          })
+          const skill = yield* start([tmp.path], tmp.path)
+          expect((yield* skill.list()).map((item) => [String(item.id), item.description])).toEqual([
+            ["customize", "Third"],
+          ])
         }),
       ),
     ),

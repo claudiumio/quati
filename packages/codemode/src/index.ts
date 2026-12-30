@@ -6,6 +6,7 @@ export * as OpenAPI from "./codemode/openapi/index.js"
 export { Host } from "psychoscript/effect"
 export {
   fromBytes,
+  rankByText,
   searchSignature,
   SnapshotError,
   SuspendError,

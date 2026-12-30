@@ -38,6 +38,7 @@ import { aiClient } from "../../effect/app-node-platform.js"
 import { StepFailedError } from "../error.js"
 import { SessionRunnerRetry } from "./retry.js"
 import { SessionStep } from "./step.js"
+import { ToolLoop } from "./tool-loop.js"
 import { PersistentPty } from "../../persistent-pty/index.js"
 import { ToolOutput } from "../../tool-output.js"
 import { Plugin } from "../../plugin.js"
@@ -288,6 +289,40 @@ const layer = Layer.effect(
 
     const loadContext = Effect.fn("SessionRunner.loadContext")(function* (selected: SessionContext.Selection) {
       const loaded = yield* context.load(selected)
+      if (yield* flags.enabled("tool_loop_guard")) {
+        const recent = yield* SessionHistory.recentSteps(
+          db,
+          selected.session.id,
+          ToolLoop.HISTORY_LIMIT,
+          ToolLoop.LOOP_NOTICE_KIND,
+        ).pipe(Effect.orDie)
+        const repeats = ToolLoop.repeats(recent.steps)
+        if (repeats >= ToolLoop.LOOP_AT && recent.noticed)
+          return yield* new StepFailedError({
+            error: {
+              type: "tool-loop",
+              message: `Stopped after a second loop: the same tool calls ran ${ToolLoop.LOOP_AT} times in a row again. Send a message to continue.`,
+            },
+          })
+        if (repeats >= ToolLoop.LOOP_AT) {
+          yield* bus.publish(SessionEvent.Synthetic, {
+            sessionID: selected.session.id,
+            text: ToolLoop.LOOP_NOTICE,
+            description: "Tool call loop detected",
+            metadata: { notice: ToolLoop.LOOP_NOTICE_KIND },
+          })
+          return yield* context.load(selected)
+        }
+        if (repeats === ToolLoop.WARN_AT && !ToolLoop.warned(loaded.messages)) {
+          yield* bus.publish(SessionEvent.Synthetic, {
+            sessionID: selected.session.id,
+            text: ToolLoop.WARNING,
+            description: "Repeated tool calls",
+            metadata: { notice: ToolLoop.NOTICE_KIND },
+          })
+          return yield* context.load(selected)
+        }
+      }
       if (selected.replModeKey !== undefined && CodeModeRepl.needsEmptyNotice(loaded.messages)) {
         if (yield* repl.isEmpty(db, selected.session.id, selected.replModeKey)) {
           yield* bus.publish(SessionEvent.Synthetic, {
@@ -368,7 +403,8 @@ const layer = Layer.effect(
             messages: stepLimitReached
               ? [
                   ...transcript.messages,
-                  Message.assistant(
+                  // Claude 4.6 and later reject a request that ends on an assistant message.
+                  Message.user(
                     endsTurnTool === undefined
                       ? MAX_STEPS_PROMPT
                       : `This is your last step: only ${endsTurnTool} will run. Call ${endsTurnTool} now with your result.`,

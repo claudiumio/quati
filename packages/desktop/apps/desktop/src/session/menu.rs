@@ -147,6 +147,21 @@ pub(super) fn tab_menu_extra(s: &App, uid: &str) -> Vec<Line> {
     out
 }
 
+/// Asks `server` whether it deletes worktrees with their sessions, for the delete dialogs' checkbox.
+pub(crate) fn load_worktree_default(s: &mut App, server: &ServerKey) {
+    let key = server.clone();
+    crate::servers::runtime::with_server(s, server, |s| {
+        s.job_async(move |srv| async move {
+            let on = srv.worktree_cleanup().await.ok().map(|settings| settings.on_session_delete);
+            Box::new(move |s: &mut App, tx: &mut Tx| {
+                let Some(on) = on else { return };
+                crate::view::sidebar::selection::worktree_default(s, &key, on);
+                quati_feature_session_menu::worktree_default(s, key, on, tx);
+            }) as crate::jobs::Apply
+        });
+    });
+}
+
 impl SessionMenuHost for App {
     crate::kernel::impl_app_slot_methods!(MENUS => get: menus, mut: menus_mut -> Menus);
     crate::kernel::delegate_app_host_methods!(
@@ -249,6 +264,10 @@ impl SessionMenuHost for App {
 
     fn toast_wire_error_titled(&mut self, title: &str, error: WireError) {
         crate::status_toast::failed_wire(self, title, &error);
+    }
+
+    fn load_worktree_default(&mut self, server: &ServerKey) {
+        load_worktree_default(self, server);
     }
 
     fn offer_delete_undo(&mut self, title: &str, server: ServerKey, session: String, hidden: Vec<SessionInfo>) {
