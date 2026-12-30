@@ -88,5 +88,7 @@
   "need.failed.other": "{{count}} verificações falharam",
   "need.changes": "@{{name}} pediu alterações",
   "need.reply": "@{{name}} espera sua resposta",
-  "need.ready": "Aprovado, pronto para integrar no GitHub"
+  "need.ready": "Aprovado, pronto para integrar no GitHub",
+  "mine": "Precisa de mim",
+  "noneMine": "Nenhum PR espera por você."
 }

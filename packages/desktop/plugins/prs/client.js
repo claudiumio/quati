@@ -1,7 +1,7 @@
 const fields = "number,title,url,author,isDraft,isCrossRepository,headRefName,baseRefName";
 // A list row carries its own state and checks, so the list reads by what each pull request is,
 // not by the filter above it.
-const listFields = `${fields},state,statusCheckRollup`;
+const listFields = `${fields},state,statusCheckRollup,reviewRequests,reviewDecision,latestReviews,mergeable`;
 const detailFields = `${fields},body,state,additions,deletions,changedFiles,reviewDecision,statusCheckRollup,comments,reviews,commits,reviewRequests,latestReviews,mergeable`;
 
 function target(href) {
@@ -135,6 +135,11 @@ function step(state, event) {
     }
     if (state !== event.request) return state;
     if (event.type === "failed") return { kind: "error", route: state.route, error: event.error };
+    if (state.route.landing) {
+        // The first list opens on what waits for the reader, when something does.
+        const tab = event.data.items.some(need) ? "mine" : "open";
+        return { kind: "ready", route: { tab, page: 1 }, data: event.data, bytes: state.bytes };
+    }
     if (state.route.tab !== "summary") return { kind: "ready", route: state.route, data: event.data, bytes: state.bytes };
     // The header keeps its totals while the reader moves between the pull request's tabs.
     const { additions, deletions, changedFiles, attention } = event.data;
@@ -180,9 +185,21 @@ async function load(Process, cwd, route, measure) {
         return pr.state === "OPEN" ? reference(pr) : null;
     }
     if (!route.pr) {
+        const open = route.tab === "mine" || route.tab === "open";
         // gh's closed state also includes merged pull requests.
         const search = route.tab === "closed" ? ["--search", "is:unmerged"] : [];
-        const items = await gh(["pr", "list", "--state", route.tab, ...search, "--limit", "100", "--json", listFields]);
+        let items = await gh(["pr", "list", "--state", open ? "open" : route.tab, ...search, "--limit", "100", "--json", listFields]);
+        if (open && items.length) {
+            const [, , host, owner, name] = items[0].url.split("/");
+            const query = "query($owner:String!,$name:String!){viewer{login} repository(owner:$owner,name:$name){pullRequests(states:OPEN,first:100,orderBy:{field:CREATED_AT,direction:DESC}){nodes{number reviewThreads(last:50){nodes{isResolved comments(last:1){nodes{author{login}}}}}}}}}";
+            const answer = await gh(["api", "graphql", "--hostname", host, "-f", `query=${query}`, "-f", `owner=${owner}`, "-f", `name=${name}`]).catch((error) => {
+                // Only "needs me" depends on this answer; the open list reads without it.
+                if (route.tab === "mine") throw error;
+                return null;
+            });
+            const known = new Map((answer?.data?.repository?.pullRequests?.nodes || []).map((pr) => [pr.number, pr]));
+            items = items.map((pr) => ({ ...pr, attention: attentionOf(answer?.data?.viewer, known.get(pr.number)) }));
+        }
         const head = await Process.RunAsync({ program: "git", args: ["branch", "--show-current"], cwd, timeout: 5 });
         return { items, branch: head.ok ? head.stdout.trim() : "" };
     }

@@ -150,9 +150,12 @@ function list(panel, rows, narrow) {
         if (checks) info.push(checks);
         if (current) info.push(stat(t("current"), "text-interactive"));
         if (!narrow) info.push(branch(pr));
+        const need = client.need(pr);
+        const why = need ? [ui.text(needText(need, t), { ...meta, weight: "medium", color: needs[need.kind][1], truncate: true })] : [];
         const details = [
             ui.row(row, [numberChip(pr), ...info]),
             ui.text(pr.title, { size: 14, lineHeight: 20, weight: "medium", color: "text-strong", wrap: true, maxLines: 3, help: pr.title }),
+            ...why,
         ];
         if (narrow) details.push(ui.row(row, [branch(pr)]));
         if (nodes.length) nodes.push(line());
@@ -165,7 +168,7 @@ function list(panel, rows, narrow) {
             ui.col({ ...flex, gap: 4 }, details),
         ]));
     }
-    if (!rows.length) nodes.push(message(t(state.data?.items?.length ? "noResults" : "empty"), "pull-request"));
+    if (!rows.length) nodes.push(message(t(panel.search.Text().trim() ? "noResults" : state.route.tab === "mine" ? "noneMine" : "empty"), "pull-request"));
     if (state.data?.items?.length === 100) nodes.push(ui.text(t("limit"), { ...meta, pad: 10, wrap: true }));
     return nodes;
 }
@@ -490,7 +493,9 @@ function render(panel, canChat, width, branchPr) {
     const pr = route.pr || null;
     const narrow = width < 420;
     const inset = narrow ? 12 : 18;
-    const rows = ready && !pr ? client.filter(state.data?.items ?? [], state.data?.branch, panel.search.Text()) : [];
+    const items = ready && !pr ? state.data?.items ?? [] : [];
+    const mine = items.filter(client.need);
+    const rows = client.filter(route.tab === "mine" ? mine : items, state.data?.branch, panel.search.Text());
     const linkable = pr && pr.url ? pr : null;
     const bar = [];
     if (pr) {
@@ -539,12 +544,14 @@ function render(panel, canChat, width, branchPr) {
             else header.push(ui.row(row, [author, branch(pr), ...totals]));
         }
     }
-    const counts = { files: pr?.changedFiles, comments: pr?.attention?.threads.length };
-    const tabs = pr ? ["summary", "files", "comments"] : ["open", "merged", "closed"];
+    const waiting = route.tab === "mine" || route.tab === "open";
+    const counts = pr ? { files: pr.changedFiles, comments: pr.attention?.threads.length }
+        : waiting ? { mine: mine.length, open: items.length } : {};
+    const tabs = pr ? ["summary", "files", "comments"] : ["mine", "open", "merged", "closed"];
     header.push(ui.tabs({
         key: pr ? "detail" : "filters", variant: "underline", size: narrow ? "small" : "normal", value: route.tab,
         items: tabs.map((id) => ({ id, label: t(id), badge: counts[id] ? String(counts[id]) : undefined })),
-        onChange: (event) => open({ ...route, tab: event.value, page: 1 }),
+        onChange: (event) => open({ ...route, tab: event.value, page: 1, landing: false }),
     }));
     if (!route.pr) header.push(ui.col({ w: "full", radius: 7, fill: "surface-1", border: "border-weak", borderWidth: 1 }, [
         ui.field({ key: "search", editor: panel.search, variant: "filter", placeholder: t("search"), label: t("search"), w: "full" }),
