@@ -312,6 +312,7 @@ struct ModelRowInputs {
     mark: Option<Range<usize>>,
     budget: Option<(String, bool)>,
     effort: Option<String>,
+    rings: Option<usize>,
 }
 
 fn memo_model_row<S: PickerHost>(
@@ -325,9 +326,15 @@ fn memo_model_row<S: PickerHost>(
 ) -> El {
     let starred = item.group != FAVORITES && s.pickers().prefs.is_favorite(&item.key);
     let budget = s.model_budget(&item.key);
+    let raw = s.model_effort(&item.key);
     let effort = lit.then(|| {
-        let raw = s.model_effort(&item.key).unwrap_or_default();
+        let raw = raw.clone().unwrap_or_default();
         if is_default_effort(&raw) { quati_i18n::t!("common.default").to_owned() } else { effort_label(&raw) }
+    });
+    let rings = raw.and_then(|raw| {
+        let m = s.pickers().catalog.models.find_first_key(&item.key)?;
+        let niveis = crate::presets::effort_scale(m.effort_levels());
+        (!niveis.is_empty()).then(|| crate::quati::barras_acesas(&niveis, niveis.iter().position(|n| *n == raw)))
     });
     let mark = search_match(&item.label, query);
     let mut h = FxHasher::default();
@@ -339,9 +346,10 @@ fn memo_model_row<S: PickerHost>(
         mark.as_ref().map(|r| (r.start, r.end)),
         budget.as_ref().map(|(label, reached)| (label.as_str(), *reached)),
         effort.as_deref(),
+        rings,
     )
         .hash(&mut h);
-    let inputs = ModelRowInputs { lit, selected, starred, mark, budget, effort };
+    let inputs = ModelRowInputs { lit, selected, starred, mark, budget, effort, rings };
     // `rune::memo` assigns its ID as the root element's key, preserving `option-*` lookups.
     with_prefixed_key("option-", item.key.as_str(), |key| {
         rune::memo(key, h.finish(), || model_row(s, p, item, inputs))
@@ -350,7 +358,7 @@ fn memo_model_row<S: PickerHost>(
 
 #[inline(never)]
 fn model_row_inner(s: &dyn dialog_ops::DialogOps, p: &Pal, item: &Item, inputs: ModelRowInputs) -> El {
-    let ModelRowInputs { lit, selected, starred, mark, budget, effort } = inputs;
+    let ModelRowInputs { lit, selected, starred, mark, budget, effort, rings } = inputs;
     let name = match mark {
         Some(r) => rich(item.label.clone(), vec![Span::new(r.start, r.end).color(p.accent)]),
         None => text(item.label.clone()),
@@ -405,6 +413,7 @@ fn model_row_inner(s: &dyn dialog_ops::DialogOps, p: &Pal, item: &Item, inputs: 
         .child(words)
         .children((!lit).then_some(budget.as_ref()).flatten().map(|(label, reached)|
             text(label.clone()).font(UI).color(if *reached { p.v2.danger.fg } else { p.faint })))
+        .children(rings.map(|acesas| crate::quati::barras(p, acesas)))
         .children(variant);
     if !desc_parts.is_empty() {
         r = r.description(desc_parts.join(", "));

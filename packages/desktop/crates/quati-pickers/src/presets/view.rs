@@ -25,10 +25,6 @@ pub(super) const HEADING: TextStyle = TextStyle::new(11.5, 510.0).lh(14.0).track
 pub(super) const SMALL: TextStyle = TextStyle::new(12.0, 440.0).lh(16.0);
 pub(super) const ROW_TEXT: TextStyle = TextStyle::new(13.0, 440.0).lh(20.0);
 
-fn effort_ink(p: &Pal) -> Color {
-    if p.dark && !p.forced && !p.readable { p.muted.mix(p.faint, 0.25) } else { p.muted }
-}
-
 pub(super) fn mod_label() -> &'static str {
     if KeyPlatform::current() == KeyPlatform::Mac { "⌘" } else { "Ctrl" }
 }
@@ -127,6 +123,8 @@ struct TriggerLabel<'a> {
     full: Option<&'a str>,
     go: bool,
     effort: Option<String>,
+    /// As quatro barras do esforço: acesas as do nível escolhido.
+    barras: Option<usize>,
     speed: Option<(&'a str, u8)>,
 }
 
@@ -145,22 +143,24 @@ fn trigger_label<'a>(pk: &'a Pickers, sel: &'a ModelRef) -> TriggerLabel<'a> {
         Some((speed, bolts_of(speed, &pk.speeds_for(&model.key))))
     });
     let full = full_provider(pk, sel);
+    let niveis = item.map(|model| crate::presets::effort_scale(model.effort_levels())).unwrap_or_default();
     TriggerLabel {
         name,
         provider: full.and_then(|name| visible_provider(pk, sel, name)),
         full,
         go: crate::go_badge::is_go(&sel.provider),
         effort: (item.is_some() && !variant.is_empty()).then(|| effort_label(variant)),
+        barras: (!niveis.is_empty()).then(|| crate::quati::barras_acesas(&niveis, niveis.iter().position(|n| n == variant))),
         speed,
     }
 }
 
-/// Composer trigger for the model preset menu (`ModelPresetControl`).
+/// Composer trigger for the model preset menu (`ModelPresetControl`). Quati: o esforço vai dentro
+/// do botão, no rabo de quatro barras, e se escolhe no seletor que ele abre.
 #[inline]
 pub fn trigger<S: PickerHost>(s: &S, p: &Pal, chevron: bool) -> El {
     let sel = s.selection();
-    // Quati: o raciocínio tem botão próprio, que abre a barra do rabo.
-    let label = TriggerLabel { effort: None, ..trigger_label(s.pickers(), &sel.model) };
+    let label = trigger_label(s.pickers(), &sel.model);
     let open = s.pickers().open() == Some(Kind::Model);
     let button = trigger_inner(p, label, chevron, open, s.picker_uses_drawer(Kind::Model));
     let button = button.on_press(|s: &mut S, tx: &mut Tx| {
@@ -173,11 +173,11 @@ pub fn trigger<S: PickerHost>(s: &S, p: &Pal, chevron: bool) -> El {
         s.open_picker_with(Kind::Model, gesture, tx);
         tx.instant();
     });
-    row().key("quati-modelo").center_y().child(button.shrink().min_w(0.0)).children(crate::quati::botao(s, p, chevron))
+    row().key("quati-modelo").center_y().child(button.shrink().min_w(0.0))
 }
 
 fn trigger_inner(p: &Pal, label: TriggerLabel<'_>, chevron: bool, open: bool, drawer: bool) -> El {
-    let TriggerLabel { name, provider, full, go, effort, speed } = label;
+    let TriggerLabel { name, provider, full, go, effort, barras, speed } = label;
     let has_trailing = effort.is_some() || speed.is_some();
     let mut current = crate::view::model_path(full, &name);
     let mut words = row().key("preset-trigger-words").shrink().min_w(0.0).gap(6.0).center_y();
@@ -197,9 +197,9 @@ fn trigger_inner(p: &Pal, label: TriggerLabel<'_>, chevron: bool, open: bool, dr
     words = words.child(name_el);
     if let Some(label) = effort {
         crate::view::push_label_part(&mut current, &label);
-        words = words.child(
-            text(label).key("preset-variant").font(BUTTON).color(effort_ink(p)).shrink_by(1000.0).truncate_fade(),
-        );
+    }
+    if let Some(acesas) = barras {
+        words = words.child(crate::quati::barras(p, acesas));
     }
     if let Some((sp, bolts)) = speed {
         crate::view::push_label_part(&mut current, &speed_name(Some(sp)));
@@ -234,8 +234,8 @@ pub fn trigger_label_w<S: PickerHost>(s: &S, measure: impl Fn(&str) -> f32) -> [
 
 fn trigger_width(label: TriggerLabel<'_>, measure: &dyn Fn(&str) -> f32) -> [f32; 2] {
     let mut w = crate::view::model_words_w(label.provider, &label.name, measure);
-    if let Some(effort) = &label.effort {
-        w += crate::quati::SOBRA_DO_BOTAO + measure(effort);
+    if label.barras.is_some() {
+        w += crate::view::LARGURA_DAS_BARRAS;
     }
     if let Some((_, bolts)) = label.speed {
         w += 6.0 + SPEED_SIZE;

@@ -129,9 +129,10 @@ fn preset_row_inner(
         .min_w(0.0)
         .shrink()
         .child(name_el);
-    if let Some(variant) = d.r.preset.variant.as_deref() {
-        let eff = effort_label(variant);
-        name_group = name_group.child(text(eff).font(ROW_TEXT).color(super::effort_ink(p)));
+    let niveis = crate::presets::effort_scale(d.r.model.effort_levels());
+    if !niveis.is_empty() {
+        let atual = d.r.preset.variant.as_deref().and_then(|v| niveis.iter().position(|n| n == v));
+        name_group = name_group.child(crate::quati::barras(p, crate::quati::barras_acesas(&niveis, atual)));
     }
     if let Some(sp) = d.r.preset.speed.as_deref() {
         name_group = name_group.child(speed_mark(p, sp, bolts_of(sp, d.offered)));
