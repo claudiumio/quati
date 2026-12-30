@@ -18,7 +18,7 @@ use rune_theme_opencode::icons as ic;
 use super::row::{Design, ROW_GAP, Shown, render_row, render_section_rows};
 use super::view_model::{HiddenMark, ListView, NavLine, Row, Section, SectionHeading, SectionKind};
 use super::DeferredFocus;
-use crate::view::{UI, UI_MED, UI_SMALL};
+use crate::view::{UI_MED, UI_SMALL};
 use crate::view::sidebar::{GAP_ROOM, INSET_END, INSET_START, section_head};
 use crate::{App, Route};
 use section::render_section_header;
@@ -269,30 +269,31 @@ pub fn view(s: &App, p: &Pal) -> El {
     // Read `auto_active` untracked (covered by `sidebar::region_inputs` and `NavCacheStamp.route`);
     // `s.home_shown()` retains the single tracked `s.route` read outside `rune::memo` so
     // `sidebar-list` stays subscribed to `Route::Session` selection changes.
-    let auto_active = *rune::Tracked::untracked(&s.route) == Route::Automations && !s.settings_open();
-    let home_active = s.home_shown();
+    let settings_active = s.settings_open();
+    let auto_active = *rune::Tracked::untracked(&s.route) == Route::Automations && !settings_active;
+    let _ = s.home_shown();
     let search_label = s.search_label();
     let actions_ver = (
         (p.theme, p.generation, p.dark, p.forced, p.readable, quati_ui::readability::stamp()),
         quati_i18n::locale().id(),
-        home_active,
-        auto_active,
+        crate::keymap::overrides::version(),
+        (auto_active, settings_active),
         search_label,
     );
     let actions = rune::memo("nav-sessions-actions", actions_ver, || {
-        let new_btn = action_btn(p, "nav-new", &ic::EDIT, t!("command.session.new"), false);
-        let home = action_btn(p, "nav-home", &crate::view::sidebar::pinned_area::SESSIONS_STACK, t!("home.title"), home_active);
-        let search = action_btn(p, "nav-search", &ic::MAGNIFYING_GLASS, search_label, false);
-        let automations = action_btn(p, "nav-automations", &crate::automations::CLOCK, t!("automations.title"), auto_active);
-        col()
+        use crate::keymap::Bind;
+        let new_btn = action_btn(p, "nav-new", &ic::EDIT, t!("command.session.new")).help_keys(Bind::TabNew.keycaps());
+        let search = action_icon(p, "nav-search", &ic::MAGNIFYING_GLASS, search_label, false).help_keys(Bind::SessionSearch.keycaps());
+        let automations = action_icon(p, "nav-automations", &crate::automations::CLOCK, t!("automations.title"), auto_active);
+        let settings = action_icon(p, "nav-settings", &quati_ui::quati::ENGRENAGEM, t!("sidebar.settings"), settings_active).help_keys(Bind::Settings.keycaps());
+        row()
             .w_full()
-            .gap(3.0)
+            .gap(1.0)
+            .center_y()
             .child(new_btn.on_press(|s: &mut App, tx: &mut Tx| s.new_session(tx)))
-            .child(home.on_press(|s: &mut App, tx: &mut Tx| {
-                s.toggle_home(tx);
-            }))
             .child(search.on_press(App::open_session_search))
             .child(automations.on_press(|s: &mut App, tx: &mut Tx| crate::automations::toggle(s, tx)))
+            .child(settings.on_press(|s: &mut App, tx: &mut Tx| s.toggle_settings(tx)))
     });
 
     let shelf_idx = settings.running_tray().then_some(list_view.shelf_idx).flatten();
@@ -754,23 +755,45 @@ fn user_header(s: &App, p: &Pal, sec: &Section, id: &str, name: &str) -> El {
     })
 }
 
-fn action_btn(p: &Pal, key: &'static str, glyph: &'static rune::Icon, label: &'static str, pressed: bool) -> El {
-    let ink = if pressed { p.text } else { p.faint };
+/// New session, the menu line's one named action: it takes the width the icons leave.
+fn action_btn(p: &Pal, key: &'static str, glyph: &'static rune::Icon, label: &'static str) -> El {
+    let font = UI_MED;
     row()
         .key(key)
         .role("button")
         .label(label)
+        .help(label)
         .h(28.0)
-        .w_full()
+        .grow(1.0)
+        .shrink()
+        .min_w(0.0)
         .px(8.0)
         .gap(8.0)
         .center_y()
         .radius(6.0)
         .focus_inset(p)
         .hover_group_focus()
+        .hover(p.hover)
+        .press(p.pressed)
+        .child(icon(glyph, 16.0).color(p.faint).group_color(p.text))
+        .child(section_head::fade(text(label).font(font).color(p.text), font))
+}
+
+/// The menu line's other actions: an icon, named by its tooltip and to assistive tech.
+fn action_icon(p: &Pal, key: &'static str, glyph: &'static rune::Icon, label: &'static str, pressed: bool) -> El {
+    let ink = if pressed { p.text } else { p.faint };
+    el()
+        .key(key)
+        .role("button")
+        .label(label)
+        .help(label)
+        .size(28.0, 28.0)
+        .center()
+        .radius(6.0)
+        .focus_inset(p)
+        .hover_group_focus()
         .fill(if pressed { p.pressed } else { Color::TRANSPARENT })
-        .hover(if pressed { Color::TRANSPARENT } else { p.hover })
-        .press(if pressed { Color::TRANSPARENT } else { p.pressed })
+        .hover(if pressed { p.pressed } else { p.hover })
+        .press(p.pressed)
         .child(icon(glyph, 16.0).color(ink).group_color(p.text))
-        .child(section_head::fade(text(label).font(UI).color(ink).group_color(p.text), UI))
 }
