@@ -3,7 +3,7 @@ export * as McpAuthenticateTool from "./mcp-authenticate.js"
 import { ToolFailure } from "@quati/ai/effect"
 import type { Context } from "@quati/plugin/effect/plugin"
 import { McpEvent } from "@quati/schema/mcp-event"
-import { Effect, Schema, Stream } from "effect"
+import { Deferred, Effect, Schema } from "effect"
 import { Bus } from "../../bus.js"
 import { Flag } from "../../flag.js"
 import { Form } from "../../form.js"
@@ -49,12 +49,26 @@ export const Plugin = {
                     server.status.status === "failed" ? server.status.error : server.status.status
                   }`,
                 })
-              const connected = bus.subscribe(McpEvent.StatusChanged).pipe(
-                Stream.filter((event) => event.data.server === input.server),
-                Stream.filterEffect(() => find.pipe(Effect.map((item) => item?.status.status === "connected"))),
-                Stream.runHead,
-                Effect.as("connected" as const),
-              )
+              const connected = Effect.gen(function* () {
+                const done = yield* Deferred.make<"connected">()
+                // Listened before rechecking, so a connection settling in between still wakes us.
+                const unsubscribe = yield* bus.listen((event) => {
+                  if (event.type !== McpEvent.StatusChanged.type) return Effect.void
+                  if (!Schema.is(McpEvent.StatusChanged.data)(event.data)) return Effect.void
+                  if (event.data.server !== input.server) return Effect.void
+                  return find.pipe(
+                    Effect.flatMap((item) =>
+                      item?.status.status === "connected" ? Deferred.succeed(done, "connected") : Effect.void,
+                    ),
+                    Effect.asVoid,
+                  )
+                })
+                return yield* Effect.gen(function* () {
+                  const current = yield* find
+                  if (current?.status.status === "connected") return "connected" as const
+                  return yield* Deferred.await(done)
+                }).pipe(Effect.ensuring(unsubscribe))
+              })
               // The form only waits. The key goes straight to the integration, since form answers are published as
               // events, and connecting settles the form.
               const dismissed = forms
