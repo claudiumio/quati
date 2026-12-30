@@ -126,7 +126,7 @@ pub(crate) fn pane_pose_bottom_corners_impl(
     }
     let rtl = quati_i18n::direction() == quati_i18n::Direction::Rtl;
     let sidebar_on_left = (ps.side == crate::plugin_host::native::sidebar::Side::Start) != rtl;
-    Some(if sidebar_on_left { [0.0, 10.0] } else { [10.0, 0.0] })
+    Some(if sidebar_on_left { [0.0, quati_ui::style::PANEL_RADIUS] } else { [quati_ui::style::PANEL_RADIUS, 0.0] })
 }
 
 /// Narrow untracked stamp (`0` when no `.html`/`.htm` tab is open) keeping `side-body` and

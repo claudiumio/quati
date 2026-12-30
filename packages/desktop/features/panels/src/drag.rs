@@ -389,7 +389,7 @@ pub(crate) fn layer_impl(host: &dyn PanelsHost, p: &Pal) -> Option<El> {
         let mark = if t.strip {
             mark.radius(w.min(h) / 2.0).fill(accent)
         } else {
-            mark.radius(10.0).border(1.0, accent).fill(accent.alpha(0.12))
+            mark.radius(quati_ui::style::PANEL_RADIUS).border(1.0, accent).fill(accent.alpha(0.12))
         };
         layer = layer.child(mark);
     }

@@ -166,7 +166,7 @@ pub trait PanelsHost: quati_kernel::AppEnv {
     fn pose_chrome_stamp(&self) -> u64 {
         0
     }
-    /// Bottom-corner clip radii `[bottom_right, bottom_left]` (each `0.0` or `10.0`) when
+    /// Bottom-corner clip radii `[bottom_right, bottom_left]` (each `0.0` or `PANEL_RADIUS`) when
     /// `tab_key` in `session_id` is currently a certified `PoseOnly` scroll panel surface at width
     /// `pane_w`, or `None` for normal panel tabs.
     fn pane_pose_bottom_corners(

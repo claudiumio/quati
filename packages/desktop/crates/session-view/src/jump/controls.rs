@@ -72,7 +72,7 @@ pub(super) fn wrap_timeline_scroll(
         .w_full()
         .fill(p.bg_base)
         .clip_soft(0.0);
-    let fade = if top > 0.0 { fade.corners([10.0, 10.0, 0.0, 0.0]) } else { fade };
+    let fade = if top > 0.0 { fade.corners([quati_ui::style::PANEL_RADIUS, quati_ui::style::PANEL_RADIUS, 0.0, 0.0]) } else { fade };
     fade.child(stage).children(top_fade).children(bottom_fade)
 }
 

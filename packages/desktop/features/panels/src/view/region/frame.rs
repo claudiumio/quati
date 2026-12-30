@@ -56,7 +56,7 @@ const OPEN_FADE: Anim = Anim::new(Curve::tween(
 /// How far the open side card's elevation shows past the side region's start edge.
 const SIDE_BLEED: f32 = 4.0;
 /// Corner radius of the raised side card and its fade scrim.
-const CARD_RADIUS: f32 = 10.0;
+const CARD_RADIUS: f32 = quati_ui::style::PANEL_RADIUS;
 
 pub(super) struct SideFramePrep {
     pub on_session: bool,
@@ -644,7 +644,7 @@ pub(super) fn wrap_body_clip(
         wrap.clip_soft(0.0)
     } else {
         match bottom_corners {
-            // Drop bottom clip corner(s) on the certified `PoseOnly` column (leaving `10.0` on any
+            // Drop bottom clip corner(s) on the certified `PoseOnly` column (leaving `CARD_RADIUS` on any
             // open `ui.panelSidebar` tree edge, while `files-panel` / `html::view` round their bottom
             // `bg_base` paint quads) so `trim_round_mask` clears inherited rounded clipping ahead of
             // the scrollport without losing a single corner pixel.
