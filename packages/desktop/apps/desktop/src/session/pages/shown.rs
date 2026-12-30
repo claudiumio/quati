@@ -49,6 +49,13 @@ impl Pages {
 }
 
 impl State {
+    /// Requests a fresh resident page for `key` without changing the route.
+    pub(crate) fn request_resident(&self, key: Key) {
+        if let Some(pool) = &self.pool {
+            pool.request_resident(key);
+        }
+    }
+
     /// Whether session `id` currently holds `cursor` in any non-exhausted history state.
     pub(super) fn history_has_cursor(&self, id: &str, cursor: &str) -> bool {
         self.histories.has_cursor(self.server(), id, cursor)

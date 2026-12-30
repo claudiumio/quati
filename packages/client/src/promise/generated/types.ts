@@ -3185,6 +3185,7 @@ export type ConfigEntry =
           mcp_authenticate?: boolean
           no_project?: boolean
           sidebar_multi_select?: boolean
+          second_thread_dock?: boolean
           video_generate?:
             | boolean
             | { model?: ConfigModelShort | { providerID: string; model: string; variant?: string }; duration?: number }

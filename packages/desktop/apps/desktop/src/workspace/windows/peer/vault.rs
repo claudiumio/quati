@@ -435,6 +435,28 @@ pub(super) enum At {
     Out { token: u64 },
 }
 
+impl super::Link {
+    /// Non-swapping O(1) stamp of this server's `projects`, `sessions` and `transcripts` cells
+    /// (`0` while a peer vault is checked out), used by the second-thread dock preview.
+    pub(crate) fn preview_stamp(&self) -> u64 {
+        use std::hash::{Hash, Hasher};
+        self.with_vault_data(|d| {
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            (
+                Tracked::id(&d.projects),
+                Tracked::version(&d.projects),
+                Tracked::id(&d.sessions),
+                Tracked::version(&d.sessions),
+                Tracked::id(&d.transcripts),
+                Tracked::version(&d.transcripts),
+            )
+                .hash(&mut h);
+            h.finish()
+        })
+        .unwrap_or(0)
+    }
+}
+
 /// Non-swapping O(1) snapshot of parked `ServerData` cell versions and cold-pack counters.
 #[derive(Clone, Copy)]
 pub(crate) struct ParkedVaultCells {

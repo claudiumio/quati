@@ -363,6 +363,7 @@ fn render_session_row(
     // Read `PIN_DRAG` outside the row's `rune::memo` so the sidebar region subscribes to it; the
     // row's drag offset and lifted flag join `row_ver` so only rows whose place changes rebuild.
     let draggable = sr.pinned && thread_row && !sr.archived;
+    let dock_draggable = thread_row && !sr.pinned && !sr.archived && !selected;
     let (drag_offset, drag_lifted) = if draggable {
         let drag = s.kernel.slots.get(&super::pin_drag::PIN_DRAG);
         (drag.offset(sr.uid()), drag.lifted(sr.uid()))
@@ -660,6 +661,9 @@ fn render_session_row(
                     if draggable && super::pin_drag::take_press(s, &uid_press) {
                         return;
                     }
+                    if dock_draggable && crate::view::second_thread::take_press(s, &uid_press) {
+                        return;
+                    }
                     if crate::view::sidebar::selection::handle_press(s, &sel_press, tx) {
                         return;
                     }
@@ -685,7 +689,13 @@ fn render_session_row(
                 .child(stack)
                 .children(heard.map(|tab| crate::view::sidebar::pins::speaker_mark(p, tab)))
                 .children(sr.subagents.map(|view| subagent_toggle(p, sr, view)));
-            let row_el = if draggable { pinned_drag(row_el, sr.uid(), drag_offset, drag_lifted) } else { row_el };
+            let row_el = if draggable {
+                pinned_drag(row_el, sr.uid(), drag_offset, drag_lifted)
+            } else if dock_draggable {
+                crate::view::second_thread::attach_row(row_el, sr.uid(), &info.server, &info.id)
+            } else {
+                row_el
+            };
             if muted || has_draft {
                 let tab_status = match sr.status {
                     Status::Working => Some(rune_kit::shell::TabItemStatus::Busy),

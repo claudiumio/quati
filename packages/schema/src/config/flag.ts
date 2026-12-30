@@ -63,11 +63,13 @@ export const registry = {
   no_project: "Start desktop sessions without choosing a project, each in its own persistent working directory.",
   sidebar_multi_select:
     "In the desktop and web app sidebar, select several sessions or tabs with shift-click and cmd/ctrl-click and act on them together: archive, delete, pin, mute, mark read, regenerate titles and close tabs.",
+  second_thread_dock:
+    "In the desktop app, dock a second session beside the open one by dragging it from the sidebar, showing its latest messages in a read-only preview.",
 } as const satisfies Record<string, string>
 export type Key = keyof typeof registry
 
 /** Flags the server reports to clients at `GET /api/experimental/flag`, so they can adapt their UI. */
-export const ui: readonly Key[] = ["codemode", "full_codemode", "mcp_apps", "sidebar_multi_select", "no_project"]
+export const ui: readonly Key[] = ["codemode", "full_codemode", "mcp_apps", "sidebar_multi_select", "no_project", "second_thread_dock"]
 
 export const optInOnly: ReadonlySet<Key> = new Set(["model_speeds", "skill_lazy"])
 

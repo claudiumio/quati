@@ -120,7 +120,7 @@ pub(super) fn capture_holds_key(s: &App, win_id: &str, keys: &[ServerKey]) -> Ho
     let other_scoped = windows::other_windows_all_shown_scoped(win_id);
     let mut other_shown = Vec::new();
     for key in keys {
-        let shown = windows::other_windows_shown(win_id, key);
+        let shown = crate::view::second_thread::shown_on_server(s, win_id, key);
         if !shown.is_empty() {
             other_shown.push((key.clone(), shown));
         }

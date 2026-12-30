@@ -383,7 +383,8 @@ impl crate::App {
                         let want_adopt = self.route == crate::Route::here(owned.page.key.id.clone())
                             || self.opening.as_ref().is_some_and(|o| o.id == owned.page.key.id)
                             || self.transcripts.contains_key(&owned.page.key.id)
-                            || crate::reconnect::is_refreshing(self, &owned.page.key.id);
+                            || crate::reconnect::is_refreshing(self, &owned.page.key.id)
+                            || crate::view::second_thread::is_docked_on_active(self, &owned.page.key.id);
                         if want_adopt {
                             self.land_polled_page(owned, tx);
                             shown += 1;
@@ -413,7 +414,8 @@ impl crate::App {
                         let want_adopt = self.route == crate::Route::here(owned.page.key.id.clone())
                             || self.opening.as_ref().is_some_and(|o| o.id == owned.page.key.id)
                             || self.transcripts.contains_key(&owned.page.key.id)
-                            || crate::reconnect::is_refreshing(self, &owned.page.key.id);
+                            || crate::reconnect::is_refreshing(self, &owned.page.key.id)
+                            || crate::view::second_thread::is_docked_on_active(self, &owned.page.key.id);
                         if want_adopt {
                             self.land_polled_page(owned, tx);
                             shown += 1;

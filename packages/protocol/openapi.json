@@ -21878,6 +21878,9 @@
               "sidebar_multi_select": {
                 "type": "boolean"
               },
+              "second_thread_dock": {
+                "type": "boolean"
+              },
               "video_generate": {
                 "anyOf": [
                   {
