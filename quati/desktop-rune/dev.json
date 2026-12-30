@@ -3,48 +3,48 @@
   "app": "quati",
   "artifact": "desktop-rune",
   "channel": "dev",
-  "sequence": 2901,
-  "commit": "a75d99dfd6185c742b07ee825f599cb045cb7a5d",
+  "sequence": 5601,
+  "commit": "f8a2724d3309a2a969241dd22c9b8e8465580607",
   "release": {
-    "version": "0.0.0-dev-29",
+    "version": "0.0.0-dev-56",
     "rollout_percent": 100,
-    "notes": "## What changed\n\nAutomatic development build from `main` at `a75d99d` — Merge pull request #51 from claudiumio/plugin-skill-ids.\n\n- **fix(core): keep every plugin's skill when names repeat** — fix(core): keep every plugin's skill when names repeat ([#51](https://github.com/claudiumio/quati/pull/51))\n\n### Merged pull requests\n\n- [#51](https://github.com/claudiumio/quati/pull/51) — fix(core): keep every plugin's skill when names repeat (@claudiumio)\n",
+    "notes": "## What changed\n\nAutomatic development build from `main` at `f8a2724` — Merge pull request #72 from claudiumio/text-field-copy.\n\n- **feat(core): list skills by ID and search them by need** — feat(core): list skills by ID and search them by need ([#50](https://github.com/claudiumio/quati/pull/50))\n- **fix(ui): escape Markdown link attributes** — fix(ui): escape Markdown link attributes ([#53](https://github.com/claudiumio/quati/pull/53))\n- **fix(client): insert live skill activation messages** — fix(client): insert live skill activation messages ([#54](https://github.com/claudiumio/quati/pull/54))\n- **fix(core): encerra o último passo com mensagem de usuário** — fix(core): encerra o último passo com mensagem de usuário ([#55](https://github.com/claudiumio/quati/pull/55))\n- **fix(core): limita o trecho recente guardado ao compactar** — fix(core): limita o trecho recente guardado ao compactar ([#56](https://github.com/claudiumio/quati/pull/56))\n- **feat(core): avisa e encerra quando a mesma chamada se repete** — feat(core): avisa e encerra quando a mesma chamada se repete ([#57](https://github.com/claudiumio/quati/pull/57))\n- **fix(process-daemon): kill PTY children that ignore SIGHUP** — fix(process-daemon): kill PTY children that ignore SIGHUP ([#58](https://github.com/claudiumio/quati/pull/58))\n- **fix(cli): redact secret flag values from logs** — fix(cli): redact secret flag values from logs ([#59](https://github.com/claudiumio/quati/pull/59))\n- **fix(cli): emit ACP text and reasoning from ended snapshots** — fix(cli): emit ACP text and reasoning from ended snapshots ([#60](https://github.com/claudiumio/quati/pull/60))\n- **fix(core): keep ignored files on non-forced worktree removal** — fix(core): keep ignored files on non-forced worktree removal ([#64](https://github.com/claudiumio/quati/pull/64))\n- **fix(core): cancel detached durable work when a Code Mode suspend can't save** — fix(core): cancel detached durable work when a Code Mode suspend can't save ([#65](https://github.com/claudiumio/quati/pull/65))\n- **fix(export-logs): redact Bearer and Basic tokens after any whitespace** — fix(export-logs): redact Bearer and Basic tokens after any whitespace ([#67](https://github.com/claudiumio/quati/pull/67))\n- **fix(browser): count root query and fragment URLs in per-host history cap** — fix(browser): count root query and fragment URLs in per-host history cap ([#68](https://github.com/claudiumio/quati/pull/68))\n- **fix(inbox): use fresh row ids while dragging** — fix(inbox): use fresh row ids while dragging ([#69](https://github.com/claudiumio/quati/pull/69))\n- **fix(ui): wrap arrow focus at the ends of SegmentedControl** — fix(ui): wrap arrow focus at the ends of SegmentedControl ([#70](https://github.com/claudiumio/quati/pull/70))\n- **fix(core): unlink removed blobs after the transaction commits** — fix(core): unlink removed blobs after the transaction commits ([#71](https://github.com/claudiumio/quati/pull/71))\n- **fix(ui): copy the live value of an uncontrolled TextField** — fix(ui): copy the live value of an uncontrolled TextField ([#72](https://github.com/claudiumio/quati/pull/72))\n- **feat(core): offer request-matched skills in Code Mode** — feat(core): offer request-matched skills in Code Mode ([#82](https://github.com/claudiumio/quati/pull/82))\n- **feat(desktop): stand the quati up to rest and wag its tail** — feat(desktop): stand the quati up to rest and wag its tail ([#83](https://github.com/claudiumio/quati/pull/83))\n- **fix(desktop): draw the settings icon as a six-tooth gear** — fix(desktop): draw the settings icon as a six-tooth gear ([#84](https://github.com/claudiumio/quati/pull/84))\n- **feat(desktop): put the sidebar's menu on one line** — feat(desktop): put the sidebar's menu on one line ([#85](https://github.com/claudiumio/quati/pull/85))\n- **feat(desktop): round the window's cards to one shared radius** — feat(desktop): round the window's cards to one shared radius ([#86](https://github.com/claudiumio/quati/pull/86))\n- **feat(desktop): let the sidebar title lead each row** — feat(desktop): let the sidebar title lead each row ([#87](https://github.com/claudiumio/quati/pull/87))\n- **feat(prs): show what a pull request still needs in one card** — feat(prs): show what a pull request still needs in one card ([#88](https://github.com/claudiumio/quati/pull/88))\n- **feat(prs): filter the pull requests that need me** — feat(prs): filter the pull requests that need me ([#89](https://github.com/claudiumio/quati/pull/89))\n- **feat(desktop): show the selected pull request tab open with its title** — feat(desktop): show the selected pull request tab open with its title ([#90](https://github.com/claudiumio/quati/pull/90))\n- **feat(desktop): put effort in the model trigger tail** — feat(desktop): put effort in the model trigger tail ([#91](https://github.com/claudiumio/quati/pull/91))\n\n### Merged pull requests\n\n- [#50](https://github.com/claudiumio/quati/pull/50) — feat(core): list skills by ID and search them by need (@claudiumio)\n- [#53](https://github.com/claudiumio/quati/pull/53) — fix(ui): escape Markdown link attributes (@claudiumio)\n- [#54](https://github.com/claudiumio/quati/pull/54) — fix(client): insert live skill activation messages (@claudiumio)\n- [#55](https://github.com/claudiumio/quati/pull/55) — fix(core): encerra o último passo com mensagem de usuário (@claudiumio)\n- [#56](https://github.com/claudiumio/quati/pull/56) — fix(core): limita o trecho recente guardado ao compactar (@claudiumio)\n- [#57](https://github.com/claudiumio/quati/pull/57) — feat(core): avisa e encerra quando a mesma chamada se repete (@claudiumio)\n- [#58](https://github.com/claudiumio/quati/pull/58) — fix(process-daemon): kill PTY children that ignore SIGHUP (@claudiumio)\n- [#59](https://github.com/claudiumio/quati/pull/59) — fix(cli): redact secret flag values from logs (@claudiumio)\n- [#60](https://github.com/claudiumio/quati/pull/60) — fix(cli): emit ACP text and reasoning from ended snapshots (@claudiumio)\n- [#64](https://github.com/claudiumio/quati/pull/64) — fix(core): keep ignored files on non-forced worktree removal (@claudiumio)\n- [#65](https://github.com/claudiumio/quati/pull/65) — fix(core): cancel detached durable work when a Code Mode suspend can't save (@claudiumio)\n- [#67](https://github.com/claudiumio/quati/pull/67) — fix(export-logs): redact Bearer and Basic tokens after any whitespace (@claudiumio)\n- [#68](https://github.com/claudiumio/quati/pull/68) — fix(browser): count root query and fragment URLs in per-host history cap (@claudiumio)\n- [#69](https://github.com/claudiumio/quati/pull/69) — fix(inbox): use fresh row ids while dragging (@claudiumio)\n- [#70](https://github.com/claudiumio/quati/pull/70) — fix(ui): wrap arrow focus at the ends of SegmentedControl (@claudiumio)\n- [#71](https://github.com/claudiumio/quati/pull/71) — fix(core): unlink removed blobs after the transaction commits (@claudiumio)\n- [#72](https://github.com/claudiumio/quati/pull/72) — fix(ui): copy the live value of an uncontrolled TextField (@claudiumio)\n- [#82](https://github.com/claudiumio/quati/pull/82) — feat(core): offer request-matched skills in Code Mode (@claudiumio)\n- [#83](https://github.com/claudiumio/quati/pull/83) — feat(desktop): stand the quati up to rest and wag its tail (@claudiumio)\n- [#84](https://github.com/claudiumio/quati/pull/84) — fix(desktop): draw the settings icon as a six-tooth gear (@claudiumio)\n- [#85](https://github.com/claudiumio/quati/pull/85) — feat(desktop): put the sidebar's menu on one line (@claudiumio)\n- [#86](https://github.com/claudiumio/quati/pull/86) — feat(desktop): round the window's cards to one shared radius (@claudiumio)\n- [#87](https://github.com/claudiumio/quati/pull/87) — feat(desktop): let the sidebar title lead each row (@claudiumio)\n- [#88](https://github.com/claudiumio/quati/pull/88) — feat(prs): show what a pull request still needs in one card (@claudiumio)\n- [#89](https://github.com/claudiumio/quati/pull/89) — feat(prs): filter the pull requests that need me (@claudiumio)\n- [#90](https://github.com/claudiumio/quati/pull/90) — feat(desktop): show the selected pull request tab open with its title (@claudiumio)\n- [#91](https://github.com/claudiumio/quati/pull/91) — feat(desktop): put effort in the model trigger tail (@claudiumio)\n",
     "targets": {
       "macos-arm64": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-29-macos-arm64.zip",
-        "size": 189837636,
-        "sha256": "0f74fba3e8d196746a25a27375623e72764e776a2b206103c137fe89fe39d6cd",
-        "signature": "KI1qqQ7pgF+xVa+FCM/z/y6EptO4dgbK/eI/IDQ36yKcVGSRkrMsJ3dKsMAObqYEXxna+qT6kFd1TB81jrQpDA=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-56-macos-arm64.zip",
+        "size": 189865418,
+        "sha256": "aafcc40ca7a99c4b674e6419e185ffc6418bfc6b5f0eabaa90b39ed526a48f66",
+        "signature": "ZyTNwKsnYONZ6+Amhz81OhMY5sq9ndz3KNyRi/kUa2HG4h3ry01yeZWfVKo8PGnxXK2lu0em+MqyatkuO8A7CA=="
       },
       "macos-arm64-dmg": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-29-macos-arm64.dmg",
-        "size": 142740895,
-        "sha256": "c6af95ae237eb60b5b41f0967543bc2841052917f3b401c6fc5a971317f01876",
-        "signature": "6BP+0Z+9sy/1+5I4eLIecL2YgAkPjDe1Q7BengEgvahSX0TyIX303ap3Q0UEkXUn1gHKgX5PiwUVQbi1JjrMCw=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-56-macos-arm64.dmg",
+        "size": 142787599,
+        "sha256": "9f511b1caf9d0bb4d1d13e97491a7664fa484244a36ede3061914895a5bb1cd1",
+        "signature": "O4ois7qWwPzXzOpIkn69iiS7WQVi6jUVD/6JjsCY3jS5xtPcZK1TRzUF8ht6LOwFqEt+NwZnMRJ0NrbB5mmvCA=="
       },
       "windows-x64": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-29-windows-x64.zip",
-        "size": 209130085,
-        "sha256": "51cf6918c773301a9b8d0c699abdb21e77a1012a949dfc7d1da10cac48bf5a20",
-        "signature": "XvZqen3EPMB8xrtLkqNG6BZCvfDoDjNprR5ILOw644t3oYo2mFx9juLklKu90i5CK6bWzU/RZE2g/Hl/v0koAw=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-56-windows-x64.zip",
+        "size": 209166418,
+        "sha256": "784fd62031bea47f1ae6b70de90061a63f8c3f6cbaf44314e4bb9742edcb7f5e",
+        "signature": "z7Zzuq+3pBw7CEuqYLH8vDHMnzRQAaAEkLQoLrI5CZEbTBQ2mwAalssCELJuEka5jVOHC+BBG+45sYCtQMenCA=="
       },
       "windows-x64-setup": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-29-windows-x64-setup.exe",
-        "size": 210184704,
-        "sha256": "91b098a38f6fcb989d16a86dafc2ee654cafcf9ab9eb3dcf321c3ab4a0959249",
-        "signature": "vwBi1m7AnBQHX6QGIeC5I9zHPX3M1fNVmpcZoEzAL9nSy4Df+GReOxCQ7f6gbGozEa9Kr2Qc9hUdkS871lTlDg=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-56-windows-x64-setup.exe",
+        "size": 210221056,
+        "sha256": "dcb06cc2df7a2ddccfd6db19d7b682bf7bcd01b54a44e736917390d36af93f0d",
+        "signature": "U5xFkPX84ytSCHq8IKkwmViNyF5qc2jPwjNpTSF8hyH3uYxcNUg+AUUdppTSOG+P0gYCmwqvVQMSEs2LqSdEAg=="
       },
       "linux-x64-appimage": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-29-linux-x64.AppImage",
-        "size": 191080952,
-        "sha256": "fde547da73fd0bb6ff800e1f33c8067cf130dc4f119514c37cbe40177fa4cee9",
-        "signature": "DPIrmY1vyKUoZdcULen5b+84N7AsdRvuespN6Qa3loom0coLLqmfAMhfyJwZHTdnLua+8iX5GTX6jTsrtHj6BA=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-56-linux-x64.AppImage",
+        "size": 191101432,
+        "sha256": "900cdf5cc1f0e4ac4caf0bbcdd6cc6435cd068e3b187e610e83728a81800d3fa",
+        "signature": "Dp2izYzTlr2CPjgAb+Ux+Pb4z5NHUhzPe0eeG3txQ1le2m+Pz8ug5vf+0voOJsNrrp7+IqE2GLtP4drbHUgDDg=="
       },
       "linux-x64-deb": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-29-linux-x64.deb",
-        "size": 151338800,
-        "sha256": "882c52acfe17361e9d9e9fcf0c00ffd8afd6f590416e9dcb85d149825d76c144",
-        "signature": "/CIHBzAP9TenW4oVGUJd6dlK57ue3+3M2aodmQDYzuFDRrOSYthUwmDcpJq7bc/eh6STPParySx3pa2zaFp4DA=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-56-linux-x64.deb",
+        "size": 151305676,
+        "sha256": "7527e833b6b7ab4be905cbb511e79d922a4042bf81ba7a6cf512faacbe32f6c0",
+        "signature": "5h7CgFBfZ8Vz/Bw1WwQFjqkhedW6T0xc09jIoPYDt0H62sh42ILrWwR7wQxVOjA7Xjo1LohGsFT0KK/6rIgDCQ=="
       }
     }
   }
