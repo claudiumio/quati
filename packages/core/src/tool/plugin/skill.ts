@@ -7,6 +7,7 @@ import { FSUtil } from "@quati/util/fs-util"
 import { Flag } from "../../flag.js"
 import { Skill } from "../../skill.js"
 import { SkillSearch } from "../../skill/search.js"
+import { SessionMessage } from "../../session/message.js"
 import { Permission } from "../../permission.js"
 import { Session } from "../../session.js"
 import type { Tool } from "../../tool.js"
@@ -164,21 +165,26 @@ export const Plugin = {
         if (!flags.current().skill_lazy.enabled) return
         if (event.tools.execute === undefined || event.tools.skill !== undefined) return
         if (Option.isNone(sessions)) return
-        const recent = yield* sessions.value.messages({ sessionID: event.sessionID, type: "user", order: "desc", limit: 20 })
-        const byID = new Map(recent.map((message) => [message.id, message]))
-        const fresh: Array<typeof recent[number]> = []
+        const recent = yield* sessions.value
+          .messages({ sessionID: event.sessionID, type: "user", order: "desc", limit: 20 })
+          .pipe(Effect.orElseSucceed((): SessionMessage.User[] => []))
+        const texts: string[] = []
+        const loaded = new Set<Skill.ID>()
         for (let index = event.messages.length - 1; index >= 0; index--) {
           const message = event.messages[index]!
-          const stored = message.role === "user" ? byID.get(message.id) : undefined
-          if (stored === undefined) break
-          fresh.unshift(stored)
+          if (message.role !== "user" || message.id === undefined) break
+          const stored = recent.find((item) => item.type === "user" && String(item.id) === String(message.id))
+          if (stored?.type !== "user") break
+          texts.unshift(stored.text)
+          for (const skill of stored.skills ?? []) loaded.add(skill.id)
         }
-        const text = fresh.map((message) => message.text).join("\n")
+        const text = texts.join("\n")
         if (text.trim().length === 0) return
-        const loaded = new Set(fresh.flatMap((message) => message.skills ?? []))
         const candidates = SkillSearch.suggest(yield* skills.list(), text).filter((skill) => !loaded.has(skill.id))
         const matched = yield* Stream.fromIterable(candidates, { chunkSize: 1 }).pipe(
-          Stream.filterEffect((skill) => visible(skill, { sessionID: event.sessionID, agent: event.agent })),
+          Stream.filterEffect((skill) =>
+            visible(skill, { sessionID: event.sessionID, agent: event.agent }).pipe(Effect.orElseSucceed(() => false)),
+          ),
           Stream.take(3),
           Stream.runCollect,
         )
