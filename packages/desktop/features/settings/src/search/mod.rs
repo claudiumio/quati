@@ -317,6 +317,16 @@ fn build_index(s: &dyn SettingsHost, inputs: &cache::IndexInputs<'_>) -> Vec<Ent
             "mcp apps interactive views ui tools widgets",
         );
     }
+    if pages::experimental::skill_lazy_visible(s) {
+        add(
+            Page::Experimental,
+            "settings-skill-lazy",
+            key!("rune.settings.experimental.row.skillLazy.title"),
+            None,
+            Some(key!("rune.settings.experimental.row.skillLazy.description")),
+            "skills lazy search descriptions tokens context",
+        );
+    }
     add(Page::Experimental, "record-glitches", key!("rune.settings.developer.rewind.title"), Some(key!("rune.settings.developer.title")), None, "glitch record frames developer");
     for (tab, id, title, keywords) in [
         (ExtensionsTab::Mcps, "mcps", t!("settings.extensions.tab.mcps"), "model context protocol tools"),
