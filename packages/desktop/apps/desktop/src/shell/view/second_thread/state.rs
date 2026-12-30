@@ -128,8 +128,6 @@ pub(crate) struct DockLive {
     version: StdCell<Option<u64>>,
     /// A card pressed where the press carries no `Tx`; the next poll opens its thread.
     pressed: RefCell<Option<ThreadRef>>,
-    /// The docked card under the pointer.
-    hovered: RefCell<Option<ThreadRef>>,
 }
 
 pub(super) fn can_dock(s: &App) -> bool {
@@ -345,22 +343,27 @@ pub(super) fn focus(s: &mut App, thread: &ThreadRef, tx: &mut Tx) {
     s.open_session(&thread.server, &thread.id, tx);
 }
 
-pub(super) fn note_hover(s: &App, thread: &ThreadRef, inside: bool) {
-    let mut hovered = s.kernel.slots.untracked(&DOCK_LIVE).hovered.borrow_mut();
-    if inside {
-        *hovered = Some(thread.clone());
-    } else if hovered.as_ref() == Some(thread) {
-        *hovered = None;
+/// The docked card key a timeline action belongs to, or `None` for the routed card. Keyboard
+/// actions follow the focused element; pointer actions follow the hovered card.
+pub(crate) fn docked_origin(by_keys: bool, docked_keys: &[String], within: impl Fn(&str) -> bool, hovered: impl Fn(&str) -> bool) -> Option<String> {
+    if by_keys {
+        return docked_keys.iter().find(|key| within(key)).cloned();
     }
+    docked_keys.iter().find(|key| hovered(key)).cloned()
 }
 
-/// Focuses the docked card under the pointer. Timeline actions that carry no session act on the
-/// routed one, so they call this first.
+/// Focuses the docked card a timeline action came from. Timeline actions that carry no session act
+/// on the routed one, so they call this first.
 pub(crate) fn focus_hovered(s: &mut App, tx: &mut Tx) {
-    let Some(thread) = s.kernel.slots.untracked(&DOCK_LIVE).hovered.borrow().clone() else { return };
-    if current(s).is_some_and(|grid| grid.threads().any(|docked| *docked == thread)) {
-        focus(s, &thread, tx);
-    }
+    let docked: Vec<(String, ThreadRef)> = current(s)
+        .into_iter()
+        .flat_map(|grid| grid.threads().cloned().collect::<Vec<_>>())
+        .map(|thread| (super::card_uid(&thread), thread))
+        .collect();
+    let keys: Vec<String> = docked.iter().map(|(key, _)| key.clone()).collect();
+    let origin = docked_origin(tx.by_keys(), &keys, |key| tx.focus_within(key), |key| tx.is_hovered(key));
+    let Some((_, thread)) = origin.and_then(|origin| docked.into_iter().find(|(key, _)| *key == origin)) else { return };
+    focus(s, &thread, tx);
 }
 
 pub(super) fn focus_later(s: &App, thread: &ThreadRef) {
@@ -550,6 +553,21 @@ mod tests {
         drag.step(Event::Down { uid: "a", thread: thread("ses_b") });
         assert_eq!(drag.step(Event::Up { cancelled: false }), Effect::None);
         assert_eq!(drag, DockDrag::Idle);
+    }
+
+    #[test]
+    fn keyboard_action_ignores_pointer_hovered_card_and_follows_focus() {
+        let a = super::super::card_uid(&thread("ses_a"));
+        let b = super::super::card_uid(&thread("ses_b"));
+        let keys = vec![a.clone(), b.clone()];
+        // Pointer rests on b while keyboard acts in a's timeline: follows a, not b.
+        assert_eq!(docked_origin(true, &keys, |k| k == a, |_| true), Some(a));
+        // Keyboard acts on the routed card's pill while the pointer rests on b: stays on the routed card.
+        assert_eq!(docked_origin(true, &keys, |_| false, |_| true), None);
+        // Pointer click inside docked card b still focuses b.
+        assert_eq!(docked_origin(false, &keys, |_| false, |k| k == b), Some(b));
+        // Pointer action outside every docked card stays on the routed card.
+        assert_eq!(docked_origin(false, &keys, |_| false, |_| false), None);
     }
 
     #[test]

@@ -12,7 +12,7 @@ pub(crate) use state::{
     over_target, scene_drag, shown_on_server, split_content_width, take_press,
 };
 use grid::GAP;
-use state::{DOCK_DRAG, DOCK_LIVE, DockDrag, can_dock, cell_of, close, close_focused, current, focus, focus_later, is_active_server, note_hover, note_main};
+use state::{DOCK_DRAG, DOCK_LIVE, DockDrag, can_dock, cell_of, close, close_focused, current, focus, focus_later, is_active_server, note_main};
 
 use quati_i18n::t;
 use quati_kit::model::{Message, Part, Transcript};
@@ -218,6 +218,10 @@ fn thread_title(s: &App, thread: &ThreadRef) -> String {
         .unwrap_or_else(missing_title)
 }
 
+pub(super) fn card_uid(thread: &ThreadRef) -> String {
+    format!("second-thread-{}-{}", thread.server.as_str(), thread.id)
+}
+
 fn close_button(p: &Pal, key: String) -> El {
     let label = t!("rune.secondThread.close");
     row()
@@ -270,7 +274,7 @@ pub(super) fn focused_close(s: &App, p: &Pal) -> Option<El> {
 fn dock_panel(s: &App, p: &Pal, thread: &ThreadRef, card_w: f32, under_toggle: bool) -> El {
     let DockView { present, project, title, lines } = dock_view(s, thread);
     let has_project = project.is_some();
-    let uid = format!("second-thread-{}-{}", thread.server.as_str(), thread.id);
+    let uid = card_uid(thread);
     let toggle_w = if under_toggle && !crate::panels::view::toggle_in_strip(s) { 36.0 } else { 0.0 };
     let (press_uid, press_thread, close_thread) = (uid.clone(), thread.clone(), thread.clone());
     let header = row()
@@ -306,11 +310,10 @@ fn dock_panel(s: &App, p: &Pal, thread: &ThreadRef, card_w: f32, under_toggle: b
     } else {
         dock_body(p, present, &lines, (card_w - DOCK_BODY_X * 2.0).max(200.0))
     };
-    let (body_thread, hover_thread) = (thread.clone(), thread.clone());
+    let body_thread = thread.clone();
     cell_box(col().key(uid.clone()))
         .w_full()
         .on_background_press(move |s: &mut App| focus_later(s, &body_thread))
-        .on_hover_change(move |s: &mut App, inside, _tx: &mut rune::Tx| note_hover(s, &hover_thread, inside))
         .child(header)
         .child(body)
         .children(present.then(|| reply_box(s, p, &uid, thread)))
