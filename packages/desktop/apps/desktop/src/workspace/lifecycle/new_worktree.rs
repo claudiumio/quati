@@ -6,7 +6,7 @@
 
 pub(crate) mod split;
 
-pub use quati_feature_workspace_tools::new_worktree::{NewWorktree, TriggerBranch};
+pub use quati_feature_workspace_tools::new_worktree::NewWorktree;
 use quati_feature_workspace_tools::new_worktree::NewWorktreeHost;
 
 use std::cell::Cell;
@@ -644,16 +644,6 @@ impl App {
             let picker_changed = split::ready_module(self).is_some_and(|m| (m.poll_branch_picker)(self, now, tx));
             split_changed || picker_changed
         }
-    }
-}
-
-pub fn trigger(s: &App, p: &Pal, current: TriggerBranch<'_>) -> El {
-    #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
-    { (split::eager_module().trigger)(s, p, current) }
-    #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
-    match split::lazy::ready_tracked(s) {
-        Some(m) => (m.trigger)(s, p, current),
-        None => split::actions::unloaded_trigger(s, p, current),
     }
 }
 

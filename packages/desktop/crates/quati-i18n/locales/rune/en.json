@@ -1002,5 +1002,14 @@
   "rune.quati.diff.novo": "Added",
   "rune.quati.diff.apagado": "Deleted",
   "rune.quati.diff.renomeado": "Renamed",
-  "rune.quati.diff.copiado": "Copied"
+  "rune.quati.diff.copiado": "Copied",
+  "rune.quati.bandeja.aria": "Project and context",
+  "rune.quati.bandeja.projeto": "Project",
+  "rune.quati.bandeja.onde": "Where to work",
+  "rune.quati.bandeja.local": "Local",
+  "rune.quati.bandeja.worktree": "Worktree",
+  "rune.quati.bandeja.local.dica": "In the project folder",
+  "rune.quati.bandeja.worktree.dica": "In a separate copy",
+  "rune.quati.bandeja.contexto": "Context: {{pct}} · {{tokens}} tokens · {{cost}}",
+  "rune.quati.bandeja.contextoSemCusto": "Context: {{pct}} · {{tokens}} tokens"
 }

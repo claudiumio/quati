@@ -747,7 +747,7 @@ pub(in crate::shell::view) fn composer_dock_with(
             Some(dh) => { let mut hex = [0u8; 16]; with_prefixed_key("composer-body-dock-", hex_u64(dh, &mut hex), build_body) }
         }
     };
-    dock.children(queue).children(above).children(plugin_before).children(quati).child(body)
+    dock.children(queue).children(above).children(plugin_before).children(quati).child(body).children((!missing).then(|| super::super::bandeja::session(s, p)))
 }
 
 /// Retained palette guard paired with [`super::AttachQueueUntrackedGuard`] so deferred retained

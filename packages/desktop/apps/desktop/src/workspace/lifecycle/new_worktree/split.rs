@@ -3,7 +3,7 @@
 //! project/session-history browser overlay (`shell/view/home/browse`).
 //!
 //! `fulltext` was already compiled out of `wasm32` in `#73926`, and `rune_mcp` remains eager.
-//! Lightweight state slots (`NEW_WORKTREE`, `HOME_SEARCH`, `FULLTEXT`), `TriggerBranch`,
+//! Lightweight state slots (`NEW_WORKTREE`, `HOME_SEARCH`, `FULLTEXT`),
 //! `has_listed_worktree`, `project_sessions.affects`, synchronous empty-query and closed-browser
 //! fast paths, and `start_write` stay in `main.wasm` with zero `dyn NewWorktreeHost` or
 //! `dyn HomeSearchHost` vtable references. On native desktop and unsplit web builds,

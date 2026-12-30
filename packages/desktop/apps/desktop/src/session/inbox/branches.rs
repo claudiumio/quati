@@ -400,8 +400,8 @@ impl Branches {
         }
     }
 
-    /// Queues a branch lookup once for an explicit draft on screen (`Route::Draft(_)`), without
-    /// retrying `Failed` on every poll.
+    /// Queues a branch lookup once for an explicit draft or active session on screen
+    /// (`Route::Draft(_)` / `Route::Session`), without retrying `Failed` on every poll.
     pub(super) fn enqueue_draft(&mut self, server: &ServerKey, dir: Option<String>) {
         if let Some(dir) = dir { self.enqueue_one(server, dir, false); }
     }

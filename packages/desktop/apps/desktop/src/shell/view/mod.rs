@@ -17,6 +17,7 @@ use crate::palette::{Elevate as _, Pal, pal};
 use crate::{App, Route, TabStatus};
 use crate::pickers::Kind;
 
+mod bandeja;
 mod chrome;
 mod composer;
 mod draft;
