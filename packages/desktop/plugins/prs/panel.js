@@ -32,6 +32,14 @@ const groups = {
 const tones = {
     APPROVED: "status-success", REVIEW_REQUIRED: "status-warning", CHANGES_REQUESTED: "status-danger",
 };
+const decisions = {
+    APPROVED: ["circle-check", "status-success"], REVIEW_REQUIRED: ["clock", "text-weak"], CHANGES_REQUESTED: ["comment", "status-danger"],
+};
+// Why a pull request waits for the reader.
+const needs = {
+    review: ["eye", "accent"], failed: ["circle-x", "status-danger"], changes: ["comment", "status-danger"],
+    reply: ["comment", "accent"], ready: ["circle-check", "status-success"],
+};
 // GitHub alert quotes, drawn with the app's callout tokens and a label in the reader's language.
 const alerts = {
     note: ["info", "status-info", "status-info-bg", "alert.note"],
@@ -109,6 +117,16 @@ function numberChip(pr) {
     ]);
 }
 
+// The pull request's number and state in one seal, as its header reads.
+function seal(pr, t) {
+    const look = statuses[client.stateOf(pr)] || null;
+    const text = { size: 13, lineHeight: 20, weight: "semibold", color: look ? look[1] : "text-weak", noWrap: true };
+    const nodes = [ui.text(`#${pr.number}`, { ...text, tabular: true })];
+    if (look) nodes.unshift(ui.icon(look[0], { size: 15, color: look[1] }));
+    if (look) nodes.push(ui.text(t(look[2]), text));
+    return ui.row({ key: "seal", shrink: false, align: "center", gap: 5, radius: 6, fill: look ? look[3] : "surface-1", px: 8, py: 3 }, nodes);
+}
+
 function branch(pr) {
     return ui.row({ ...flex, align: "center", gap: 5 }, [
         ui.icon("branch", { size: 13, color: "icon-weak" }),
@@ -152,37 +170,83 @@ function list(panel, rows, narrow) {
     return nodes;
 }
 
+// One line of the status card, as tall as every other.
+function statusRow(props, nodes) {
+    return ui.row({ ...row, px: 12, h: 38, ...props }, nodes);
+}
+
+// GitHub does not always say who asked for the changes.
+function needText(need, t) {
+    return need.kind === "changes" && !need.name ? t("changes") : t(`need.${need.kind}`, need);
+}
+
+// What the pull request still needs, its review and its checks, in that order.
+function status(panel, pr) {
+    const { t } = panel;
+    const nodes = [];
+    const need = client.need(pr);
+    if (need) {
+        const [icon, color] = needs[need.kind];
+        const text = needText(need, t);
+        const go = {
+            files: () => panel.open({ ...panel.state.route, tab: "files", page: 1 }),
+            comments: () => panel.open({ ...panel.state.route, tab: "comments", page: 1 }),
+            github: () => panel.external(pr),
+        }[need.go];
+        const line = [
+            ui.icon(icon, { size: 14, color }),
+            ui.text(text, { ...flex, size: 13, weight: "medium", color, truncate: true, help: text }),
+        ];
+        if (go) line.push(ui.icon(need.go === "github" ? "arrow-up-right" : "chevron-right", { size: 14, color: "icon-weak" }));
+        nodes.push(statusRow(go ? { ...interactive, key: "need", label: text, onPress: go } : { key: "need" }, line));
+    }
+    const decision = decisions[pr.reviewDecision];
+    if (decision) {
+        const who = client.reviewer(pr);
+        nodes.push(statusRow({ key: "review" }, [
+            ui.icon(decision[0], { size: 14, color: decision[1] }),
+            ui.text(t("review"), { ...flex, size: 13, weight: "medium", truncate: true }),
+            ui.text(who ? `${t(reviews[pr.reviewDecision])} · @${who}` : t(reviews[pr.reviewDecision]), { ...meta, color: decision[1], truncate: true, shrink: true, minW: 0 }),
+        ]));
+    }
+    nodes.push(checks(panel, pr.statusCheckRollup || []));
+    return ui.col({ w: "full", radius: 8, fill: "surface-1", border: "border-weak", borderWidth: 1 },
+        nodes.flatMap((node, index) => (index ? [line(), node] : [node])));
+}
+
 function checks(panel, items) {
     const { state, t } = panel;
+    if (!items.length) return statusRow({ key: "checks" }, [
+        ui.icon("circle-ban-sign", { size: 14, color: "icon-weak" }),
+        ui.text(t("checks"), { ...flex, size: 13, weight: "medium", truncate: true }), ui.text(t("noChecks"), meta),
+    ]);
     const expanded = state.expanded === "checks";
-    const counts = [];
-    const labels = [];
-    const details = [];
-    for (const group of Object.keys(groups)) {
-        const matches = items.filter((item) => client.checkGroup(item) === group);
-        if (!matches.length) continue;
-        const [icon, color] = groups[group];
-        const tip = `${t(group)}: ${matches.length}`;
-        labels.push(tip);
-        counts.push(ui.row({ align: "center", gap: 4, help: tip }, [
-            ui.icon(icon, { size: 14, color }), stat(String(matches.length), "text-base"),
-        ]));
-        if (!expanded) continue;
-        for (const check of matches) {
-            details.push(ui.row({ ...row, py: 3, px: 10 }, [
-                ui.icon(icon, { size: 14, color }),
-                ui.text(check.name || check.context, { ...flex, size: 13, wrap: true }),
-                ui.text(t(group), { ...meta, help: check.conclusion || check.state || check.status }),
-            ]));
-        }
-    }
-    return ui.col({ w: "full", gap: 4, radius: 7, fill: "surface-1", pb: expanded ? 8 : 0 }, [
-        ui.row({
-            ...row, ...interactive, key: "checks", px: 10, h: 38, label: `${t("checks")} · ${labels.join(", ")}`,
-            onPress: () => panel.toggle("checks"),
+    const found = Object.keys(groups)
+        .map((group) => [group, items.filter((item) => client.checkGroup(item) === group)])
+        .filter(([, matches]) => matches.length);
+    // Only the first group that did not pass is spelled out: a bare icon and number do not say
+    // that a check was skipped.
+    const spelled = found.find(([group]) => group !== "passed")?.[0];
+    const counts = found.map(([group, matches]) => {
+        const words = t(`count.${group}`, { count: matches.length });
+        return ui.row({ align: "center", shrink: false, gap: 4, help: words }, [
+            ui.icon(groups[group][0], { size: 14, color: groups[group][1] }),
+            stat(group === spelled ? words : String(matches.length), "text-base"),
+        ]);
+    });
+    const details = !expanded ? [] : found.flatMap(([group, matches]) => matches.map((check) =>
+        ui.row({ ...row, py: 3, px: 12 }, [
+            ui.icon(groups[group][0], { size: 14, color: groups[group][1] }),
+            ui.text(check.name || check.context, { ...flex, size: 13, wrap: true }),
+            ui.text(t(group), { ...meta, help: check.conclusion || check.state || check.status }),
+        ])));
+    return ui.col({ w: "full", pb: expanded ? 8 : 0 }, [
+        statusRow({
+            ...interactive, key: "checks", onPress: () => panel.toggle("checks"),
+            label: `${t("checks")} · ${found.map(([group, matches]) => t(`count.${group}`, { count: matches.length })).join(", ")}`,
         }, [
             ui.icon(expanded ? "chevron-down" : "chevron-right", { size: 14, color: "icon-base" }),
-            ui.text(t("checks"), { ...flex, weight: "medium", truncate: true }), ...counts,
+            ui.text(t("checks"), { ...flex, size: 13, weight: "medium", truncate: true }), ...counts,
         ]),
         ...details,
     ]);
@@ -340,13 +404,20 @@ function section(label) {
 
 function summary(panel, pr) {
     const { t } = panel;
-    const nodes = [ui.row(row, [
-        ui.icon("file-document", { size: 15, color: "icon-weak" }),
-        ui.text(`${t("files")} · ${pr.changedFiles}`, { ...flex, weight: "medium" }), changes(pr),
-    ])];
-    if (pr.reviewDecision) nodes.push(ui.text(t(reviews[pr.reviewDecision] || "required"), { ...meta, weight: "medium" }));
-    if (pr.statusCheckRollup?.length) nodes.push(checks(panel, pr.statusCheckRollup));
-    if (pr.body) nodes.push(line(), section(t("description")), ...prose(panel, pr.body, 14));
+    const nodes = [status(panel, pr)];
+    if (pr.body) {
+        const body = prose(panel, pr.body, 14);
+        // shortcut: judged by its length, since a plugin cannot measure what it draws. A short
+        // body made of tall images stays whole.
+        const long = pr.body.length > 700 || pr.body.split("\n").length > 14;
+        const folded = long && !panel.state.described;
+        nodes.push(section(t("description")));
+        nodes.push(folded ? ui.col({ key: "description", w: "full", gap: 14, maxH: 168, clip: true }, body) : ui.col({ key: "description", w: "full", gap: 14 }, body));
+        if (long) nodes.push(ui.button({
+            key: "describe", text: t(folded ? "descriptionMore" : "descriptionLess"), variant: "ghost", size: "small",
+            onPress: () => panel.toggle("description"),
+        }));
+    }
     const events = client.timeline(pr);
     nodes.push(line(), section(`${t("discussion")} · ${events.length}`));
     events.forEach((item, index) => {
@@ -416,14 +487,14 @@ function render(panel, canChat, width, branchPr) {
     const { state, open, t } = panel;
     const route = state.route;
     const ready = state.kind === "ready";
-    const pr = ready && route.tab === "summary" ? state.data : route.pr || null;
+    const pr = route.pr || null;
     const narrow = width < 420;
     const inset = narrow ? 12 : 18;
     const rows = ready && !pr ? client.filter(state.data?.items ?? [], state.data?.branch, panel.search.Text()) : [];
     const linkable = pr && pr.url ? pr : null;
     const bar = [];
     if (pr) {
-        bar.push(numberChip(pr));
+        bar.push(seal(pr, t));
     } else {
         bar.push(ui.text(t("panelTitle"), heading));
         if (ready) bar.push(stat(String(rows.length), "text-weak"));
@@ -444,11 +515,12 @@ function render(panel, canChat, width, branchPr) {
         const isLinked = panel.linkedTo(linkable);
         bar.push(narrow
             ? ui.iconButton({
-                key: "link", icon: isLinked ? "check" : "plus", label: t(isLinked ? "unlink" : "link"), pressed: isLinked,
+                key: "link", icon: isLinked ? "check" : "link", label: t(isLinked ? "unlink" : "link"), pressed: isLinked,
                 onPress: () => (isLinked ? panel.unlink() : panel.link(linkable)),
             })
             : ui.button({
-                key: "link", text: t(isLinked ? "unlink" : "link"), icon: isLinked ? "check" : "plus",
+                key: "link", text: t(isLinked ? "linkedShort" : "link"), icon: isLinked ? "check" : "link",
+                label: t(isLinked ? "unlink" : "link"), help: t(isLinked ? "unlink" : "link"),
                 variant: isLinked ? "ghost-muted" : "ghost", size: "small",
                 onPress: () => (isLinked ? panel.unlink() : panel.link(linkable)),
             }));
@@ -460,21 +532,18 @@ function render(panel, canChat, width, branchPr) {
     if (pr) {
         // The title shows while GitHub answers; its details once the answer is in.
         header.push(ui.text(pr.title || `#${pr.number}`, { ...heading, wrap: true, maxLines: 3, help: pr.title || `#${pr.number}` }));
-        if (ready) {
-            const look = statuses[client.stateOf(pr)] || null;
-            const info = [];
-            if (look) info.push(ui.icon(look[0], { size: 15, color: look[1] }), stat(t(look[2]), look[1]));
-            info.push(ui.text(`@${pr.author?.login || "—"}`, { ...meta, maxW: 145, truncate: true }));
-            if (panel.linkedTo(pr)) info.push(stat(t("linkedShort"), "text-interactive"));
-            if (!narrow && pr.headRefName) info.push(branch(pr));
-            header.push(ui.row(row, info));
-            if (narrow && pr.headRefName) header.push(ui.row(row, [branch(pr)]));
+        if (pr.headRefName) {
+            const totals = pr.changedFiles == null ? [] : [changes(pr)];
+            const author = ui.text(`@${pr.author?.login || "—"}`, { ...meta, maxW: 145, truncate: true });
+            if (narrow) header.push(ui.row(row, [author, ui.row({ grow: 1 }, []), ...totals]), ui.row(row, [branch(pr)]));
+            else header.push(ui.row(row, [author, branch(pr), ...totals]));
         }
     }
+    const counts = { files: pr?.changedFiles, comments: pr?.attention?.threads.length };
     const tabs = pr ? ["summary", "files", "comments"] : ["open", "merged", "closed"];
     header.push(ui.tabs({
         key: pr ? "detail" : "filters", variant: "underline", size: narrow ? "small" : "normal", value: route.tab,
-        items: tabs.map((id) => ({ id, label: t(id) })),
+        items: tabs.map((id) => ({ id, label: t(id), badge: counts[id] ? String(counts[id]) : undefined })),
         onChange: (event) => open({ ...route, tab: event.value, page: 1 }),
     }));
     if (!route.pr) header.push(ui.col({ w: "full", radius: 7, fill: "surface-1", border: "border-weak", borderWidth: 1 }, [
@@ -486,7 +555,7 @@ function render(panel, canChat, width, branchPr) {
             "circle-exclamation", { text: t("retry"), run: () => open(route) },
         )]
         : !pr ? list(panel, rows, narrow)
-        : route.tab === "summary" ? summary(panel, pr)
+        : route.tab === "summary" ? summary(panel, state.data)
         : page(panel, state.data);
     const prose = pr && route.tab !== "files";
     return ui.col({ w: "full", h: "full" }, [

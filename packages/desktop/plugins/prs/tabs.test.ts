@@ -47,6 +47,7 @@ function desktop() {
     let view: any = null;
     let apiComments: any[] = [];
     let threads: any[] = [];
+    let viewer: any = null;
     const rendered: any[] = [];
     const services: Record<string, any> = {
         App: { Platform: "macos" },
@@ -65,7 +66,7 @@ function desktop() {
                 if (args[0] === "api" && args[1] === "graphql") {
                     return {
                         ok: true,
-                        stdout: JSON.stringify({ data: { repository: { pullRequest: { reviewThreads: { nodes: threads } } } } }),
+                        stdout: JSON.stringify({ data: { viewer, repository: { pullRequest: { reviewThreads: { nodes: threads } } } } }),
                     };
                 }
                 if (args[0] === "api") return { ok: true, stdout: JSON.stringify(apiComments) };
@@ -165,6 +166,9 @@ function desktop() {
         },
         threads(list: any[]) {
             threads = list;
+        },
+        signedInAs(login: string) {
+            viewer = { login };
         },
         header() {
             contributions.slots.find((slot: any) => slot.id === "pull").render({}, { sessionId: "s1", directory: "/project", compact: false });
@@ -361,4 +365,74 @@ test("abrir o mesmo número em outro repositório recomeça a aba daquele PR", a
     await app.drain();
     expect(app.list()).toEqual([["main", "panelTitle"], ["pr-42", "#42 PR do repositório b"]]);
     expect(app.calls).toEqual([mine, other]);
+});
+
+const thread = (login: string, isResolved = false) => ({ isResolved, comments: { nodes: [{ databaseId: 1, author: { login } }] } });
+
+async function opened(app: ReturnType<typeof desktop>) {
+    app.links[0].open({ href: "https://github.com/acme/a/pull/42" });
+    app.render("pr-42");
+    await app.drain();
+    app.rendered.length = 0;
+    app.render("pr-42");
+    return {
+        keys: app.rendered.map((node: any) => node.props?.key).filter(Boolean),
+        texts: app.rendered.filter((node: any) => node.kind === "text").map((node: any) => node.props),
+        tabs: app.rendered.find((node: any) => node.kind === "tabs").props.items,
+        need: app.rendered.find((node: any) => node.props?.key === "need")?.props,
+    };
+}
+
+test("o cartão começa pelo que falta e leva à aba que responde", async () => {
+    const app = desktop();
+    app.signedInAs("ana");
+    app.threads([thread("bia"), thread("caio", true)]);
+    app.detail({
+        reviewDecision: "REVIEW_REQUIRED",
+        statusCheckRollup: [{ name: "lint", conclusion: "SUCCESS" }, { name: "mac", conclusion: "SKIPPED" }],
+    });
+    const view = await opened(app);
+    expect(view.texts).toContain("need.reply");
+    expect(view.texts).toContain("count.skipped");
+    expect(view.texts).not.toContain("count.passed");
+    expect(view.tabs.map((tab: any) => [tab.id, tab.badge])).toEqual([["summary", undefined], ["files", "1"], ["comments", "1"]]);
+    view.need.onPress();
+    await app.drain();
+    app.rendered.length = 0;
+    app.render("pr-42");
+    const tabs = app.rendered.find((node: any) => node.kind === "tabs").props;
+    expect(tabs.value).toBe("comments");
+    expect(tabs.items[1].badge).toBe("1");
+});
+
+test("verificação com falha abre a lista sozinha e o clique recolhe", async () => {
+    const app = desktop();
+    app.signedInAs("ana");
+    app.detail({ statusCheckRollup: [{ name: "linux-x64", conclusion: "FAILURE" }] });
+    const view = await opened(app);
+    expect(view.texts).toContain("need.failed");
+    expect(view.texts).toContain("linux-x64");
+    app.rendered.findLast((node: any) => node.props?.key === "checks").props.onPress();
+    app.rendered.length = 0;
+    app.render("pr-42");
+    expect(app.rendered.some((node: any) => node.props === "linux-x64")).toBe(false);
+});
+
+test("sem saber quem está no gh, o PR abre sem dizer que algo espera", async () => {
+    const app = desktop();
+    app.detail({ statusCheckRollup: [{ name: "linux-x64", conclusion: "FAILURE" }] });
+    const view = await opened(app);
+    expect(view.keys).toContain("checks");
+    expect(view.keys).not.toContain("need");
+});
+
+test("descrição longa recolhe e abre inteira", async () => {
+    const app = desktop();
+    app.detail({ body: "linha\n".repeat(30) });
+    await opened(app);
+    const description = () => app.rendered.findLast((node: any) => node.props?.key === "description").props;
+    expect(description().clip).toBe(true);
+    app.rendered.findLast((node: any) => node.props?.key === "describe").props.onPress();
+    app.render("pr-42");
+    expect(description().clip).toBeUndefined();
 });

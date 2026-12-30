@@ -2,7 +2,7 @@ const fields = "number,title,url,author,isDraft,isCrossRepository,headRefName,ba
 // A list row carries its own state and checks, so the list reads by what each pull request is,
 // not by the filter above it.
 const listFields = `${fields},state,statusCheckRollup`;
-const detailFields = `${fields},body,state,additions,deletions,changedFiles,reviewDecision,statusCheckRollup,comments,reviews,commits`;
+const detailFields = `${fields},body,state,additions,deletions,changedFiles,reviewDecision,statusCheckRollup,comments,reviews,commits,reviewRequests,latestReviews,mergeable`;
 
 function target(href) {
     const local = /^quati-pr:([1-9]\d{0,9})$/.exec(href);
@@ -102,19 +102,62 @@ function rollup(checks) {
     return null;
 }
 
+// Why an open pull request waits for the person signed in to gh, and the tab that answers it. Null
+// when it does not, or when GitHub did not say who that person is.
+function need(pr) {
+    if (stateOf(pr) !== "open" || !pr.attention?.viewer) return null;
+    const viewer = pr.attention.viewer;
+    if (pr.author?.login !== viewer) {
+        const asked = pr.reviewRequests?.some((request) => request.login === viewer);
+        return asked ? { kind: "review", go: "files" } : null;
+    }
+    const failed = (pr.statusCheckRollup || []).filter((check) => checkGroup(check) === "failed");
+    if (failed.length) return { kind: "failed", name: failed[0].name || failed[0].context, count: failed.length };
+    if (pr.reviewDecision === "CHANGES_REQUESTED") {
+        // Inline comments live in the Comments tab; a review written only in its body is in the PR on GitHub.
+        const inline = pr.attention.threads.some((login) => login !== viewer);
+        return { kind: "changes", name: reviewer(pr), go: inline ? "comments" : "github" };
+    }
+    const waiting = pr.attention.threads.find((login) => login !== viewer);
+    if (waiting) return { kind: "reply", name: waiting, go: "comments" };
+    const settled = rollup(pr.statusCheckRollup) !== "pending" && pr.mergeable !== "CONFLICTING";
+    if (pr.reviewDecision === "APPROVED" && settled) return { kind: "ready", go: "github" };
+    return null;
+}
+
+// Who gave the review decision a pull request carries.
+function reviewer(pr) {
+    return pr.latestReviews?.find((review) => review.state === pr.reviewDecision)?.author?.login || "";
+}
+
 function step(state, event) {
     if (event.type === "open") return { kind: "loading", route: event.route };
     if (event.type === "toggle") {
+        if (state.kind === "ready" && event.index === "description") return { ...state, described: !state.described };
         if (state.kind !== "ready" || state.route.tab !== (event.index === "checks" ? "summary" : "files")) return state;
         return { ...state, expanded: state.expanded === event.index ? null : event.index };
     }
     if (state !== event.request) return state;
     if (event.type === "failed") return { kind: "error", route: state.route, error: event.error };
-    const route = state.route.tab === "summary" ? { ...state.route, pr: reference(event.data) } : state.route;
-    return { kind: "ready", route, data: event.data, bytes: state.bytes };
+    if (state.route.tab !== "summary") return { kind: "ready", route: state.route, data: event.data, bytes: state.bytes };
+    // The header keeps its totals while the reader moves between the pull request's tabs.
+    const { additions, deletions, changedFiles, attention } = event.data;
+    return {
+        kind: "ready", data: event.data, bytes: state.bytes,
+        route: { ...state.route, pr: { ...reference(event.data), additions, deletions, changedFiles, attention } },
+        expanded: rollup(event.data.statusCheckRollup) === "failed" ? "checks" : null,
+    };
+}
+
+// The signed-in person and, for each unresolved thread, the last to speak in it.
+function attentionOf(viewer, pr) {
+    if (!viewer?.login) return null;
+    const open = (pr?.reviewThreads?.nodes || []).filter((thread) => !thread.isResolved);
+    return { viewer: viewer.login, threads: open.map((thread) => thread.comments?.nodes?.[0]?.author?.login || "ghost") };
 }
 
 async function load(Process, cwd, route, measure) {
+    let bytes = 0;
     async function gh(args) {
         const result = await Process.RunAsync({
             program: "gh", args, cwd, timeout: 30,
@@ -128,7 +171,8 @@ async function load(Process, cwd, route, measure) {
             if (message.includes("remote") || message.includes("not a git repository")) throw new Error("repository");
             throw new Error("unavailable");
         }
-        if (measure) measure(Buffer.byteLength(result.stdout, "utf8"));
+        bytes += Buffer.byteLength(result.stdout, "utf8");
+        if (measure) measure(bytes);
         return JSON.parse(result.stdout);
     }
 
@@ -150,7 +194,19 @@ async function load(Process, cwd, route, measure) {
     }
     const pr = route.pr;
     if (route.tab === "summary") {
-        return gh(["pr", "view", pr.url || String(pr.number), "--json", detailFields]);
+        const detail = gh(["pr", "view", pr.url || String(pr.number), "--json", detailFields]);
+        // Who is signed in and who spoke last in each open thread. The pull request still reads
+        // without it.
+        const [data, attention] = await Promise.all([
+            detail,
+            Promise.resolve(pr.url || detail.then((answer) => answer.url)).then(async (url) => {
+                const [, , host, owner, name] = url.split("/");
+                const query = "query($owner:String!,$name:String!,$number:Int!){viewer{login} repository(owner:$owner,name:$name){pullRequest(number:$number){reviewThreads(last:100){nodes{isResolved comments(last:1){nodes{author{login}}}}}}}}";
+                const answer = await gh(["api", "graphql", "--hostname", host, "-f", `query=${query}`, "-f", `owner=${owner}`, "-f", `name=${name}`, "-F", `number=${pr.number}`]);
+                return attentionOf(answer.data?.viewer, answer.data?.repository?.pullRequest);
+            }).catch(() => null),
+        ]);
+        return { ...data, attention };
     }
     // A tab opened from a badge or a link may know only the number: ask GitHub for the URL the
     // files and comments endpoints are built from.
@@ -186,4 +242,4 @@ async function load(Process, cwd, route, measure) {
         .sort((a, b) => timeOf(b.created_at) - timeOf(a.created_at));
 }
 
-module.exports = { load, step, current, filter, checkGroup, rollup, stateOf, target, reference, timeline };
+module.exports = { load, step, current, filter, checkGroup, rollup, stateOf, need, reviewer, target, reference, timeline };
