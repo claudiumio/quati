@@ -73,7 +73,7 @@ export function identity(input: {
 /** Stores a loaded skill body as searchable content sections, replacing the same skill's previous sections. */
 export const capture = Effect.fn("ContextIndexSkill.capture")(function* (input: {
   readonly index: Interface
-  readonly skill: Pick<Info, "id" | "name">
+  readonly skill: Pick<Info, "id" | "name" | "path">
   readonly content: string
   readonly approval?: {
     readonly resources: readonly string[]
@@ -91,6 +91,7 @@ export const capture = Effect.fn("ContextIndexSkill.capture")(function* (input: 
     .add({
       source: `skill:${input.skill.id}`,
       kind: "content",
+      path: input.skill.path,
       ...(stamp === undefined ? {} : { stamp }),
       chunks,
     })
