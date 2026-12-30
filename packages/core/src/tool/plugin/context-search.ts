@@ -4,6 +4,7 @@ import { ToolFailure } from "@quati/ai/effect"
 import type { Context } from "@quati/plugin/effect/plugin"
 import { Effect, Schema } from "effect"
 import { ContextIndex } from "../../context-index/service.js"
+import { ContextIndexSkill } from "../../context-index/skill.js"
 import { Flag } from "../../flag.js"
 import { Permission } from "../../permission.js"
 import { Skill } from "../../skill.js"
@@ -85,13 +86,25 @@ export const Plugin = {
                 Effect.gen(function* () {
                   if (!hit.source.startsWith("skill:")) return hit
                   const id = Skill.ID.make(hit.source.slice("skill:".length))
-                  if ((yield* skills.get(id)) === undefined) return undefined
+                  const skill = yield* skills.get(id)
+                  if (skill === undefined) return undefined
+                  const approval: {
+                    readonly resources: string[]
+                    readonly save: string[]
+                    readonly aliases?: Permission.Aliases
+                  } = yield* skills.approval(id)
+                  const current = ContextIndexSkill.identity({ skill, approval })
+                  if (current === undefined || hit.stamp !== current) return undefined
                   const denied = yield* permission
-                    .assertNotDenied({
-                      action: "skill",
-                      ...(yield* skills.approval(id)),
-                      ...Permission.invocation(context),
-                    })
+                    .assertNotDenied(
+                      {
+                        action: "skill",
+                        resources: approval.resources,
+                        save: approval.save,
+                        ...Permission.invocation(context),
+                      },
+                      approval.aliases === undefined ? undefined : { aliases: approval.aliases },
+                    )
                     .pipe(
                       Effect.as(false),
                       Effect.catchTag("Permission.BlockedError", () => Effect.succeed(true)),
@@ -103,13 +116,13 @@ export const Plugin = {
                           }),
                       ),
                     )
-                  return denied ? undefined : hit
+                  if (denied) return undefined
+                  const { stamp: _stamp, ...publicHit } = hit
+                  return publicHit
                 }),
               )
               const limit = input.limit ?? 8
-              const results = checked
-                .filter((hit): hit is ContextIndex.Hit => hit !== undefined)
-                .slice(0, limit)
+              const results = checked.filter((hit): hit is ContextIndex.Hit => hit !== undefined).slice(0, limit)
               return { output: { results } }
             })
           },

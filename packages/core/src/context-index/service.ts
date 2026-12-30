@@ -25,6 +25,8 @@ export type Hit = {
   readonly pointer?: Store.Pointer
   /** Exact stored text for a content hit, such as a skill section. */
   readonly content?: string
+  /** Version or identity captured with the source, so callers can check a hit against the current source. */
+  readonly stamp?: string
   /** The backing file changed or disappeared after indexing; its snippet and range can no longer be trusted. */
   readonly stale?: true
 }

@@ -54,11 +54,20 @@ export const Plugin = {
                 .pipe(Effect.mapError((error) => unableToLoad(input.id, error)))
               if (!skill) return yield* unableToLoad(input.id)
               return yield* Effect.gen(function* () {
-                yield* permission.assert({
-                  action: name,
-                  ...(yield* skills.approval(skill.id)),
-                  ...Permission.invocation(context),
-                })
+                const approval: {
+                  readonly resources: string[]
+                  readonly save: string[]
+                  readonly aliases?: Permission.Aliases
+                } = yield* skills.approval(skill.id)
+                yield* permission.assert(
+                  {
+                    action: name,
+                    resources: approval.resources,
+                    save: approval.save,
+                    ...Permission.invocation(context),
+                  },
+                  approval.aliases === undefined ? undefined : { aliases: approval.aliases },
+                )
                 const body = yield* skills.instructions(skill.id)
                 const { directory, output: content } = yield* Skill.prepare(
                   fs,
@@ -66,7 +75,7 @@ export const Plugin = {
                   yield* skills.files(skill.id),
                 )
                 if (flags.current().context_index.enabled) {
-                  yield* ContextIndexSkill.capture({ index, skill, content: body }).pipe(Effect.asVoid)
+                  yield* ContextIndexSkill.capture({ index, skill, content: body, approval }).pipe(Effect.asVoid)
                 }
                 return {
                   output: { directory, content },
