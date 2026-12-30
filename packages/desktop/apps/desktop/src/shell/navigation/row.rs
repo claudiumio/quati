@@ -689,13 +689,9 @@ fn render_session_row(
                 .child(stack)
                 .children(heard.map(|tab| crate::view::sidebar::pins::speaker_mark(p, tab)))
                 .children(sr.subagents.map(|view| subagent_toggle(p, sr, view)));
-            let row_el = if draggable {
-                pinned_drag(row_el, sr.uid(), drag_offset, drag_lifted)
-            } else if dock_draggable {
+            let row_el = if draggable { pinned_drag(row_el, sr.uid(), drag_offset, drag_lifted) } else if dock_draggable {
                 crate::view::second_thread::attach_row(row_el, sr.uid(), &info.server, &info.id)
-            } else {
-                row_el
-            };
+            } else { row_el };
             if muted || has_draft {
                 let tab_status = match sr.status {
                     Status::Working => Some(rune_kit::shell::TabItemStatus::Busy),
