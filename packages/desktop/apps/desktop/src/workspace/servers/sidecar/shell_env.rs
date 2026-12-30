@@ -435,8 +435,10 @@ fn load_nushell_env(shell: String) -> Option<BTreeMap<String, String>> {
     Some(env)
 }
 
-/// `loadShellEnv` (`packages/desktop/src/main/service/shell-env.ts:99-129`): tries `-il` first,
-/// returns `None` on timeout without falling back, falls back to `-l` on non-zero/error.
+/// `loadShellEnv` (`packages/desktop/src/main/service/shell-env.ts:99-129`): tries `-il` first and
+/// falls back to `-l`. Unlike official, a timeout falls back too: the result is kept for the whole
+/// run, so one slow `.zshrc` on a busy machine would leave the server and every plugin on the bare
+/// GUI `PATH`, unable to find tools such as `gh`.
 /// Unlike the legacy Electron implementation, probes frame output with NUL-delimited sentinels
 /// (`opencode#67777`) and Nushell is probed via [`load_nushell_env`] instead of returning `None`
 /// immediately (`opencode#70716`).
@@ -448,12 +450,32 @@ fn load_unix_shell_env() -> Option<BTreeMap<String, String>> {
     if is_nushell(&shell) {
         return load_nushell_env(shell);
     }
-    match probe_shell(&shell, &["-il", "-c", POSIX_PROBE_CMD]) {
-        Probe::Loaded(env) => Some(env),
-        Probe::Timeout => None,
-        Probe::Unavailable => match probe_shell(&shell, &["-l", "-c", POSIX_PROBE_CMD]) {
+    load_posix_env(&shell)
+}
+
+#[cfg(unix)]
+fn load_posix_env(shell: &str) -> Option<BTreeMap<String, String>> {
+    ["-il", "-l"].into_iter().find_map(|flags| {
+        match probe_shell(shell, &[flags, "-c", POSIX_PROBE_CMD]) {
             Probe::Loaded(env) => Some(env),
             Probe::Timeout | Probe::Unavailable => None,
-        },
+        }
+    })
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt as _;
+
+    #[test]
+    fn slow_interactive_shell_falls_back_to_login_shell() {
+        let shell = std::env::temp_dir().join(format!("quati-slow-shell-{}", std::process::id()));
+        let script = "#!/bin/sh\n[ \"$1\" = -il ] && exec sleep 30\nexport QUATI_TEST_LOGIN=yes\neval \"$3\"\n";
+        std::fs::write(&shell, script).unwrap();
+        std::fs::set_permissions(&shell, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let env = load_posix_env(shell.to_str().unwrap());
+        std::fs::remove_file(&shell).ok();
+        assert_eq!(env.unwrap().get("QUATI_TEST_LOGIN").map(String::as_str), Some("yes"));
     }
 }
