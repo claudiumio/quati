@@ -6718,22 +6718,53 @@ describe("SessionRunnerLLM", () => {
 
   const loopWarnings = (request: LLMRequest | undefined) =>
     request?.messages.filter((message) => JSON.stringify(message.content).includes("repeat the same calls")).length
+  const loopNotices = (request: LLMRequest | undefined) =>
+    request?.messages.filter((message) => JSON.stringify(message.content).includes("Loop detected")).length
 
-  scenario("warns about repeated tool calls, stops the turn, and starts over on a new message", function* (s) {
+  scenario("interrupts the first loop with a notice, stops the turn on the second, and starts over on a new message", function* (s) {
     s.experimental = new ConfigExperimental.Info({ tool_loop_guard: true })
     let count = 0
     yield* s.llm.serve(() => TestLLM.toolCall(`call-${++count}`, "echo", { text: "same" }))
 
     expect(yield* s.runPrompt("Loop").pipe(Effect.flip)).toMatchObject({ error: { type: "tool-loop" } })
-    expect(s.executions).toHaveLength(25)
-    expect(s.requests).toHaveLength(25)
+    expect(s.executions).toHaveLength(50)
+    expect(s.requests).toHaveLength(50)
     expect(loopWarnings(s.requests[2])).toBe(0)
     expect(loopWarnings(s.requests[3])).toBe(1)
-    expect(loopWarnings(s.requests[24])).toBe(1)
+    expect(loopNotices(s.requests[24])).toBe(0)
+    expect(loopNotices(s.requests[25])).toBe(1)
+    expect(loopNotices(s.requests[49])).toBe(1)
 
-    yield* s.llm.serve(() => TestLLM.text("Done", "done"))
-    yield* s.runPrompt("Try something else")
-    expect(s.requests).toHaveLength(26)
+    yield* s.llm.serve(() =>
+      ++count > 80 ? TestLLM.text("Done", "done") : TestLLM.toolCall(`call-${count}`, "echo", { text: "same" }),
+    )
+    yield* s.runPrompt("Keep going")
+    expect(s.executions).toHaveLength(80)
+    expect(loopNotices(s.requests.at(-1))).toBe(2)
+  })
+
+  scenario("lets an intended loop finish after the notice", function* (s) {
+    s.experimental = new ConfigExperimental.Info({ tool_loop_guard: true })
+    let count = 0
+    yield* s.llm.serve(() =>
+      ++count > 40 ? TestLLM.text("Done", "done") : TestLLM.toolCall(`call-${count}`, "echo", { text: "same" }),
+    )
+
+    yield* s.runPrompt("Poll 40 times")
+    expect(s.executions).toHaveLength(40)
+    expect(loopNotices(s.requests.at(-1))).toBe(1)
+  })
+
+  scenario("stops the turn when a different loop follows the notice", function* (s) {
+    s.experimental = new ConfigExperimental.Info({ tool_loop_guard: true })
+    let count = 0
+    yield* s.llm.serve(() => {
+      const text = ++count <= 25 ? "first" : count <= 35 ? `varied-${count}` : "second"
+      return TestLLM.toolCall(`call-${count}`, "echo", { text })
+    })
+
+    expect(yield* s.runPrompt("Loop").pipe(Effect.flip)).toMatchObject({ error: { type: "tool-loop" } })
+    expect(s.executions).toHaveLength(60)
   })
 
   scenario("counts repeated tool calls across a compaction", function* (s) {
@@ -6746,13 +6777,13 @@ describe("SessionRunnerLLM", () => {
         compacted = true
         return TestLLM.text("## Objective\n- Loop", "summary")
       }
-      if (count === 10 && !compacted) return TestLLM.failAfter(contextOverflow("prompt too long"))
+      if (count === 30 && !compacted) return TestLLM.failAfter(contextOverflow("prompt too long"))
       return TestLLM.toolCall(`call-${++count}`, "echo", { text: "same" })
     })
 
     expect(yield* s.runPrompt("Loop").pipe(Effect.flip)).toMatchObject({ error: { type: "tool-loop" } })
     expect(compacted).toBe(true)
-    expect(s.executions).toHaveLength(25)
+    expect(s.executions).toHaveLength(50)
   })
 
   scenario("does not count tool calls from turns that already ended", function* (s) {

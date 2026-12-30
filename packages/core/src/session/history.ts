@@ -441,17 +441,29 @@ export const incompleteAssistants = Effect.fn("SessionHistory.incompleteAssistan
 
 /**
  * The current turn's latest assistant messages, oldest first. Unlike the runner's history it does not stop at a
- * compaction, and it leaves media as refs.
+ * compaction, and it leaves media as refs. A synthetic message carrying `notice` also bounds the read, as `noticed` tells.
  */
 export const recentSteps = Effect.fn("SessionHistory.recentSteps")(function* (
   db: DatabaseService,
   sessionID: SessionSchema.ID,
   limit: number,
+  notice: string,
 ) {
   const start = yield* db
-    .select({ seq: SessionMessageTable.seq })
+    .select({ seq: SessionMessageTable.seq, type: SessionMessageTable.type })
     .from(SessionMessageTable)
-    .where(and(eq(SessionMessageTable.session_id, sessionID), inArray(SessionMessageTable.type, ["user", "idle"])))
+    .where(
+      and(
+        eq(SessionMessageTable.session_id, sessionID),
+        or(
+          inArray(SessionMessageTable.type, ["user", "idle"]),
+          and(
+            eq(SessionMessageTable.type, "synthetic"),
+            sql`json_extract(${SessionMessageTable.data}, '$.metadata.notice') = ${notice}`,
+          ),
+        ),
+      ),
+    )
     .orderBy(desc(SessionMessageTable.seq))
     .limit(1)
     .get()
@@ -470,7 +482,10 @@ export const recentSteps = Effect.fn("SessionHistory.recentSteps")(function* (
     .limit(limit)
     .all()
     .pipe(Effect.orDie)
-  return yield* Effect.forEach(yield* withParts(db, rows.toReversed()), decodeMessageRow, { concurrency: 1 })
+  return {
+    noticed: start?.type === "synthetic",
+    steps: yield* Effect.forEach(yield* withParts(db, rows.toReversed()), decodeMessageRow, { concurrency: 1 }),
+  }
 })
 
 /** The latest completed compaction, only if no assistant message has followed it. */
