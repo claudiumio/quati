@@ -222,12 +222,6 @@ impl Escala {
     }
 }
 
-/// Um rabo pequeno e quieto para o botão que abre a barra.
-pub fn medida(p: &Pal, niveis: &[String], atual: Option<usize>) -> El {
-    let e = Escala::de(niveis);
-    rabo_quieto(p.accent, p.text.alpha(0.2), atual.map_or(0, |i| e.acesos(i)), e.aneis(), 0.5)
-}
-
 /// O tamanho da barra com `k` pontos por pixel do desenho.
 pub fn tamanho_da_barra(k: f32) -> (f32, f32) { ((COSTAS + GRADE_DO_RABO.0) * k, 19.0 * k) }
 

@@ -1,7 +1,7 @@
 //! The pickers on screen: the toolbar's triggers, the open menu, and the layer a host mounts
 //! over its window ([`layer`]). The model picker is a dialog of its own ([`super::dialog`]).
 
-use quati_kit::model::{ModelRef, effort_label, is_default_effort};
+use quati_kit::model::ModelRef;
 use quati_ui::focus::FocusExt;
 use quati_ui::palette::Pal;
 use quati_ui::popover::{self as pop, MENU, Opt};
@@ -52,6 +52,9 @@ pub const TRIGGER_BADGE: rune::TextStyle = rune::TextStyle::new(11.0, 530.0)
     .lh(14.0)
     .tracking(0.05)
     .features("\"tnum\"");
+/// O que as quatro barras do esforço somam ao botão do modelo: 4 pt cada, 2 entre elas, e a folga
+/// de 6 antes dos nomes.
+pub const LARGURA_DAS_BARRAS: f32 = 4.0 * 4.0 + 3.0 * 2.0 + 6.0;
 
 /// Formats a remaining budget for the model trigger (`packages/app/src/usage/format.ts`,
 /// `opencode#66845`): `auto` drops cents on whole amounts; a sliver below a cent reads `<$0.01`.
@@ -139,6 +142,7 @@ struct ModelTriggerParts<'a> {
     provider: Option<&'a str>,
     model: &'a str,
     badge: Option<(&'a str, bool)>,
+    rings: Option<El>,
     chevron: bool,
 }
 
@@ -149,6 +153,7 @@ fn model_trigger_button(knobs: &rune_knobs::Knobs, p: &Pal, parts: ModelTriggerP
         provider,
         model,
         badge,
+        rings,
         chevron,
     } = parts;
     let (look, path) = chrome(knobs);
@@ -209,6 +214,17 @@ fn model_trigger_button(knobs: &rune_knobs::Knobs, p: &Pal, parts: ModelTriggerP
         }
         None => label,
     };
+    let body = match rings {
+        Some(rings) => row()
+            .key("model-rings")
+            .shrink()
+            .min_w(0.0)
+            .center_y()
+            .gap(6.0)
+            .child(body)
+            .child(rings),
+        None => body,
+    };
     let body = if go_badge(m) {
         row()
             .key("model-go")
@@ -243,6 +259,7 @@ pub fn model_trigger<S: PickerHost>(
     badge: Option<(&str, bool)>,
     chevron: bool,
 ) -> El {
+    let rings = super::quati::indicador(s, p);
     let button = model_trigger_button(
         s.knobs(),
         p,
@@ -251,12 +268,16 @@ pub fn model_trigger<S: PickerHost>(
             provider,
             model,
             badge,
+            rings,
             chevron,
         },
     );
     let mut current = model_path(super::presets::view::full_provider(s.pickers(), m), model);
     if let Some((words, _)) = badge {
         push_label_part(&mut current, words);
+    }
+    if let Some(nome) = super::quati::nome_do_esforco(s) {
+        push_label_part(&mut current, &format!("{}: {nome}", quati_i18n::t!("model.tooltip.reasoning")));
     }
     wrap(s, p, Kind::Model, &current, button)
 }
@@ -479,8 +500,8 @@ fn open<S: PickerHost>(s: &mut S, kind: Kind, tx: &mut Tx) {
     }
 }
 
-/// The agent, model and effort triggers for a toolbar with room for all of them: the
-/// agent's only when the host shows it, the effort's only for a model that has efforts.
+/// The agent and model triggers for a toolbar: the agent's only when the host shows it, and the
+/// model's with its effort in the tail it carries.
 pub fn triggers<S: PickerHost>(s: &S, p: &Pal) -> Vec<El> {
     let selected = s.selection();
     let model = selected.model;
@@ -518,9 +539,6 @@ pub fn triggers<S: PickerHost>(s: &S, p: &Pal) -> Vec<El> {
             .shrink()
             .min_w(0.0),
         );
-        if s.has_effort() {
-            out.push(effort_trigger(s, p, &model.variant, true));
-        }
         if let Some(sp) = speed_trigger(s, p, true) {
             out.push(sp);
         }
@@ -536,37 +554,6 @@ pub fn speed_trigger<S: PickerHost>(s: &S, p: &Pal, chevron: bool) -> Option<El>
     }
     let speed = s.current_speed()?;
     Some(trigger(s, p, Kind::Speed, &speed, p.muted, chevron))
-}
-
-#[inline(never)]
-fn effort_trigger_wrap(button: El, shown: bool) -> El {
-    let button = button.opacity_motion(rune::Anim::INSTANT);
-    let button = if shown {
-        button
-    } else {
-        button.group_opacity(0.0, 1.0)
-    };
-    // Plain wrapper so `button.group_opacity` inherits the composer's pointer-only hover group
-    // (while still showing on its own keyboard focus) and `shell_hidden` keeps its own opacity
-    // motion without overwriting `button`'s instant cut.
-    el().key("effort-slot").child(button)
-}
-
-/// The effort's button. "Default", the absence of a choice, shows only while the pointer is
-/// over the composer, keyboard focus is on the effort button itself, or its list is open
-/// (`editor.css:87`); it keeps its room meanwhile without leaking on prompt keyboard focus.
-pub fn effort_trigger<S: PickerHost>(s: &S, p: &Pal, variant: &str, chevron: bool) -> El {
-    let default = is_default_effort(variant);
-    let label = if default {
-        quati_i18n::t!("common.default").to_owned()
-    } else {
-        effort_label(variant)
-    };
-    let button = trigger(s, p, Kind::Effort, &label, p.muted, chevron);
-    let shown = quati_ui::style::hover_none()
-        || !default
-        || s.pickers().open() == Some(Kind::Effort);
-    effort_trigger_wrap(button, shown)
 }
 
 /// Invalidation key for `picker_menu_width`. Pinned `rune` does not publicly expose

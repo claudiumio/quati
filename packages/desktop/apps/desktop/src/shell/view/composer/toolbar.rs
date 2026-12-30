@@ -28,7 +28,6 @@ struct ToolbarModelMeta {
 }
 
 struct ToolbarMeasured {
-    default_effort: bool,
     agent: Option<String>,
     model_name: String,
     provider: Option<String>,
@@ -36,7 +35,6 @@ struct ToolbarMeasured {
     badge: Option<(String, bool)>,
     agent_w: Option<f32>,
     badge_w: f32,
-    effort_w: Option<f32>,
 }
 
 struct PendingToolbarMeta {
@@ -99,15 +97,6 @@ impl ToolbarModelMeta {
         let _ = (&*s.composer_ext.pickers.catalog, &*s.diag.knobs);
         self.measured.get_or_init(|| {
             let model = &self.selected.model;
-            let default_effort = model.variant.is_empty() || model.variant == "default";
-            let effort_w = self.has_effort.then(|| {
-                let effort: Cow<'static, str> = if model::is_default_effort(&model.variant) {
-                    Cow::Borrowed(t!("common.default"))
-                } else {
-                    Cow::Owned(model::effort_label(&model.variant))
-                };
-                narrow::text_w(effort.as_ref(), UI)
-            });
             let agent = self.show_agent.then(|| model::agent_label(&self.selected.agent));
             let model_name = s.composer_ext.pickers.model_name(model);
             let provider = if self.presets {
@@ -118,13 +107,15 @@ impl ToolbarModelMeta {
             let model_w = if self.presets {
                 quati_pickers::presets::view::trigger_label_w(s, |w| narrow::text_w(w, UI))
             } else {
-                quati_pickers::view::model_label_w(
+                let base = quati_pickers::view::model_label_w(
                     &s.diag.knobs,
                     model,
                     provider.as_deref(),
                     &model_name,
                     |w| narrow::text_w(w, UI),
-                )
+                );
+                let rings = if self.has_effort { quati_pickers::view::LARGURA_DAS_BARRAS } else { 0.0 };
+                [base[0] + rings, base[1] + rings]
             };
             let badge = resolve_badge(s, model, self.badge_stamp);
             let agent_w = agent.as_deref().map(|name| narrow::text_w(name, UI));
@@ -132,7 +123,6 @@ impl ToolbarModelMeta {
                 4.0 + 8.0 + narrow::text_w(b, quati_pickers::view::TRIGGER_BADGE)
             });
             ToolbarMeasured {
-                default_effort,
                 agent,
                 model_name,
                 provider,
@@ -140,7 +130,6 @@ impl ToolbarModelMeta {
                 badge,
                 agent_w,
                 badge_w,
-                effort_w,
             }
         })
     }
@@ -264,7 +253,8 @@ fn resolve_badge(
 }
 
 /// Builds the leading toolbar items and `room` spacer. In a narrow window its pickers fold, a step
-/// at a time (`narrow::Toolbar`), so Send never clips (p263).
+/// at a time (`narrow::Toolbar`), so Send never clips (p263). The model sits after the room, at the
+/// right of the line, with the tail that shows its effort inside the button.
 fn items_inner(
     s: &App,
     p: &Pal,
@@ -278,13 +268,7 @@ fn items_inner(
     let model = &meta.selected.model;
     let has_mic = crate::dictation::toolbar(s, p).is_some();
     let dictating = crate::dictation::is_active(s) || crate::dictation::has_error(s);
-    let shell_w = shell_exit_w(s);
-    let fold_with = |effort_w: Option<f32>| {
-        folds(scope, shell_w, m.agent_w, m.model_w, m.badge_w, effort_w, has_mic, dictating)
-    };
-    let fold = fold_with(m.effort_w.filter(|_| !m.default_effort));
-    let effort_shows =
-        meta.has_effort && fold.effort && (!m.default_effort || fold_with(m.effort_w) == fold);
+    let fold = folds(scope, shell_exit_w(s), m.agent_w, m.model_w, m.badge_w, has_mic, dictating);
     let agent = m.agent.as_deref().and_then(|name| match fold.agent {
         Agent::Name => Some(picker_trigger(s, p, Kind::Agent, name, p.muted, fold.chevrons)),
         Agent::Icon => Some(agent_icon(s, p, name)),
@@ -293,29 +277,6 @@ fn items_inner(
     let hidden = |el: El| crate::add_menu::shell_hidden(s, el);
     let mut out = vec![crate::add_menu::trigger(s, p)];
     out.extend(agent.map(hidden));
-    if meta.presets {
-        out.push(hidden(quati_pickers::presets::view::trigger(s, p, fold.chevrons).shrink().min_w(0.0)));
-    } else {
-        out.push(hidden(
-            quati_pickers::view::model_trigger(
-                s,
-                p,
-                model,
-                m.provider.as_deref(),
-                &m.model_name,
-                m.badge.as_ref().map(|(l, d)| (l.as_str(), *d)),
-                fold.chevrons,
-            )
-            .shrink()
-            .min_w(0.0),
-        ));
-        if effort_shows {
-            out.push(hidden(quati_pickers::view::effort_trigger(s, p, &model.variant, fold.chevrons)));
-        }
-        if let Some(sp) = quati_pickers::view::speed_trigger(s, p, fold.chevrons) {
-            out.push(hidden(sp));
-        }
-    }
     let actions = (!s.kernel.slots.get(&crate::add_menu::ADD_MENU).shell())
         .then(|| {
             // An open queued prompt's other delivery steers it, whether or not a turn runs
@@ -331,6 +292,26 @@ fn items_inner(
         out.extend(crate::plugin_host::composer_toolbar_slots(s, p, s.layout.narrow.sm()));
     }
     out.push(spacer().key("room").h(28.0).min_w(0.0).justify_end().center_y().children(actions));
+    if meta.presets {
+        out.push(hidden(quati_pickers::presets::view::trigger(s, p, fold.chevrons).shrink().min_w(0.0)));
+    } else {
+        if let Some(sp) = quati_pickers::view::speed_trigger(s, p, fold.chevrons) {
+            out.push(hidden(sp));
+        }
+        out.push(hidden(
+            quati_pickers::view::model_trigger(
+                s,
+                p,
+                model,
+                m.provider.as_deref(),
+                &m.model_name,
+                m.badge.as_ref().map(|(l, d)| (l.as_str(), *d)),
+                fold.chevrons,
+            )
+            .shrink()
+            .min_w(0.0),
+        ));
+    }
     out
 }
 
@@ -358,9 +339,7 @@ fn trailing_inner(s: &App, p: &Pal, scope: &str, meta: &ToolbarModelMeta) -> Vec
 
 fn fold_for_mic(s: &App, scope: &str, dictating: bool, meta: &ToolbarModelMeta) -> narrow::Toolbar {
     let m = meta.measured(s);
-    let shell_w = shell_exit_w(s);
-    let eff = m.effort_w.filter(|_| !m.default_effort);
-    folds(scope, shell_w, m.agent_w, m.model_w, m.badge_w, eff, true, dictating)
+    folds(scope, shell_exit_w(s), m.agent_w, m.model_w, m.badge_w, true, dictating)
 }
 
 fn shell_exit_w(s: &App) -> Option<f32> {
@@ -380,7 +359,6 @@ fn folds(
     // The model's label's `[no_chevron, chevron]` widths (`model_label_w`).
     model_w: [f32; 2],
     badge_w: f32,
-    effort_w: Option<f32>,
     mic: bool,
     dictating: bool,
 ) -> narrow::Toolbar {
@@ -409,12 +387,9 @@ fn folds(
         }
         let whole = chip(model_w[usize::from(picker_chev)], picker_chev);
         push(if t.model_whole { whole } else { whole.min(narrow::MODEL_FLOOR) });
-        if let Some(w) = effort_w.filter(|_| t.effort) {
-            push(chip(w, picker_chev));
-        }
         sum + 2.0 * (count - 1) as f32
     };
-    // Compare against the 7 fold thresholds inside `layout_with` so continuous pane-resize drags
+    // Compare against the 6 fold thresholds inside `layout_with` so continuous pane-resize drags
     // return an unchanged step `0..=6` instead of a raw width, avoiding per-pixel `composer-dock`
     // invalidations and extra Rune layout-convergence view passes (`PASSES = 2`).
     let needs: [f32; narrow::Toolbar::FOLDS + 1] = std::array::from_fn(need);
