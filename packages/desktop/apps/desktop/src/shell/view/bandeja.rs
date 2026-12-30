@@ -132,11 +132,15 @@ fn open_project_menu(s: &mut App, tx: &mut Tx) {
     });
 }
 
+fn worktree_target(s: &App, project: &quati_kit::model::Project, creates: bool) -> bool {
+    creates || super::location::worktree_name(s, Some(project), s.draft_dir()).is_some()
+}
+
 fn open_place_menu(s: &mut App, tx: &mut Tx) {
     let Some(project) = s.draft_project().cloned() else { return };
     tx.instant();
     let server = crate::servers::runtime::active(s).clone();
-    let creates = s.draft_creates();
+    let worktree = worktree_target(s, &project, s.draft_creates());
     let can_worktree = project_git(&project.id)
         || s.sidebar_inbox.branches.get(&server, &project.directory).is_some();
     let menu = Menu::new(t!("rune.quati.bandeja.onde"))
@@ -146,13 +150,13 @@ fn open_place_menu(s: &mut App, tx: &mut Tx) {
             Item::new("local", t!("rune.quati.bandeja.local"))
                 .weak_icon(&ic::MONITOR)
                 .subtitle(t!("rune.quati.bandeja.local.dica"))
-                .radio(!creates),
+                .radio(!worktree),
         )
         .item(
             Item::new("worktree", t!("rune.quati.bandeja.worktree"))
                 .weak_icon(&ic::OUTLINE_WORKTREE)
                 .subtitle(t!("rune.quati.bandeja.worktree.dica"))
-                .radio(creates)
+                .radio(worktree)
                 .enabled(can_worktree),
         );
     popup::open_drawn(s, menu, PLACE_POPUP, tx, move |s, picked, tx| match picked {
@@ -212,8 +216,9 @@ pub(in crate::shell::view) fn draft(s: &App, p: &Pal) -> El {
         .paint_order(-1)
         .child(project_item);
     let Some(project) = project else { return bar };
-    let place_label = if creates { t!("rune.quati.bandeja.worktree") } else { t!("rune.quati.bandeja.local") };
-    let place_icon = if creates { &ic::OUTLINE_WORKTREE } else { &ic::MONITOR };
+    let worktree = worktree_target(s, project, creates);
+    let place_label = if worktree { t!("rune.quati.bandeja.worktree") } else { t!("rune.quati.bandeja.local") };
+    let place_icon = if worktree { &ic::OUTLINE_WORKTREE } else { &ic::MONITOR };
     let place_item = draft_item(p, "bandeja-place", place_label, place_menu_open, place_icon)
         .help(place_label)
         .menu_button(PLACE_POPUP, open_place_menu)
