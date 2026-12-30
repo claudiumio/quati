@@ -1979,7 +1979,7 @@ describe("lazy skill discovery without available skills", () => {
         )
       })
       yield* h.llm.serve(() => TestLLM.text("done", "done"))
-      yield* h.sessions.prompt({ sessionID: h.parent.id, text: "Write documentation for this project" })
+      yield* h.sessions.prompt({ sessionID: h.parent.id, text: "Say hello without a skill" })
       yield* h.sessions.wait(h.parent.id)
       const request = (yield* h.llm.requests()).at(-1)!
       const system = request.system.map((part) => ("text" in part ? part.text : "")).join("\n")
