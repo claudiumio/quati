@@ -3,48 +3,48 @@
   "app": "quati",
   "artifact": "desktop-rune",
   "channel": "dev",
-  "sequence": 6301,
-  "commit": "5be9915e7864c34ab5ba0b3f60a9e3d38a214252",
+  "sequence": 6401,
+  "commit": "de4c611f15ab2ead1f3e68b86e8b0ccf086646dd",
   "release": {
-    "version": "0.0.0-dev-63",
+    "version": "0.0.0-dev-64",
     "rollout_percent": 100,
-    "notes": "## What changed\n\nAutomatic development build from `main` at `5be9915` — Merge pull request #81 from claudiumio/tool-open-lines.\n\n- **fix(core): enforce attachment size limit on media refs** — fix(core): enforce attachment size limit on media refs ([#73](https://github.com/claudiumio/quati/pull/73))\n- **fix(ui): keep the HoverCard trigger in the tab order** — fix(ui): keep the HoverCard trigger in the tab order ([#74](https://github.com/claudiumio/quati/pull/74))\n- **fix(core): subscribe before rechecking MCP status in authenticate tool** — fix(core): subscribe before rechecking MCP status in authenticate tool ([#75](https://github.com/claudiumio/quati/pull/75))\n- **fix(desktop): do not decode server message IDs as ULID timestamps** — fix(desktop): do not decode server message IDs as ULID timestamps ([#76](https://github.com/claudiumio/quati/pull/76))\n- **fix(desktop): enforce exact 5 MiB limit in WireFile::validate_batch** — fix(desktop): enforce exact 5 MiB limit in WireFile::validate_batch ([#77](https://github.com/claudiumio/quati/pull/77))\n- **fix(desktop): enforce WebSocket inbound byte budget at actual message size** — fix(desktop): enforce WebSocket inbound byte budget at actual message size ([#78](https://github.com/claudiumio/quati/pull/78))\n- **fix(desktop): clamp read line range to u32 bounds** — fix(desktop): clamp read line range to u32 bounds ([#81](https://github.com/claudiumio/quati/pull/81))\n\n### Merged pull requests\n\n- [#73](https://github.com/claudiumio/quati/pull/73) — fix(core): enforce attachment size limit on media refs (@claudiumio)\n- [#74](https://github.com/claudiumio/quati/pull/74) — fix(ui): keep the HoverCard trigger in the tab order (@claudiumio)\n- [#75](https://github.com/claudiumio/quati/pull/75) — fix(core): subscribe before rechecking MCP status in authenticate tool (@claudiumio)\n- [#76](https://github.com/claudiumio/quati/pull/76) — fix(desktop): do not decode server message IDs as ULID timestamps (@claudiumio)\n- [#77](https://github.com/claudiumio/quati/pull/77) — fix(desktop): enforce exact 5 MiB limit in WireFile::validate_batch (@claudiumio)\n- [#78](https://github.com/claudiumio/quati/pull/78) — fix(desktop): enforce WebSocket inbound byte budget at actual message size (@claudiumio)\n- [#81](https://github.com/claudiumio/quati/pull/81) — fix(desktop): clamp read line range to u32 bounds (@claudiumio)\n",
+    "notes": "## What changed\n\nAutomatic development build from `main` at `de4c611` — Merge pull request #92 from claudiumio/second-thread-dock.\n\n- **feat(desktop): dock a second thread beside the open session** — feat(desktop): dock a second thread beside the open session ([#92](https://github.com/claudiumio/quati/pull/92))\n\n### Merged pull requests\n\n- [#92](https://github.com/claudiumio/quati/pull/92) — feat(desktop): dock a second thread beside the open session (@claudiumio)\n",
     "targets": {
       "macos-arm64": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-63-macos-arm64.zip",
-        "size": 189878229,
-        "sha256": "65ddd8388cf6437befc1b0b79c7a7e0c75c1cd50799e3f0ac399f5c2354dcd13",
-        "signature": "rQtJBZQaK2/WxfSqP63IKfZeP2X7lZqFQQ6Cl0nzv37DsEqK+d8aC7t21plWI8w8K1SJt3P4ZtBVzTqTCS7wBg=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-64-macos-arm64.zip",
+        "size": 189933876,
+        "sha256": "e77c1b9ae5bcfb912c686155c68eb43e58bfe64059931c8f0af6e0fdbf38a384",
+        "signature": "eRiILN/3d6HmjazkQ6N3d73eAEjwwiNX7jROTOolJvrt3/BGHq1HiRc2h89EcaAmd0zXc1lnAp62rjtZel/1Cw=="
       },
       "macos-arm64-dmg": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-63-macos-arm64.dmg",
-        "size": 142806323,
-        "sha256": "c35b6524af232712a92577d2385410828689d8212f0bbeaa77c0a074d2a0dbe1",
-        "signature": "x5pL05vxl788O9iw1j5PsqPSmtKtd6CLn3CMEnKFqozVWctA5gmPAxWEDDeR5h2lB0SASwSdjak6nQwNnZeICg=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-64-macos-arm64.dmg",
+        "size": 142810095,
+        "sha256": "586cc05393655cef1619ea6e6bad1009c16e8de15dc9aaa098b9ab9d9ab5390d",
+        "signature": "45594+LZgVe2u10G9PHa7MF46IpRtOjKUS6LHk/n6sbcoBU3QNr1tt9TSJ4CmUO0SS/ICWZOhIH2QEkFDPZ5Cg=="
       },
       "windows-x64": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-63-windows-x64.zip",
-        "size": 209182219,
-        "sha256": "fae28903a4e5eeb66d90d008d4760d3405e009ed5195d43bb7ecce23af37818c",
-        "signature": "YAmtDcBFwKCmGmX65NMYO14hVPUkYwcLdE224GtQFlvr4JiCR8tgeFiDi8mVROItbYLtOF7je1e/frCIAhp4Cw=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-64-windows-x64.zip",
+        "size": 209202778,
+        "sha256": "fa29b56e428e7ecde5984d00dabba5cdc60eb9d5aa8b80885fe375d06b78f1f0",
+        "signature": "FxBprobJKmx1yeYfiOmUp+ehWsI1rONwsBvQwTChyYhir7+5LLVRa97Y5xCIyG51WLhj4Rt2qNNICLYWpo63Bw=="
       },
       "windows-x64-setup": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-63-windows-x64-setup.exe",
-        "size": 210236928,
-        "sha256": "7af0b7cb9cb2249657584c907872ea1a31d86af49dfefffaaf2aa803c7c9c580",
-        "signature": "WsDUdq0fbTusTdFqcnwhOZKpVBzf61kKnXL6qY0x8yKhuaCm20eV+z+NWP06rDallNdKbHlnjHLz+8V4ixI0BQ=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-64-windows-x64-setup.exe",
+        "size": 210257408,
+        "sha256": "5fcad5998f5bfb5a0d6a8ee612a499532d451ae7191bf55d63ceb0907d9ecc04",
+        "signature": "/xBaVPCIJf9rT651r/cfiUTHSzCuT+MUPdnc2+J/rkfjG6wznw8Eq78JUFbsOpKlY8IgklVuNe59DVJFIQEtCw=="
       },
       "linux-x64-appimage": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-63-linux-x64.AppImage",
-        "size": 191187448,
-        "sha256": "41d7586b7b69f10642a676c58c907873ee36daa529c319a64fc38f10e99a9eb2",
-        "signature": "7udJ1+EIW/YeSwvB3A9OENcgTX5zUeKbEkKWwA4xwyLuNQ0/DdsLBkPCtgUuDZPZawInGUWmCNM+d98Vu9UqAw=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-64-linux-x64.AppImage",
+        "size": 191179256,
+        "sha256": "c6d62c7d9d5ebb1c7ef0b9765189724eeaa918820801d331f6fb64f36f1e1262",
+        "signature": "KDyzkPClXZY/U/p9rbXBPUPkhHVZ/2qx73+WG0kpR6QdznGI+LGn16ZaeC3GeV5G2yz/fkgZ0bEPS61KMtQtAw=="
       },
       "linux-x64-deb": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-63-linux-x64.deb",
-        "size": 151349576,
-        "sha256": "9cf2101c7ed1d9eae6d8e4a7bba6a954d24fc4554053ee5fa2c4b1b4d97f3108",
-        "signature": "UxnANETmB24ja8XTkeHjj6VFaILLnHKCXGH3VC4ig2uWhgnKMpN3IorWTZW/wHyQpoQiOEkqTpEizjHT8PzSAA=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-64-linux-x64.deb",
+        "size": 151365120,
+        "sha256": "a9cf96d2614726362dbb919a6cffd8fa4da5aea8f231eb5b04890b92de58d792",
+        "signature": "3LPs3pPzAeVyNtc/Bgy/zXZbMZicEBrWmoBErq1EAw8ZUK+wRIAQaNpaNw75ThFCWZYowVxs5ri/4STJDCqdCw=="
       }
     }
   }
