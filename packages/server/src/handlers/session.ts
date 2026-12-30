@@ -1,5 +1,7 @@
 import { FileSystem } from "@quati/core/filesystem"
+import { Agent } from "@quati/core/agent"
 import { Instance } from "@quati/core/instance/service"
+import { Model } from "@quati/core/model"
 import { Session } from "@quati/core/session"
 import { SessionAsset } from "@quati/core/session/asset"
 import { Flag } from "@quati/core/flag"
@@ -20,6 +22,7 @@ import { SessionMediaInboxResponse } from "@quati/protocol/groups/session"
 import { Api } from "../api"
 import { wantsMediaRefs } from "../media-uri"
 import {
+  AgentNotFoundError,
   ConflictError,
   CommandExecutionError,
   CommandNotFoundError,
@@ -29,6 +32,7 @@ import {
   InvalidRequestError,
   InvalidCursorError,
   MessageNotFoundError,
+  ModelNotFoundError,
   ServiceUnavailableError,
   SessionBusyError,
   SkillNotFoundError,
@@ -285,6 +289,12 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
       .handle(
         "session.switchAgent",
         Effect.fnUntraced(function* (ctx) {
+          const agent = yield* Agent.Service.use((agents) => agents.get(ctx.payload.agent))
+          if (!agent)
+            return yield* new AgentNotFoundError({
+              agentID: ctx.payload.agent,
+              message: `Agent not found: ${ctx.payload.agent}`,
+            })
           yield* session
             .switchAgent({ sessionID: ctx.params.sessionID, agent: ctx.payload.agent })
             .pipe(Effect.catchTag("Session.NotFoundError", missingSession))
@@ -294,6 +304,29 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
       .handle(
         "session.switchModel",
         Effect.fnUntraced(function* (ctx) {
+          const model = yield* Model.Service.use((models) =>
+            models
+              .available()
+              .pipe(
+                Effect.map((available) =>
+                  available.find(
+                    (item) => item.providerID === ctx.payload.model.providerID && item.id === ctx.payload.model.id,
+                  ),
+                ),
+              ),
+          )
+          if (!model)
+            return yield* new ModelNotFoundError({
+              providerID: ctx.payload.model.providerID,
+              modelID: ctx.payload.model.id,
+              message: `Model not found: ${ctx.payload.model.providerID}/${ctx.payload.model.id}`,
+            })
+          const variant = ctx.payload.model.variant === "default" ? undefined : ctx.payload.model.variant
+          if (variant !== undefined && !model.variants.some((item) => item.id === variant))
+            return yield* new InvalidRequestError({
+              message: `Variant unavailable for ${model.providerID}/${model.id}: ${variant}`,
+              field: "model.variant",
+            })
           yield* session
             .switchModel({ sessionID: ctx.params.sessionID, model: ctx.payload.model })
             .pipe(Effect.catchTag("Session.NotFoundError", missingSession))
