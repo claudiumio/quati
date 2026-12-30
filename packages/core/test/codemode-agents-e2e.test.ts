@@ -40,6 +40,8 @@ import { SubagentJob } from "@quati/core/session/subagent-job"
 import { Skill } from "@quati/core/skill"
 import { Tool } from "@quati/core/tool"
 import { CodeModeAgentsPlugin } from "@quati/core/tool/plugin/codemode-agents"
+import { SkillTool } from "@quati/core/tool/plugin/skill"
+import { FSUtil } from "@quati/util/fs-util"
 import { VideoID } from "@quati/schema/generate"
 import { CallID } from "@quati/schema/tool"
 import { makeLocationNode } from "@quati/util/effect/app-node"
@@ -55,7 +57,11 @@ import { languageModel } from "../../ai/test/lib/model"
 
 const e2e = testEffect(Layer.empty)
 
-const pluginSupervisor = (captured: Ref.Ref<CodeModeAgents.Implementation | undefined>) =>
+const pluginSupervisor = (
+  captured: Ref.Ref<CodeModeAgents.Implementation | undefined>,
+  lazySkills = false,
+  capturedSkills?: Ref.Ref<Skill.Interface | undefined>,
+) =>
   makeLocationNode({
     name: "test/codemode-agents-plugins",
     layer: Layer.effectDiscard(
@@ -66,8 +72,13 @@ const pluginSupervisor = (captured: Ref.Ref<CodeModeAgents.Implementation | unde
         yield* registerToolPlugin(CodeModeAgentsPlugin.Plugin, {
           session: { hook: (name, callback, options) => hooks.register("session", name, callback, options) },
         })
+        if (lazySkills)
+          yield* registerToolPlugin(SkillTool.Plugin, {
+            session: { hook: (name, callback, options) => hooks.register("session", name, callback, options) },
+          })
         // Kept for tests that drive the registered implementation directly.
         yield* Ref.set(captured, yield* registry.current)
+        if (capturedSkills) yield* Ref.set(capturedSkills, yield* Skill.Service)
       }),
     ),
     deps: [
@@ -78,6 +89,7 @@ const pluginSupervisor = (captured: Ref.Ref<CodeModeAgents.Implementation | unde
       Database.node,
       Environment.node,
       FileAccess.node,
+      FSUtil.node,
       Flag.node,
       Job.node,
       Location.node,
@@ -104,6 +116,7 @@ const nodes = LayerNode.group([
   SessionRestart.node,
   LocationServiceMap.node,
   SessionStore.node,
+  Skill.node,
   KV.node,
 ])
 
@@ -139,7 +152,9 @@ const script = (responses: Record<string, ReadonlyArray<Response>>) => {
 }
 
 const harness = Effect.fnUntraced(function* (
-  options?: number | { readonly depth?: number; readonly join?: boolean; readonly fullCodemode?: boolean },
+  options?:
+    | number
+    | { readonly depth?: number; readonly join?: boolean; readonly fullCodemode?: boolean; readonly lazySkills?: boolean },
 ) {
   const opts = typeof options === "number" ? { depth: options } : (options ?? {})
   const dir = yield* tmpdirScoped()
@@ -152,12 +167,14 @@ const harness = Effect.fnUntraced(function* (
           subagent_depth: opts.depth,
           ...(opts.join === true ? { subagent_join: true } : {}),
           ...(opts.fullCodemode === undefined ? {} : { full_codemode: opts.fullCodemode }),
+          ...(opts.lazySkills === true ? { skill_lazy: true } : {}),
         },
       }),
     ),
   )
   const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
   const captured = yield* Ref.make<CodeModeAgents.Implementation | undefined>(undefined)
+  const captureSkill = yield* Ref.make<Skill.Interface | undefined>(undefined)
   const scope = yield* Effect.scope
   const global = yield* Layer.buildWithScope(tempGlobalLayer, scope)
   const llmContext = yield* Layer.buildWithScope(
@@ -169,7 +186,7 @@ const harness = Effect.fnUntraced(function* (
       Database.node.replace(Database.configured({ path: ":memory:" })),
       Global.node.replace(Layer.succeedContext(global)),
       offlineModels,
-      PluginSupervisor.node.replace(pluginSupervisor(captured)),
+      PluginSupervisor.node.replace(pluginSupervisor(captured, opts.lazySkills, captureSkill)),
       LayerNodePlatform.aiClient.replace(Layer.succeedContext(llmContext as Context.Context<AI.Service>)),
       SessionRunnerModel.node.replace(modelLayer),
     ]),
@@ -224,8 +241,9 @@ const harness = Effect.fnUntraced(function* (
     })
   const store = Context.get(context, SessionStore.Service)
   const restart = Context.get(context, SessionRestart.Service)
+  const skills = (yield* Ref.get(captureSkill))!
   const implementation = yield* Ref.get(captured)
-  return { sessions, parent, llm, run, store, restart, implementation, jobs, execution, locations, location }
+  return { sessions, parent, llm, run, store, restart, skills, implementation, jobs, execution, locations, location }
 })
 
 const toolNames = (request: LLMRequest) => request.tools.map((tool) => tool.name)
@@ -1884,6 +1902,51 @@ describe("subagent_join", () => {
           .flatMap((message) => message.content)
           .some((part) => part.type === "text" && part.text === "active done"),
       ).toBe(true)
+    }),
+  )
+})
+
+describe("lazy skill discovery in full Code Mode", () => {
+  e2e.live("offers relevant skills once without the catalogue and loads two in parallel", () =>
+    Effect.gen(function* () {
+      const h = yield* harness({ fullCodemode: true, lazySkills: true })
+      yield* h.skills.transform((editor) => {
+        for (const skill of [
+          { id: "docs", name: "Docs", description: "Write documentation and guides for users" },
+          { id: "migrations", name: "Migrations", description: "Plan database migrations safely" },
+          { id: "contracts", name: "Contracts", description: "Review legal contracts" },
+        ])
+          editor.add(
+            Skill.Info.make({
+              id: Skill.ID.make(skill.id),
+              name: Skill.Name.make(skill.name),
+              description: skill.description,
+              path: AbsolutePath.make(`/virtual/${skill.id}/SKILL.md`),
+              content: `${skill.id} guidance`,
+            }),
+          )
+      })
+      const prompt = "Write documentation and plan database migrations"
+      yield* h.llm.serve(() => TestLLM.text("done", "done"))
+      yield* h.sessions.prompt({ sessionID: h.parent.id, text: prompt })
+      yield* h.sessions.wait(h.parent.id)
+      const first = (yield* h.llm.requests()).at(-1)!
+      const system = first.system.map((part) => ("text" in part ? part.text : "")).join("\n")
+      expect(system).not.toContain("<available_skills>")
+      expect(system).not.toContain("legal contracts")
+      expect(system).toContain("- docs:")
+      expect(system).toContain("- migrations:")
+      expect(system.split("- docs:").length - 1).toBe(1)
+
+      const second = yield* h.run(
+        `return await Promise.all([tools.skill({ id: "docs" }), tools.skill({ id: "migrations" })])`,
+        {},
+      )
+      expect(second).toContain("docs guidance")
+      expect(second).toContain("migrations guidance")
+      const next = (yield* h.llm.requests()).at(-1)!
+      const nextSystem = next.system.map((part) => ("text" in part ? part.text : "")).join("\n")
+      expect(nextSystem).not.toContain("Skills that may fit this new request")
     }),
   )
 })
