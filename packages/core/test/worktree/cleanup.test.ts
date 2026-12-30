@@ -303,6 +303,27 @@ describe("WorktreeCleanup", () => {
     }),
   )
 
+  it.live("keeps a worktree holding ignored files", () =>
+    Effect.gen(function* () {
+      const input = yield* setup()
+      const cleanup = yield* WorktreeCleanup.Service
+      yield* Effect.promise(async () => {
+        await Bun.write(path.join(input.canonical, ".gitignore"), "*.local\n")
+        await $`git add .gitignore`.cwd(input.canonical).quiet()
+        await $`git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -m ignore`
+          .cwd(input.canonical)
+          .quiet()
+      })
+      const ignored = yield* input.worktree("ignored")
+      yield* Effect.promise(() => Bun.write(path.join(ignored, "secret.local"), "work"))
+
+      yield* cleanup.update({ inactiveDays: 7, onSessionDelete: false })
+      yield* cleanup.sweep
+
+      expect(yield* exists(ignored)).toBe(true)
+    }),
+  )
+
   it.live("deletes a deleted session's worktree once no other session uses it", () =>
     Effect.gen(function* () {
       const input = yield* setup()
