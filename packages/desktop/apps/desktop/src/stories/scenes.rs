@@ -96,31 +96,37 @@ fn sidebar_threads_pinned(s: &mut App) {
     pin_two(s);
 }
 
-/// The open session with a second thread docked on the right.
+/// The open session with `docked` beside it, each thread dropped at its spot in turn.
 #[cfg(not(target_arch = "wasm32"))]
-fn second_thread_dock(s: &mut App) {
+fn dock_threads(s: &mut App, docked: &[(&str, usize, crate::view::second_thread::Edge)]) {
+    use crate::view::second_thread::{Cell, DOCK, Grid, Spot, ThreadRef};
     sidebar_threads(s);
     crate::session::meta::flags::set_fixture(s, None, "second_thread_dock", true);
     let server = crate::servers::runtime::active(s).clone();
-    *s.kernel.slots.get_mut(&crate::view::second_thread::DOCK) = crate::view::second_thread::Dock::Docked {
-        thread: crate::view::second_thread::ThreadRef::new(server, "ses_fx0004aaaaaaaaaaaaaaaaaa"),
-        side: crate::view::second_thread::Side::Right,
-    };
+    *s.kernel.slots.get_mut(&DOCK) = docked.iter().fold(Grid::default(), |grid, &(id, column, edge)| {
+        grid.place(&Cell::Thread(ThreadRef::new(server.clone(), id)), Spot { column, row: 0, edge })
+    });
 }
 
-/// The open session while a sidebar thread is dragged over the left half to dock there.
+#[cfg(not(target_arch = "wasm32"))]
+fn second_thread_dock(s: &mut App) {
+    dock_threads(s, &[("ses_fx0004aaaaaaaaaaaaaaaaaa", 0, crate::view::second_thread::Edge::Right)]);
+}
+
+/// Three threads: the open one, and two sharing the column beside it.
+#[cfg(not(target_arch = "wasm32"))]
+fn second_thread_grid(s: &mut App) {
+    use crate::view::second_thread::Edge;
+    dock_threads(s, &[("ses_fx0004aaaaaaaaaaaaaaaaaa", 0, Edge::Right), ("ses_fx0003aaaaaaaaaaaaaaaaaa", 1, Edge::Bottom)]);
+}
+
+/// A sidebar thread dragged over the bottom of the docked one, to share its column.
 #[cfg(not(target_arch = "wasm32"))]
 fn second_thread_drag(s: &mut App) {
-    sidebar_threads(s);
-    crate::session::meta::flags::set_fixture(s, None, "second_thread_dock", true);
-    let server = crate::servers::runtime::active(s).clone();
-    crate::view::second_thread::scene_drag(
-        s,
-        crate::view::second_thread::ThreadRef::new(server, "ses_fx0004aaaaaaaaaaaaaaaaaa"),
-        crate::view::second_thread::DropSpot::Left,
-        900.0,
-        400.0,
-    );
+    use crate::view::second_thread::{Edge, Spot, ThreadRef, scene_drag};
+    second_thread_dock(s);
+    let thread = ThreadRef::new(crate::servers::runtime::active(s).clone(), "ses_fx0003aaaaaaaaaaaaaaaaaa");
+    scene_drag(s, thread, Spot { column: 1, row: 0, edge: Edge::Bottom }, 1000.0, 640.0);
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -384,6 +390,7 @@ rune_register::register!(SCENE_LIST: Scene = [
     }),
     ("sidebar-threads", sidebar_threads),
     ("second-thread-dock", second_thread_dock),
+    ("second-thread-grid", second_thread_grid),
     ("second-thread-drag", second_thread_drag),
     ("sidebar-threads-projects", sidebar_threads_projects),
     ("sidebar-threads-pinned", sidebar_threads_pinned),
