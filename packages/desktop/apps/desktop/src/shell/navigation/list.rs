@@ -761,16 +761,13 @@ fn user_header(s: &App, p: &Pal, sec: &Section, id: &str, name: &str) -> El {
 
 /// New session, the menu line's one named action: it takes the width the icons leave.
 fn action_btn(p: &Pal, key: &'static str, glyph: &'static rune::Icon, label: &'static str) -> El {
-    let font = UI_MED;
     row()
         .key(key)
         .role("button")
         .label(label)
         .help(label)
         .h(28.0)
-        .grow(1.0)
-        .shrink()
-        .min_w(0.0)
+        .grow(1.0).shrink().min_w(0.0)
         .px(8.0)
         .gap(8.0)
         .center_y()
@@ -780,7 +777,7 @@ fn action_btn(p: &Pal, key: &'static str, glyph: &'static rune::Icon, label: &'s
         .hover(p.hover)
         .press(p.pressed)
         .child(icon(glyph, 16.0).color(p.faint).group_color(p.text))
-        .child(section_head::fade(text(label).font(font).color(p.text), font))
+        .child(section_head::fade(text(label).font(UI_MED).color(p.text), UI_MED))
 }
 
 /// The menu line's other actions: an icon, named by its tooltip and to assistive tech.
