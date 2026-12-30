@@ -259,6 +259,74 @@ describe("Skill", () => {
     }),
   )
 
+  it.effect("keeps plugin skills with different files apart in either load order", () =>
+    Effect.gen(function* () {
+      const skill = yield* Skill.Service
+      const customize = [
+        { plugin: "ip-legal", file: "references/ip.md", body: "IP" },
+        { plugin: "commercial-legal", file: "references/commercial.md", body: "Commercial" },
+      ]
+      const add = (editor: Skill.Editor, origin: string, id: string, file: string, body: string) =>
+        editor.add(
+          {
+            id: Skill.ID.make(id),
+            name: Skill.Name.make(id),
+            description: "Same",
+            path: AbsolutePath.make(Skill.uri(id, "SKILL.md")),
+            content: "# shared",
+          },
+          { [file]: body },
+          plugin(origin),
+        )
+      yield* skill.transform((editor) => {
+        for (const item of customize) add(editor, item.plugin, "customize", item.file, item.body)
+        for (const item of customize.toReversed()) add(editor, item.plugin, "review", item.file, item.body)
+      })
+
+      expect((yield* skill.list()).map((item) => item.id).toSorted()).toEqual([
+        Skill.ID.make("commercial-legal:customize"),
+        Skill.ID.make("commercial-legal:review"),
+        Skill.ID.make("ip-legal:customize"),
+        Skill.ID.make("ip-legal:review"),
+      ])
+      for (const item of customize) {
+        for (const id of ["customize", "review"]) {
+          const full = Skill.ID.make(`${item.plugin}:${id}`)
+          expect((yield* skill.resolve(full))?.id).toBe(full)
+          expect((yield* skill.files(full))?.map(String)).toEqual([item.file])
+          expect(new TextDecoder().decode(yield* skill.read(full, file(item.file)))).toBe(item.body)
+          expect(yield* skill.resolve(id)).toBeUndefined()
+        }
+      }
+    }),
+  )
+
+  it.effect("keeps a plugin skill with files apart from the user's local copy", () =>
+    Effect.gen(function* () {
+      const skill = yield* Skill.Service
+      const own = {
+        id: Skill.ID.make("customize"),
+        name: Skill.Name.make("customize"),
+        description: "Same",
+        path: AbsolutePath.make("/mine/customize/SKILL.md"),
+        content: "# shared",
+      }
+      const bundled = { ...own, path: AbsolutePath.make(Skill.uri("customize", "SKILL.md")) }
+      yield* skill.transform((editor) => {
+        editor.add(bundled, { "references/plugin.md": "Plugin" }, plugin("ip-legal"))
+        editor.add(own)
+      })
+
+      expect((yield* skill.list()).map((item) => item.id).toSorted()).toEqual([
+        Skill.ID.make("customize"),
+        Skill.ID.make("ip-legal:customize"),
+      ])
+      expect((yield* skill.resolve("customize"))?.path).toBe(own.path)
+      expect((yield* skill.resolve("ip-legal:customize"))?.path).toBe(bundled.path)
+      expect((yield* skill.files(Skill.ID.make("ip-legal:customize")))?.map(String)).toEqual(["references/plugin.md"])
+    }),
+  )
+
   it.live("applies organization policy to a plugin skill by any of its names", () =>
     Effect.gen(function* () {
       const skills = yield* Skill.Service

@@ -562,7 +562,7 @@ describe("SkillTool", () => {
 
       const description = (yield* toolDefinitions(tools))[0]?.description
       expect(description).toContain(Skill.sharedNames)
-      expect(description).toContain("You MUST load the skill that fits before you start on the task")
+      expect(description).toContain("Load a specialized skill's instructions and resources into the current conversation")
       expect(yield* load("customize")).toEqual({
         status: "error",
         error: {
@@ -601,6 +601,18 @@ describe("SkillTool", () => {
       ),
     )
   })
+
+  it.effect("uses the standard tool description while explaining repeated names", () =>
+    Effect.sync(() => {
+      expect(SkillTool.description).toBe(
+        [
+          "Load a specialized skill's instructions and resources into the current conversation when the task at hand matches its description.",
+          "",
+          `The skill ID must match an available skill or a skill explicitly referenced by the user. ${Skill.sharedNames}`,
+        ].join("\n"),
+      )
+    }),
+  )
 
   it.effect("checks a plugin skill's permission under all its names", () =>
     Effect.gen(function* () {

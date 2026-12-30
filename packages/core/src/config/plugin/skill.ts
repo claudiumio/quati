@@ -17,14 +17,19 @@ import { SkillFile } from "./skill-file.js"
 import { SkillScan } from "./skill-scan.js"
 
 type Source = Skill.DirectorySource | Skill.UrlSource
-type Loaded = { readonly skill: Skill.Info; readonly plugin?: string }
+type Loaded = { readonly skill: Skill.Info; readonly plugin?: string; readonly resources?: boolean }
 
 /** Skill.Service rather than ctx.skill, whose editor can't tell which plugin a skill comes from. */
 const register = Effect.fnUntraced(function* (loaded: () => readonly Loaded[]) {
   const skills = yield* Skill.Service
   yield* skills.transform((editor) => {
     for (const item of loaded())
-      editor.add(item.skill, undefined, item.plugin === undefined ? undefined : { type: "plugin", name: item.plugin })
+      editor.add(
+        item.skill,
+        undefined,
+        item.plugin === undefined ? undefined : { type: "plugin", name: item.plugin },
+        item.resources ? { resources: true } : undefined,
+      )
   })
 })
 
@@ -205,7 +210,7 @@ export const Plugin = define({
       const roots = (yield* Effect.forEach(directories, watchDirectory)).flat()
       const skills: Loaded[] = []
       for (const directory of directories) {
-        for (const { path: filepath, plugin } of yield* SkillScan.scan(directory)) {
+        for (const { path: filepath, plugin, resources } of yield* SkillScan.scan(directory)) {
           const resolved = yield* fs.realPath(filepath).pipe(Effect.orElseSucceed(() => filepath))
           if (!roots.some((root) => FSUtil.contains(root, resolved))) yield* sources.watch(resolved, "file")
           const content = yield* fs.readFileStringSafe(filepath).pipe(Effect.orElseSucceed(() => undefined))
@@ -219,7 +224,7 @@ export const Plugin = define({
             })
             continue
           }
-          skills.push({ skill: parsed.skill, plugin })
+          skills.push({ skill: parsed.skill, plugin, resources })
         }
       }
       yield* Effect.logDebug("skill source loaded", {
@@ -291,11 +296,11 @@ export const CompatibilityPlugin = define({
               const resolved = yield* fs.realPath(directory).pipe(Effect.orElseSucceed(() => undefined))
               if (!resolved) continue
               yield* sources.watch(resolved, "directory")
-              for (const { path: filepath, plugin } of yield* SkillScan.scan(resolved)) {
+              for (const { path: filepath, plugin, resources } of yield* SkillScan.scan(resolved)) {
                 const content = yield* fs.readFileStringSafe(filepath).pipe(Effect.orElseSucceed(() => undefined))
                 if (!content) continue
                 const parsed = SkillFile.parse(resolved, filepath, content)
-                if (parsed._tag === "Parsed") loaded.push({ skill: parsed.skill, plugin })
+                if (parsed._tag === "Parsed") loaded.push({ skill: parsed.skill, plugin, resources })
               }
             }
           }),
