@@ -337,6 +337,11 @@ test("comentários mostram avatar, alerta, emoji e imagens do corpo", async () =
     expect(textsAfterCommit).toContain("·");
     expect(textsAfterCommit).toContain("1111111");
     expect(images.some((props: any) => props?.src === "https://example.com/badge.svg" && props?.label === "Selo")).toBe(true);
+    const badge = app.rendered.find((node: any) => node.kind === "image" && node.args[1]?.src === "https://example.com/badge.svg");
+    expect(badge.props.w).toBeUndefined();
+    expect(badge.props.h).toBeUndefined();
+    expect(badge.props.maxW).toBe(360);
+    expect(badge.props.maxH).toBe(180);
     const texts = app.rendered.filter((node: any) => node.kind === "text").map((node: any) => node.props);
     expect(texts).toContain("alert.note");
     const markdown = app.rendered.filter((node: any) => node.kind === "markdown").map((node: any) => node.props.source).join("\n");

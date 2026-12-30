@@ -468,6 +468,15 @@ pub fn node(a: &mut NodeArgs) -> Result<El, String> {
         let label = a.string("label").map(str::to_owned);
         let loaded = matches!(state, Some(Load::Loaded { .. }));
         let mut out = el().role("img");
+        if a.get("w").is_none() && a.get("h").is_none()
+            && a.get("maxW").is_some() && a.get("maxH").is_some()
+            && let Some(size) = state.and_then(Load::image).and_then(rune::Image::intrinsic_size)
+        {
+            let max_w = a.number("maxW").map(|n| n as f32).unwrap_or(f32::INFINITY);
+            let max_h = a.number("maxH").map(|n| n as f32).unwrap_or(f32::INFINITY);
+            let [width, height] = fit_intrinsic(size, [max_w, max_h]);
+            out = out.size(width, height);
+        }
         if let Some(label) = &label {
             out = out.label(label.clone());
         }
@@ -521,4 +530,24 @@ pub fn node(a: &mut NodeArgs) -> Result<El, String> {
         ))
     })
     .ok_or_else(|| "ui.image draws only in a window".to_owned())?
+}
+
+fn fit_intrinsic(size: [f32; 2], bounds: [f32; 2]) -> [f32; 2] {
+    let scale = 1.0_f32.min(bounds[0] / size[0]).min(bounds[1] / size[1]);
+    [size[0] * scale, size[1] * scale]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn image_uses_intrinsic_svg_size_and_fits_large_images() {
+        let cache = rune::ImageCache::new(std::sync::Arc::new(|| {}));
+        let badge = cache.load(br#"<svg xmlns="http://www.w3.org/2000/svg" width="116" height="28"></svg>"#.as_slice());
+        assert_eq!(badge.wait().unwrap(), [232, 56]);
+        assert_eq!(fit_intrinsic(badge.intrinsic_size().unwrap(), [360.0, 180.0]), [116.0, 28.0]);
+        assert_eq!(fit_intrinsic([720.0, 360.0], [360.0, 180.0]), [360.0, 180.0]);
+        assert_eq!(fit_intrinsic([20.0, 10.0], [360.0, 180.0]), [20.0, 10.0]);
+    }
 }
