@@ -201,6 +201,87 @@ describe("ContextSearchTools", () => {
     }),
   )
 
+  it.effect("keeps sections of a loaded unversioned lazy skill and drops them when it changes", () =>
+    Effect.gen(function* () {
+      denySkill = undefined
+      const index = yield* ContextIndex.Service
+      const skills = yield* Skill.Service
+      let loads = 0
+      const body = "# Lazy docs\n\nLazy walrus instructions.\n"
+      const lazy = info("lazy-docs", "Lazy docs")
+      yield* skills.transform((editor) =>
+        editor.add({
+          ...lazy,
+          content: Effect.sync(() => {
+            loads += 1
+            return body
+          }),
+        }),
+      )
+      expect((yield* skills.get(lazy.id))?.content).toBe("")
+      const content = yield* skills.instructions(lazy.id)
+      expect(loads).toBe(1)
+      yield* ContextIndexSkill.capture({ index, skill: (yield* skills.get(lazy.id))!, content })
+      expect(yield* skills.instructions(lazy.id)).toBe(body)
+      expect(loads).toBe(1)
+
+      const found = yield* executeTool(yield* Tool.Service, call({ query: "walrus" }))
+      expect(found.status).toBe("completed")
+      expect((found.output as { results: ReadonlyArray<unknown> }).results).toMatchObject([
+        { source: "skill:lazy-docs", title: "Lazy docs", content: "# Lazy docs\n\nLazy walrus instructions." },
+      ])
+
+      const nextBody = "# Lazy docs\n\nLazy narwhal instructions.\n"
+      yield* skills.transform((editor) =>
+        editor.add({
+          ...lazy,
+          content: Effect.sync(() => {
+            loads += 2
+            return nextBody
+          }),
+        }),
+      )
+      const stale = yield* executeTool(yield* Tool.Service, call({ query: "walrus" }))
+      expect(stale.status).toBe("completed")
+      expect((stale.output as { results: unknown[] }).results).toEqual([])
+      const nextContent = yield* skills.instructions(lazy.id)
+      yield* ContextIndexSkill.capture({ index, skill: (yield* skills.get(lazy.id))!, content: nextContent })
+      const fresh = yield* executeTool(yield* Tool.Service, call({ query: "narwhal" }))
+      expect(fresh.status).toBe("completed")
+      expect((fresh.output as { results: ReadonlyArray<unknown> }).results).toMatchObject([
+        { source: "skill:lazy-docs", content: "# Lazy docs\n\nLazy narwhal instructions." },
+      ])
+    }),
+  )
+
+  it.effect("pages past denied hits that fill the first result batch", () =>
+    Effect.gen(function* () {
+      const index = yield* ContextIndex.Service
+      const skills = yield* Skill.Service
+      const allowed = info("allowed-late", "Allowed late", "# Allowed\n\nAllowed walrus instructions.\n")
+      const noisyBody = Array.from(
+        { length: 40 },
+        (_, position) => `# Denied ${position}\n\nDenied walrus walrus walrus secret ${position}.\n`,
+      ).join("\n")
+      const noisy = info("noisy", "Noisy", noisyBody)
+      yield* skills.transform((editor) => {
+        editor.add(noisy)
+        editor.add(allowed)
+      })
+      yield* ContextIndexSkill.capture({ index, skill: noisy, content: noisyBody })
+      yield* ContextIndexSkill.capture({ index, skill: allowed, content: allowed.content })
+      denySkill = "noisy"
+
+      const result = yield* executeTool(yield* Tool.Service, call({ query: "walrus", limit: 1 }))
+      expect(result.status).toBe("completed")
+      expect((result.output as { results: ReadonlyArray<unknown> }).results).toMatchObject([
+        { source: "skill:allowed-late", content: "# Allowed\n\nAllowed walrus instructions." },
+      ])
+      expect(JSON.stringify(result)).not.toContain("Denied walrus")
+      denySkill = undefined
+    }),
+  )
+
   it.effect("confirms a versioned lazy skill without loading its body", () =>
     Effect.gen(function* () {
       denySkill = undefined

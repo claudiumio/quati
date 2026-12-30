@@ -72,6 +72,8 @@ export type SearchInput = {
   readonly query: string
   readonly source?: string
   readonly limit?: number
+  /** Number of ranked hits to skip, for callers that filter results and need the next batch. */
+  readonly offset?: number
 }
 
 export type Hit = {
@@ -227,6 +229,7 @@ export const search = Effect.fn("ContextIndexStore.search")(function* (db: Db, i
   const requested = input.limit ?? 8
   if (!Number.isFinite(requested) || requested <= 0) return [] as ReadonlyArray<Hit>
   const limit = Math.min(Math.floor(requested), 32)
+  const offset = Number.isFinite(input.offset) && (input.offset ?? 0) > 0 ? Math.floor(input.offset!) : 0
   const rows = yield* db
     .all<{
       source_id: string
@@ -248,8 +251,8 @@ export const search = Effect.fn("ContextIndexStore.search")(function* (db: Db, i
         JOIN context_index_source s ON s.id = c.source_id
         WHERE context_index_fts MATCH ${expression}
           ${input.source === undefined ? sql`` : sql`AND c.source_id = ${input.source}`}
-        ORDER BY score
-        LIMIT ${limit}`,
+        ORDER BY score, c.id
+        LIMIT ${limit} OFFSET ${offset}`,
     )
     .pipe(Effect.orDie)
   const touched = Array.from(new Set(rows.map((row) => row.source_id)))

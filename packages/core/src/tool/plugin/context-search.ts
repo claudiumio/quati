@@ -76,53 +76,63 @@ export const Plugin = {
             const query = input.query.trim()
             if (query === "") return Effect.fail(new ToolFailure({ message: "Search query must not be empty" }))
             return Effect.gen(function* () {
-              const hits = yield* index.search({
-                query,
-                ...(input.source === undefined ? {} : { source: input.source }),
-                // Fetch the maximum so policy-denied skill hits do not crowd out allowed results.
-                limit: 32,
-              })
-              const checked = yield* Effect.forEach(hits, (hit) =>
-                Effect.gen(function* () {
-                  if (!hit.source.startsWith("skill:")) return hit
-                  const id = Skill.ID.make(hit.source.slice("skill:".length))
-                  const skill = yield* skills.get(id)
-                  if (skill === undefined) return undefined
-                  const approval: {
-                    readonly resources: string[]
-                    readonly save: string[]
-                    readonly aliases?: Permission.Aliases
-                  } = yield* skills.approval(id)
-                  const current = ContextIndexSkill.identity({ skill, approval })
-                  if (current === undefined || hit.stamp !== current) return undefined
-                  const denied = yield* permission
-                    .assertNotDenied(
-                      {
-                        action: "skill",
-                        resources: approval.resources,
-                        save: approval.save,
-                        ...Permission.invocation(context),
-                      },
-                      approval.aliases === undefined ? undefined : { aliases: approval.aliases },
-                    )
-                    .pipe(
-                      Effect.as(false),
-                      Effect.catchTag("Permission.BlockedError", () => Effect.succeed(true)),
-                      Effect.mapError(
-                        (error) =>
-                          new ToolFailure({
-                            message: `Unable to check the skill permission for ${id}`,
-                            error,
-                          }),
-                      ),
-                    )
-                  if (denied) return undefined
-                  const { stamp: _stamp, ...publicHit } = hit
-                  return publicHit
-                }),
-              )
               const limit = input.limit ?? 8
-              const results = checked.filter((hit): hit is ContextIndex.Hit => hit !== undefined).slice(0, limit)
+              const results: ContextIndex.Hit[] = []
+              // Page past hits that policy, removal or a changed skill reject, so they cannot hide permitted results.
+              for (let offset = 0; results.length < limit; offset += 32) {
+                const hits = yield* index.search({
+                  query,
+                  ...(input.source === undefined ? {} : { source: input.source }),
+                  limit: 32,
+                  offset,
+                })
+                if (hits.length === 0) break
+                const checked = yield* Effect.forEach(hits, (hit) =>
+                  Effect.gen(function* () {
+                    if (!hit.source.startsWith("skill:")) return hit
+                    const id = Skill.ID.make(hit.source.slice("skill:".length))
+                    const skill = yield* skills.get(id)
+                    if (skill === undefined) return undefined
+                    const approval: {
+                      readonly resources: string[]
+                      readonly save: string[]
+                      readonly aliases?: Permission.Aliases
+                    } = yield* skills.approval(id)
+                    const current = ContextIndexSkill.identity({ skill, approval })
+                    if (current === undefined || hit.stamp !== current) return undefined
+                    const denied = yield* permission
+                      .assertNotDenied(
+                        {
+                          action: "skill",
+                          resources: approval.resources,
+                          save: approval.save,
+                          ...Permission.invocation(context),
+                        },
+                        approval.aliases === undefined ? undefined : { aliases: approval.aliases },
+                      )
+                      .pipe(
+                        Effect.as(false),
+                        Effect.catchTag("Permission.BlockedError", () => Effect.succeed(true)),
+                        Effect.mapError(
+                          (error) =>
+                            new ToolFailure({
+                              message: `Unable to check the skill permission for ${id}`,
+                              error,
+                            }),
+                        ),
+                      )
+                    if (denied) return undefined
+                    const { stamp: _stamp, ...publicHit } = hit
+                    return publicHit
+                  }),
+                )
+                for (const hit of checked) {
+                  if (hit === undefined) continue
+                  results.push(hit)
+                  if (results.length >= limit) break
+                }
+                if (hits.length < 32) break
+              }
               return { output: { results } }
             })
           },

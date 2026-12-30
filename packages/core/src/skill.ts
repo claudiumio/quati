@@ -288,19 +288,29 @@ const layer = Layer.effect(
       ),
     })
 
+    // The body a lazy skill loaded for its current registration; a rebuild replaces the entry and drops its load.
+    const loaded = new WeakMap<object, string>()
+
     const content = Effect.fn("Skill.content")(function* (id: ID) {
       const entry = state.get().entries.get(id)
       if (!entry) return ""
       // A plugin can set `content` on a lazy skill, and what it set wins.
       if (!entry.load || entry.info.content) return entry.info.content
-      return yield* entry.load
+      const cached = loaded.get(entry.info)
+      if (cached !== undefined) return cached
+      const body = yield* entry.load
+      loaded.set(entry.info, body)
+      return body
     })
 
     return Service.of({
       transform: state.transform,
       reload: state.reload,
       get: Effect.fn("Skill.get")(function* (id) {
-        return state.get().entries.get(id)?.info
+        const entry = state.get().entries.get(id)
+        if (entry === undefined) return undefined
+        const body = loaded.get(entry.info)
+        return body === undefined || entry.info.content ? entry.info : { ...entry.info, content: body }
       }),
       content,
       files: Effect.fn("Skill.files")(function* (id) {
