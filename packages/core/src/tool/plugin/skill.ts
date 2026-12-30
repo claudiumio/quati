@@ -1,13 +1,15 @@
 export * as SkillTool from "./skill.js"
 
 import type { Context } from "@quati/plugin/effect/plugin"
-import { ToolFailure } from "@quati/ai/effect"
-import { Effect, Schema, Stream } from "effect"
+import { SystemPart, ToolFailure } from "@quati/ai/effect"
+import { Effect, Option, Schema, Stream } from "effect"
 import { FSUtil } from "@quati/util/fs-util"
 import { Flag } from "../../flag.js"
 import { Skill } from "../../skill.js"
 import { SkillSearch } from "../../skill/search.js"
+import { SessionMessage } from "../../session/message.js"
 import { Permission } from "../../permission.js"
+import { Session } from "../../session.js"
 import type { Tool } from "../../tool.js"
 
 export const name = "skill"
@@ -46,7 +48,7 @@ export const LazyOutput = Schema.Union([Output, Schema.Struct({ matches: Schema.
 export const lazyDescription = [
   "Find and load skills: specialized instructions for specific kinds of work, often written for this user or project.",
   "",
-  "This MUST be your first tool call on each new request from the user, even if you already know how to do the task: load a listed skill that may fit by its ID, otherwise search with a query.",
+  "This MUST be your first tool call on each new request from the user, even if you already know how to do the task: load a listed or suggested skill that may fit by its ID, otherwise search with a query.",
   `- id: loads that skill's instructions and resources into the conversation. It must be an available skill or one the user explicitly referenced. ${Skill.sharedNames}`,
   `- query: returns up to ${SkillSearch.limit} skills with their descriptions, most relevant first, without loading any. Say what the request needs in English keywords, such as "review contract". If nothing fits, search again in the user's language.`,
   "Pass one of them, not both.",
@@ -64,13 +66,22 @@ export const Plugin = {
     const skills = yield* Skill.Service
     const permission = yield* Permission.Service
     const flags = yield* Flag.Service
+    const sessions = yield* Effect.serviceOption(Session.Service)
 
     // Same visibility as the skill list and loading by ID: a policy-denied skill never surfaces.
-    const visible = Effect.fnUntraced(function* (skill: Skill.Info, context: Tool.Context) {
+    const invocation = (context: Pick<Tool.Context, "sessionID" | "agent"> & Partial<Tool.Context>) => ({
+      sessionID: context.sessionID,
+      agent: context.agent,
+      ...(context.messageID === undefined || context.id === undefined
+        ? {}
+        : { source: { type: "tool" as const, messageID: context.messageID, id: context.id } }),
+    })
+
+    const visible = Effect.fnUntraced(function* (skill: Skill.Info, context: Pick<Tool.Context, "sessionID" | "agent">) {
       const approval = yield* skills.approval(skill.id)
       return yield* permission
         .assertNotDenied(
-          { action: name, resources: approval.resources, ...Permission.invocation(context) },
+          { action: name, resources: approval.resources, ...invocation(context) },
           { aliases: approval.aliases },
         )
         .pipe(
@@ -104,7 +115,7 @@ export const Plugin = {
       return yield* Effect.gen(function* () {
         const approval = yield* skills.approval(skill.id)
         yield* permission.assert(
-          { action: name, resources: approval.resources, save: approval.save, ...Permission.invocation(context) },
+          { action: name, resources: approval.resources, save: approval.save, ...invocation(context) },
           { aliases: approval.aliases },
         )
         const { directory, output: content } = yield* Skill.prepare(
@@ -121,7 +132,8 @@ export const Plugin = {
     })
 
     const search = Effect.fnUntraced(function* (query: string, context: Tool.Context) {
-      const ranked = SkillSearch.rank(yield* skills.list(), query)
+      const all = yield* skills.list()
+      const ranked = SkillSearch.suggest(all, query, all.length)
       // One at a time: a larger chunk has its permissions checked whole, even past the limit.
       const matches = yield* Stream.fromIterable(ranked, { chunkSize: 1 }).pipe(
         Stream.filterEffect((skill) => visible(skill, context)),
@@ -137,6 +149,67 @@ export const Plugin = {
             : matches.map((skill) => `${skill.id}: ${skill.description.replace(/\s+/g, " ").trim()}`).join("\n"),
       }
     })
+
+    const hint = (skills: ReadonlyArray<Skill.Info & { description: string }>) =>
+      [
+        "Skills that may fit this new request (not loaded yet):",
+        ...skills.map((skill) => {
+          const summary = skill.description.replace(/\s+/g, " ").trim()
+          return `- ${skill.id}: ${summary.length > 50 ? `${summary.slice(0, 49)}…` : summary}`
+        }),
+        `Load each that fits with tools.skill({ id }) in Code Mode. Load several at once with Promise.all when more than one applies. Search with tools.skill({ query }) when none fits.`,
+      ].join("\n")
+
+    yield* ctx.session.hook("context", (event) =>
+      Effect.gen(function* () {
+        if (!flags.current().skill_lazy.enabled) return
+        if (event.tools.execute === undefined || event.tools.skill !== undefined) return
+        if (Option.isNone(sessions)) return
+        const recent = yield* sessions.value
+          .messages({ sessionID: event.sessionID, type: "user", order: "desc", limit: 20 })
+          .pipe(Effect.orElseSucceed((): SessionMessage.User[] => []))
+        const texts: string[] = []
+        const loaded = new Set<Skill.ID>()
+        for (let index = event.messages.length - 1; index >= 0; index--) {
+          const message = event.messages[index]!
+          if (message.role !== "user" || message.id === undefined) break
+          const stored = recent.find((item) => item.type === "user" && String(item.id) === String(message.id))
+          if (stored?.type !== "user") continue
+          texts.unshift(stored.text)
+          for (const skill of stored.skills ?? []) loaded.add(skill.id)
+        }
+        const text = texts.join("\n")
+        if (text.trim().length === 0) return
+        const all = yield* skills.list()
+        const suggestions = SkillSearch.suggest(all, text)
+        const candidates = suggestions.filter((skill) => !loaded.has(skill.id))
+        const matched = yield* Stream.fromIterable(candidates, { chunkSize: 1 }).pipe(
+          Stream.filterEffect((skill) =>
+            visible(skill, { sessionID: event.sessionID, agent: event.agent }).pipe(Effect.orElseSucceed(() => false)),
+          ),
+          Stream.take(3),
+          Stream.runCollect,
+        )
+        if (matched.length === 0) {
+          if (suggestions.length > 0) return
+          const available = yield* Stream.fromIterable(SkillSearch.eligible(all), { chunkSize: 1 }).pipe(
+            Stream.filterEffect((skill) =>
+              visible(skill, { sessionID: event.sessionID, agent: event.agent }).pipe(Effect.orElseSucceed(() => false)),
+            ),
+            Stream.take(1),
+            Stream.runCollect,
+          )
+          if (available.length === 0) return
+          event.system.push(
+            SystemPart.make(
+              "No skill matched this new request automatically. If a skill might help, call tools.skill({ query }) in Code Mode with English keywords before starting.",
+            ),
+          )
+          return
+        }
+        event.system.push(SystemPart.make(hint(matched)))
+      }),
+    )
 
     yield* ctx.tool
       .transform((editor) => {

@@ -95,6 +95,8 @@ type Data = {
 export interface Policy {
   readonly hidden?: ReadonlySet<string>
   readonly direct?: ReadonlySet<string>
+  /** Tools exposed inside Code Mode even when they ask for direct calls, such as a compact lazy lookup. */
+  readonly codemode?: ReadonlySet<string>
 }
 
 export interface SnapshotOptions {
@@ -629,12 +631,13 @@ const layer = Layer.effect(
           }
           const hidden = options?.tools?.hidden
           const keepDirect = options?.tools?.direct
+          const forceCodeMode = options?.tools?.codemode
           const direct = new Map<string, Tool.Info>()
           const codemodeEntries: Array<[string, Tool.Info]> = []
           for (const [name, tool] of data.tools) {
             if (hidden?.has(name)) continue
             if (PermissionPolicy.isActionDenied(policy, tool.options?.permission ?? name)) continue
-            if (codeModeEnabled && defaultCodeMode(tool) && !keepDirect?.has(name)) {
+            if (codeModeEnabled && (defaultCodeMode(tool) || forceCodeMode?.has(name)) && !keepDirect?.has(name)) {
               codemodeEntries.push([name, tool])
               continue
             }
