@@ -344,17 +344,32 @@ impl HistoryStore {
     /// Keeps at most [`MAX_PER_HOST`] distinct pages for the host of `key`, pruning the oldest
     /// entries for that host first so one page cannot evict the user's browsing history.
     fn cap_host(&mut self, key: &str) -> usize {
-        let host = key.split('/').next().unwrap_or("");
+        let host = key.split(['/', '?', '#']).next().unwrap_or("");
         if host.is_empty() {
             return 0;
         }
         let Some(conn) = self.conn.as_mut() else { return 0 };
-        let prefix = format!("{host}/");
-        let upper = format!("{host}0");
+        let path_prefix = format!("{host}/");
+        let path_upper = format!("{host}0");
+        let query_prefix = format!("{host}?");
+        let query_upper = format!("{host}@");
+        let fragment_prefix = format!("{host}#");
+        let fragment_upper = format!("{host}$");
         let count: i64 = query_row_cached(
             conn,
-            "SELECT count(*) FROM pages WHERE key = ?1 OR (key >= ?2 AND key < ?3)",
-            params![host, &prefix, &upper],
+            "SELECT count(*) FROM pages WHERE key = ?1
+               OR (key >= ?2 AND key < ?3)
+               OR (key >= ?4 AND key < ?5)
+               OR (key >= ?6 AND key < ?7)",
+            params![
+                host,
+                &path_prefix,
+                &path_upper,
+                &query_prefix,
+                &query_upper,
+                &fragment_prefix,
+                &fragment_upper
+            ],
             |r| r.get(0),
         )
         .unwrap_or(0);
@@ -364,10 +379,22 @@ impl HistoryStore {
         }
         let mut stale: Vec<i64> = Vec::with_capacity(over);
         if let Ok(mut stmt) = conn.prepare_cached(
-            "SELECT id FROM pages WHERE key = ?1 OR (key >= ?2 AND key < ?3)
-             ORDER BY visited ASC, id ASC LIMIT ?4",
+            "SELECT id FROM pages WHERE key = ?1
+               OR (key >= ?2 AND key < ?3)
+               OR (key >= ?4 AND key < ?5)
+               OR (key >= ?6 AND key < ?7)
+             ORDER BY visited ASC, id ASC LIMIT ?8",
         ) && let Ok(rows) = stmt.query_map(
-            params![host, &prefix, &upper, over as i64],
+            params![
+                host,
+                &path_prefix,
+                &path_upper,
+                &query_prefix,
+                &query_upper,
+                &fragment_prefix,
+                &fragment_upper,
+                over as i64
+            ],
             |r| r.get::<_, i64>(0),
         ) {
             for id in rows.flatten() {
@@ -762,3 +789,6 @@ impl Drop for BatchGuard<'_> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
