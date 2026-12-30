@@ -87,6 +87,27 @@ test("imagem markdown e link de imagem saem do texto; código preserva HTML e im
     expect(text).toContain('<img alt="x" src="https://example.com/c.png"> :tada:');
 });
 
+test("código inline preserva imagens, HTML, entidades e comentários", () => {
+    const source = [
+        "Rode `![pixel](https://tracker.example/p.png)` para embutir.",
+        "Exemplo: `<strong>x</strong>`, `&amp;` e `<!-- oculto -->`.",
+        "<strong>use `:tada:` agora</strong>",
+        "HTML: <code>![pixel](https://tracker.example/q.png)</code>.",
+    ].join("\n");
+    const blocks = markup.blocks(source);
+    expect(blocks.filter((block: any) => block.kind === "images")).toEqual([]);
+    const text = blocks
+        .filter((block: any) => block.kind === "markdown")
+        .map((block: any) => block.source)
+        .join("\n");
+    expect(text).toContain("`![pixel](https://tracker.example/p.png)`");
+    expect(text).toContain("`<strong>x</strong>`");
+    expect(text).toContain("`&amp;`");
+    expect(text).toContain("`<!-- oculto -->`");
+    expect(text).toContain("**use `:tada:` agora**");
+    expect(text).toContain("`![pixel](https://tracker.example/q.png)`");
+});
+
 test("avatar GitHub sai do login e tira o sufixo de bot", () => {
     expect(markup.avatarURL("claudiumio")).toBe("https://github.com/claudiumio.png?size=64");
     expect(markup.avatarURL("quaticode[bot]")).toBe("https://github.com/quaticode.png?size=64");
