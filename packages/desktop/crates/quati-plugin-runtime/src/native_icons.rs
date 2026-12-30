@@ -1,7 +1,8 @@
 //! Desktop's icons the core panels draw that the theme's set doesn't name: the review toolbar's
 //! file arrows and its segmented controls' marks (`review-arrow-left`, `review-arrow-right`,
 //! `review-unified`, `review-split`, `review-expand-lines`, `review-collapse-lines`,
-//! `select-chevron`), under the names plugins pass to `ui.icon` and `ui.segmented`.
+//! `select-chevron`), and the Quati settings gear (`settings-gear`), under the names plugins pass
+//! to `ui.icon` and `ui.segmented`.
 
 use rune::Icon;
 
@@ -48,4 +49,16 @@ const ALL: [&Icon; 8] = [&ARROW_LEFT, &ARROW_RIGHT, &UNIFIED, &SPLIT, &EXPAND_LI
 /// The icon named `name`, if it is one of these.
 pub fn named(name: &str) -> Option<&'static Icon> {
     ALL.iter().copied().find(|i| i.name == name)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn plugins_querying_the_settings_gear_get_the_quati_drawing() {
+        let gear = named("settings-gear").expect("settings-gear is a native icon");
+        assert_eq!(gear.name, quati_ui::quati::ENGRENAGEM.name);
+        assert_eq!(gear.body, quati_ui::quati::ENGRENAGEM.body);
+    }
 }
