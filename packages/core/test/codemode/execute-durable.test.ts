@@ -661,6 +661,25 @@ describe("execute as a durable tool", () => {
     expect(Option.isNone(await run(store.read(data.runID), store))).toBe(true)
   })
 
+  test("a run whose snapshot can't be written stops the durable work it detached", async () => {
+    const memory = CodeModeSnapshots.memory()
+    const store: CodeModeSnapshots.Interface = {
+      ...memory,
+      write: (runID) => Effect.fail(new CodeModeSnapshots.WriteError({ runID, cause: new Error("disk full") })),
+    }
+    const shell = shellWork()
+    const tool = registration("sh", durableTool)
+    const { phases } = executeTool(tool, { durable: shell.durable })
+    const data = startData(
+      await run(phases.start({ code: "return await tools.sh({ value: 21 })" }, context), store),
+    )
+    await shell.waited()
+    expect(await run(CodeModeTool.suspend(data.runID), store)).toBe(false)
+    // Nothing will wait on or cancel the detached work, so the failed save stops it.
+    expect(shell.cancelled).toEqual([{ id: 21 }])
+    expect(Option.isNone(await run(store.read(data.runID), store))).toBe(true)
+  })
+
   test("a cancel after a resumed run suspends again removes its snapshot", async () => {
     const store = CodeModeSnapshots.memory()
     const shell = shellWork()
