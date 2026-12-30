@@ -896,5 +896,14 @@
   "rune.quati.diff.novo": "Novo",
   "rune.quati.diff.apagado": "Apagado",
   "rune.quati.diff.renomeado": "Renomeado",
-  "rune.quati.diff.copiado": "Copiado"
+  "rune.quati.diff.copiado": "Copiado",
+  "rune.quati.bandeja.aria": "Projeto e contexto",
+  "rune.quati.bandeja.projeto": "Projeto",
+  "rune.quati.bandeja.onde": "Onde trabalhar",
+  "rune.quati.bandeja.local": "Local",
+  "rune.quati.bandeja.worktree": "Worktree",
+  "rune.quati.bandeja.local.dica": "Na pasta do projeto",
+  "rune.quati.bandeja.worktree.dica": "Em uma cópia separada",
+  "rune.quati.bandeja.contexto": "Contexto: {{pct}} · {{tokens}} tokens · {{cost}}",
+  "rune.quati.bandeja.contextoSemCusto": "Contexto: {{pct}} · {{tokens}} tokens"
 }

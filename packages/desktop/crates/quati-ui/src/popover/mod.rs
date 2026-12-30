@@ -74,6 +74,10 @@ pub const SLOT: f32 = 16.0;
 
 /// A group's title: Desktop's list header, 12 pt on 18, faint.
 pub const HEADER: TextStyle = TextStyle::new(12.0, 440.0).lh(18.0);
+/// A row's muted second line under its label.
+pub const SUBTITLE: TextStyle = TextStyle::new(11.0, 440.0).lh(14.0);
+/// Extra height a subtitle row takes over `Look::row_h`.
+const SUBTITLE_EXTRA_H: f32 = 10.0;
 /// A shortcut at a row's end: Desktop's `menu-v2` shortcut, 11 pt at 530, faint.
 pub const HINT: TextStyle = TextStyle::new(11.0, 530.0).lh(11.0);
 const BADGE: TextStyle = TextStyle::new(11.0, 530.0).lh(11.0);
@@ -306,6 +310,8 @@ pub fn hint(p: &Pal, keys: &str) -> El {
 pub struct Opt {
     pub key: String,
     pub label: String,
+    /// A muted second line under the label.
+    pub subtitle: Option<String>,
     pub role: &'static str,
     /// Highlighted, by the pointer or the arrow keys.
     pub active: bool,
@@ -336,7 +342,12 @@ impl Opt {
     }
 
     fn new_inner(key: String, label: String) -> Opt {
-        Opt { key, label, role: "menuitemradio", active: false, checked: false, lead: None, after: vec![], trailing: vec![], slides: false, danger: false, disabled: false, mark: None, medium: false, middle_split: None }
+        Opt { key, label, subtitle: None, role: "menuitemradio", active: false, checked: false, lead: None, after: vec![], trailing: vec![], slides: false, danger: false, disabled: false, mark: None, medium: false, middle_split: None }
+    }
+    pub fn subtitle(mut self, subtitle: impl Into<String>) -> Opt { self.subtitle = Some(subtitle.into()); self }
+    /// The row's height: a subtitle row needs room for its second line.
+    pub fn row_height(&self, look: Look) -> f32 {
+        look.row_h_for_pointer() + if self.subtitle.is_some() { SUBTITLE_EXTRA_H } else { 0.0 }
     }
     pub fn mark(mut self, r: Option<Range<usize>>) -> Opt { self.mark = r; self }
     pub fn medium(mut self, on: bool) -> Opt { self.medium = on; self }
@@ -400,26 +411,38 @@ pub(crate) fn option_hover_tx<S: 'static>(
 }
 
 fn begin_option_row(p: &Pal, look: Look, o: &mut Opt) -> El {
-    row()
+    let r = row()
         .key(std::mem::take(&mut o.key))
         .role(o.role)
         // Rows come and go with a filter in the keystroke, as Desktop's list does.
         .transition(Transition::none())
         .label(o.label.clone())
-        .h(look.row_h_for_pointer())
         .w_full()
         .pl(look.pad_l)
         .pr(look.pad_r)
         .gap(look.gap)
         .center_y()
         .radius(look.row_radius)
-        .fill(lit(p, o.active && !o.slides && !o.disabled))
+        .fill(lit(p, o.active && !o.slides && !o.disabled));
+    if o.subtitle.is_some() {
+        r.min_h(o.row_height(look)).py(5.0)
+    } else {
+        r.h(look.row_h_for_pointer())
+    }
 }
 
 fn finish_option_row(p: &Pal, look: Look, r: El, o: Opt) -> El {
     let ink = if o.danger { p.danger } else { p.text };
     let font = if o.medium { UI_MED } else { UI };
-    let words = if let Some(at) = o.middle_split.filter(|&at| at > 0 && at < o.label.len() && o.label.is_char_boundary(at)) {
+    let words = if let Some(subtitle) = o.subtitle {
+        row().key("words").grow(1.0).shrink().min_w(0.0).gap(look.gap).center_y()
+            .child(
+                col().key("label-column").shrink().min_w(0.0).gap(0.0)
+                    .child(text(o.label).key("label").font(font).color(ink).shrink().truncate_fade())
+                    .child(text(subtitle).key("subtitle").font(SUBTITLE).color(p.muted).shrink().truncate_fade()),
+            )
+            .children(o.after)
+    } else if let Some(at) = o.middle_split.filter(|&at| at > 0 && at < o.label.len() && o.label.is_char_boundary(at)) {
         // `session-identity-header.tsx:404-407` (`4d4a95a3239c`): `<bdi dir="ltr" class="flex min-w-0">` holding
         // `<span class="min-w-0 truncate">{parent}</span><span class="max-w-full shrink-0 truncate">{last}</span>`.
         // `El::truncate()` sets `flex_shrink = 1.0`, so leave `tail` un-shrunk (`flex_shrink = 0.0`, single line)

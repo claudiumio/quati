@@ -354,25 +354,48 @@ fn prune_stale_asked(s: &mut App) {
 pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     // Every poll comes here: the inbox is written only when an answered request leaves it.
     prune_stale_asked(s);
-    let (has_candidate, draft_dir, to_observe) = collect_branch_work(s);
+    let (has_candidate, selected_dir, to_observe) = collect_branch_work(s);
     let archived = needs_archived(s) && load_archived(s, now, tx);
     if !has_candidate {
         super::branches::sync_wake(&mut s.kernel.slots, None, now, tx);
         return archived;
     }
-    archived | sync_branches(s, draft_dir, to_observe, now, tx)
+    archived | sync_branches(s, selected_dir, to_observe, now, tx)
 }
 
 /// Read-only branch candidate scan for [`poll`]: checks borrowed `&str` directories against
 /// `branches` before allocating `String`s, while still reporting `has_candidate = true` whenever
-/// a Draft, Home, or navigation source is present so `sync_branches` can drain in-flight work.
+/// a Draft, Session, Home, or navigation source is present so `sync_branches` can drain in-flight
+/// work.
 fn collect_branch_work(s: &App) -> (bool, Option<String>, Vec<String>) {
     let route = rune::Tracked::untracked(&s.route);
     let is_draft = matches!(*route, crate::Route::Draft(_));
     let is_home = *route == crate::Route::Home;
-    let mut has_candidate = is_draft;
-    let mut draft_dir = None;
+    let is_session = matches!(*route, crate::Route::Session { .. });
+    let mut has_candidate = is_draft || is_session;
+    let mut selected_dir = None;
     let mut to_observe = Vec::new();
+    if let crate::Route::Session { id, .. } = &*route {
+        // The session page names its folder's branch in the Bandeja bar; a session whose info is
+        // not loaded yet falls back to its open tab's directory.
+        let dir = s
+            .session_untracked(id)
+            .map(|info| s.queue.starts.directory(&info.id).unwrap_or(&info.directory))
+            .or_else(|| {
+                rune::Tracked::untracked(&s.tabs)
+                    .iter()
+                    .find(|tab| tab.id == *id)
+                    .map(|tab| tab.directory.as_str())
+            })
+            .filter(|dir| !dir.is_empty() && !quati_kit::path::is_scratch(dir));
+        if let Some(dir) = dir {
+            let server = crate::servers::runtime::active(s);
+            let branches = rune::Tracked::untracked(&s.sidebar_inbox.branches);
+            if branches.needs_draft(server, Some(dir)) {
+                selected_dir = Some(dir.to_owned());
+            }
+        }
+    }
     if is_draft || is_home {
         let server = crate::servers::runtime::active(s);
         let branches = rune::Tracked::untracked(&s.sidebar_inbox.branches);
@@ -382,7 +405,7 @@ fn collect_branch_work(s: &App) -> (bool, Option<String>, Vec<String>) {
             // `observe`.
             let dir = s.draft_branch_dir();
             if branches.needs_draft(server, Some(dir)) {
-                draft_dir = Some(dir.to_owned());
+                selected_dir = Some(dir.to_owned());
             }
         } else {
             // Home row under the pointer (`hovered`) and Alt-held locations (`alt-hold.ts`) load branches too.
@@ -419,19 +442,19 @@ fn collect_branch_work(s: &App) -> (bool, Option<String>, Vec<String>) {
             to_observe.extend(nav_dirs);
         }
     }
-    (has_candidate, draft_dir, to_observe)
+    (has_candidate, selected_dir, to_observe)
 }
 
 /// Read-only guard around `s.sidebar_inbox.branches` so idle polls never take `DerefMut` on
 /// `s.sidebar_inbox` (which would invalidate the sidebar region every frame).
 fn sync_branches(
     s: &mut App,
-    draft_dir: Option<String>,
+    selected_dir: Option<String>,
     to_observe: Vec<String>,
     now: f64,
     tx: &mut Tx,
 ) -> bool {
-    let needs_poll = draft_dir.is_some()
+    let needs_poll = selected_dir.is_some()
         || !to_observe.is_empty()
         || !rune::Tracked::untracked(&s.sidebar_inbox.branches).is_work_quiet(
             crate::servers::runtime::active(s),
@@ -444,7 +467,7 @@ fn sync_branches(
         return false;
     }
     let server = crate::servers::runtime::active(s).clone();
-    if draft_dir.is_some() { s.sidebar_inbox.branches.enqueue_draft(&server, draft_dir); }
+    if selected_dir.is_some() { s.sidebar_inbox.branches.enqueue_draft(&server, selected_dir); }
     if !to_observe.is_empty() { s.sidebar_inbox.branches.observe(&server, to_observe); }
     let waker = (*s.waker).clone();
     let changed = s.sidebar_inbox.branches.poll(&server, rune::Tracked::untracked(&s.source), waker.as_ref(), now);

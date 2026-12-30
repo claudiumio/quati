@@ -2,7 +2,7 @@
 //! conversion.
 
 use rune::{Align, Icon, PopupEntry, PopupItem, PopupMenu, Side, TextStyle};
-use crate::popover::MENU;
+use crate::popover::{MENU, SUBTITLE};
 
 use super::{GROUP, MIN_W, SELECT_MAX_H, SELECT_MIN_W};
 
@@ -47,6 +47,8 @@ pub struct Item {
     pub(super) diff: Option<(u32, u32)>,
     /// A muted "· hint" after the title (`ServerLabel`'s "This computer"; drawn menus only).
     pub(super) hint: Option<String>,
+    /// A muted second line under the title, as a project menu's path (drawn menus only).
+    pub(super) subtitle: Option<String>,
     /// A faint word at the row's end (the server switcher's "Unreachable"; drawn menus only).
     pub(super) note: Option<String>,
     /// Medium-weight (530) label, as the session location card's project title uses.
@@ -117,6 +119,7 @@ impl Item {
             detail: false,
             diff: None,
             hint: None,
+            subtitle: None,
             note: None,
             medium: false,
             keep_open: false,
@@ -158,6 +161,10 @@ impl Item {
     /// A muted "· hint" after the title, as a server's "This computer".
     #[inline] pub fn hint(self, hint: impl Into<String>) -> Item { self.hint_in(hint.into()) }
     #[inline(never)] fn hint_in(mut self, hint: String) -> Item { self.hint = Some(hint); self }
+
+    /// A muted second line under the title, as a project menu's path.
+    #[inline] pub fn subtitle(self, subtitle: impl Into<String>) -> Item { self.subtitle_in(subtitle.into()) }
+    #[inline(never)] fn subtitle_in(mut self, subtitle: String) -> Item { self.subtitle = Some(subtitle); self }
 
     /// A faint word at the row's end, as a server's "Unreachable".
     #[inline] pub fn note(self, note: impl Into<String>) -> Item { self.note_in(note.into()) }
@@ -719,9 +726,10 @@ pub(super) fn hug_width(menu: &Menu) -> f32 {
             let check = if i.checked || matches!(i.glyph, Some(Glyph::Status(_))) { item_look.gap + 16.0 } else { 0.0 };
             let keycaps = if i.keycaps.is_empty() { 0.0 } else { item_look.gap + crate::keycap::chord_width(&i.keycaps, crate::keycap::Size::Md) };
             let hint = i.hint.as_deref().map_or(0.0, |t| 4.0 + w(&format!("· {t}"), ui));
+            let title = w(&i.title, font).max(i.subtitle.as_deref().map_or(0.0, |t| w(t, SUBTITLE)));
             let note = i.note.as_deref().map_or(0.0, |t| 2.0 * item_look.gap + w(t, ui));
             let diff = i.diff.map_or(0.0, |(a, d)| item_look.gap + w("·", ui) + 8.0 + w(&format!("+{a}"), diff_count) + 8.0 + w(&format!("-{d}"), diff_count));
-            item_look.pad_l + lead + w(&i.title, font) + hint + note + diff + check + keycaps + item_look.pad_r
+            item_look.pad_l + lead + title + hint + note + diff + check + keycaps + item_look.pad_r
         }
         Entry::Group(t) => MENU.pad_l + w(t, GROUP) + MENU.pad_r,
         Entry::Sub(sub) => {

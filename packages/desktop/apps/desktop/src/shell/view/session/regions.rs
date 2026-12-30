@@ -1,8 +1,9 @@
-//! Sibling [`RetainedRegion`] owners for the pinned session header overlay and bottom jump/pill
-//! controls, stored in [`quati_kernel::StateSlots`] so `struct App` gains zero fields.
+//! Sibling [`RetainedRegion`] owners for the pinned session header overlay, the Bandeja bar and
+//! bottom jump/pill controls, stored in [`quati_kernel::StateSlots`] so `struct App` gains zero
+//! fields.
 //!
-//! Both regions sit outside `"session-content-{target}"` as absolutely positioned siblings
-//! (`session-header-overlay` on `timeline-stack`, `session-jump-controls` on
+//! These regions sit outside `"session-content-{target}"` as siblings (the header on
+//! `timeline-stack`, the Bandeja under the composer, the jump/pill controls on
 //! `session-body-{target}`), so neither propagates `has_retained` onto the cached timeline region.
 //! Keeping `session-header-{target}` and `session-pills-{id}` as inner `rune::region_with` scopes
 //! avoids nested retained regions while letting `session.usage.updated` ticks, capsule count
@@ -27,6 +28,7 @@ use crate::{App, Route};
 pub(crate) struct SessionOverlayRegions {
     header: RetainedRegion,
     jump_controls: RetainedRegion,
+    pub(in crate::shell::view) bandeja: RetainedRegion,
     last_has_pills: Cell<bool>,
     last_jump_shown_hash: Cell<u64>,
     /// One-shot `(session_id_hash, pill_tip_ver, plugin_pills_hash)` computed by `probe_pills`
@@ -430,9 +432,9 @@ pub(super) fn mount_jump_controls(s: &App, p: &Pal, mount: JumpMount<'_>) -> El 
 }
 
 /// Routes a usage-only refresh (such as `session.usage.updated`) through the mounted
-/// `session-header-overlay` [`RetainedRegion`] when the active wide `Route::Session` owns it and
-/// neither native header popover (`context` / `details`) is open. Returns `true` when the caller
-/// can skip a full root `view::app()` rebuild (`CommitKind::Retained`).
+/// `session-header-overlay` and Bandeja [`RetainedRegion`]s when the active wide `Route::Session`
+/// owns them and neither native header popover (`context` / `details`) is open. Returns `true`
+/// when the caller can skip a full root `view::app()` rebuild (`CommitKind::Retained`).
 pub(crate) fn invalidate_session_header(s: &App, tx: &mut Tx) -> bool {
     let Some(slot) = s.kernel.slots.try_untracked(&SESSION_OVERLAY_REGIONS) else {
         return false;
@@ -451,6 +453,9 @@ pub(crate) fn invalidate_session_header(s: &App, tx: &mut Tx) -> bool {
         return false;
     }
     tx.invalidate_region(slot.header.token());
+    if slot.bandeja.is_mounted() {
+        tx.invalidate_region(slot.bandeja.token());
+    }
     true
 }
 
