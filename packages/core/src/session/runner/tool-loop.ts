@@ -8,16 +8,18 @@ export const WARN_AT = 3
 /** High enough for an agent that polls a slow job with one call per step. */
 export const STOP_AT = 25
 const MAX_CYCLE = 4
+/** Enough steps to count the longest cycle up to the stop. */
+export const HISTORY_LIMIT = STOP_AT * MAX_CYCLE
 
 export const WARNING =
   "Your last tool calls repeat the same calls with the same input. Their results are already above. Do not make them again unless you expect a different result: use what you have, try a different approach, or tell the user what is blocking you."
 
 /**
- * How many times in a row the current turn ends with the same steps, for cycles of up to four steps. Fractional while
+ * How many times in a row a turn's messages end with the same steps, for cycles of up to four steps. Fractional while
  * a cycle is under way. Compares calls only: results of the same call can differ in timings alone.
  */
 export const repeats = (messages: ReadonlyArray<SessionMessage.Info>) => {
-  const steps = messages.slice(messages.findLastIndex((message) => message.type === "user") + 1).flatMap((message) => {
+  const steps = messages.flatMap((message) => {
     if (message.type !== "assistant") return []
     const calls = message.content.flatMap((item) => (item.type === "tool" ? [[item.name, item.state.input]] : []))
     return calls.length > 0 ? [calls] : []
@@ -39,6 +41,6 @@ export const warned = (messages: ReadonlyArray<SessionMessage.Info>) =>
     .slice(
       messages.findLastIndex(
         (message) => message.type === "assistant" && message.content.some((item) => item.type === "tool"),
-      ),
+      ) + 1,
     )
     .some((message) => message.type === "synthetic" && message.metadata?.notice === NOTICE_KIND)

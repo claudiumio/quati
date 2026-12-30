@@ -290,7 +290,9 @@ const layer = Layer.effect(
     const loadContext = Effect.fn("SessionRunner.loadContext")(function* (selected: SessionContext.Selection) {
       const loaded = yield* context.load(selected)
       if (yield* flags.enabled("tool_loop_guard")) {
-        const repeats = ToolLoop.repeats(loaded.messages)
+        const repeats = ToolLoop.repeats(
+          yield* SessionHistory.recentSteps(db, selected.session.id, ToolLoop.HISTORY_LIMIT).pipe(Effect.orDie),
+        )
         if (repeats >= ToolLoop.STOP_AT)
           return yield* new StepFailedError({
             error: {
