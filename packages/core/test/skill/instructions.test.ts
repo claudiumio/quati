@@ -64,10 +64,8 @@ describe("SkillInstructions", () => {
 
       expect(initialized.text).toBe(
         [
-          "Skills provide specialized instructions and workflows for specific tasks, often written for this user or project.",
-          "You MUST look through the skills below before you start on each new request from the user. When one fits, load it with the skill tool before you do anything else.",
-          "Do not be lazy about this. Already knowing how to do the task, the task looking simple, or saving a step is never a reason to skip a skill that fits.",
-          "Only small talk, a follow-up that continues the same work, and a skill already loaded in this conversation need no new look.",
+          "Skills provide specialized instructions and workflows for specific tasks.",
+          "Use the skill tool to load a skill when a task matches its description.",
           "The user may also invoke a skill directly. When that happens, its instructions appear in the conversation as a <skill_content> block, the same shape the skill tool returns. A skill that is already present this way does not need to be invoked again.",
           "<available_skills>",
           "  <skill>",
@@ -224,6 +222,23 @@ describe("SkillInstructions", () => {
       expect(initialized.text).toContain("<id>effect</id>")
       expect(initialized.text).not.toContain("ip-legal")
     }).pipe(Effect.provide(layer(() => [effect, customize], undefined, new Map([[customize.id, ["customize"]]]))))
+  })
+
+  it.effect("keeps the standard guidance while still explaining repeated names", () => {
+    const customize = Skill.Info.make({ ...effect, id: Skill.ID.make("ip-legal:customize") })
+    return Effect.gen(function* () {
+      const instructions = yield* SkillInstructions.Service
+      const initialized = yield* instructions.load(PermissionPolicy.empty).pipe(Effect.flatMap(readInitial))
+      expect(initialized.text).toContain(
+        [
+          "Skills provide specialized instructions and workflows for specific tasks.",
+          "Use the skill tool to load a skill when a task matches its description.",
+          "The user may also invoke a skill directly. When that happens, its instructions appear in the conversation as a <skill_content> block, the same shape the skill tool returns. A skill that is already present this way does not need to be invoked again.",
+          Skill.sharedNames,
+        ].join("\n"),
+      )
+      expect(initialized.text).not.toContain("You MUST look through the skills below")
+    }).pipe(Effect.provide(layer(() => [effect, customize])))
   })
 
   it.effect("announces added and removed skills as deltas without restating the list", () => {
