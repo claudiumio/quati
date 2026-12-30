@@ -174,7 +174,7 @@ export const Plugin = {
           const message = event.messages[index]!
           if (message.role !== "user" || message.id === undefined) break
           const stored = recent.find((item) => item.type === "user" && String(item.id) === String(message.id))
-          if (stored?.type !== "user") break
+          if (stored?.type !== "user") continue
           texts.unshift(stored.text)
           for (const skill of stored.skills ?? []) loaded.add(skill.id)
         }
@@ -188,7 +188,14 @@ export const Plugin = {
           Stream.take(3),
           Stream.runCollect,
         )
-        if (matched.length === 0) return
+        if (matched.length === 0) {
+          event.system.push(
+            SystemPart.make(
+              "No skill matched this new request automatically. If a skill might help, call tools.skill({ query }) in Code Mode with English keywords before starting.",
+            ),
+          )
+          return
+        }
         event.system.push(SystemPart.make(hint(matched)))
       }),
     )

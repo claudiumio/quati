@@ -1947,6 +1947,11 @@ describe("lazy skill discovery in full Code Mode", () => {
       const next = (yield* h.llm.requests()).at(-1)!
       const nextSystem = next.system.map((part) => ("text" in part ? part.text : "")).join("\n")
       expect(nextSystem).not.toContain("Skills that may fit this new request")
+      yield* h.sessions.prompt({ sessionID: h.parent.id, text: "Say hello without a skill" })
+      yield* h.sessions.wait(h.parent.id)
+      const last = (yield* h.llm.requests()).at(-1)!
+      const lastSystem = last.system.map((part) => ("text" in part ? part.text : "")).join("\n")
+      expect(lastSystem).toContain("No skill matched this new request automatically")
     }),
   )
 })
