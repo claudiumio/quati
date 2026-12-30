@@ -377,7 +377,27 @@ impl App {
     /// Unpacks one local cold chunk first before sending an older HTTP history request when the
     /// open session's timeline nears the top (`NearTopState`).
     pub(in super::super) fn load_older(&mut self, tx: &mut Tx, landed_this_poll: bool) -> bool {
-        core_pack::load_older(self, tx, landed_this_poll)
+        let changed = core_pack::load_older(self, tx, landed_this_poll);
+        // A page that just landed isn't measured yet: its card reads on after the next paint.
+        if landed_this_poll {
+            return changed;
+        }
+        self.load_older_docked(tx) | changed
+    }
+
+    /// The same for the threads docked beside the open session, whose cards scroll on their own.
+    fn load_older_docked(&mut self, tx: &mut Tx) -> bool {
+        let wanting: Vec<String> = crate::view::second_thread::docked_ids_for(self, self.checkout.active_untracked())
+            .filter(|id| {
+                let ends = Tracked::untracked(&self.timeline_fx.ends);
+                if ends.at_end(id) || ends.due(id) {
+                    return core_pack::needs_history_fill(self, id, false);
+                }
+                ends.recall.scroll_offset(id).is_some_and(|y| y < session_view::timeline::NEAR_TOP_PT)
+            })
+            .map(str::to_owned)
+            .collect();
+        wanting.into_iter().fold(false, |changed, id| core_pack::read_older(self, &id, tx) | changed)
     }
 
     /// Calm-tick incremental driver: packs at most one `~64 KiB` chunk of complete turns per poll.

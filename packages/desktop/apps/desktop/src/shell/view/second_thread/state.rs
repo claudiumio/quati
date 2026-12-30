@@ -128,6 +128,8 @@ pub(crate) struct DockLive {
     version: StdCell<Option<u64>>,
     /// A card pressed where the press carries no `Tx`; the next poll opens its thread.
     pressed: RefCell<Option<ThreadRef>>,
+    /// The docked card under the pointer.
+    hovered: RefCell<Option<ThreadRef>>,
 }
 
 pub(super) fn can_dock(s: &App) -> bool {
@@ -341,6 +343,24 @@ fn dock(s: &mut App, thread: &ThreadRef, spot: Spot, tx: &mut Tx) {
 pub(super) fn focus(s: &mut App, thread: &ThreadRef, tx: &mut Tx) {
     use crate::session_menu::SessionMenuHost as _;
     s.open_session(&thread.server, &thread.id, tx);
+}
+
+pub(super) fn note_hover(s: &App, thread: &ThreadRef, inside: bool) {
+    let mut hovered = s.kernel.slots.untracked(&DOCK_LIVE).hovered.borrow_mut();
+    if inside {
+        *hovered = Some(thread.clone());
+    } else if hovered.as_ref() == Some(thread) {
+        *hovered = None;
+    }
+}
+
+/// Focuses the docked card under the pointer. Timeline actions that carry no session act on the
+/// routed one, so they call this first.
+pub(crate) fn focus_hovered(s: &mut App, tx: &mut Tx) {
+    let Some(thread) = s.kernel.slots.untracked(&DOCK_LIVE).hovered.borrow().clone() else { return };
+    if current(s).is_some_and(|grid| grid.threads().any(|docked| *docked == thread)) {
+        focus(s, &thread, tx);
+    }
 }
 
 pub(super) fn focus_later(s: &App, thread: &ThreadRef) {

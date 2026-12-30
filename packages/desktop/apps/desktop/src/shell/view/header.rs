@@ -259,7 +259,7 @@ pub(super) fn header_with_context(
         s.kernel.slots.version(&crate::new_worktree::NEW_WORKTREE),
         crate::servers::runtime::active_server_semantic_stamp(s),
         info_hash,
-        (toggle_in_strip, super::second_thread::is_split(s)),
+        (toggle_in_strip, super::second_thread::is_split(s), super::second_thread::focus_under_toggle(s)),
         (
             plugins::version(s),
             ctx_snap.map(|snap| snap.stamp),
@@ -309,7 +309,8 @@ fn header_in_with_toggle(
     context: HeaderContext,
 ) -> El {
     let HeaderContext { toggle_in_strip, launch, plugins: precomputed_ctx, info_hash } = context;
-    let reserve_side = !toggle_in_strip && s.fixture_run.stage.is_none();
+    let reserve_side =
+        !toggle_in_strip && s.fixture_run.stage.is_none() && super::second_thread::focus_under_toggle(s);
     let inset_end = if s.tab_layout().has_sidebar() { 10.0 } else { 12.0 };
     let status_el = crate::session_state::status(s, p);
     let find_el = crate::find::bar(s, p);
@@ -410,7 +411,7 @@ fn header_in_with_toggle(
             quati_i18n::locale().id(),
             rune::text::font_epoch(),
             session_view::scroller::device_scale().to_bits(),
-            (fit.collapse(), launch, info_hash),
+            (fit.collapse(), launch, info_hash, super::second_thread::is_split(s)),
             (proj.as_deref(), worktree.as_deref(), s.checkout.active_untracked().as_str()),
             project_key,
         );
@@ -727,9 +728,13 @@ fn header_title(s: &App, p: &Pal, info: &SessionInfo, launch: bool, beat: usize)
             // `.session-title-rename > button`).
             let b = row().key("title-button").role("button").dir(rune::Direction::Auto).label(title_of(info)).h(28.0).px(4.0).center_y().min_w(0.0).shrink().radius(6.0).focus_default(p);
             let b = b.hover(p.hover).press(p.pressed).on_press(move |s: &mut App, tx: &mut Tx| {
+                if super::second_thread::take_focused_press(s) {
+                    return;
+                }
                 tx.instant();
                 s.begin_rename(&action);
             });
+            let b = super::second_thread::focused_handle(s, b, &info.id);
             // Keep the entrance on a stable layer when a server rename replaces
             // the words mid-flight. The button and its hit area stay in place.
             let words = if s.kernel.slots.get(&crate::session_menu::MENUS).generating(s.checkout.active_untracked(), &info.id) {

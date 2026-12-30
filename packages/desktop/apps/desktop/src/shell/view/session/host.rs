@@ -391,6 +391,7 @@ impl session_view::TimelineHost for App {
             }
             return;
         }
+        crate::view::second_thread::focus_hovered(self, tx);
         let click = match self.settings.file_links {
             settings::FileLinks::SidePanel => crate::files::ReplyFileClick::SidePanel,
             settings::FileLinks::FileManager => crate::files::ReplyFileClick::FileManager,
@@ -415,6 +416,7 @@ impl session_view::TimelineHost for App {
             self.open_session_chip_menu(id, press, tx);
             return true;
         }
+        crate::view::second_thread::focus_hovered(self, tx);
         crate::files::reply::menu(self, url, press, tx)
     }
     fn transcript_media(&self) -> bool {
@@ -454,6 +456,7 @@ impl session_view::TimelineHost for App {
         crate::files::reply::load_media(self, kind, key, token, path, folder, lookup)
     }
     fn context_menu(&mut self, at: session_view::images::menu::MenuAt, press: rune::PointerPress, tx: &mut Tx) {
+        crate::view::second_thread::focus_hovered(self, tx);
         popup::context::open(self, at, press, tx);
     }
     fn code_links(
@@ -482,6 +485,7 @@ impl session_view::TimelineHost for App {
         crate::session::media::index(self, session)
     }
     fn open_turn_media(&mut self, session: &str, messages: &[String], tx: &mut Tx) -> bool {
+        crate::view::second_thread::focus_hovered(self, tx);
         if self.active_session_id() != Some(session) || self.reply_index(session).is_none() {
             return false;
         }
@@ -507,12 +511,14 @@ impl session_view::TimelineHost for App {
     fn can_switch_model(&self) -> bool {
         state::can_switch_model(self)
     }
-    fn switch_model(&mut self, _tx: &mut Tx) {
+    fn switch_model(&mut self, tx: &mut Tx) {
+        crate::view::second_thread::focus_hovered(self, tx);
         if self.composer_ext.pickers.open() != Some(pickers::Kind::Model) {
             self.open_picker(pickers::Kind::Model);
         }
     }
     fn focus_composer(&mut self, tx: &mut Tx) {
+        crate::view::second_thread::focus_hovered(self, tx);
         App::focus_composer(self, tx);
     }
     fn model_name(&self, model: &quati_kit::model::ModelRef) -> String {

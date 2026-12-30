@@ -8,11 +8,11 @@ mod state;
 
 pub(crate) use grid::{Cell, Edge, Grid, Spot};
 pub(crate) use state::{
-    DOCK, SecondThreadFeature, ThreadRef, attach_row, docked_ids_for, dropped, is_docked_on_active, on_row_drag,
+    DOCK, SecondThreadFeature, ThreadRef, attach_row, docked_ids_for, dropped, focus_hovered, is_docked_on_active, on_row_drag,
     over_target, scene_drag, shown_on_server, split_content_width, take_press,
 };
 use grid::GAP;
-use state::{DOCK_DRAG, DOCK_LIVE, DockDrag, can_dock, cell_of, close, close_focused, current, focus, focus_later, is_active_server, note_main};
+use state::{DOCK_DRAG, DOCK_LIVE, DockDrag, can_dock, cell_of, close, close_focused, current, focus, focus_later, is_active_server, note_hover, note_main};
 
 use quati_i18n::t;
 use quati_kit::model::{Message, Part, Transcript};
@@ -235,17 +235,30 @@ fn close_button(p: &Pal, key: String) -> El {
         .child(icon(&ic::CLOSE, 16.0).color(p.icon_muted))
 }
 
+/// Whether the open session's card is the one the side region's toggle floats over.
+pub(super) fn focus_under_toggle(s: &App) -> bool {
+    current(s).is_none_or(|grid| grid.columns().last().and_then(|rows| rows.first()) == Some(&Cell::Focused))
+}
+
 pub(super) fn is_split(s: &App) -> bool {
     current(s).is_some()
 }
 
+const FOCUSED_UID: &str = "second-thread-focused";
+
 /// Lets the open session's card be moved by its title while the main area is split. The rest of
-/// the header still drags the window.
+/// the header still drags the window. The rename button takes the pointer for itself, so it needs
+/// this too, with [`take_focused_press`] in its press.
 pub(super) fn focused_handle(s: &App, title: El, id: &str) -> El {
     if !is_split(s) {
         return title;
     }
-    attach_row(title.no_window_drag(), "second-thread-focused", crate::servers::runtime::active(s), id)
+    attach_row(title.no_window_drag(), FOCUSED_UID, crate::servers::runtime::active(s), id)
+}
+
+/// Whether a press on the title only ends a drag of its card.
+pub(super) fn take_focused_press(s: &mut App) -> bool {
+    take_press(s, FOCUSED_UID)
 }
 
 /// The open session's own close button, for its header while the main area is split.
@@ -293,10 +306,11 @@ fn dock_panel(s: &App, p: &Pal, thread: &ThreadRef, card_w: f32, under_toggle: b
     } else {
         dock_body(p, present, &lines, (card_w - DOCK_BODY_X * 2.0).max(200.0))
     };
-    let body_thread = thread.clone();
+    let (body_thread, hover_thread) = (thread.clone(), thread.clone());
     cell_box(col().key(uid.clone()))
         .w_full()
         .on_background_press(move |s: &mut App| focus_later(s, &body_thread))
+        .on_hover_change(move |s: &mut App, inside, _tx: &mut rune::Tx| note_hover(s, &hover_thread, inside))
         .child(header)
         .child(body)
         .children(present.then(|| reply_box(s, p, &uid, thread)))
