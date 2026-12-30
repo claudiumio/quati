@@ -154,7 +154,13 @@ const script = (responses: Record<string, ReadonlyArray<Response>>) => {
 const harness = Effect.fnUntraced(function* (
   options?:
     | number
-    | { readonly depth?: number; readonly join?: boolean; readonly fullCodemode?: boolean; readonly lazySkills?: boolean },
+    | {
+        readonly depth?: number
+        readonly join?: boolean
+        readonly fullCodemode?: boolean
+        readonly lazySkills?: boolean
+        readonly denySkills?: boolean
+      },
 ) {
   const opts = typeof options === "number" ? { depth: options } : (options ?? {})
   const dir = yield* tmpdirScoped()
@@ -198,6 +204,7 @@ const harness = Effect.fnUntraced(function* (
     agents.transform((editor) => {
       editor.update(Agent.ID.make("build"), (agent) => {
         agent.permissions.push({ action: "*", resource: "*", effect: "allow" })
+        if (opts.denySkills === true) agent.permissions.push({ action: "skill", resource: "*", effect: "deny" })
       })
       editor.update(Agent.ID.make("reviewer"), (agent) => {
         agent.mode = "subagent"
@@ -1952,6 +1959,33 @@ describe("lazy skill discovery in full Code Mode", () => {
       const last = (yield* h.llm.requests()).at(-1)!
       const lastSystem = last.system.map((part) => ("text" in part ? part.text : "")).join("\n")
       expect(lastSystem).toContain("No skill matched this new request automatically")
+    }),
+  )
+})
+
+describe("lazy skill discovery without available skills", () => {
+  e2e.live("does not add suggestion or search guidance when every skill is denied", () =>
+    Effect.gen(function* () {
+      const h = yield* harness({ fullCodemode: true, lazySkills: true, denySkills: true })
+      yield* h.skills.transform((editor) => {
+        editor.add(
+          Skill.Info.make({
+            id: Skill.ID.make("docs"),
+            name: Skill.Name.make("Docs"),
+            description: "Write documentation and guides for users",
+            path: AbsolutePath.make("/virtual/docs/SKILL.md"),
+            content: "docs guidance",
+          }),
+        )
+      })
+      yield* h.llm.serve(() => TestLLM.text("done", "done"))
+      yield* h.sessions.prompt({ sessionID: h.parent.id, text: "Write documentation for this project" })
+      yield* h.sessions.wait(h.parent.id)
+      const request = (yield* h.llm.requests()).at(-1)!
+      const system = request.system.map((part) => ("text" in part ? part.text : "")).join("\n")
+      expect(system).not.toContain("Skills that may fit this new request")
+      expect(system).not.toContain("No skill matched this new request automatically")
+      expect(system).not.toContain("Available skills:")
     }),
   )
 })

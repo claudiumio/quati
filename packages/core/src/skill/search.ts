@@ -12,7 +12,7 @@ const clauses = (text: string) =>
     .map((clause) => clause.trim())
     .filter((clause) => clause.length > 0)
 
-const eligible = (skills: ReadonlyArray<Skill.Info>) =>
+export const eligible = (skills: ReadonlyArray<Skill.Info>) =>
   skills.filter(
     (skill): skill is Skill.Info & { description: string } =>
       skill.description !== undefined && skill.autoinvoke !== false,

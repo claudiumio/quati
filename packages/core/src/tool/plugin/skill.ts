@@ -180,7 +180,9 @@ export const Plugin = {
         }
         const text = texts.join("\n")
         if (text.trim().length === 0) return
-        const candidates = SkillSearch.suggest(yield* skills.list(), text).filter((skill) => !loaded.has(skill.id))
+        const all = yield* skills.list()
+        const suggestions = SkillSearch.suggest(all, text)
+        const candidates = suggestions.filter((skill) => !loaded.has(skill.id))
         const matched = yield* Stream.fromIterable(candidates, { chunkSize: 1 }).pipe(
           Stream.filterEffect((skill) =>
             visible(skill, { sessionID: event.sessionID, agent: event.agent }).pipe(Effect.orElseSucceed(() => false)),
@@ -189,6 +191,15 @@ export const Plugin = {
           Stream.runCollect,
         )
         if (matched.length === 0) {
+          if (suggestions.length > 0) return
+          const available = yield* Stream.fromIterable(SkillSearch.eligible(all), { chunkSize: 1 }).pipe(
+            Stream.filterEffect((skill) =>
+              visible(skill, { sessionID: event.sessionID, agent: event.agent }).pipe(Effect.orElseSucceed(() => false)),
+            ),
+            Stream.take(1),
+            Stream.runCollect,
+          )
+          if (available.length === 0) return
           event.system.push(
             SystemPart.make(
               "No skill matched this new request automatically. If a skill might help, call tools.skill({ query }) in Code Mode with English keywords before starting.",
