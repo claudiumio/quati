@@ -97,10 +97,16 @@ const materializeAttachment = Effect.fn("SessionPrompt.materializeAttachment")(f
   input: PromptInput.FileAttachment,
   stage: boolean,
 ) {
+  const label = attachmentLabel(input)
   // Stored blob bytes were normalized when first admitted, so a `media:` ref re-admits them unchanged.
   const ref = Schema.decodeUnknownOption(SessionStored.Ref)(input.uri)
   if (Option.isSome(ref)) {
     const blob = yield* readBlobAttachment(ref.value)
+    if (blob.data.byteLength > MAX_ATTACHMENT_BYTES)
+      return yield* new AttachmentError({
+        uri: label,
+        message: `Attachment exceeds the ${MAX_ATTACHMENT_BYTES} byte limit: ${label}`,
+      })
     return FileAttachment.create({
       data: Base64.make(Buffer.from(blob.data).toString("base64")),
       mime: blob.mime,
@@ -110,7 +116,6 @@ const materializeAttachment = Effect.fn("SessionPrompt.materializeAttachment")(f
       mention: input.mention,
     })
   }
-  const label = attachmentLabel(input)
   const resolved = input.uri.startsWith("data:")
     ? {
         ...(yield* decodeDataURL(input.uri, label)),
