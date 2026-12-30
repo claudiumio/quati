@@ -27,6 +27,8 @@ pub enum FlagState {
 pub enum FlagEvent {
     Toggle { server: ServerKey, value: bool },
     Saved { server: ServerKey },
+    /// The server connection's reply queue was discarded before `Saved` could arrive.
+    Dropped { server: ServerKey },
 }
 
 pub fn step_flag(state: &mut FlagState, event: FlagEvent) {
@@ -35,6 +37,11 @@ pub fn step_flag(state: &mut FlagState, event: FlagEvent) {
             *state = FlagState::Saving { server, optimistic: value };
         }
         FlagEvent::Saved { server } => {
+            if matches!(state, FlagState::Saving { server: s, .. } if *s == server) {
+                *state = FlagState::Idle;
+            }
+        }
+        FlagEvent::Dropped { server } => {
             if matches!(state, FlagState::Saving { server: s, .. } if *s == server) {
                 *state = FlagState::Idle;
             }

@@ -739,7 +739,7 @@ function applyPatch(text: string, patch: Patch) {
     patch.compaction?.limit !== undefined
       ? editConfigJson(withAgents, ["compaction", "limit"], patch.compaction.limit ?? undefined)
       : withAgents
-  return (["mcp_apps", "codemode", "full_codemode"] as const).reduce((result, key) => {
+  return (["mcp_apps", "skill_lazy", "codemode", "full_codemode"] as const).reduce((result, key) => {
     const value = patch.experimental?.[key]
     return value === undefined ? result : editConfigJson(result, ["experimental", key], value ?? undefined)
   }, withCompaction)
