@@ -14,7 +14,27 @@ use crate::view::sidebar::section_head::fade;
 /// The gap between a two-line row's lines: 3 pt more than the review's mocks, so the lines read apart.
 pub(crate) const LINE_GAP: f32 = 3.0;
 pub(crate) const TWO_LINE_H: f32 = 6.0 + 16.0 + LINE_GAP + 16.0 + 6.0;
-const TIME: TextStyle = SUB_META.features("'tnum' 1");
+/// A title-leads row's title line box (`UI`, 13 pt / lh 16).
+pub(crate) const TITLE_LINE_H: f32 = 16.0;
+/// The metadata line under a title-leads row's title.
+pub(crate) const META_H: f32 = 16.0;
+/// `pub(super)` so row.rs reads the age in the same tabular figures.
+pub(super) const TIME: TextStyle = SUB_META.features("'tnum' 1");
+
+/// How many lines a thread title takes at `width`, clamped to the two the row shows.
+pub(crate) fn title_lines(title: &str, width: f32) -> u8 {
+    if title.is_empty() {
+        return 1;
+    }
+    let (_, h) = rune::text::measure(title, &[], crate::view::UI, Some(width.max(1.0)));
+    ((h / TITLE_LINE_H).round() as u8).clamp(1, 2)
+}
+
+/// A title-leads row's height: the row's 6 pt padding, the title's lines, `LINE_GAP`, the
+/// metadata line and the optional hidden notice.
+pub(crate) fn leads_height(lines: u8, hidden: bool) -> f32 {
+    6.0 + f32::from(lines) * TITLE_LINE_H + LINE_GAP + META_H + if hidden { LINE_GAP + META_H } else { 0.0 } + 6.0
+}
 /// About 44% of a row's second line at the sidebar's usual width, so a host keeps its name beside a long project.
 const HOST_MAX: f32 = 112.0;
 
@@ -318,7 +338,7 @@ pub(crate) fn slot_age_width(age: &str) -> f32 {
 }
 
 /// A context fact with its 12 pt glyph: the checkout's worktree or the checked-out branch.
-fn context_item(key: &'static str, p: &Pal, glyph: &'static rune::Icon, name: &str, meta: Color) -> El {
+pub(super) fn context_item(key: &'static str, p: &Pal, glyph: &'static rune::Icon, name: &str, meta: Color) -> El {
     row()
         .key(key)
         .shrink()
@@ -329,8 +349,14 @@ fn context_item(key: &'static str, p: &Pal, glyph: &'static rune::Icon, name: &s
         .child(meta_text(name, meta))
 }
 
-fn meta_text(s: &str, color: Color) -> El {
+pub(super) fn meta_text(s: &str, color: Color) -> El {
     fade(text(s.to_owned()).font(SUB_META).color(color).shrink().min_w(0.0), SUB_META).dir(rune::Direction::Auto)
+}
+
+/// A metadata label that keeps its width up to `HOST_MAX`, so a title-leads row's project name
+/// stays readable while the branch beside it gives way.
+pub(super) fn project_text(s: &str, color: Color) -> El {
+    fade(text(s.to_owned()).font(SUB_META).color(color), SUB_META).shrink_by(0.0).max_w(HOST_MAX).dir(rune::Direction::Auto)
 }
 
 #[cfg(test)]
@@ -486,5 +512,13 @@ mod tests {
         assert_eq!(session_row_height(true, true, false), 66.0);
         assert_eq!(session_row_height(true, true, true), 85.0);
         assert_eq!(session_row_height(false, false, true), 47.0);
+    }
+
+    #[test]
+    fn a_title_leads_row_takes_one_or_two_title_lines_over_its_metadata() {
+        assert_eq!(leads_height(1, false), 47.0);
+        assert_eq!(leads_height(2, false), 63.0);
+        assert_eq!(leads_height(1, true), 66.0);
+        assert_eq!(leads_height(2, true), 82.0);
     }
 }

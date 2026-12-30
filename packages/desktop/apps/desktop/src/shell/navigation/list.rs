@@ -434,7 +434,7 @@ pub fn view(s: &App, p: &Pal) -> El {
                     }
                 })
                 .child(section_head::heading(t!("home.projects").to_owned(), section_head::heading_ink(p), Some(p.muted), false))
-                .children(section_head::folded_count(s, p, projects_collapsed, proj_sessions))
+                .children(s.settings.new_navigation.show_count.then(|| section_head::count_badge(p, proj_sessions)))
                 .child(el().grow(1.0));
                 let (proj_hdr, pad_end) = section_head::end(
                     s,
@@ -655,6 +655,10 @@ fn row_height(s: &App, r: &Row, design: Design, under_project: bool, under_serve
     match r {
         Row::Draft(_) => 28.0,
         Row::Session(sr) => {
+            if sr.depth == 0 {
+                return super::row::leads_thread_height(s, sr, design, under_project, under_server)
+                    + sr.more.len() as f32 * (ROW_GAP + 28.0);
+            }
             let has_pull = sr.depth == 0 && super::row::shown_pull_request(s, &sr.session.id).is_some();
             let (top, bottom) = super::row::design::thread_lines(
                 &sr.session,
