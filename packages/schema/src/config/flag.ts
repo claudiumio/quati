@@ -11,6 +11,8 @@ export const wildcard = "all"
 export const registry = {
   todo: "Give the agent a plan it keeps up to date, shown over the message box. On by default in every build; turn it off with QUATI_FLAGS=-todo or experimental.todo: false.",
   media_blob: "Store new session media once in a deduplicated blob table instead of inline in every message row.",
+  context_index:
+    "Keep a per-project full-text index of oversized tool output so the agent can find the exact lines it needs instead of rereading whole files. See docs/adr/0001-0006.",
   session_asset:
     "List the images, videos, audio and documents a session shows at GET /api/experimental/session/:sessionID/asset, from a server-side index that session.asset.* events keep current.",
   artifacts: "Enable experimental artifacts backed by pluggable providers.",
