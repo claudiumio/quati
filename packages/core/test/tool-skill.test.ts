@@ -11,7 +11,6 @@ import { Skill } from "@quati/core/skill"
 import { ContextIndex } from "@quati/core/context-index/service"
 import { Flag } from "@quati/core/flag"
 import { Config } from "@quati/core/config"
-import { Flag } from "@quati/core/flag"
 import { Bus } from "@quati/core/bus"
 import { SkillTool } from "@quati/core/tool/plugin/skill"
 import { Tool } from "@quati/core/tool"
@@ -52,8 +51,8 @@ const virtual = (id: string, description?: string, extra?: { readonly name?: str
 /** The skill tool over in-memory skills; policy denies the ones whose ID contains "denied". `checked` records each check. */
 const virtualLayer = (current: ReadonlyArray<Skill.Info>, flag: typeof lazy, checked: Array<string> = []) =>
   AppNodeBuilder.build(LayerNode.group([Tool.node, skillToolNode, ContextIndex.node]), [
-      Location.node.replace(tempLocationLayer),
-      Global.node.replace(tempGlobalLayer),
+    Location.node.replace(tempLocationLayer),
+    Global.node.replace(tempGlobalLayer),
     ...toolNodeReplacements(
       permissionLayer({
         assert: () => Effect.void,
@@ -128,13 +127,18 @@ describe("SkillTool", () => {
       ).toEqual({ status: "error", error: { type: "tool.execution", message: "Unable to load skill private" } })
     }).pipe(
       Effect.provide(
-        AppNodeBuilder.build(LayerNode.group([Tool.node, skillToolNode, Skill.node, ContextIndex.node, Config.node, Bus.node]), [
-          Config.node.replace(Config.testLayer()),
-          Location.node.replace(tempLocationLayer),
-          Global.node.replace(tempGlobalLayer),
-          Permission.node.replace(permissionLayer({ assert: () => Effect.die("Blocked skill reached authorization") })),
-          Image.node.replace(imagePassthrough),
-        ]),
+        AppNodeBuilder.build(
+          LayerNode.group([Tool.node, skillToolNode, Skill.node, ContextIndex.node, Config.node, Bus.node]),
+          [
+            Config.node.replace(Config.testLayer()),
+            Location.node.replace(tempLocationLayer),
+            Global.node.replace(tempGlobalLayer),
+            Permission.node.replace(
+              permissionLayer({ assert: () => Effect.die("Blocked skill reached authorization") }),
+            ),
+            Image.node.replace(imagePassthrough),
+          ],
+        ),
       ),
     ),
   )
@@ -360,9 +364,7 @@ describe("SkillTool", () => {
         const tools = yield* Tool.Service
         const [definition] = yield* toolDefinitions(tools)
         expect(definition.description).toBe(SkillTool.lazyDescription)
-        expect(definition.description).toContain(
-          "This MUST be your first tool call on each new request from the user",
-        )
+        expect(definition.description).toContain("This MUST be your first tool call on each new request from the user")
         expect(definition.description).toContain(Skill.sharedNames)
         expect(Object.keys(definition.inputSchema.properties ?? {})).toEqual(["id", "query"])
         expect(definition.inputSchema.required ?? []).toEqual([])
@@ -438,8 +440,8 @@ describe("SkillTool", () => {
       }).pipe(
         Effect.provide(
           AppNodeBuilder.build(LayerNode.group([Tool.node, skillToolNode, Skill.node, ContextIndex.node, Bus.node]), [
-      Location.node.replace(tempLocationLayer),
-      Global.node.replace(tempGlobalLayer),
+            Location.node.replace(tempLocationLayer),
+            Global.node.replace(tempGlobalLayer),
             ...toolNodeReplacements(
               permissionLayer({
                 assert: () => Effect.void,
@@ -583,7 +585,9 @@ describe("SkillTool", () => {
 
       const description = (yield* toolDefinitions(tools))[0]?.description
       expect(description).toContain(Skill.sharedNames)
-      expect(description).toContain("Load a specialized skill's instructions and resources into the current conversation")
+      expect(description).toContain(
+        "Load a specialized skill's instructions and resources into the current conversation",
+      )
       expect(yield* load("customize")).toEqual({
         status: "error",
         error: {
@@ -607,8 +611,8 @@ describe("SkillTool", () => {
     }).pipe(
       Effect.provide(
         AppNodeBuilder.build(LayerNode.group([Tool.node, skillToolNode, Skill.node, ContextIndex.node, Bus.node]), [
-      Location.node.replace(tempLocationLayer),
-      Global.node.replace(tempGlobalLayer),
+          Location.node.replace(tempLocationLayer),
+          Global.node.replace(tempGlobalLayer),
           ...toolNodeReplacements(
             permissionLayer({
               assert: (_input, options) => Effect.sync(() => void asserted.push(options)),

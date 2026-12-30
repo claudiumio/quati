@@ -80,7 +80,10 @@ export const Plugin = {
         : { source: { type: "tool" as const, messageID: context.messageID, id: context.id } }),
     })
 
-    const visible = Effect.fnUntraced(function* (skill: Skill.Info, context: Pick<Tool.Context, "sessionID" | "agent">) {
+    const visible = Effect.fnUntraced(function* (
+      skill: Skill.Info,
+      context: Pick<Tool.Context, "sessionID" | "agent">,
+    ) {
       const approval = yield* skills.approval(skill.id)
       return yield* permission
         .assertNotDenied(
@@ -201,7 +204,9 @@ export const Plugin = {
           if (suggestions.length > 0) return
           const available = yield* Stream.fromIterable(SkillSearch.eligible(all), { chunkSize: 1 }).pipe(
             Stream.filterEffect((skill) =>
-              visible(skill, { sessionID: event.sessionID, agent: event.agent }).pipe(Effect.orElseSucceed(() => false)),
+              visible(skill, { sessionID: event.sessionID, agent: event.agent }).pipe(
+                Effect.orElseSucceed(() => false),
+              ),
             ),
             Stream.take(1),
             Stream.runCollect,
