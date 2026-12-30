@@ -281,7 +281,7 @@ fn bottom_dock_inner(
                 e.tab.transient,
                 e.tab.draggable,
             ),
-            e.provider.lead_stamp(host, p, &e.tab, active),
+            e.provider.lead_stamp(host, p, &e.tab, active, active),
         )
             .hash(&mut eh);
     }

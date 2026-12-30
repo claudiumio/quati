@@ -436,3 +436,22 @@ test("descrição longa recolhe e abre inteira", async () => {
     app.render("pr-42");
     expect(description().clip).toBeUndefined();
 });
+
+test("a aba do PR mede pelo número e mostra o título só quando ativa", async () => {
+    const app = desktop();
+    app.links[0].open({ href: "https://github.com/acme/a/pull/42" });
+    app.render("pr-42");
+    await app.drain();
+    const tabs = app.panels[0].list("s1", ["main", "pr-42"]);
+    expect(tabs.map((tab: any) => [tab.instance, tab.title, tab.short])).toEqual([
+        ["main", "panelTitle", undefined],
+        ["pr-42", "#42 PR do repositório a", "#42"],
+    ]);
+    const drawn = (active: boolean) => {
+        app.rendered.length = 0;
+        app.panels[0].label({}, { sessionId: "s1", instance: "pr-42", active });
+        return app.rendered.filter((node: any) => node.kind === "text").map((node: any) => node.props);
+    };
+    expect(drawn(true)).toEqual(["#42", "PR do repositório a"]);
+    expect(drawn(false)).toEqual(["#42"]);
+});

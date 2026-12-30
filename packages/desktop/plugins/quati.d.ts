@@ -9671,6 +9671,11 @@ interface PanelTabLabelProps {
     instance?: string;
     /** The tab is selected. */
     active: boolean;
+    /**
+     * The pane that holds the tab strip also holds the keyboard.
+     * @since 1.23
+     */
+    focused: boolean;
     /** The tab is the replaceable preview tab. */
     preview: boolean;
 }
@@ -9681,6 +9686,11 @@ interface PanelTab {
     instance: string;
     /** The accessible name, and the label without a `label` render. */
     title: string;
+    /**
+     * The tab's shorter name while another tab is selected, such as just its number. The strip measures this one, so the selected tab opens wide and the others stay narrow.
+     * @since 1.23
+     */
+    short?: string;
     /** Listed before every other tab, never closed or dragged. */
     pinned?: boolean;
     /** Struck through, such as a deleted file. */
