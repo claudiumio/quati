@@ -67,7 +67,7 @@ export type Key = keyof typeof registry
 /** Flags the server reports to clients at `GET /api/experimental/flag`, so they can adapt their UI. */
 export const ui: readonly Key[] = ["codemode", "full_codemode", "mcp_apps", "sidebar_multi_select", "no_project"]
 
-export const optInOnly: ReadonlySet<Key> = new Set(["model_speeds"])
+export const optInOnly: ReadonlySet<Key> = new Set(["model_speeds", "skill_lazy"])
 
 /** Ligadas em qualquer versão. O plano do agente faz parte da tela da conversa. */
 export const alwaysOn: ReadonlySet<Key> = new Set(["todo"])

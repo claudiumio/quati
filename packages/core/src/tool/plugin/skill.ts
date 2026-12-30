@@ -2,11 +2,11 @@ export * as SkillTool from "./skill.js"
 
 import type { Context } from "@quati/plugin/effect/plugin"
 import { ToolFailure } from "@quati/ai/effect"
-import { rankByText } from "@quati/codemode"
 import { Effect, Schema, Stream } from "effect"
 import { FSUtil } from "@quati/util/fs-util"
 import { Flag } from "../../flag.js"
 import { Skill } from "../../skill.js"
+import { SkillSearch } from "../../skill/search.js"
 import { Permission } from "../../permission.js"
 import type { Tool } from "../../tool.js"
 
@@ -28,8 +28,6 @@ export const description = [
   `The skill ID must match an available skill or a skill explicitly referenced by the user. ${Skill.sharedNames}`,
 ].join("\n")
 
-const MATCH_LIMIT = 5
-
 export const LazyInput = Schema.Struct({
   id: Schema.optional(ID),
   query: Schema.optional(
@@ -50,15 +48,12 @@ export const lazyDescription = [
   "",
   "You MUST look for a skill before you start on each new request from the user, even if you already know how to do the task: load it by ID when a listed ID clearly matches, otherwise search with a query.",
   `- id: loads that skill's instructions and resources into the conversation. It must be an available skill or one the user explicitly referenced. ${Skill.sharedNames}`,
-  `- query: returns up to ${MATCH_LIMIT} skills with their descriptions, most relevant first, without loading any. Say what the request needs in English keywords, such as "review contract". If nothing fits, search again in the user's language.`,
+  `- query: returns up to ${SkillSearch.limit} skills with their descriptions, most relevant first, without loading any. Say what the request needs in English keywords, such as "review contract". If nothing fits, search again in the user's language.`,
   "Pass one of them, not both.",
 ].join("\n")
 
 export const toModelOutput = Skill.toModelOutput
 
-const described = (skill: Skill.Info): skill is Skill.Info & { description: string } => skill.description !== undefined
-/** Drops Latin accents so "revisao" finds "revisão". Marks of other scripts carry vowels and stay. */
-const unaccented = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
 const unableToLoad = (name: string, error?: unknown) =>
   new ToolFailure({ message: `Unable to load skill ${name}`, error })
 
@@ -126,20 +121,11 @@ export const Plugin = {
     })
 
     const search = Effect.fnUntraced(function* (query: string, context: Tool.Context) {
-      const found = yield* skills.list()
-      const ranked = rankByText(
-        found.filter(described).filter((skill) => skill.autoinvoke !== false),
-        unaccented(query),
-        (skill) => ({
-          id: unaccented(skill.id),
-          name: unaccented(skill.name),
-          description: unaccented(skill.description),
-        }),
-      )
+      const ranked = SkillSearch.rank(yield* skills.list(), query)
       // One at a time: a larger chunk has its permissions checked whole, even past the limit.
       const matches = yield* Stream.fromIterable(ranked, { chunkSize: 1 }).pipe(
         Stream.filterEffect((skill) => visible(skill, context)),
-        Stream.take(MATCH_LIMIT),
+        Stream.take(SkillSearch.limit),
         Stream.map((skill) => ({ id: skill.id, name: skill.name, description: skill.description })),
         Stream.runCollect,
       )
