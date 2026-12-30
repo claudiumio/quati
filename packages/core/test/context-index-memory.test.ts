@@ -30,6 +30,23 @@ const indexed = testEffect(
   ]) as unknown as Layer.Layer<unknown, never>,
 )
 
+let contextIndexOn = true
+// The same index, with a flag that can be turned off after it was written to.
+const toggle = testEffect(
+  AppNodeBuilder.build(LayerNode.group([ContextIndex.node]), [
+    Global.node.replace(
+      Layer.succeed(Global.Service, Global.Service.of(Global.make({ data, config: data, tmp: data }))),
+    ),
+    Location.node.replace(Layer.succeed(Location.Service, Location.Service.of(project))),
+    Flag.node.replace(
+      Layer.mock(Flag.Service, {
+        current: () => Flag.resolve({ entries: [], channel: "local" }),
+        enabled: () => Effect.sync(() => contextIndexOn),
+      }),
+    ),
+  ]) as unknown as Layer.Layer<unknown, never>,
+)
+
 const sessionID = Session.ID.make("ses_memory_test")
 const message = (text: string) =>
   SessionMessage.User.make({
@@ -109,6 +126,22 @@ describe("ContextIndexMemory", () => {
       expect(ContextIndexMemory.text(compaction)).toBe(
         "[Previous compaction summary]:\n## Objective\n- Keep pelican_state stable",
       )
+    }),
+  )
+
+  toggle.effect("keeps deleting indexed memory after the flag is turned off", () =>
+    Effect.gen(function* () {
+      contextIndexOn = true
+      const index = yield* ContextIndex.Service
+      const id = Session.ID.make("ses_memory_off_purge")
+      const note = message("The pus_fence_token must not survive deletion.")
+      yield* ContextIndexMemory.capture({ index, sessionID: id, messages: [note] })
+      expect(yield* index.search({ query: "pus_fence_token" })).toHaveLength(1)
+
+      contextIndexOn = false
+      yield* index.purgePrefix(ContextIndexMemory.prefix(id))
+      contextIndexOn = true
+      expect(yield* index.search({ query: "pus_fence_token" })).toEqual([])
     }),
   )
 })

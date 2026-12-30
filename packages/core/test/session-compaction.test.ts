@@ -643,17 +643,31 @@ const compactManually = (
 const storeMessages = (sessionID: Session.ID, messages: readonly SessionMessage.Info[]) =>
   Effect.gen(function* () {
     const db = (yield* Database.Service).db
+    const latest = yield* db
+      .select({ seq: sql<number>`max(${SessionMessageTable.seq})` })
+      .from(SessionMessageTable)
+      .where(eq(SessionMessageTable.session_id, sessionID))
+      .get()
+      .pipe(Effect.orDie)
+    const start = latest?.seq ?? 0
     yield* db
       .insert(SessionMessageTable)
       .values(
         messages.map((message, index) => {
           const { id, type, ...data } = Schema.encodeSync(SessionMessage.Info)(message)
-          return { id: SessionMessage.ID.make(id), session_id: sessionID, type, seq: index + 1, time_created: 0, data }
+          return {
+            id: SessionMessage.ID.make(id),
+            session_id: sessionID,
+            type,
+            seq: start + index + 1,
+            time_created: 0,
+            data,
+          }
         }),
       )
       .run()
       .pipe(Effect.orDie)
-    yield* Bus.reserveSequence(db, sessionID, messages.length)
+    yield* Bus.reserveSequence(db, sessionID, start + messages.length)
   })
 
 /** The recent text a manual compaction keeps when the latest exchange is one tool call with this output. */
@@ -2093,6 +2107,49 @@ searchable.effect("searchable compaction indexes discarded messages and adds a s
     expect(storedMessage?.message.type === "user" ? ContextIndexMemory.text(storedMessage.message) : undefined).toBe(
       "[User]: The walrus_migration flag must stay disabled.",
     )
+  }),
+)
+
+searchable.effect("repeated searchable compaction also indexes the tail the previous summary kept", () =>
+  Effect.gen(function* () {
+    requests = []
+    const compaction = yield* SessionCompaction.Service
+    yield* compaction.transform((editor) => editor.configure({ mode: "searchable" }))
+    const session = yield* insertSession(Session.ID.make("ses_searchable_repeat"))
+    const first = [
+      textUser("The walrus_migration flag must stay disabled."),
+      textUser("Keep the otter_retained note verbatim."),
+    ]
+    yield* storeMessages(session.id, first)
+    expect(yield* compactManually(session, first)).toEqual({ status: "completed" })
+    const store = yield* SessionStore.Service
+    const [checkpoint] = yield* store.context(session.id)
+    expect(checkpoint).toMatchObject({ type: "compaction", metadata: { keepID: first[1]!.id } })
+
+    const index = yield* ContextIndex.Service
+    expect(yield* index.search({ query: "otter_retained" })).toEqual([])
+
+    const later = textUser("Compact again with the new narwhal_goal request.")
+    yield* storeMessages(session.id, [later])
+    const context = yield* store.context(session.id)
+    expect(context.map((message) => message.id)).toEqual([checkpoint!.id, later.id])
+    expect(yield* compactManually(session, context)).toEqual({ status: "completed" })
+
+    const [next] = yield* store.context(session.id)
+    expect(next).toMatchObject({
+      type: "compaction",
+      metadata: { keepID: later.id, memory: { status: "indexed", messages: 2 } },
+    })
+    const kept = yield* index.search({ query: "otter_retained" })
+    expect(kept).toHaveLength(1)
+    expect(kept[0]).toMatchObject({
+      source: ContextIndexMemory.source(session.id, first[1]!.id),
+      snippet: expect.stringContaining("otter_retained"),
+    })
+    expect(
+      (yield* index.search({ query: "walrus_migration" })).map((hit) => hit.source),
+    ).toEqual([ContextIndexMemory.source(session.id, first[0]!.id)])
+    expect(yield* index.search({ query: "narwhal_goal" })).toEqual([])
   }),
 )
 

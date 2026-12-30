@@ -8,11 +8,13 @@ import { ContextIndex } from "../../context-index/service.js"
 import { ContextIndexMemory } from "../../context-index/memory.js"
 import { ContextIndexSkill } from "../../context-index/skill.js"
 import { Flag } from "../../flag.js"
+import { Location } from "../../location.js"
 import { Permission } from "../../permission.js"
 import { SessionEvent } from "../../session/event.js"
 import { SessionMessage } from "../../session/message.js"
 import { SessionStore } from "../../session/store.js"
 import { Skill } from "../../skill.js"
+import type { Tool } from "../../tool.js"
 
 export const SearchInput = Schema.Struct({
   query: Schema.String.annotate({
@@ -64,12 +66,47 @@ export const Plugin = {
     const flags = yield* Flag.Service
     const bus = yield* Bus.Service
     const store = yield* SessionStore.Service
-    yield* bus.subscribe(SessionEvent.Deleted).pipe(
+    const location = yield* Location.Service
+
+    // Compacted memory lives in the Location's own index file. The Bus routes session.moved to both the source and the
+    // destination; only the Location the session left holds memory to drop.
+    yield* bus.subscribe([SessionEvent.Deleted, SessionEvent.Moved]).pipe(
       Stream.runForEach((event) =>
-        index.purgePrefix(ContextIndexMemory.prefix(event.data.sessionID)).pipe(Effect.ignore),
+        (event.type === SessionEvent.Moved.type &&
+        event.data.location.directory === location.directory &&
+        event.data.location.workspaceID === location.workspaceID
+          ? Effect.void
+          : index.purgePrefix(ContextIndexMemory.prefix(event.data.sessionID))
+        ).pipe(Effect.ignore),
       ),
       Effect.forkScoped({ startImmediately: true }),
     )
+
+    /** Same policy as skill loading: a denied skill never surfaces through the index, in any source or mode. */
+    const allowed = Effect.fnUntraced(function* (
+      id: Skill.ID,
+      approval: {
+        readonly resources: readonly string[]
+        readonly save: readonly string[]
+        readonly aliases?: Permission.Aliases
+      },
+      context: Tool.Context,
+    ) {
+      const denied = yield* permission
+        .assertNotDenied(
+          { action: "skill", resources: approval.resources, save: approval.save, ...Permission.invocation(context) },
+          approval.aliases === undefined ? undefined : { aliases: approval.aliases },
+        )
+        .pipe(
+          Effect.as(false),
+          Effect.catchTag("Permission.BlockedError", () => Effect.succeed(true)),
+          Effect.mapError(
+            (error) => new ToolFailure({ message: "Unable to check the skill permission for " + id, error }),
+          ),
+        )
+      return !denied
+    })
+
     yield* ctx.tool
       .transform((editor) => {
         if (!flags.current().context_index.enabled) return
@@ -111,41 +148,29 @@ export const Plugin = {
                       if (found === undefined || found.sessionID !== context.sessionID) {
                         return { ...publicHit, stale: true as const, snippet: "Stale: the session message was not found." }
                       }
+                      // A skill body kept in the compacted transcript follows the same policy as a skill source.
+                      const skillIDs =
+                        found.message.type === "skill"
+                          ? [found.message.skill]
+                          : found.message.type === "user"
+                            ? (found.message.skills ?? []).flatMap((skill) =>
+                                skill.text === undefined ? [] : [skill.id],
+                              )
+                            : []
+                      const permitted = yield* Effect.forEach(skillIDs, (id) =>
+                        Effect.flatMap(skills.approval(id), (approval) => allowed(id, approval, context)),
+                      )
+                      if (!permitted.every(Boolean)) return undefined
                       return { ...publicHit, content: ContextIndexMemory.text(found.message) }
                     }
                     if (!hit.source.startsWith("skill:")) return publicHit
                     const id = Skill.ID.make(hit.source.slice("skill:".length))
                     const skill = yield* skills.get(id)
                     if (skill === undefined) return undefined
-                    const approval: {
-                      readonly resources: string[]
-                      readonly save: string[]
-                      readonly aliases?: Permission.Aliases
-                    } = yield* skills.approval(id)
+                    const approval = yield* skills.approval(id)
                     const current = ContextIndexSkill.identity({ skill, approval })
                     if (current === undefined || hit.stamp !== current) return undefined
-                    const denied = yield* permission
-                      .assertNotDenied(
-                        {
-                          action: "skill",
-                          resources: approval.resources,
-                          save: approval.save,
-                          ...Permission.invocation(context),
-                        },
-                        approval.aliases === undefined ? undefined : { aliases: approval.aliases },
-                      )
-                      .pipe(
-                        Effect.as(false),
-                        Effect.catchTag("Permission.BlockedError", () => Effect.succeed(true)),
-                        Effect.mapError(
-                          (error) =>
-                            new ToolFailure({
-                              message: "Unable to check the skill permission for " + id,
-                              error,
-                            }),
-                        ),
-                      )
-                    if (denied) return undefined
+                    if (!(yield* allowed(id, approval, context))) return undefined
                     return publicHit
                   }),
                 )

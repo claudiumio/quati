@@ -15,6 +15,7 @@ import { Project } from "@quati/core/project"
 import { ProjectTable } from "@quati/core/project/sql"
 import { AbsolutePath } from "@quati/core/schema"
 import { Session } from "@quati/core/session"
+import { SessionEvent } from "@quati/core/session/event"
 import { SessionMessage } from "@quati/core/session/message"
 import { SessionMessageTable, SessionTable } from "@quati/core/session/sql"
 import { SessionStore } from "@quati/core/session/store"
@@ -27,6 +28,7 @@ import { tempGlobalLayer } from "./fixture/global"
 import { tempLocationLayer } from "./fixture/location"
 import { TestDatabase } from "./lib/database"
 import { testEffect } from "./lib/effect"
+import { waitUntil } from "./lib/eventually"
 import { permissionLayer } from "./lib/permission"
 import { executeTool, registerToolPlugin, toolIdentity, toolNodeReplacements } from "./lib/tool"
 
@@ -64,6 +66,7 @@ const contextSearchNode = makeLocationNode({
     Bus.node,
     Database.node,
     SessionStore.node,
+    Location.node,
   ],
 })
 
@@ -77,6 +80,7 @@ const it = testEffect(
       Bus.node,
       Database.node,
       SessionStore.node,
+      Location.node,
     ]),
     [
       ...toolNodeReplacements(permission),
@@ -101,6 +105,44 @@ const call = (input: { query: string; source?: string; limit?: number }) => ({
   ...toolIdentity,
   call: { type: "tool-call" as const, id: "call-context-search", name: "quati_context_search", input },
 })
+
+/** Seeds the session row and its transcript so memory hits can resolve each message. */
+const storeSession = (
+  id: Session.ID,
+  directory: AbsolutePath,
+  messages: ReadonlyArray<SessionMessage.Info>,
+) =>
+  Effect.gen(function* () {
+    const db = (yield* Database.Service).db
+    yield* db
+      .insert(ProjectTable)
+      .values({ id: Project.ID.global, worktree: directory, sandboxes: [] })
+      .onConflictDoNothing()
+      .run()
+      .pipe(Effect.orDie)
+    yield* db
+      .insert(SessionTable)
+      .values({ id, project_id: Project.ID.global, slug: id, directory, title: id, version: "test" })
+      .run()
+      .pipe(Effect.orDie)
+    yield* db
+      .insert(SessionMessageTable)
+      .values(
+        messages.map((message, index) => {
+          const { id: messageID, type, ...data } = Schema.encodeSync(SessionMessage.Info)(message)
+          return {
+            id: SessionMessage.ID.make(messageID),
+            session_id: id,
+            type,
+            seq: index + 1,
+            time_created: 0,
+            data,
+          }
+        }),
+      )
+      .run()
+      .pipe(Effect.orDie)
+  })
 
 const aliasID = "plugin:review"
 const aliasSkill = info(aliasID, "Review", "# Review\n\nAlias walrus secret.\n")
@@ -140,11 +182,21 @@ const aliasNode = makeLocationNode({
     Bus.node,
     Database.node,
     SessionStore.node,
+    Location.node,
   ],
 })
 const aliasIt = testEffect(
   AppNodeBuilder.build(
-    LayerNode.group([Tool.node, aliasNode, ContextIndex.node, Skill.node, Bus.node, Database.node, SessionStore.node]),
+    LayerNode.group([
+      Tool.node,
+      aliasNode,
+      ContextIndex.node,
+      Skill.node,
+      Bus.node,
+      Database.node,
+      SessionStore.node,
+      Location.node,
+    ]),
     [
       ...toolNodeReplacements(aliasPermission),
       Skill.node.replace(
@@ -422,6 +474,92 @@ describe("ContextSearchTools", () => {
         { source: "skill:docs:lazy", title: "Lazy", content: "# Lazy\n\nLazy walrus instructions." },
       ])
       expect(loads).toBe(0)
+    }),
+  )
+
+  it.effect("hides compacted skill bodies and user-attached skills that policy denies", () =>
+    Effect.gen(function* () {
+      const index = yield* ContextIndex.Service
+      const denied = SessionMessage.Skill.make({
+        id: SessionMessage.ID.create(),
+        type: "skill",
+        skill: SkillSchema.ID.make("sealed"),
+        name: SkillSchema.Name.make("Sealed"),
+        text: "# Sealed\n\nSealed pangolin_secret instructions.",
+        time: { created: DateTime.makeUnsafe(0) },
+      })
+      const attached = SessionMessage.User.make({
+        id: SessionMessage.ID.create(),
+        type: "user",
+        text: "Follow the attached skill.",
+        skills: [
+          {
+            id: SkillSchema.ID.make("sealed"),
+            name: SkillSchema.Name.make("Sealed"),
+            text: "Attached penguin_secret guidance.",
+          },
+        ],
+        time: { created: DateTime.makeUnsafe(0) },
+      })
+      const allowed = SessionMessage.Skill.make({
+        id: SessionMessage.ID.create(),
+        type: "skill",
+        skill: SkillSchema.ID.make("open"),
+        name: SkillSchema.Name.make("Open"),
+        text: "# Open\n\nOpen otter_token instructions.",
+        time: { created: DateTime.makeUnsafe(0) },
+      })
+      yield* storeSession(sessionID, AbsolutePath.make("/project"), [denied, attached, allowed])
+      yield* ContextIndexMemory.capture({ index, sessionID, messages: [denied, attached, allowed] })
+
+      denySkill = "sealed"
+      const blocked = yield* executeTool(yield* Tool.Service, call({ query: "secret" }))
+      expect(blocked.status).toBe("completed")
+      expect((blocked.output as { results: unknown[] }).results).toEqual([])
+      expect(JSON.stringify(blocked)).not.toContain("pangolin_secret")
+      expect(JSON.stringify(blocked)).not.toContain("penguin_secret")
+      const userText = yield* executeTool(yield* Tool.Service, call({ query: "Follow" }))
+      expect((userText.output as { results: unknown[] }).results).toEqual([])
+
+      const permitted = yield* executeTool(yield* Tool.Service, call({ query: "otter_token" }))
+      expect(permitted.status).toBe("completed")
+      expect((permitted.output as { results: ReadonlyArray<unknown> }).results).toMatchObject([
+        {
+          source: ContextIndexMemory.source(sessionID, allowed.id),
+          content: "[Skill activated: Open]\n# Open\n\nOpen otter_token instructions.",
+        },
+      ])
+
+      denySkill = undefined
+      const opened = yield* executeTool(yield* Tool.Service, call({ query: "pangolin" }))
+      expect(
+        (opened.output as { results: ReadonlyArray<{ source: string }> }).results.map((hit) => hit.source),
+      ).toEqual([ContextIndexMemory.source(sessionID, denied.id)])
+    }),
+  )
+
+  it.effect("drops this session's compacted memory when the session moves to another Location", () =>
+    Effect.gen(function* () {
+      const index = yield* ContextIndex.Service
+      const bus = yield* Bus.Service
+      const location = yield* Location.Service
+      const moved = Session.ID.make("ses_context_search_moved")
+      const note = SessionMessage.User.make({
+        id: SessionMessage.ID.create(),
+        type: "user",
+        text: "The manatee_token detail belongs to the old Location.",
+        time: { created: DateTime.makeUnsafe(0) },
+      })
+      yield* storeSession(moved, AbsolutePath.make(location.directory), [note])
+      yield* ContextIndexMemory.capture({ index, sessionID: moved, messages: [note] })
+      expect(yield* index.search({ query: "manatee_token" })).toHaveLength(1)
+
+      yield* bus.publish(SessionEvent.Moved, {
+        sessionID: moved,
+        location: Location.Ref.make({ directory: AbsolutePath.make("/elsewhere") }),
+        projectID: Project.ID.global,
+      })
+      yield* waitUntil(index.search({ query: "manatee_token" }).pipe(Effect.map((hits) => hits.length === 0)))
     }),
   )
 })

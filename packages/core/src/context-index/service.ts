@@ -72,8 +72,8 @@ const layer = Layer.effect(
     const location = yield* Location.Service
     const fs = yield* FSUtil.Service
     const filename = file(global.data, location.directory)
-    // Opened on the first enabled call, so the flag being off leaves no file behind. A file it cannot open degrades
-    // to no index, never a failure.
+    // Opened on the first enabled call, or by a purge of an existing file, so the flag being off leaves no file
+    // behind. A file it cannot open degrades to no index, never a failure.
     const scope = yield* Effect.scope
     const opened = yield* Effect.cached(
       Effect.gen(function* () {
@@ -107,6 +107,13 @@ const layer = Layer.effect(
     }
     const flag = yield* Flag.Service
     const on = flag.enabled("context_index")
+    // Deletion still reaches an index written before the flag was turned off; it never creates the file.
+    const existing = Effect.gen(function* () {
+      const info = yield* fs.stat(filename).pipe(Effect.orElseSucceed(() => undefined))
+      if (info === undefined) return undefined
+      const index = yield* opened
+      return index.db
+    })
 
     return Service.of({
       add: (input) =>
@@ -133,17 +140,15 @@ const layer = Layer.effect(
         }),
       purge: (source) =>
         Effect.gen(function* () {
-          if (!(yield* on)) return
-          const index = yield* opened
-          if (index.db === undefined) return
-          yield* Store.purge(index.db, source)
+          const database = yield* existing
+          if (database === undefined) return
+          yield* Store.purge(database, source)
         }),
       purgePrefix: (prefix) =>
         Effect.gen(function* () {
-          if (!(yield* on)) return
-          const index = yield* opened
-          if (index.db === undefined) return
-          yield* Store.purgePrefix(index.db, prefix)
+          const database = yield* existing
+          if (database === undefined) return
+          yield* Store.purgePrefix(database, prefix)
         }),
     })
   }),
