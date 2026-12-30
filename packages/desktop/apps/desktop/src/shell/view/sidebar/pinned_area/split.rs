@@ -319,9 +319,16 @@ fn vertical_session(s: &App, p: &Pal, r: &PinRef, nav_order: &[&str], ctx: Verti
     let panel_controls =
         d.active && !s.narrow() && s.nav_surface() == crate::tabs::actions::NavSurface::Tabs;
     let details = PinDetails::of(s, &r.server, &r.session_id, d.project.map(|pr| pr.name.as_str()), ctx.recent, ctx.actions.contains(&RowAction::HideUntilReply));
-    // The project's tile leads the row unless its name is shown, as on every other row; a
-    // shortcut hint still takes the tile's place.
-    let leads = details.design.tile() || (ctx.show_hints && d.shortcut.is_some());
+    // A shortcut hint leads the row while Mod hints show; the project's name sits in the metadata
+    // line as on the approved sidebar rows.
+    let leads = ctx.show_hints && d.shortcut.is_some();
+    let title_w = (crate::view::sidebar::effective_w(s)
+        - crate::view::sidebar::INSET_START
+        - crate::view::sidebar::INSET_END
+        - 8.0
+        - 4.0
+        - if leads { 24.0 } else { 0.0 })
+    .max(24.0);
     let build_row = |editing: Option<El>| {
         let not_editing = editing.is_none();
         let show_draft = has_draft && not_editing;
@@ -386,7 +393,7 @@ fn vertical_session(s: &App, p: &Pal, r: &PinRef, nav_order: &[&str], ctx: Verti
             let badge = crate::shell::navigation::row::pull_request_badge(p, number, r.server.clone(), &r.session_id);
             (badge, crate::shell::navigation::row::pull_request_badge_width(number))
         });
-        let item = details.lay_out(p, item, title, pull, draft, mark, highlighted, pin_actions.as_ref());
+        let item = details.lay_out(p, item, title, pull, draft, mark, highlighted, pin_actions.as_ref(), title_w);
         match drag_uid {
             Some(uid) => pin_drag::attach_area(item, uid, drag_offset, drag_lifted),
             None => item,
@@ -417,7 +424,7 @@ fn vertical_session(s: &App, p: &Pal, r: &PinRef, nav_order: &[&str], ctx: Verti
             ctx.show_hints,
         ),
         (d.title.as_str(), project_key, drag_offset.to_bits(), drag_lifted, pull_number),
-        (&details, leads, ctx.hover_none, ctx.actions),
+        (&details, leads, title_w.to_bits(), ctx.hover_none, ctx.actions),
     )
         .hash(&mut h);
     with_stack_key_parts(&["pin-", r.server.as_str(), "\0", r.session_id.as_str()], |k| {

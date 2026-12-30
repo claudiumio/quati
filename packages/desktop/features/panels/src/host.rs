@@ -166,7 +166,7 @@ pub trait PanelsHost: quati_kernel::AppEnv {
     fn pose_chrome_stamp(&self) -> u64 {
         0
     }
-    /// Bottom-corner clip radii `[bottom_right, bottom_left]` (each `0.0` or `10.0`) when
+    /// Bottom-corner clip radii `[bottom_right, bottom_left]` (each `0.0` or `PANEL_RADIUS`) when
     /// `tab_key` in `session_id` is currently a certified `PoseOnly` scroll panel surface at width
     /// `pane_w`, or `None` for normal panel tabs.
     fn pane_pose_bottom_corners(
@@ -235,13 +235,13 @@ pub trait PanelsHost: quati_kernel::AppEnv {
         false
     }
     /// Returns a custom tab strip label element for `tab`, or `None` to draw the standard icon + title.
-    fn panel_tab_lead(&self, p: &Pal, plugin: &str, tab: &PanelTabDesc, selected: bool) -> Option<El> {
-        let _ = (p, plugin, tab, selected);
+    fn panel_tab_lead(&self, p: &Pal, plugin: &str, tab: &PanelTabDesc, selected: bool, focused: bool) -> Option<El> {
+        let _ = (p, plugin, tab, selected, focused);
         None
     }
     /// Returns a version stamp for `tab`'s custom strip label (`None` when using the standard label).
-    fn panel_tab_lead_stamp(&self, p: &Pal, plugin: &str, tab: &PanelTabDesc, selected: bool) -> Option<u64> {
-        let _ = (p, plugin, tab, selected);
+    fn panel_tab_lead_stamp(&self, p: &Pal, plugin: &str, tab: &PanelTabDesc, selected: bool, focused: bool) -> Option<u64> {
+        let _ = (p, plugin, tab, selected, focused);
         None
     }
     /// Extra horizontal width inside a custom strip label beyond icon + title (e.g. a 6 pt status dot + 6 pt gap).

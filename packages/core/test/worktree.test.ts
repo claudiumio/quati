@@ -462,6 +462,38 @@ describe.concurrent("Worktree", () => {
     }),
   )
 
+  it.live("requires force to remove a git worktree with ignored files", () =>
+    Effect.gen(function* () {
+      const input = yield* setup()
+      const worktree = yield* fixtureWorktree()
+      const temp = yield* Effect.promise(() => fs.realpath(path.dirname(input.root.path)))
+      const parent = abs(path.join(temp, path.basename(input.root.path) + "-worktree-ignored"))
+      yield* Effect.addFinalizer(() => Effect.promise(() => fs.rm(parent, { recursive: true, force: true })))
+      const created = yield* worktree.create({
+        from: input.sourceDirectory,
+        directory: parent,
+        name: "worktree",
+      })
+      yield* Effect.promise(async () => {
+        await Bun.write(path.join(input.sourceDirectory, ".git", "info", "exclude"), "*.local\n")
+        await Bun.write(path.join(created.directory, "secret.local"), "keep")
+      })
+
+      const error = yield* worktree.remove({ directory: created.directory, force: false }).pipe(Effect.flip)
+
+      expect(error).toBeInstanceOf(Git.WorktreeError)
+      if (error instanceof Git.WorktreeError) {
+        expect(error.operation).toBe("remove")
+        expect(error.forceRequired).toBe(true)
+      }
+      expect(yield* stored(input.projectID)).toContainEqual({ directory: created.directory, strategy: "git" })
+      expect(yield* Effect.promise(() => Bun.file(path.join(created.directory, "secret.local")).exists())).toBe(true)
+
+      yield* worktree.remove({ directory: created.directory, force: true })
+      expect(yield* Effect.promise(() => fs.stat(created.directory).then(() => true, () => false))).toBe(false)
+    }),
+  )
+
   it.live("preserves worktrees whose stored strategy is unavailable", () =>
     Effect.gen(function* () {
       const input = yield* setup()

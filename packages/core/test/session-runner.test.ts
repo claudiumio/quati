@@ -1802,7 +1802,7 @@ describe("SessionRunnerLLM", () => {
       expect(s.requests[0]?.toolChoice).toBeUndefined()
       expect(s.requests[1]?.toolChoice).toBeUndefined()
       expect(s.requests[1]?.messages.at(-1)).toMatchObject({
-        role: "assistant",
+        role: "user",
         content: [{ type: "text", text: expect.stringContaining("last step") }],
       })
       expect(
@@ -4163,7 +4163,7 @@ describe("SessionRunnerLLM", () => {
     expect(s.requests).toHaveLength(4)
     expect(s.requests[2].toolChoice).toBeUndefined()
     expect(s.requests[2].messages.at(-1)).not.toMatchObject({
-      role: "assistant",
+      role: "user",
       content: [{ type: "text", text: expect.stringContaining("last step") }],
     })
     expect(s.executions).toEqual(["continue"])
@@ -6716,6 +6716,122 @@ describe("SessionRunnerLLM", () => {
     ])
   })
 
+  const loopWarnings = (request: LLMRequest | undefined) =>
+    request?.messages.filter((message) => JSON.stringify(message.content).includes("repeat the same calls")).length
+  const loopNotices = (request: LLMRequest | undefined) =>
+    request?.messages.filter((message) => JSON.stringify(message.content).includes("Loop detected")).length
+
+  scenario("interrupts the first loop with a notice, stops the turn on the second, and starts over on a new message", function* (s) {
+    s.experimental = new ConfigExperimental.Info({ tool_loop_guard: true })
+    let count = 0
+    yield* s.llm.serve(() => TestLLM.toolCall(`call-${++count}`, "echo", { text: "same" }))
+
+    expect(yield* s.runPrompt("Loop").pipe(Effect.flip)).toMatchObject({ error: { type: "tool-loop" } })
+    expect(s.executions).toHaveLength(50)
+    expect(s.requests).toHaveLength(50)
+    expect(loopWarnings(s.requests[2])).toBe(0)
+    expect(loopWarnings(s.requests[3])).toBe(1)
+    expect(loopNotices(s.requests[24])).toBe(0)
+    expect(loopNotices(s.requests[25])).toBe(1)
+    expect(loopNotices(s.requests[49])).toBe(1)
+
+    yield* s.llm.serve(() =>
+      ++count > 80 ? TestLLM.text("Done", "done") : TestLLM.toolCall(`call-${count}`, "echo", { text: "same" }),
+    )
+    yield* s.runPrompt("Keep going")
+    expect(s.executions).toHaveLength(80)
+    expect(loopNotices(s.requests.at(-1))).toBe(2)
+  })
+
+  scenario("lets an intended loop finish after the notice", function* (s) {
+    s.experimental = new ConfigExperimental.Info({ tool_loop_guard: true })
+    let count = 0
+    yield* s.llm.serve(() =>
+      ++count > 40 ? TestLLM.text("Done", "done") : TestLLM.toolCall(`call-${count}`, "echo", { text: "same" }),
+    )
+
+    yield* s.runPrompt("Poll 40 times")
+    expect(s.executions).toHaveLength(40)
+    expect(loopNotices(s.requests.at(-1))).toBe(1)
+  })
+
+  scenario("stops the turn when a different loop follows the notice", function* (s) {
+    s.experimental = new ConfigExperimental.Info({ tool_loop_guard: true })
+    let count = 0
+    yield* s.llm.serve(() => {
+      const text = ++count <= 25 ? "first" : count <= 35 ? `varied-${count}` : "second"
+      return TestLLM.toolCall(`call-${count}`, "echo", { text })
+    })
+
+    expect(yield* s.runPrompt("Loop").pipe(Effect.flip)).toMatchObject({ error: { type: "tool-loop" } })
+    expect(s.executions).toHaveLength(60)
+  })
+
+  scenario("counts repeated tool calls across a compaction", function* (s) {
+    s.experimental = new ConfigExperimental.Info({ tool_loop_guard: true })
+    s.currentModel = recoveryModel
+    let count = 0
+    let compacted = false
+    yield* s.llm.serve((request) => {
+      if (userTexts(request).at(-1)?.includes("Summarize only what the user")) {
+        compacted = true
+        return TestLLM.text("## Objective\n- Loop", "summary")
+      }
+      if (count === 30 && !compacted) return TestLLM.failAfter(contextOverflow("prompt too long"))
+      return TestLLM.toolCall(`call-${++count}`, "echo", { text: "same" })
+    })
+
+    expect(yield* s.runPrompt("Loop").pipe(Effect.flip)).toMatchObject({ error: { type: "tool-loop" } })
+    expect(compacted).toBe(true)
+    expect(s.executions).toHaveLength(50)
+  })
+
+  scenario("does not count tool calls from turns that already ended", function* (s) {
+    s.experimental = new ConfigExperimental.Info({ tool_loop_guard: true })
+    let count = 0
+    yield* s.llm.serve(() =>
+      ++count % 2 === 0 ? TestLLM.text("Done", `done-${count}`) : TestLLM.toolCall(`call-${count}`, "echo", { text: "same" }),
+    )
+
+    yield* Effect.forEach(
+      Array.from({ length: 30 }, (_, index) => index),
+      (index) =>
+        Effect.gen(function* () {
+          yield* s.session.synthetic({ sessionID, text: `Scheduled run ${index}`, resume: false })
+          yield* s.resume
+          yield* s.bus.publish(SessionEvent.Execution.Succeeded, { sessionID })
+        }),
+    )
+    expect(s.executions).toHaveLength(30)
+    expect(loopWarnings(s.requests.at(-1))).toBe(0)
+  })
+
+  scenario("warns about a repeated cycle of tool calls but not about varied ones", function* (s) {
+    s.experimental = new ConfigExperimental.Info({ tool_loop_guard: true })
+    const inputs = ["a", "b", "c", "d", "a", "b", "a", "b", "a", "b"]
+    let count = 0
+    yield* s.llm.serve(() => {
+      const text = inputs[count++]
+      return text === undefined ? TestLLM.text("Done", "done") : TestLLM.toolCall(`call-${count}`, "echo", { text })
+    })
+
+    yield* s.runPrompt("Alternate")
+    expect(s.executions).toEqual(inputs)
+    expect(s.requests.map(loopWarnings)).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1])
+  })
+
+  scenario("leaves repeated tool calls alone without the loop guard", function* (s) {
+    s.experimental = new ConfigExperimental.Info({ tool_loop_guard: false })
+    let count = 0
+    yield* s.llm.serve(() =>
+      ++count > 30 ? TestLLM.text("Done", "done") : TestLLM.toolCall(`call-${count}`, "echo", { text: "same" }),
+    )
+
+    yield* s.runPrompt("Poll")
+    expect(s.executions).toHaveLength(30)
+    expect(loopWarnings(s.requests.at(-1))).toBe(0)
+  })
+
   scenario("forces a text response on an agent's configured final step", function* (s) {
     const agents = yield* Agent.Service
     yield* agents.transform((editor) =>
@@ -6739,7 +6855,7 @@ describe("SessionRunnerLLM", () => {
     expect(s.requests[1]?.system).toEqual(s.requests[0]?.system)
     expect(s.requests[1]?.messages.slice(0, s.requests[0]!.messages.length)).toEqual([...s.requests[0]!.messages])
     expect(s.requests[1]?.messages.at(-1)).toMatchObject({
-      role: "assistant",
+      role: "user",
       content: [{ type: "text", text: expect.stringContaining("last step") }],
     })
     expect(s.executions).toEqual(["done"])
@@ -6798,7 +6914,7 @@ describe("SessionRunnerLLM", () => {
     expect(s.requests[1]?.toolChoice).toBeUndefined()
     expect(s.requests[1]?.tools).toEqual(s.requests[0]?.tools)
     expect(s.requests[1]?.messages.at(-1)).toMatchObject({
-      role: "assistant",
+      role: "user",
       content: [{ type: "text", text: expect.stringContaining(CodeModeAgents.OUTPUT_TOOL) }],
     })
     expect(s.executions).toEqual(["work"])
@@ -6836,13 +6952,13 @@ describe("SessionRunnerLLM", () => {
     expect(s.requests[1]?.toolChoice).toBeUndefined()
     expect(s.requests[1]?.tools).not.toEqual([])
     expect(s.requests[1]?.messages.at(-1)).not.toMatchObject({
-      role: "assistant",
+      role: "user",
       content: [{ type: "text", text: expect.stringContaining("last step") }],
     })
     expect(s.requests[2]?.toolChoice).toBeUndefined()
     expect(s.requests[2]?.tools).toEqual(s.requests[1]?.tools)
     expect(s.requests[2]?.messages.at(-1)).toMatchObject({
-      role: "assistant",
+      role: "user",
       content: [{ type: "text", text: expect.stringContaining("last step") }],
     })
     expect(s.executions).toEqual(["before", "after"])
@@ -8033,13 +8149,13 @@ describe("SessionRunnerLLM", () => {
     expect(s.requests[1]?.toolChoice).toBeUndefined()
     expect(s.requests[1]?.tools.map((tool) => tool.name)).toContain("echo")
     expect(s.requests[1]?.messages.at(-1)).not.toMatchObject({
-      role: "assistant",
+      role: "user",
       content: [{ type: "text", text: expect.stringContaining("last step") }],
     })
     expect(s.requests[2]?.toolChoice).toBeUndefined()
     expect(s.requests[2]?.tools).toEqual(s.requests[1]?.tools)
     expect(s.requests[2]?.messages.at(-1)).toMatchObject({
-      role: "assistant",
+      role: "user",
       content: [{ type: "text", text: expect.stringContaining("last step") }],
     })
     expect(s.executions).toEqual(["recovered"])
@@ -8440,7 +8556,7 @@ describe("SessionRunnerLLM", () => {
     expect(s.requests[0]?.toolChoice).toBeUndefined()
     expect(s.requests[1]?.toolChoice).toBeUndefined()
     expect(s.requests[1]?.messages.at(-1)).toMatchObject({
-      role: "assistant",
+      role: "user",
       content: [{ type: "text", text: expect.stringContaining("last step") }],
     })
     expect((yield* recordedEventTypes(sessionID)).filter((type) => type === "session.tool.failed.2")).toHaveLength(2)

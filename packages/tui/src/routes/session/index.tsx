@@ -58,6 +58,7 @@ import {
   fitExecuteCallSummary,
   finiteNumber,
   primitiveInputSummary,
+  skillToolTitle,
   toolDisplayContent,
   toolDisplayMetadata,
   type ExecuteCall,
@@ -4053,10 +4054,10 @@ function Question(props: ToolProps) {
 }
 
 function Skill(props: ToolProps) {
-  const name = createMemo(() => stringValue(props.metadata.name) ?? stringValue(props.input.id))
+  const title = createMemo(() => skillToolTitle(props.input, props.metadata))
   return (
-    <InlineTool icon="→" pending="Loading skill…" complete={name()} part={props.part}>
-      Skill "{name()}"
+    <InlineTool icon="→" pending="Loading skill…" complete={title()} part={props.part}>
+      {title()}
     </InlineTool>
   )
 }

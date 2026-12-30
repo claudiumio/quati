@@ -447,7 +447,7 @@ impl App {
         if self.session(session).is_none() {
             let id = session.to_owned();
             self.job_async(move |srv| async move {
-                srv.delete_session(&id).await.ok();
+                srv.delete_session(&id, false).await.ok();
                 Box::new(|_: &mut App, _: &mut Tx| {}) as crate::jobs::Apply
             });
         }

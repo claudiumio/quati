@@ -60,6 +60,27 @@ pub(crate) struct ContextSnapshot {
     open: bool,
 }
 
+/// Compact context reading for the composer's Bandeja bar.
+#[derive(Clone, Copy)]
+pub(crate) struct ContextMeter {
+    pub(crate) total: Option<u64>,
+    pub(crate) percent: Option<u32>,
+    pub(crate) cost: f64,
+    pub(crate) show_cost: bool,
+}
+
+impl ContextSnapshot {
+    pub(crate) fn meter(&self) -> Option<ContextMeter> {
+        let usage = self.usage?;
+        let (total, percent) = match usage.reading {
+            MeterReading::Zero => (Some(0), Some(0)),
+            MeterReading::Unmeasured => (None, None),
+            MeterReading::Measured { total, percent } => (Some(total), percent),
+        };
+        Some(ContextMeter { total, percent, cost: usage.cost, show_cost: usage.show_cost })
+    }
+}
+
 /// Computes [`ContextSnapshot`] without subscribing to raw `Tracked<Vec<SessionInfo>>`.
 /// Unrelated background `session.usage.updated` ticks leave `stamp` invariant.
 pub(crate) fn context_snapshot(s: &App, sid: &str, t: Option<&Transcript>) -> ContextSnapshot {

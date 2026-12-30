@@ -21,6 +21,7 @@ import {
   canonicalToolName,
   finiteNumber,
   primitiveInputSummary,
+  skillToolTitle,
   toolDisplayContent,
   toolDisplayMetadata,
   webSearchProviderLabel,
@@ -437,10 +438,9 @@ function runTask(p: ToolProps): ToolInline {
 }
 
 function runSkill(p: ToolProps): ToolInline {
-  const name = p.metadata.name ?? p.input.id ?? ""
   return {
     icon: "→",
-    title: `Skill "${name}"`,
+    title: skillToolTitle(p.input, p.metadata) ?? "Skill",
   }
 }
 
@@ -854,7 +854,7 @@ function scrollLspStart(p: ToolProps): string {
 }
 
 function scrollSkillStart(p: ToolProps): string {
-  return `→ Skill "${p.metadata.name ?? p.input.id ?? ""}"`
+  return `→ ${skillToolTitle(p.input, p.metadata) ?? "Skill"}`
 }
 
 function scrollGlobStart(p: ToolProps): string {

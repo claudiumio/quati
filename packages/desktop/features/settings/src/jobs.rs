@@ -132,6 +132,7 @@ pub enum SettingsRequest {
         value: Option<u32>,
         previous: String,
     },
+    WorktreeCleanup(crate::pages::worktree_cleanup::Request),
     InspectWorktree {
         attempt: u64,
         directory: String,
@@ -277,6 +278,7 @@ pub enum SettingsReply {
         previous: String,
         failed: Option<WireError>,
     },
+    WorktreeCleanup(crate::pages::worktree_cleanup::Reply),
     WorktreeInspected {
         attempt: u64,
         inspection: Option<Inspection>,
@@ -521,6 +523,7 @@ pub async fn execute_request(srv: &Server, request: SettingsRequest) -> Settings
             let failed = srv.write("PATCH", "/api/experimental/config", Some(body)).await.err();
             SettingsReply::CompactionLimitSaved { key, value, previous, failed }
         }
+        SettingsRequest::WorktreeCleanup(request) => SettingsReply::WorktreeCleanup(crate::pages::worktree_cleanup::execute(srv, request).await),
         SettingsRequest::InspectWorktree { attempt, directory, project_worktree, active, linked } => {
             let inspection = worktrees::inspect_on_server(srv, &directory, &project_worktree, active.as_deref(), linked).await;
             SettingsReply::WorktreeInspected { attempt, inspection }
@@ -762,6 +765,7 @@ pub fn apply_reply(host: &mut dyn SettingsHost, reply: SettingsReply, tx: &mut T
                 host.toast_failed_wire(t!("common.requestFailed").into(), &e);
             }
         }
+        SettingsReply::WorktreeCleanup(reply) => crate::pages::worktree_cleanup::apply(host, reply, tx),
         SettingsReply::WorktreeInspected { attempt, inspection } => {
             tx.instant();
             worktrees::dispatch(

@@ -1,10 +1,9 @@
-//! Visible `LazyView` placeholders, stale-build recovery cards, and the unloaded new-worktree
-//! branch trigger for `#[rune::split("workspace_tools")]`
+//! Visible `LazyView` placeholders and stale-build recovery cards for
+//! `#[rune::split("workspace_tools")]`
 //! (`all(target_arch = "wasm32", rune_wasm_split)`).
 
 #![deny(unsafe_code)]
 
-use quati_feature_workspace_tools::new_worktree::TriggerBranch;
 use quati_i18n::t;
 use quati_ui::focus::FocusExt;
 use quati_ui::keymap::Bind;
@@ -152,50 +151,6 @@ fn browse_skeleton(p: &Pal) -> El {
 
 fn close_picker_from_button(s: &mut App, tx: &mut Tx) {
     dismiss_branch_picker(s, true, tx);
-}
-
-pub(super) fn render_unloaded_trigger(s: &App, p: &Pal, current: TriggerBranch<'_>) -> El {
-    let open = is_branch_picker_pending_open(s);
-    let display = pending_draft_base(s).map_or(current, TriggerBranch::Branch);
-    let label = match display {
-        TriggerBranch::Branch(branch) => Some(t!("session.new.workspace.fromBranch", branch = branch)),
-        TriggerBranch::Unresolved => Some(t!("rune.branch.choose").to_owned()),
-        TriggerBranch::Pending | TriggerBranch::Skeleton => None,
-    };
-    let skeleton = matches!(display, TriggerBranch::Skeleton)
-        .then(|| el().key("branch-skeleton").size(48.0, 8.0).radius(4.0).fill(p.layer2).a11y_hidden());
-    let base = row()
-        .key(BRANCH_TRIGGER)
-        .role("button")
-        .label_static(t!("rune.branch.choose"))
-        .expanded(open)
-        .focus_inset(p)
-        .hover_group()
-        .h(28.0)
-        .max_w(220.0)
-        .shrink()
-        .min_w(0.0)
-        .px(6.0)
-        .gap(6.0)
-        .center_y()
-        .radius(4.0)
-        .fill(if open { p.pressed } else { Color::TRANSPARENT })
-        .hover(if open { Color::TRANSPARENT } else { p.hover })
-        .busy(matches!(display, TriggerBranch::Skeleton))
-        .child(icon(&icons::BRANCH_OUT, 16.0).color(p.icon_muted))
-        .children(label.map(|text_val| {
-            text(text_val).font(UI).color(if open { p.text } else { p.muted }).group_color(p.text).truncate_fade()
-        }))
-        .children(skeleton)
-        .child(icon(&icons::CHEVRON_DOWN, 14.0).ml(-2.0).color(p.icon_muted))
-        .on_press(toggle_branch_picker);
-    if open {
-        return base;
-    }
-    base.help(t!("session.location.worktree"))
-        .help_keys(Bind::LocationSelect.keycaps())
-        .help_row(t!("command.session.branch.choose"))
-        .help_keys(Bind::BranchChoose.keycaps())
 }
 
 pub(super) fn render_branch_picker(s: &App, p: &Pal) -> Option<[El; 2]> {

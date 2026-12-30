@@ -25,7 +25,7 @@ import { SessionProjector } from "@quati/core/session/projector"
 import { SessionExecution } from "@quati/core/session/execution"
 import { SessionInbox } from "@quati/core/session/inbox"
 import { SessionDoorbell } from "@quati/core/session/doorbell"
-import { SessionInboxTable, SessionMessageTable, SessionTable } from "@quati/core/session/sql"
+import { BlobRefTable, SessionInboxTable, SessionMessageTable, SessionTable } from "@quati/core/session/sql"
 import { SessionStore } from "@quati/core/session/store"
 import { BlobStore } from "@quati/core/blob-store"
 import { BlobV2Table } from "@quati/core/blob-store/sql"
@@ -933,6 +933,56 @@ describe("Session.prompt", () => {
         _tag: "Session.AttachmentError",
         uri: "inline attachment",
         message: "Attachment exceeds the 20971520 byte limit: inline attachment",
+      })
+    }),
+  )
+
+  it.effect("rejects oversized stored media attachments without echoing their bytes", () =>
+    Effect.gen(function* () {
+      yield* setup
+      const { db } = yield* Database.Service
+      const session = yield* Session.Service
+      const blobs = yield* BlobStore.Service
+      const mediaSessionID = Session.ID.make("ses_prompt_media_limit")
+      yield* db
+        .insert(SessionTable)
+        .values({
+          id: mediaSessionID,
+          project_id: Project.ID.global,
+          slug: "media-limit",
+          directory: mediaDirectory,
+          title: "media-limit",
+          version: "test",
+        })
+        .run()
+        .pipe(Effect.orDie)
+      const big = new Uint8Array(20 * 1024 * 1024 + 1)
+      const blob = yield* blobs.write(Stream.make(big))
+      const hash = BlobStore.Bytes.of(big).hash
+      yield* db
+        .insert(BlobRefTable)
+        .values({
+          session_id: mediaSessionID,
+          message_id: SessionMessage.ID.make("msg_media_limit"),
+          blob_id: blob.id,
+          seq: 1,
+        })
+        .run()
+        .pipe(Effect.orDie)
+
+      const error = yield* session
+        .prompt({
+          sessionID: mediaSessionID,
+          text: "Inspect this",
+          files: [{ uri: SessionStored.ref(hash), name: "big.bin" }],
+          resume: false,
+        })
+        .pipe(Effect.flip)
+
+      expect(error).toMatchObject({
+        _tag: "Session.AttachmentError",
+        uri: "big.bin",
+        message: "Attachment exceeds the 20971520 byte limit: big.bin",
       })
     }),
   )

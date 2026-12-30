@@ -3048,3 +3048,39 @@ test("session.model.selected replaces the stored model without keeping a stale v
     setup.dispose()
   }
 })
+
+test("a live skill activation is inserted into the transcript without reloading", async () => {
+  const setup = transcript(notes(1, 1))
+  try {
+    await setup.data.session.message.sync("ses_refresh")
+    setup.emit({
+      id: "evt_skill",
+      created: 2,
+      type: "session.skill.activated",
+      durable: { aggregateID: "ses_refresh", seq: 1, version: 1 },
+      metadata: { source: "live" },
+      data: {
+        sessionID: "ses_refresh",
+        id: "skl_review",
+        name: "review",
+        text: "Skill review activated",
+      },
+    } as QuatiEvent)
+
+    expect(setup.data.session.message.list("ses_refresh")).toMatchObject([
+      { id: "msg_001" },
+      {
+        id: "msg_skill",
+        type: "skill",
+        skill: "skl_review",
+        name: "review",
+        text: "Skill review activated",
+        metadata: { source: "live" },
+        time: { created: 2 },
+      },
+    ])
+    expect(setup.server.requests).toEqual(["message?limit=20&order=desc"])
+  } finally {
+    setup.dispose()
+  }
+})

@@ -6,7 +6,7 @@
 use std::any::Any;
 use std::collections::{HashMap, HashSet};
 
-use quati_kit::model::{Inbox, Pending, Project, SessionInfo};
+use quati_kit::model::{Inbox, Pending, Project, SessionInfo, Transcript};
 use quati_kit::servers::ServerKey;
 use quati_pickers::PickerCatalog;
 use rune::Tracked;
@@ -176,6 +176,39 @@ impl Checkout {
                 Tracked::untracked(&desktop(half.data.as_ref()).store).next_stop_timeout(now_ms)
             })
             .reduce(f64::min)
+    }
+
+    /// Reads parked server `server`'s `projects`, `sessions`, `transcripts` and page state
+    /// without swapping checkouts or subscribing (`None` when the server is not parked or its
+    /// vault is checked out).
+    #[inline]
+    pub(crate) fn with_parked_home_data<R>(
+        &self,
+        server: &ServerKey,
+        f: impl FnOnce(
+            &[Project],
+            &[SessionInfo],
+            &HashMap<String, Transcript>,
+            &crate::session_pages::State,
+        ) -> R,
+    ) -> Option<R> {
+        let _ = &*self.state;
+        let (_, _, half) = self.slot.parked.iter().find(|(k, ..)| k == server)?;
+        let data = desktop(half.data.as_ref());
+        let pages = Tracked::untracked(&data.pages);
+        Tracked::untracked(&data.store).with_home_data(
+            |projects, sessions, transcripts, _, _| f(projects, sessions, transcripts, pages),
+        )
+    }
+
+    /// Non-swapping O(1) stamp of parked server `server`'s dock preview inputs (`0` when it is
+    /// not parked or its vault is checked out).
+    pub(crate) fn parked_preview_stamp(&self, server: &ServerKey) -> u64 {
+        let _ = &*self.state;
+        let Some((_, _, half)) = self.slot.parked.iter().find(|(k, ..)| k == server) else {
+            return 0;
+        };
+        Tracked::untracked(&desktop(half.data.as_ref()).store).preview_stamp()
     }
 
     /// Visits project `id` on a parked `server` by reference without cloning or swapping checkouts.

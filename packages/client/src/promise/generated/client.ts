@@ -370,6 +370,9 @@ import type {
   WorktreeRemoveOutput,
   WorktreeRefreshInput,
   WorktreeRefreshOutput,
+  ExperimentalWorktreeCleanupGetOutput,
+  ExperimentalWorktreeCleanupUpdateInput,
+  ExperimentalWorktreeCleanupUpdateOutput,
   VcsInitInput,
   VcsInitOutput,
   VcsGetInput,
@@ -756,6 +759,7 @@ export function make(options: ClientOptions) {
           {
             method: "DELETE",
             path: `/api/session/${encodeURIComponent(input.sessionID)}`,
+            query: { "experimental.worktree": input["experimental.worktree"] },
             successStatus: 204,
             declaredStatuses: [400, 401, 404],
             empty: true,
@@ -2368,6 +2372,33 @@ export function make(options: ClientOptions) {
             },
             requestOptions,
           ),
+      },
+      worktree: {
+        cleanup: {
+          get: (requestOptions?: RequestOptions) =>
+            request<ExperimentalWorktreeCleanupGetOutput>(
+              {
+                method: "GET",
+                path: `/api/experimental/worktree/cleanup`,
+                successStatus: 200,
+                declaredStatuses: [400, 401],
+                empty: false,
+              },
+              requestOptions,
+            ),
+          update: (input: ExperimentalWorktreeCleanupUpdateInput, requestOptions?: RequestOptions) =>
+            request<ExperimentalWorktreeCleanupUpdateOutput>(
+              {
+                method: "PUT",
+                path: `/api/experimental/worktree/cleanup`,
+                body: { inactiveDays: input["inactiveDays"], onSessionDelete: input["onSessionDelete"] },
+                successStatus: 200,
+                declaredStatuses: [400, 401],
+                empty: false,
+              },
+              requestOptions,
+            ),
+        },
       },
       migration: {
         v1: {

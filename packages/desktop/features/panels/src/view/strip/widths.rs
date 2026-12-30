@@ -172,13 +172,14 @@ pub(super) fn new_tab_natural() -> f32 {
 /// it out: 10 in, the icon and 6, the title, the badge, then 8 to the close button and 4 from the
 /// end, or 10 without one. A panel's own label (`lead`) is taken as the icon and the title it shows; a
 /// terminal's or browser's title stops at 160 (`TerminalTabLabel`, `browser/renderer.tsx` `max-w-40`).
-pub(super) fn tab_natural(entry: &ResolvedEntry, lead: bool) -> f32 {
+pub(super) fn tab_natural(entry: &ResolvedEntry, lead: bool, short: bool) -> f32 {
     let (style_tag, style) = if !lead && entry.tab.file.is_some() {
         (StyleTag::FileTabUi, FILE_TAB_UI)
     } else {
         (StyleTag::TabUi, TAB_UI)
     };
-    let title = cached_advance(&one_line(&entry.tab.title), style_tag, style).ceil();
+    let shown = if short { entry.tab.short.as_deref().unwrap_or(&entry.tab.title) } else { &entry.tab.title };
+    let title = cached_advance(&one_line(shown), style_tag, style).ceil();
     let body = match (lead, entry.tab.icon.as_ref()) {
         (true, _) if matches!(entry.plugin, TERMINAL_PLUGIN | "browser") => 22.0 + title.min(160.0),
         // `packages/gui-plugins/src/context/renderer.tsx:23`: `gap-2` (8 pt) between 16 pt ring and title.
@@ -207,18 +208,36 @@ pub(super) fn tab_natural(entry: &ResolvedEntry, lead: bool) -> f32 {
 /// How wide a strip's tabs are, given each one's content width and the room they share (the
 /// strip's, less its gaps): Desktop's `flex: 1 1 0; min-width: 72px; max-width: max-content`
 /// (`tabs.css:501`). The room is shared evenly; a tab whose content needs less than its share
-/// keeps to its content and leaves the rest to the others; none is narrower than 72, so past 72
-/// each the strip is wider than its room and scrolls.
-pub(super) fn strip_widths(naturals: &[f32], room: f32) -> Vec<f32> {
+/// keeps to its content and leaves the rest to the others; none is narrower than its `floors`
+/// entry (72, or the width of its short title), so past that the strip is wider than its room
+/// and scrolls.
+pub(super) fn strip_widths(naturals: &[f32], floors: &[f32], room: f32) -> Vec<f32> {
     let mut order: Vec<usize> = (0..naturals.len()).collect();
     order.sort_by(|&a, &b| naturals[a].total_cmp(&naturals[b]));
     let mut out = vec![TAB_MIN_W; naturals.len()];
     let (mut left, mut rest) = (room, naturals.len());
     for i in order {
-        let w = naturals[i].min(left / rest as f32).max(TAB_MIN_W);
+        let w = naturals[i].min(left / rest as f32).max(floors[i]);
         out[i] = w;
         left -= w;
         rest -= 1;
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{TAB_MIN_W, strip_widths};
+
+    #[test]
+    fn a_short_title_keeps_its_width_when_the_selected_tab_grows() {
+        assert_eq!(strip_widths(&[90.0, 300.0, 90.0], &[90.0, 90.0, 90.0], 300.0), [90.0, 120.0, 90.0]);
+    }
+
+    #[test]
+    fn a_short_title_is_never_cut_to_fit_the_strip() {
+        assert_eq!(strip_widths(&[90.0, 300.0], &[90.0, 90.0], 150.0), [90.0, 90.0]);
+        assert_eq!(strip_widths(&[200.0], &[TAB_MIN_W], 20.0), [TAB_MIN_W]);
+        assert_eq!(strip_widths(&[200.0], &[90.0], 20.0), [90.0]);
+    }
 }

@@ -129,6 +129,8 @@ pub struct PanelTab {
     pub instance: String,
     /// The accessible name, and the label without a `label` render.
     pub title: String,
+    /// The tab's shorter name while another tab is selected, such as just its number. The strip measures this one, so the selected tab opens wide and the others stay narrow.
+    pub short: Option<String>,
     /// Listed before every other tab, never closed or dragged.
     pub pinned: Option<bool>,
     /// Struck through, such as a deleted file.
@@ -146,7 +148,7 @@ pub struct PanelTab {
     /// Listed but not drawn in the strip: it holds a restored selection until the panel can show it.
     pub hidden: Option<bool>,
 }
-impl_record!(PanelTab, ["instance", "title", "pinned", "missing", "file", "icon", "transient", "draggable", "fallback", "hidden"], [], []);
+impl_record!(PanelTab, ["instance", "title", "short", "pinned", "missing", "file", "icon", "transient", "draggable", "fallback", "hidden"], [], []);
 
 /// What a titlebar item shows.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

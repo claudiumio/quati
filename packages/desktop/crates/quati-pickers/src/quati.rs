@@ -1,10 +1,11 @@
-//! Quati: a barra de raciocínio na barra de ferramentas e os números dos modelos nos menus.
+//! Quati: o rabo como indicador do esforço na linha, na lista de modelos e na barra de raciocínio,
+//! e os números dos modelos nos menus.
 
 use quati_kit::model::{Model, effort_label};
 use quati_ui::palette::Pal;
 use quati_ui::popover::{self as pop, MENU};
 use quati_ui::quati as marca;
-use rune::{Align, El, Key, KeyEvent, Side, Span, TextStyle, Tx, col, rich, row, spacer, text};
+use rune::{Align, El, Key, KeyEvent, Side, Span, TextStyle, Tx, col, el, rich, row, spacer, text};
 
 use crate::presets::effort_scale;
 use crate::{Kind, PickerHost, Pickers};
@@ -52,23 +53,42 @@ fn niveis<S: PickerHost>(s: &S) -> (Vec<String>, Option<usize>) {
     (niveis, atual)
 }
 
-/// O botão do raciocínio, ao lado do modelo: um rabo pequeno e o nome do nível.
-pub(crate) fn botao<S: PickerHost>(s: &S, p: &Pal, chevron: bool) -> Option<El> {
-    let (niveis, atual) = niveis(s);
-    if niveis.is_empty() { return None; }
-    let nome = atual.map_or_else(|| quati_i18n::t!("common.default").to_owned(), |i| effort_label(&niveis[i]));
-    let aberto = s.pickers().open() == Some(Kind::Effort);
-    let palavras = row().gap(LACUNA).center_y()
-        .child(marca::medida(p, &niveis, atual))
-        .child(text(nome.clone()).key("preset-variant").font(quati_ui::style::UI.lh(20.0)).color(if aberto { p.text } else { p.muted }));
-    Some(crate::view::wrap(s, p, Kind::Effort, &nome, crate::chrome::ghost_with(p, Kind::Effort.key(), palavras, chevron, aberto)).shrink_by(0.0))
+/// O quati resumido em quatro barras, uma mais alta que a outra: acesas as que o esforço acende.
+pub fn barras(p: &Pal, acesas: usize) -> El {
+    let mut r = row().key("quati-barras").h(15.0).items_end().gap(2.0).a11y_hidden();
+    for (i, altura) in [5.0_f32, 9.0, 12.0, 15.0].into_iter().enumerate() {
+        r = r.child(
+            el().size(4.0, altura).radius(1.5)
+                .fill(if i < acesas { p.accent } else { p.text.alpha(0.2) }),
+        );
+    }
+    r
 }
 
-const LACUNA: f32 = 7.0;
-/// O que o botão do raciocínio ocupa além do nome do nível: o rabo e as folgas do botão.
-pub(crate) const SOBRA_DO_BOTAO: f32 = 22.0 + LACUNA + 22.0;
+/// Quantas das quatro barras acendem para o nível `atual` dos `niveis` do modelo: nenhuma no que
+/// desliga, todas no último, e as do meio na proporção dos níveis.
+pub fn barras_acesas(niveis: &[String], atual: Option<usize>) -> usize {
+    let desliga = usize::from(niveis.first().is_some_and(|n| matches!(n.as_str(), "off" | "none")));
+    let de = niveis.len().saturating_sub(desliga);
+    let Some(atual) = atual else { return 0 };
+    if de == 0 { return 0; }
+    let n = (atual + 1).saturating_sub(desliga);
+    if n == 0 { 0 } else if de <= 4 { n.min(4) } else { (n * 4).div_ceil(de).min(4) }
+}
 
-/// A janelinha que o botão abre, só com a barra.
+/// O indicador do esforço do modelo escolhido, quando ele tem níveis.
+pub(crate) fn indicador<S: PickerHost>(s: &S, p: &Pal) -> Option<El> {
+    let (niveis, atual) = niveis(s);
+    (!niveis.is_empty()).then(|| barras(p, barras_acesas(&niveis, atual)))
+}
+
+/// O nome do esforço do modelo escolhido, quando ele tem níveis.
+pub(crate) fn nome_do_esforco<S: PickerHost>(s: &S) -> Option<String> {
+    let (niveis, atual) = niveis(s);
+    (!niveis.is_empty()).then(|| atual.map_or_else(|| quati_i18n::t!("common.default").to_owned(), |i| effort_label(&niveis[i])))
+}
+
+/// A janelinha da barra de raciocínio: abre em cima do botão do modelo, que leva o rabo do esforço.
 pub(crate) fn janela<S: PickerHost>(s: &S, p: &Pal) -> Option<El> {
     let (niveis, atual) = niveis(s);
     if niveis.is_empty() { return None; }
@@ -83,7 +103,7 @@ pub(crate) fn janela<S: PickerHost>(s: &S, p: &Pal) -> Option<El> {
                 .child(spacer())
                 .child(nivel(p, &niveis, atual)))
             .child(marca::barra(p, rotulo, &niveis, atual, 4.0, escolhe).mt(10.0)));
-    Some(pop::place(s.knobs(), menu, Kind::Effort.key(), Side::Top, Align::Start, 6.0))
+    Some(pop::place(s.knobs(), menu, Kind::Model.key(), Side::Top, Align::End, 6.0))
 }
 
 /// As setas movem a barra aberta, um nível por vez e sem dar a volta.

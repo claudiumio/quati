@@ -216,6 +216,9 @@ fn instance_tab(plugin: &str, icon: Option<&str>, group: &'static str, t: &Panel
         (None, None) => icon_of(plugin, icon),
     };
     let mut tab = PanelTabDesc::new(t.instance.clone(), t.title.clone()).icon(icon).group(group).missing(t.missing == Some(true));
+    if let Some(short) = &t.short {
+        tab = tab.short(short.clone());
+    }
     if let Some(file) = &t.file {
         tab = tab.file(file.clone());
     }
@@ -512,21 +515,21 @@ pub fn render(app: &App, p: &Pal, ctx: &PanelViewCtx) -> El {
 }
 
 /// A tab's own label in the strip (`PanelSpec.label`).
-pub fn tab_lead(app: &App, p: &Pal, plugin: &str, tab: &PanelTabDesc, selected: bool) -> Option<El> {
+pub fn tab_lead(app: &App, p: &Pal, plugin: &str, tab: &PanelTabDesc, selected: bool, focused: bool) -> Option<El> {
     let (i, spec_id, is_instance, label) = find_panel_fn(app, plugin, &tab.id, "label")?;
     let session = app.active_session_id().unwrap_or_default();
     let mut ph = std::hash::DefaultHasher::new();
-    (session, is_instance.then_some(tab.id.as_str()), selected, false).hash(&mut ph);
+    (session, is_instance.then_some(tab.id.as_str()), selected, focused, false).hash(&mut ph);
     Some(with_stack_key_parts(&["label:", &spec_id, ":", session, ":", &tab.id], |surface| {
         render_lazy(app, p, i, surface, &label, ph.finish(), || {
             let instance = if is_instance { Data::String(tab.id.clone()) } else { Data::Nil };
-            map([("sessionId", Data::String(session.to_owned())), ("instance", instance), ("active", Data::Bool(selected)), ("preview", Data::Bool(false))])
+            map([("sessionId", Data::String(session.to_owned())), ("instance", instance), ("active", Data::Bool(selected)), ("focused", Data::Bool(focused)), ("preview", Data::Bool(false))])
         })
     }))
 }
 
 /// Version stamp of `tab`'s custom strip label (`None` when the tab draws the standard icon + title).
-pub fn tab_lead_stamp(app: &App, p: &Pal, plugin: &str, tab: &PanelTabDesc, selected: bool) -> Option<u64> {
+pub fn tab_lead_stamp(app: &App, p: &Pal, plugin: &str, tab: &PanelTabDesc, selected: bool, focused: bool) -> Option<u64> {
     let plugins = rune::Tracked::untracked(&app.plugins);
     let (_, plug) = plugins.running().find(|(_, p)| p.manifest.id == plugin)?;
     let session = app.active_session_id().unwrap_or_default();
@@ -545,7 +548,7 @@ pub fn tab_lead_stamp(app: &App, p: &Pal, plugin: &str, tab: &PanelTabDesc, sele
         return Some(plugins.renders.get().wrapping_add(1) | (1u64 << 63));
     };
     let mut h = std::hash::DefaultHasher::new();
-    (plug.half.surface_version(Some(script)), epoch(), p.theme, p.generation, p.dark, dep_stamp, session, &tab.id, selected).hash(&mut h);
+    (plug.half.surface_version(Some(script)), epoch(), p.theme, p.generation, p.dark, dep_stamp, session, &tab.id, selected, focused).hash(&mut h);
     Some(h.finish())
 }
 

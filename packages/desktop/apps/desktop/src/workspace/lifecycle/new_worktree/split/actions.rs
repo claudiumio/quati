@@ -3,7 +3,6 @@
 
 #![deny(unsafe_code)]
 
-use quati_feature_workspace_tools::new_worktree::TriggerBranch;
 use quati_kernel::{AppOverlays, OverlayEntry, OverlayEvent, OverlayKind};
 use quati_kit::model::Project;
 use quati_kit::servers::ServerKey;
@@ -14,10 +13,7 @@ use super::lazy::{
     is_slot_stale, mark_stale, request_load_inner, restore_phase_if_idle, schedule_if_eligible,
     schedule_poll_now,
 };
-use super::modal::{
-    BROWSE_BUTTON_KEYS, PICKER_BUTTON_KEYS, render_branch_picker, render_browse,
-    render_unloaded_trigger,
-};
+use super::modal::{BROWSE_BUTTON_KEYS, PICKER_BUTTON_KEYS, render_branch_picker, render_browse};
 use super::pending::{
     BRANCH_TRIGGER, BrowseRequest, PendingBranchPicker, PendingBrowse, PendingCycle, ServerOrigin,
     StaleBranchPicker, StaleBrowse, UiOrigin, WORKTREE_PICKER_OVERLAY_ID, branch_picker_valid,
@@ -231,10 +227,6 @@ pub(in super::super) fn branch_picker_pending_key(s: &mut App, ev: &KeyEvent, tx
         return valid;
     }
     valid && consumes_pending_key(ev, tx, PICKER_BUTTON_KEYS)
-}
-
-pub(in super::super) fn unloaded_trigger(s: &App, p: &Pal, current: TriggerBranch<'_>) -> El {
-    render_unloaded_trigger(s, p, current)
 }
 
 pub(in super::super) fn pending_branch_picker_view(s: &App, p: &Pal) -> Option<[El; 2]> {

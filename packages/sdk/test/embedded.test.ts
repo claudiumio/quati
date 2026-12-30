@@ -244,12 +244,38 @@ it.live(
   () =>
     withEmbedded("quati-embedded-", (fixture) =>
       Effect.gen(function* () {
-        const quati = yield* fixture.sdk.Quati.create({ events: { persist: true } })
+        const llm = yield* TestLLM.Test.pipe(
+          Effect.provide(TestLLM.layer({ fallback: TestLLM.text("ready", "answer") })),
+        )
+        const quati = yield* fixture.sdk.Quati.create(
+          {
+            events: { persist: true },
+            config: {
+              directory: fixture.directory,
+              project: false,
+              content: JSON.stringify({
+                providers: {
+                  custom: {
+                    package: "aisdk:@ai-sdk/openai-compatible",
+                    settings: { baseURL: "https://provider.example/v1" },
+                    models: { embedded: {} },
+                  },
+                },
+              }),
+            },
+            models: { fetch: false },
+            fs: { filewatcher: false },
+          },
+          { overrides: [aiClient.replace(TestAI.layer(llm))] },
+        )
         const id = sessionID(fixture)
         const model = fixture.sdk.Model.Ref.make({
           id: fixture.sdk.Model.ID.make("embedded"),
-          providerID: fixture.sdk.Provider.ID.make("test"),
+          providerID: fixture.sdk.Provider.ID.make("custom"),
         })
+        yield* loaded(quati, quati.model.list({ location: location(fixture) }), (models) =>
+          models.data.some((model) => model.providerID === "custom" && model.id === "embedded"),
+        )
 
         const created = yield* quati.sessions.create({
           id,
@@ -451,6 +477,9 @@ it.live(
         yield* second.events.subscribe().pipe(observe(secondReady, secondEvent), Effect.forkScoped)
         yield* Effect.all([firstReady.await, secondReady.await], { discard: true })
         yield* first.sessions.create({ id, location: location(fixture) })
+        yield* loaded(first, first.agent.list({ location: location(fixture) }), (agents) =>
+          agents.data.some((agent) => agent.id === "plan"),
+        )
         yield* first.sessions.switchAgent({ sessionID: id, agent: fixture.sdk.Agent.ID.make("plan") })
 
         yield* firstEvent.await.pipe(Effect.timeout("2 seconds"))

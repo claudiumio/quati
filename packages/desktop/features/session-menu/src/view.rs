@@ -4,7 +4,7 @@
 use quati_i18n::t;
 use quati_ui::widgets::{BODY, DialogSize, Fit, button, dialog_window};
 use rune::{Cx, Direction, El, TextStyle, Tx, col, row, spacer, text};
-use rune_kit::ButtonVariant;
+use rune_kit::{ButtonVariant, Checkbox};
 use quati_ui::palette::{Pal, kit};
 
 use crate::host::SessionMenuHost;
@@ -57,6 +57,11 @@ pub fn field<H: SessionMenuHost + 'static>(s: &H, p: &Pal, target: &Target, styl
     })
 }
 
+/// The delete dialogs' choice to delete the worktree too, between their header and footer.
+pub fn worktree_choice(choice: Checkbox, k: &rune_kit::Kit) -> El {
+    col().key("delete-worktree").w_full().px(16.0).child(choice.description(t!("rune.session.delete.worktree.description")).build(k))
+}
+
 /// Delete's confirmation (`home/sessions/controller.tsx:502-522`): Desktop's `<Dialog fit>` over
 /// its scrim, the title group in its header and a ghost Cancel beside the danger button in its
 /// footer.
@@ -100,6 +105,9 @@ pub fn confirm<H: SessionMenuHost + 'static>(s: &H, p: &Pal, cx: &Cx<H>) -> Vec<
                 .child(text(t!("session.delete.title")).font(TITLE).color(p.text))
                 .child(text(t!("session.delete.confirm", name = name)).key("delete-desc").font(BODY).color(p.muted).wrap().w_full()),
         )
+        .children(asked.worktree.map(|on| {
+            worktree_choice(Checkbox::new(on).label(t!("rune.session.delete.worktree")).on_toggle_tx(|s: &mut H, tx: &mut Tx| crate::toggle_worktree(s, tx)), k)
+        }))
         .child(row().key("delete-footer").w_full().padding(16.0).gap(8.0).child(spacer()).child(cancel).child(delete));
     quati_ui::widgets::sized_modal("delete", p, DialogSize::Normal, Fit::Content, dialog_window(cx, s.zoom()), card)
 }

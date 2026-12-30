@@ -53,6 +53,11 @@ pub(in crate::model) fn ulid_timestamp_ms(id: &str) -> Option<i64> {
     if bytes.len() != 26 || !(b'0'..=b'7').contains(&bytes[0]) {
         return None;
     }
+    // Server IDs are `msg_`/`evt_` + 12 lowercase hex digits (ms * 0x1000 + counter) + 14 random
+    // base62 chars. That shape is valid Crockford Base32 and would decode to a year-4622 timestamp.
+    if bytes[..12].iter().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
+        return None;
+    }
     let mut ts: u64 = 0;
     for (i, &b) in bytes.iter().enumerate() {
         let v = crockford_val(b)?;
@@ -269,5 +274,18 @@ pub(super) fn restamp_message(m: &mut Message) {
         Message::Assistant(a) => a.restamp_parts(),
         Message::Note { step, .. } => step.restamp_parts(),
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ulid_timestamp_ms;
+
+    #[test]
+    fn server_id_is_not_decoded_as_ulid_timestamp() {
+        assert_eq!(ulid_timestamp_ms("msg_2c434b95e001aBcDeFgHjKmNpQ"), None);
+        assert_eq!(ulid_timestamp_ms("msg_2c3f5de00002aBcDeFgHjKmNpQ"), None);
+        assert_eq!(ulid_timestamp_ms("evt_2c46ba7de001aBcDeFgHjKmNpQ"), None);
+        assert_eq!(ulid_timestamp_ms("01ARZ3NDEKTSV4RRFFQ69G5FAV"), Some(1469922850259));
     }
 }

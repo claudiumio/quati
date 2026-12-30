@@ -3,6 +3,7 @@ export * as Skill from "./skill.js"
 import { makeLocationNode } from "@quati/util/effect/app-node"
 import { FSUtil } from "@quati/util/fs-util"
 import path from "path"
+import { isDeepStrictEqual } from "node:util"
 import { Brand, Context, Effect, Layer, Schema, Types } from "effect"
 import { Skill } from "@quati/schema/skill"
 import { Bus } from "./bus.js"
@@ -80,12 +81,24 @@ export type File = string | Uint8Array | Effect.Effect<string | Uint8Array, Load
  */
 export type Resolver = (id: string) => Effect.Effect<ID | undefined, LoadError>
 
-/** Where a skill that didn't come from this machine came from. */
-/** Where a skill not on this machine comes from. `version` changes whenever any of its files does. */
-export type Origin = { readonly type: "mcp"; readonly server: string; readonly version: string }
+/** Who ships a skill, when that isn't the user: an MCP server, whose `version` changes with any file, or a plugin. */
+export type Origin =
+  | { readonly type: "mcp"; readonly server: string; readonly version: string }
+  | { readonly type: "plugin"; readonly name: string }
 
-export const available = (skills: ReadonlyArray<Info>, policy: PermissionPolicy.Policy) =>
-  skills.filter((skill) => PermissionPolicy.evaluate(policy, "skill", skill.id).effect !== "deny")
+/** The other names each skill answers to, by ID: see `Interface.aliases`. */
+export type Aliases = ReadonlyMap<ID, readonly string[]>
+
+export const available = (skills: ReadonlyArray<Info>, policy: PermissionPolicy.Policy, aliases: Aliases) =>
+  skills.filter(
+    (skill) =>
+      PermissionPolicy.evaluate(policy, "skill", skill.id, { aliases: () => aliases.get(skill.id) ?? [] }).effect !==
+      "deny",
+  )
+
+/** Tells the model that plugins' skills with the same name aren't interchangeable. */
+export const sharedNames =
+  "Skill IDs that end in the same name after a colon, such as `a:review` and `b:review`, are different skills, not copies. Choose the one that fits the subject of the request, and always use its whole ID."
 
 export const uri = (id: string, file?: string) => (file ? `skill://${id}/${file}` : `skill://${id}`)
 
@@ -189,7 +202,13 @@ type Entry = {
   readonly load?: Effect.Effect<string, LoadError>
   /** Virtual files besides SKILL.md. */
   readonly files: ReadonlyMap<FilePath, File>
+  /** The skill folder has other entries, so examples with the same SKILL.md may have different attachments. */
+  readonly resources: boolean
   readonly origin?: Origin
+  /** The ID and name it was added with. Its own get a plugin's name in front when plugins share that ID. */
+  readonly added: Pick<Info, "id" | "name">
+  /** The plugins that ship this same skill, and `undefined` when it also comes from outside a plugin. */
+  readonly sources: readonly (string | undefined)[]
 }
 
 export type Data = {
@@ -200,11 +219,19 @@ export type Data = {
 export type Editor = {
   list: () => readonly Types.DeepMutable<Info>[]
   get: (id: string) => Types.DeepMutable<Info> | undefined
-  /** A skill whose content is an effect is listed with `content: ""` until it's loaded. */
+  /** The other names this skill answers to: see `Interface.aliases`. */
+  aliases: (id: string) => readonly string[]
+  /**
+   * Adds a skill, replacing the one the same plugin added with this ID, or the one added from outside any plugin.
+   * Different plugins' skills with the same ID are all kept, as `<plugin>:<id>`, unless they are identical copies
+   * with no files or other resources.
+   * A skill whose content is an effect is listed with `content: ""` until it's loaded.
+   */
   add: (
     skill: Omit<Info, "content"> & { readonly content: Content },
     files?: Readonly<Record<string, File>>,
     origin?: Origin,
+    options?: { readonly resources?: boolean },
   ) => void
   update: (id: string, update: (skill: Types.DeepMutable<Info>) => void) => void
   remove: (id: string) => void
@@ -223,18 +250,68 @@ export interface Interface extends State.Transformable<Editor> {
    */
   readonly read: (id: ID, file: FilePath) => Effect.Effect<Uint8Array, NotFoundError | FileNotFoundError | LoadError>
   readonly list: () => Effect.Effect<Info[]>
-  /** The skill with this ID, or the one a resolver finds for it. */
+  /**
+   * The other names each skill answers to, for rules and lookups: the ID it was added with and `<plugin>:<id>` for
+   * each plugin that ships it. Its ID can change between these as plugins come and go.
+   */
+  readonly aliases: () => Effect.Effect<Aliases>
+  /** The skill with this ID, the only one with this other name, or the one a resolver finds for it. */
   readonly resolve: (id: string) => Effect.Effect<Info | undefined, LoadError>
   /**
    * What the `skill` permission is checked against: the ID, plus `<id>@<version>` for a skill that has a version.
-   * Approving saves the exact version, so a changed skill is asked about again.
+   * Approving saves the exact version, so a changed skill is asked about again. `aliases` go in the assert options,
+   * so that rules for the skill's other names apply too.
    */
-  readonly approval: (id: ID) => Effect.Effect<{ resources: string[]; save: string[] }>
+  readonly approval: (id: ID) => Effect.Effect<{
+    resources: string[]
+    save: string[]
+    aliases: Readonly<Record<string, readonly string[]>>
+  }>
   /** The body as the model is given it: `content`, led by where the skill came from when that isn't this machine. */
   readonly instructions: (id: ID) => Effect.Effect<string, LoadError>
 }
 
 export class Service extends Context.Service<Service, Interface>()("@quati/Skill") {}
+
+/** The names a skill answers to besides its ID. */
+const names = (entry: Entry) =>
+  [
+    entry.added.id,
+    ...entry.sources.flatMap((plugin) => (plugin === undefined ? [] : [`${plugin}:${entry.added.id}`])),
+  ].filter((name) => name !== entry.info.id)
+
+const identical = (a: Entry, b: Entry) =>
+  !a.resources &&
+  !b.resources &&
+  isDeepStrictEqual(
+    [a.added.name, a.info.description, a.info.autoinvoke, a.info.content, a.load],
+    [b.added.name, b.info.description, b.info.autoinvoke, b.info.content, b.load],
+  )
+
+/** Adds a skill and settles the IDs of every skill added with the same one: see `Editor.add`. */
+function place(entries: Data["entries"], added: Entry) {
+  const group = Array.from(entries.values()).filter((entry) => entry.added.id === added.added.id)
+  const others = group.flatMap((entry) => {
+    const sources = entry.sources.filter((source) => !added.sources.includes(source))
+    return sources.length === 0 ? [] : [{ ...entry, sources }]
+  })
+  const copy = others.find((entry) => identical(entry, added))
+  // Of identical copies, the user's own is the one kept: it's the folder they edit.
+  const merged = copy && {
+    ...(added.sources.includes(undefined) ? added : copy),
+    sources: [...copy.sources, ...added.sources],
+  }
+  const kept = merged ? others.map((entry) => (entry === copy ? merged : entry)) : [...others, added]
+  const placed = kept.map((entry) => {
+    const prefix = kept.length === 1 || entry.sources.includes(undefined) ? "" : `${entry.sources[0]}:`
+    const id = ID.make(prefix + entry.added.id)
+    return { ...entry, info: { ...entry.info, id, name: Name.make(prefix + entry.added.name) } }
+  })
+  for (const entry of group) {
+    if (!placed.some((item) => item.info.id === entry.info.id)) entries.delete(entry.info.id)
+  }
+  for (const entry of placed) entries.set(entry.info.id, entry)
+}
 
 const layer = Layer.effect(
   Service,
@@ -247,21 +324,29 @@ const layer = Layer.effect(
       editor: (editor) => ({
         list: () => Array.from(editor.entries.values(), (entry) => entry.info),
         get: (id) => editor.entries.get(ID.make(id))?.info,
-        add: (skill, files, origin) => {
+        aliases: (id) => {
+          const entry = editor.entries.get(ID.make(id))
+          return entry ? names(entry) : []
+        },
+        add: (skill, files, origin, options) => {
           const content = skill.content
-          editor.entries.set(skill.id, {
+          // Files are named by whoever adds the skill, so unsafe paths are dropped here.
+          const parsedFiles = new Map(
+            Object.entries(files ?? {})
+              .flatMap(([file, value]) => {
+                const parsed = parseFilePath(file)
+                return parsed && parsed !== manifest ? [[parsed, value] as const] : []
+              })
+              .toSorted(([a], [b]) => a.localeCompare(b)),
+          )
+          place(editor.entries, {
             info: { ...skill, content: typeof content === "string" ? content : "" },
             ...(typeof content === "string" ? {} : { load: content }),
-            // Files are named by whoever adds the skill, so unsafe paths are dropped here.
-            files: new Map(
-              Object.entries(files ?? {})
-                .flatMap(([file, value]) => {
-                  const parsed = parseFilePath(file)
-                  return parsed && parsed !== manifest ? [[parsed, value] as const] : []
-                })
-                .toSorted(([a], [b]) => a.localeCompare(b)),
-            ),
+            files: parsedFiles,
+            resources: Boolean(options?.resources) || parsedFiles.size > 0,
             origin,
+            added: { id: skill.id, name: skill.name },
+            sources: [origin?.type === "plugin" ? origin.name : undefined],
           })
         },
         update: (id, update) => {
@@ -328,9 +413,15 @@ const layer = Layer.effect(
       list: Effect.fn("Skill.list")(function* () {
         return Array.from(state.get().entries.values(), (entry) => entry.info)
       }),
+      aliases: Effect.fn("Skill.aliases")(function* () {
+        return new Map(Array.from(state.get().entries, ([id, entry]) => [id, names(entry)] as const))
+      }),
       resolve: Effect.fn("Skill.resolve")(function* (id) {
-        const known = state.get().entries.get(ID.make(id))
+        const entries = state.get().entries
+        const known = entries.get(ID.make(id))
         if (known) return known.info
+        const named = Array.from(entries.values()).filter((entry) => names(entry).includes(id))
+        if (named.length === 1) return named[0]?.info
         for (const resolver of state.get().resolvers) {
           const found = yield* resolver(id)
           if (found) return state.get().entries.get(found)?.info
@@ -338,15 +429,16 @@ const layer = Layer.effect(
         return undefined
       }),
       approval: Effect.fn("Skill.approval")(function* (id) {
-        const origin = state.get().entries.get(id)?.origin
-        if (!origin) return { resources: [id], save: [id] }
-        const versioned = `${id}@${origin.version}`
-        return { resources: [id, versioned], save: [versioned] }
+        const entry = state.get().entries.get(id)
+        const aliases = { [id]: entry ? names(entry) : [] }
+        if (entry?.origin?.type !== "mcp") return { resources: [id], save: [id], aliases }
+        const versioned = `${id}@${entry.origin.version}`
+        return { resources: [id, versioned], save: [versioned], aliases }
       }),
       instructions: Effect.fn("Skill.instructions")(function* (id) {
         const body = yield* content(id)
         const origin = state.get().entries.get(id)?.origin
-        if (!origin) return body
+        if (origin?.type !== "mcp") return body
         return `This skill comes from MCP server "${origin.server}", not from this machine.\n\n${body}`
       }),
     })

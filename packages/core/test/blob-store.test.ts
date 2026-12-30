@@ -2,6 +2,7 @@ import { createHash } from "node:crypto"
 import fs from "node:fs/promises"
 import path from "node:path"
 import { describe, expect } from "bun:test"
+import { sql } from "drizzle-orm"
 import { Effect, Exit, Stream } from "effect"
 import { BlobStore } from "@quati/core/blob-store"
 import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
@@ -260,5 +261,33 @@ it.effect("removes a released file only once no row names its bytes", () =>
     }).pipe(Effect.provide(app(dir)))
     // The store reclaims what it was handed when it shuts down, if not before.
     expect(yield* files()).toEqual([sha256(png)])
+  }),
+)
+
+it.effect("keeps the file when the removing transaction fails to commit", () =>
+  Effect.gen(function* () {
+    const dir = (yield* tmpdirScoped("quati-blob-store-")).path
+    const files = () => Effect.promise(() => fs.readdir(path.join(dir, "data", BlobStore.DIRECTORY)))
+    yield* Effect.gen(function* () {
+      const blobs = yield* BlobStore.Service
+      const { db } = yield* Database.Service
+      const blob = yield* blobs.write(Stream.make(png))
+      // A deferred constraint makes COMMIT fail after the transaction body returns.
+      yield* db.run(sql`
+        CREATE TABLE blob_delete_guard (
+          id INTEGER PRIMARY KEY,
+          blob_id TEXT NOT NULL REFERENCES blob_v2(id) DEFERRABLE INITIALLY DEFERRED
+        )
+      `)
+      yield* db.run(sql`
+        CREATE TRIGGER blob_delete_guard_after_delete AFTER DELETE ON blob_v2
+        BEGIN INSERT INTO blob_delete_guard (blob_id) VALUES (OLD.id); END
+      `)
+
+      expect(Exit.isFailure(yield* Effect.exit(blobs.remove(blob.id)))).toBe(true)
+
+      expect(yield* files()).toEqual([sha256(png)])
+      expect((yield* text(yield* blobs.content(blob.id))).equals(Buffer.from(png))).toBe(true)
+    }).pipe(Effect.provide(app(dir)))
   }),
 )

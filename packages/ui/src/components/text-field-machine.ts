@@ -1,4 +1,15 @@
+import { createSignal } from "solid-js"
+
 export const TEXT_FIELD_COPIED_MS = 2_000
+
+export function createTextFieldValue(value: () => string | undefined, defaultValue: string | undefined) {
+  const [draft, setDraft] = createSignal(defaultValue ?? "")
+
+  return {
+    current: () => value() ?? draft(),
+    update: (next: string) => setDraft(next),
+  }
+}
 
 /** A clipboard write that never settles gives up, so the button can copy again. */
 export const TEXT_FIELD_COPY_TIMEOUT_MS = 2_000

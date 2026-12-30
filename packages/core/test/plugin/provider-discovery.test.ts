@@ -492,10 +492,10 @@ describe("GatewayDiscoveryPlugin", () => {
         limit: { context: 900_000, output: 384_000 },
       })
       expect(efforts(flash)).toEqual(["low", "high", "max"])
-      // The same, for the economy tier of a base the list leaves undescribed.
+      // Metadata comes from the base, but an economy tier caps borrowed efforts at high.
       const eco = yield* discovered("seer-v4.1-flash-eco-1214")
       expect(eco).toMatchObject({ name: "seer-v4.1-flash-eco-1214", capabilities: { input: ["text", "image"] } })
-      expect(efforts(eco)).toEqual(["low", "high", "max"])
+      expect(efforts(eco)).toEqual(["low", "high"])
       // A tier takes what its base takes, even when its own entry says text only.
       expect(yield* discovered("seer-guide-2")).toMatchObject({ capabilities: { input: ["text", "image"] } })
       expect(yield* discovered("seer-guide-2-eco")).toMatchObject({ capabilities: { input: ["text", "image"] } })
@@ -512,6 +512,59 @@ describe("GatewayDiscoveryPlugin", () => {
       const fresh = yield* discovered("acme/new-9")
       expect(fresh).toMatchObject({ capabilities: { tools: true }, limit: { context: 300_000, output: 64_000 } })
       expect(efforts(fresh)).toEqual(["low", "max"])
+    }),
+  )
+
+  it.effect("caps inferred efforts of a reasoning tier like Kimi -eco at high, unless the gateway declares them", () =>
+    Effect.gen(function* () {
+      const acmeGateway = yield* gateway
+      acmeGateway.state.replies.set("/v1/models", {
+        status: 200,
+        body: {
+          data: [
+            { id: "kimi-k3.2-flash", supported_parameters: ["reasoning", "include_reasoning"] },
+            { id: "kimi-k3.2-flash-eco", supported_parameters: ["reasoning", "include_reasoning"] },
+            {
+              id: "kimi-k3.2-flash-eco-0920",
+              supported_parameters: ["reasoning", "include_reasoning"],
+            },
+            {
+              id: "kimi-k3.2-flash-eco-declared",
+              supported_parameters: ["reasoning"],
+              reasoning: { supported_efforts: ["low", "high", "max"] },
+            },
+          ],
+        },
+      })
+      yield* configure({
+        providers: {
+          "acme-ai": acme(acmeGateway.origin, { discovery: { format: "openrouter" } }),
+        },
+      })
+      const host = yield* PluginHost.make(yield* Plugin.Service, "test")
+      yield* host.provider.transform((editor) => {
+        editor.add({
+          info: { ...Provider.Info.empty(Provider.ID.make("moonshotai")), package: "@quati/ai/providers/moonshotai" },
+          models: [
+            {
+              ...Model.Info.default(Provider.ID.make("moonshotai"), Model.ID.make("kimi-k3.2-flash")),
+              time: { released: 1 },
+              variants: ["low", "medium", "high", "xhigh", "max"].map((id) => ({ id: Model.VariantID.make(id) })),
+            },
+          ],
+        })
+      })
+      yield* install()
+
+      const efforts = (id: string) =>
+        Effect.map(discovered(id), (model) => model?.variants.map((variant): string => variant.id) ?? [])
+      // The base itself keeps borrowing the full catalog ladder.
+      expect(yield* efforts("kimi-k3.2-flash")).toEqual(["low", "medium", "high", "xhigh", "max"])
+      // Economy tiers do not, whether matched directly or through the listed base.
+      expect(yield* efforts("kimi-k3.2-flash-eco")).toEqual(["low", "medium", "high"])
+      expect(yield* efforts("kimi-k3.2-flash-eco-0920")).toEqual(["low", "medium", "high"])
+      // An explicit list from the gateway always wins.
+      expect(yield* efforts("kimi-k3.2-flash-eco-declared")).toEqual(["low", "high", "max"])
     }),
   )
 

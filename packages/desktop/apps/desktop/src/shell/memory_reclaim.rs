@@ -497,7 +497,7 @@ pub(crate) fn on_tab_closed(
     if crate::servers::runtime::with_server(s, server, |s| {
         let mut dropped_transcripts = Vec::new();
         let active_server = crate::servers::runtime::active(s).clone();
-        let other_shown = windows::other_windows_shown(&s.window.id, &active_server);
+        let other_shown = crate::view::second_thread::shown_on_server(s, &s.window.id, &active_server);
         let to_drop = {
             let same_srv = |srv: &ServerKey| crate::servers::runtime::same_peer_key(srv, &active_server);
             let held_opening = s.opening.as_ref().and_then(|o| match &o.from {

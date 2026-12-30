@@ -87,7 +87,7 @@ module.exports = plugin.defineWindow((ctx) => {
                 return null;
             }
             const title = titles(props.sessionId)[props.instance || ""] || I18n.T("tab.title");
-            return ui.terminalTabLabel({ session, title, selected: props.active });
+            return ui.terminalTabLabel({ session, title, selected: props.active && props.focused });
         },
         render(_view, props) {
             if (props.placement === "mobile") {

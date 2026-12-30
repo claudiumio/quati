@@ -288,7 +288,7 @@ fn refresh_complete_holds(
     for key in &current_keys {
         let _ = crate::servers::runtime::with_server_no_snap(s, key, |s| {
             let srv = crate::servers::runtime::active(s).clone();
-            let other_shown = windows::other_windows_shown(win_id, &srv);
+            let other_shown = crate::view::second_thread::shown_on_server(s, win_id, &srv);
             let extra = soak::collect_server_ancestor_holds(
                 s,
                 &srv,
@@ -577,7 +577,11 @@ pub(super) fn sweep_current_server(
     acc: &mut SweepAccum,
 ) {
     let active_server = crate::servers::runtime::active(s).clone();
-    let other_shown = windows::other_windows_shown(&Tracked::untracked(&s.window).id, &active_server);
+    let other_shown = crate::view::second_thread::shown_on_server(
+        s,
+        &Tracked::untracked(&s.window).id,
+        &active_server,
+    );
     let extra_kept = if mode.is_rest_or_maintenance() {
         soak::collect_server_ancestor_holds(s, &active_server, &other_shown, &mut acc.kept_ids, &mut acc.live_flag_dirs)
     } else {

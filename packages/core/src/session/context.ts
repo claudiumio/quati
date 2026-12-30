@@ -206,7 +206,7 @@ const layer = Layer.effect(
       const agent = yield* selectAgent(session)
       // Session permissions narrow discovery the same way they narrow the tool snapshot.
       const policy = Permission.Policy.fromRules(agent.info.permissions, session.permissions ?? [])
-      const [selected, hasWebSearch, fullCodeMode, replFlag, quatiApi, agentsFlag, agentsImplementation] =
+      const [selected, hasWebSearch, fullCodeMode, replFlag, quatiApi, agentsFlag, agentsImplementation, lazySkillsFlag] =
         yield* Effect.all(
           [
             models.select(session, model.available).pipe(Effect.orElseSucceed(() => undefined)),
@@ -216,6 +216,7 @@ const layer = Layer.effect(
             flags.enabled("quati_api"),
             flags.enabled("codemode_agents"),
             agentRunner.current,
+            flags.enabled("skill_lazy"),
           ],
           { concurrency: "unbounded" },
         )
@@ -230,6 +231,7 @@ const layer = Layer.effect(
         ...(full && replFlag ? { repl: true, ...(session.parentID !== undefined ? { subagent: true } : {}) } : {}),
       }
       const available = modelTools({ model: policyModel, websearch: hasWebSearch, fullCodeMode: mode.full })
+      if (mode.full && lazySkillsFlag) (available.codemode ??= new Set()).add("skill")
       const delegate =
         !Permission.Policy.isActionDenied(policy, "subagent") &&
         (yield* SubagentDepth.reached(session, store, config)) === undefined
@@ -260,6 +262,8 @@ const layer = Layer.effect(
         },
         { concurrency: "unbounded" },
       )
+      const offeredSkills = tools.codeModeCatalog?.tools.some((tool) => tool.type === "tool" && tool.name === "skill")
+      const lazySkills = mode.full && offeredSkills === true && lazySkillsFlag
       return {
         session,
         agent,
@@ -271,7 +275,7 @@ const layer = Layer.effect(
           CodeModeAgents.instructions(codeModeAgents && tools.codeModeCatalog !== undefined, delegate),
           loaded.mcp,
           loaded.references,
-          loaded.skills,
+          lazySkills ? Instructions.empty : loaded.skills,
           loaded.machines,
           loaded.discovery,
           loaded.builtins,

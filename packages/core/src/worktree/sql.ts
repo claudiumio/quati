@@ -13,6 +13,8 @@ export const WorktreeTable = sqliteTable(
       .references(() => ProjectTable.id, { onDelete: "cascade" }),
     directory: absoluteColumn().notNull(),
     strategy: text().$type<Worktree.StrategyID>(),
+    /** Whether Quati created it rather than finding it with Git. Only Quati's own worktrees can be deleted automatically. */
+    managed: integer({ mode: "boolean" }).notNull().default(false),
     time_created: integer()
       .notNull()
       .$default(() => Date.now()),

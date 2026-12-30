@@ -142,6 +142,8 @@ pub(crate) const MAIN_PREFERENCES: &[PreferenceRow] = &[
         .search_description(key!("rune.settings.newSession.worktree.defaultDescription"))
         .keywords("worktree workspace checkout new last used")
         .visible(|st, _| st.start_in == StartIn::Project),
+    super::worktree_cleanup::INACTIVE,
+    super::worktree_cleanup::ON_SESSION_DELETE,
     gen_switch_host("settings-auto-accept-permissions", "auto-accept-switch", key!("command.permissions.autoaccept.enable"), key!("settings.permissions.autoAccept.default.description"), |s| s.auto_accept, |s, on| s.set_auto_accept(on))
         .keywords("permissions approve allow auto accept default"),
     super::code_mode::PREFERENCE,

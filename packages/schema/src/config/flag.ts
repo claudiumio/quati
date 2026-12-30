@@ -43,6 +43,8 @@ export const registry = {
     'Let Code Mode scripts call the Quati HTTP API with fetch("quati:///api/..."), in-process and already signed in, with calls checked as the equivalent quati api shell command. On by default in local and dev builds and unavailable in releases.',
   compaction_jobs:
     "List a session's subagents, with their session IDs, and its running background jobs in its compaction checkpoints, so the agent can still continue or account for them after compacting.",
+  skill_lazy:
+    "List each skill on one line with a short description, within 20,000 tokens, tell the model to call the skill tool first on each new request, and let that tool search every skill's name and full description by relevance. In full Code Mode, replace that list with a few request-matched skills and short hints that load in parallel. Shorter skill context costs fewer prompt tokens in sessions with many skills.",
   sqlite_fts:
     "Build an SQLite full-text index of session titles and message text in the background, and enable the quati.session.search and quati.session.read tools. The index covers every session in the database and starts while any loaded location enables it; SQLite keeps it current from then on, also after this is turned off.",
   litellm_gateways: "Connect named LiteLLM gateways separately, each with its own browser sign-in and model catalog.",
@@ -56,18 +58,22 @@ export const registry = {
     "In the TUI, show videos inline, in a fullscreen viewer and in picture-in-picture, and attach videos to prompts.",
   mcp_apps:
     "Show MCP Apps (the io.modelcontextprotocol/ui extension) in the desktop app: the interactive view an MCP server attaches to a tool draws in a sandboxed frame under the call, and can call that server's tools with the session's permissions. Tools the server shows only to its app are hidden from the model.",
+  tool_loop_guard:
+    "Tell the agent when it repeats the same tool calls three times in a row, or the same short cycle of calls, interrupt it with a loop notice after 25 repeats, and stop its turn with an error only if it loops for another 25. A new user message starts over.",
   mcp_authenticate:
     "Let the agent ask the user to sign in to an MCP server, or save its API key, in the client's own dialog. The agent learns only whether the server connected, never the key.",
   no_project: "Start desktop sessions without choosing a project, each in its own persistent working directory.",
   sidebar_multi_select:
     "In the desktop and web app sidebar, select several sessions or tabs with shift-click and cmd/ctrl-click and act on them together: archive, delete, pin, mute, mark read, regenerate titles and close tabs.",
+  second_thread_dock:
+    "In the desktop app, dock a second session beside the open one by dragging it from the sidebar, showing its latest messages in a read-only preview.",
 } as const satisfies Record<string, string>
 export type Key = keyof typeof registry
 
 /** Flags the server reports to clients at `GET /api/experimental/flag`, so they can adapt their UI. */
-export const ui: readonly Key[] = ["codemode", "full_codemode", "mcp_apps", "sidebar_multi_select", "no_project"]
+export const ui: readonly Key[] = ["codemode", "full_codemode", "mcp_apps", "sidebar_multi_select", "no_project", "second_thread_dock"]
 
-export const optInOnly: ReadonlySet<Key> = new Set(["model_speeds"])
+export const optInOnly: ReadonlySet<Key> = new Set(["model_speeds", "skill_lazy"])
 
 /** Ligadas em qualquer versão. O plano do agente faz parte da tela da conversa. */
 export const alwaysOn: ReadonlySet<Key> = new Set(["todo"])

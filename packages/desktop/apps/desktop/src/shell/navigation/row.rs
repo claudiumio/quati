@@ -215,7 +215,7 @@ pub(crate) fn shown_pull_request(s: &App, id: &str) -> Option<u32> {
 }
 
 /// The pull request a thread follows, clickable at the end of its branch line or pinned row:
-/// opens the session and then the pull request in its GitHub tab.
+/// opens the session and then the pull request in its own Pull requests tab.
 pub(crate) fn pull_request_badge(p: &Pal, number: u32, server: quati_kit::servers::ServerKey, id: &str) -> El {
     let label = pull_request_label(number);
     let id = id.to_owned();
@@ -281,6 +281,34 @@ fn render_subagent_more(p: &Pal, nesting: Nesting, more: &SubagentMore, next_dep
     })
 }
 
+/// Width available to a title-leads row's title at the sidebar's current width. `indent` is the
+/// group container's leading inset when the row sits under a project or server rail.
+pub(crate) fn leads_title_width(s: &App, start: f32, end_pad: f32, trailing: f32, indent: f32) -> f32 {
+    (crate::view::sidebar::effective_w(s)
+        - crate::view::sidebar::INSET_START
+        - crate::view::sidebar::INSET_END
+        - indent
+        - start
+        - end_pad
+        - trailing)
+        .max(24.0)
+}
+
+/// The leading inset a section's rows column adds under a project or server rail.
+fn group_indent(under_project: bool, under_server: bool) -> f32 {
+    if under_project || under_server { section_head::GROUP_INDENT } else { 0.0 }
+}
+
+/// Height of a thread row that leads with its title, matching [`render_session_row`]; used by
+/// the list's virtual band to place rows it hasn't built.
+pub(crate) fn leads_thread_height(s: &App, sr: &SessionRow, design: Design, under_project: bool, under_server: bool) -> f32 {
+    let nesting = nesting_of(design, under_project);
+    let end_pad = ROW_END_PAD + if sr.subagents.is_some() { TOGGLE_SIZE + 4.0 } else { 0.0 };
+    let trailing = if sr.subagents.is_some() { TOGGLE_SIZE + 8.0 } else { 0.0 };
+    let width = leads_title_width(s, row_start(nesting, sr.depth), end_pad, trailing, group_indent(under_project, under_server));
+    design::leads_height(design::title_lines(&crate::tabs::tab_title(&sr.session.title), width), sr.hidden_until_reply)
+}
+
 #[allow(clippy::too_many_arguments)]
 fn render_session_row(
     s: &App,
@@ -306,6 +334,18 @@ fn render_session_row(
     let (has_top, has_bottom) = thread_lines(info, design, under_project, under_server, thread_row, pull.is_some());
     let stacked = has_top || has_bottom || sr.hidden_until_reply;
     let h = session_row_height(has_top, has_bottom, sr.hidden_until_reply);
+    // Reserve the trailing slot beside the status column; the title stays at its
+    // usual depth when the last running subagent disappears.
+    let end_pad = ROW_END_PAD + if sr.subagents.is_some() { TOGGLE_SIZE + 4.0 } else { 0.0 };
+    // Thread titles wrap to two lines under the sidebar's current width, so the measured width
+    // joins the row's version: a sidebar resize re-measures every visible row.
+    let title_w = leads_title_width(
+        s,
+        row_start(nesting, sr.depth),
+        end_pad,
+        if sr.subagents.is_some() { TOGGLE_SIZE + 8.0 } else { 0.0 },
+        group_indent(under_project, under_server),
+    );
     let target_mark = Target::on(&info.server, &info.id, Spot::Row);
     let marked = s.kernel.slots.get(&crate::session_menu::MENUS).on.as_ref() == Some(&target_mark);
     let muted = crate::session_menu::preferences::muted(&info.server, &info.id);
@@ -323,6 +363,7 @@ fn render_session_row(
     // Read `PIN_DRAG` outside the row's `rune::memo` so the sidebar region subscribes to it; the
     // row's drag offset and lifted flag join `row_ver` so only rows whose place changes rebuild.
     let draggable = sr.pinned && thread_row && !sr.archived;
+    let dock_draggable = thread_row && !sr.pinned && !sr.archived && !selected;
     let (drag_offset, drag_lifted) = if draggable {
         let drag = s.kernel.slots.get(&super::pin_drag::PIN_DRAG);
         (drag.offset(sr.uid()), drag.lifted(sr.uid()))
@@ -344,7 +385,7 @@ fn render_session_row(
             (info.running_children, info.status, info.activity, info.archived, info.hidden),
             (sr.status, sr.depth, sr.subagents, sr.pinned, selected, sr.archived, sr.hidden_until_reply, ArchiveAction::for_row(sr)),
             (drag_offset.to_bits(), drag_lifted),
-            (pos, size, under_project, under_server, marked, muted, has_draft, multi_selected, heard),
+            (pos, size, under_project, under_server, marked, muted, has_draft, multi_selected, heard, title_w.to_bits()),
             ((design, actions, server_label.as_deref(), age), (info.branch.as_deref(), info.worktree.as_deref(), pull)),
         )
             .hash(&mut h);
@@ -354,9 +395,10 @@ fn render_session_row(
     let row_el = with_prefixed_key("nav-row-", sr.uid(), |row_key| {
         rune::memo(row_key, row_ver, || {
             let title = crate::tabs::tab_title(&info.title);
-            // Reserve the trailing slot beside the status column; the title stays at its
-            // usual depth when the last running subagent disappears.
-            let end_pad = ROW_END_PAD + if sr.subagents.is_some() { TOGGLE_SIZE + 4.0 } else { 0.0 };
+            // A thread row leads with its title, wrapped to two lines, over one metadata line.
+            let leads = thread_row;
+            let title_rows = if leads { design::title_lines(&title, title_w) } else { 1 };
+            let row_h = if leads { design::leads_height(title_rows, sr.hidden_until_reply) } else { h };
             let (srv_open, id_open) = (info.server.clone(), info.id.clone());
             let (srv_hover, id_hover) = (info.server.clone(), info.id.clone());
             let (srv_menu, id_menu, archived, pinned, archive_action) = (
@@ -390,7 +432,7 @@ fn render_session_row(
             } else {
                 (actions_clear(act_count) - STATUS_OVERHANG - trail_w - 6.0).max(0.0)
             };
-            let inline = inline_actions(p, sr, actions, always_show_actions, 16.0);
+            let inline = inline_actions(p, sr, actions, always_show_actions, design::META_H);
             let highlighted = selected || multi_selected;
             // Active rows use text ink; inactive rows stay calm muted ink.
             let title_color = if sr.archived { p.faint } else { section_head::row_ink(p, highlighted) };
@@ -401,125 +443,195 @@ fn render_session_row(
                 let label = if !highlighted && !sr.archived { label.group_color(p.text) } else { label };
                 label.grow(1.0).shrink().min_w(0.0).dir(rune::Direction::Auto)
             };
-            // Status sits in one column at the row's end, on the first line: the activity ring while
-            // working, a dot when unread (blue), waiting on you (yellow) or failed (red), or the muted
-            // bell. Every row reserves it; on hover the actions replace it.
-            let trail_row = {
+            // Status sits in one column at the row's end: the activity ring while working, a dot
+            // when unread (blue), waiting on you (yellow) or failed (red), or the muted bell.
+            // Every row reserves it; on hover the actions replace it.
+            let stack = if leads {
+                // Title leads: the title up to two lines, then one metadata line with the branch,
+                // the pull request and the age, matching the approved v5 direction.
+                let label = text(title.clone()).font(title_font).color(title_color);
+                let label = if !highlighted && !sr.archived { label.group_color(p.text) } else { label };
+                let label = label.w_full().shrink().min_w(0.0).max_lines(2).dir(rune::Direction::Auto);
+                let left = row()
+                    .key("where")
+                    .grow(1.0)
+                    .shrink()
+                    .min_w(0.0)
+                    .gap(6.0)
+                    .center_y()
+                    .children(
+                        (design.shows_server() && !under_server)
+                            .then_some(server_label.as_deref())
+                            .flatten()
+                            .map(|name| design::meta_text(name, meta)),
+                    )
+                    .children(
+                        (!under_project && !info.project_name.is_empty())
+                            .then(|| design::project_text(&info.project_name, meta)),
+                    )
+                    .children(
+                        info.worktree
+                            .as_deref()
+                            .filter(|s| !s.is_empty())
+                            .map(|name| design::context_item("worktree", p, &ic::OUTLINE_WORKTREE, name, meta)),
+                    )
+                    .children(
+                        info.branch
+                            .as_deref()
+                            .filter(|s| !s.is_empty())
+                            .map(|name| design::context_item("branch", p, &ic::BRANCH, name, meta)),
+                    );
+                let pull_badge = pull.map(|number| pull_request_badge(p, number, info.server.clone(), info.id.as_str()));
                 let trail = row()
                     .key("trail")
                     .gap(6.0)
                     .center_y()
+                    .children(age_label.as_deref().map(|a| text(a.to_owned()).key("time").font(design::TIME).color(meta)))
                     .children((draft_beside && !keep_status).then(|| el().key("nav-row-draft").size(16.0, 16.0).center().child(crate::view::sidebar::pins::draft_mark(p))))
                     .child(el().key("nav-row-status").size(16.0, 16.0).center().children(match mark {
                         Some(mark) => Some(mark),
                         None if has_draft => Some(crate::view::sidebar::pins::draft_mark(p)),
                         None => None,
                     }));
-                match () {
+                let trail = match () {
                     _ if keep_status => trail.mr(actions_span),
                     _ if always_show_actions => trail.opacity(0.0),
                     _ if hover_actions => trail.group_opacity(1.0, 0.0),
                     _ => trail,
-                }
-            };
-            let leading = tile.then(|| {
-                el().key("avatar").size(16.0, 16.0).center().child(crate::icons::badge(s, p, project_ref.as_deref(), &info.project_name))
-            });
-            let facts = ThreadRow::of(
-                ThreadSource {
-                    project: &info.project_name,
-                    worktree: info.worktree.as_deref(),
-                    branch: info.branch.as_deref(),
-                },
-                design,
-                under_project,
-                under_server,
-                thread_row,
-                server_label.as_deref(),
-                age_label.as_deref(),
-                pull.is_some(),
-            );
-            let (head, title_line) = if let Some(top) = facts.top {
-                // The hover actions overlay the line's end; fade the checkout facts out before
-                // them like the title-only path does.
-                let lane = |key: &'static str, clear: f32| {
-                    let place = design.context_top(p, top, meta);
-                    let lane = row().key(key).h(16.0).center_y();
-                    if clear > 0.0 {
-                        lane.pin(Some(0.0), Some(0.0), Some(clear), Some(0.0)).clip_fade_x_linear(0.0, FADE).child(place.mr(-clear))
-                    } else {
-                        lane.w_full().child(place)
+                };
+                let hidden = sr.hidden_until_reply.then(|| fade(text(t!("navigation.archived.hidden")).font(SUB_META).color(p.faint), SUB_META));
+                col()
+                    .grow(1.0)
+                    .shrink()
+                    .min_w(0.0)
+                    .gap(LINE_GAP)
+                    .child(el().key("title").w_full().shrink().min_w(0.0).child(label))
+                    .child(
+                        row().key("meta").w_full().h(design::META_H).gap(6.0).center_y()
+                            .child(left)
+                            .children(pull_badge)
+                            .child(trail)
+                            .children(inline),
+                    )
+                    .children(hidden)
+            } else {
+                let trail_row = {
+                    let trail = row()
+                        .key("trail")
+                        .gap(6.0)
+                        .center_y()
+                        .children((draft_beside && !keep_status).then(|| el().key("nav-row-draft").size(16.0, 16.0).center().child(crate::view::sidebar::pins::draft_mark(p))))
+                        .child(el().key("nav-row-status").size(16.0, 16.0).center().children(match mark {
+                            Some(mark) => Some(mark),
+                            None if has_draft => Some(crate::view::sidebar::pins::draft_mark(p)),
+                            None => None,
+                        }));
+                    match () {
+                        _ if keep_status => trail.mr(actions_span),
+                        _ if always_show_actions => trail.opacity(0.0),
+                        _ if hover_actions => trail.group_opacity(1.0, 0.0),
+                        _ => trail,
                     }
                 };
-                let space = el().key("space").grow(1.0).shrink().min_w(0.0).h(16.0);
-                let space = if hover_actions && end_clear > 0.0 {
-                    space
-                        .child(lane("where-rest", 0.0).w_full().group_opacity(1.0, 0.0))
-                        .child(lane("where-hovered", end_clear).a11y_hidden().group_opacity(0.0, 1.0))
-                } else if always_show_actions && end_clear > 0.0 {
-                    space.child(lane("where-hovered", end_clear))
-                } else {
-                    space.child(lane("where", 0.0))
-                };
-                let title_line = row().key("title").w_full().h(16.0).center_y().child(fade(title_label(), title_font));
-                let head = row()
-                    .key("line1")
-                    .w_full()
-                    .h(16.0)
-                    .gap(8.0)
-                    .center_y()
-                    .children(leading)
-                    .child(space)
-                    .child(trail_row)
-                    .children(inline);
-                (head, Some(title_line))
-            } else {
-                // A row with no context above its title (root of a project group): the title shares
-                // the head line with the status slot, fading out under the hover actions.
-                let lane = |hovered: bool| {
-                    let label = title_label();
-                    let title_el = if hovered {
-                        row().key("title").grow(1.0).shrink().min_w(0.0).h_full().center_y()
-                            .clip_fade_x_linear(0.0, FADE).child(label.truncate_fade_width(0.0).mr(-end_clear))
-                    } else {
-                        fade(label, title_font)
+                let leading = tile.then(|| {
+                    el().key("avatar").size(16.0, 16.0).center().child(crate::icons::badge(s, p, project_ref.as_deref(), &info.project_name))
+                });
+                let facts = ThreadRow::of(
+                    ThreadSource {
+                        project: &info.project_name,
+                        worktree: info.worktree.as_deref(),
+                        branch: info.branch.as_deref(),
+                    },
+                    design,
+                    under_project,
+                    under_server,
+                    thread_row,
+                    server_label.as_deref(),
+                    age_label.as_deref(),
+                    pull.is_some(),
+                );
+                let (head, title_line) = if let Some(top) = facts.top {
+                    // The hover actions overlay the line's end; fade the checkout facts out before
+                    // them like the title-only path does.
+                    let lane = |key: &'static str, clear: f32| {
+                        let place = design.context_top(p, top, meta);
+                        let lane = row().key(key).h(16.0).center_y();
+                        if clear > 0.0 {
+                            lane.pin(Some(0.0), Some(0.0), Some(clear), Some(0.0)).clip_fade_x_linear(0.0, FADE).child(place.mr(-clear))
+                        } else {
+                            lane.w_full().child(place)
+                        }
                     };
-                    row().h(16.0).center_y().child(title_el)
-                };
-                let space = el().key("space").grow(1.0).shrink().min_w(0.0).h(16.0);
-                let space = if hover_actions && end_clear > 0.0 {
-                    space
-                        .child(lane(false).key("rest").w_full().group_opacity(1.0, 0.0))
-                        // Not `w_full`: a full width would override the pin's end inset.
-                        .child(lane(true).key("hovered").pin(Some(0.0), Some(0.0), Some(end_clear), Some(0.0)).a11y_hidden().group_opacity(0.0, 1.0))
-                } else if always_show_actions && end_clear > 0.0 {
-                    space.child(lane(true).w_full().pr(end_clear))
+                    let space = el().key("space").grow(1.0).shrink().min_w(0.0).h(16.0);
+                    let space = if hover_actions && end_clear > 0.0 {
+                        space
+                            .child(lane("where-rest", 0.0).w_full().group_opacity(1.0, 0.0))
+                            .child(lane("where-hovered", end_clear).a11y_hidden().group_opacity(0.0, 1.0))
+                    } else if always_show_actions && end_clear > 0.0 {
+                        space.child(lane("where-hovered", end_clear))
+                    } else {
+                        space.child(lane("where", 0.0))
+                    };
+                    let title_line = row().key("title").w_full().h(16.0).center_y().child(fade(title_label(), title_font));
+                    let head = row()
+                        .key("line1")
+                        .w_full()
+                        .h(16.0)
+                        .gap(8.0)
+                        .center_y()
+                        .children(leading)
+                        .child(space)
+                        .child(trail_row)
+                        .children(inline);
+                    (head, Some(title_line))
                 } else {
-                    space.child(lane(false).w_full())
+                    // A row with no context above its title (root of a project group): the title shares
+                    // the head line with the status slot, fading out under the hover actions.
+                    let lane = |hovered: bool| {
+                        let label = title_label();
+                        let title_el = if hovered {
+                            row().key("title").grow(1.0).shrink().min_w(0.0).h_full().center_y()
+                                .clip_fade_x_linear(0.0, FADE).child(label.truncate_fade_width(0.0).mr(-end_clear))
+                        } else {
+                            fade(label, title_font)
+                        };
+                        row().h(16.0).center_y().child(title_el)
+                    };
+                    let space = el().key("space").grow(1.0).shrink().min_w(0.0).h(16.0);
+                    let space = if hover_actions && end_clear > 0.0 {
+                        space
+                            .child(lane(false).key("rest").w_full().group_opacity(1.0, 0.0))
+                            // Not `w_full`: a full width would override the pin's end inset.
+                            .child(lane(true).key("hovered").pin(Some(0.0), Some(0.0), Some(end_clear), Some(0.0)).a11y_hidden().group_opacity(0.0, 1.0))
+                    } else if always_show_actions && end_clear > 0.0 {
+                        space.child(lane(true).w_full().pr(end_clear))
+                    } else {
+                        space.child(lane(false).w_full())
+                    };
+                    let head = row()
+                        .key("line1")
+                        .w_full()
+                        .h(16.0)
+                        .gap(6.0)
+                        .center_y()
+                        .child(space)
+                        .child(trail_row)
+                        .children(inline);
+                    (head, None)
                 };
-                let head = row()
-                    .key("line1")
-                    .w_full()
-                    .h(16.0)
-                    .gap(6.0)
-                    .center_y()
-                    .child(space)
-                    .child(trail_row)
-                    .children(inline);
-                (head, None)
+                let pull_badge = pull.map(|number| pull_request_badge(p, number, info.server.clone(), info.id.as_str()));
+                let bottom_line = facts.bottom.map(|bottom| design.context_bottom(p, bottom, meta, pull_badge));
+                let hidden = sr.hidden_until_reply.then(|| fade(text(t!("navigation.archived.hidden")).font(SUB_META).color(p.faint), SUB_META));
+                col()
+                    .grow(1.0)
+                    .shrink()
+                    .min_w(0.0)
+                    .gap(design.line_gap())
+                    .child(head)
+                    .children(title_line)
+                    .children(bottom_line)
+                    .children(hidden)
             };
-            let pull_badge = pull.map(|number| pull_request_badge(p, number, info.server.clone(), info.id.as_str()));
-            let bottom_line = facts.bottom.map(|bottom| design.context_bottom(p, bottom, meta, pull_badge));
-            let hidden = sr.hidden_until_reply.then(|| fade(text(t!("navigation.archived.hidden")).font(SUB_META).color(p.faint), SUB_META));
-            let stack = col()
-                .grow(1.0)
-                .shrink()
-                .min_w(0.0)
-                .gap(design.line_gap())
-                .child(head)
-                .children(title_line)
-                .children(bottom_line)
-                .children(hidden);
 
             let sel_press = format!("nav:{}", sr.session.key);
             let sel_ctx = sel_press.clone();
@@ -531,13 +643,13 @@ fn render_session_row(
                 .focus_selected(selected)
                 .position_in_set(pos, size)
                 .w_full()
-                .min_h(h)
+                .min_h(row_h)
                 .pl(row_start(nesting, sr.depth))
                 .pr(end_pad)
                 .pt(6.0)
                 .pb(6.0)
                 .gap(design.gap());
-            let row_el = if stacked { row_el.items_start() } else { row_el.center_y() };
+            let row_el = if stacked || leads { row_el.items_start() } else { row_el.center_y() };
             let row_el = row_el
                 .radius(6.0)
                 .focus_inset(p)
@@ -547,6 +659,9 @@ fn render_session_row(
                 .press(p.pressed)
                 .on_press(move |s: &mut App, tx: &mut Tx| {
                     if draggable && super::pin_drag::take_press(s, &uid_press) {
+                        return;
+                    }
+                    if dock_draggable && crate::view::second_thread::take_press(s, &uid_press) {
                         return;
                     }
                     if crate::view::sidebar::selection::handle_press(s, &sel_press, tx) {
@@ -574,7 +689,9 @@ fn render_session_row(
                 .child(stack)
                 .children(heard.map(|tab| crate::view::sidebar::pins::speaker_mark(p, tab)))
                 .children(sr.subagents.map(|view| subagent_toggle(p, sr, view)));
-            let row_el = if draggable { pinned_drag(row_el, sr.uid(), drag_offset, drag_lifted) } else { row_el };
+            let row_el = if draggable { pinned_drag(row_el, sr.uid(), drag_offset, drag_lifted) } else if dock_draggable {
+                crate::view::second_thread::attach_row(row_el, sr.uid(), &info.server, &info.id)
+            } else { row_el };
             if muted || has_draft {
                 let tab_status = match sr.status {
                     Status::Working => Some(rune_kit::shell::TabItemStatus::Busy),

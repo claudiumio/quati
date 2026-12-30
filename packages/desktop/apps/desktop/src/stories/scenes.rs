@@ -96,6 +96,33 @@ fn sidebar_threads_pinned(s: &mut App) {
     pin_two(s);
 }
 
+/// The open session with a second thread docked on the right.
+#[cfg(not(target_arch = "wasm32"))]
+fn second_thread_dock(s: &mut App) {
+    sidebar_threads(s);
+    crate::session::meta::flags::set_fixture(s, None, "second_thread_dock", true);
+    let server = crate::servers::runtime::active(s).clone();
+    *s.kernel.slots.get_mut(&crate::view::second_thread::DOCK) = crate::view::second_thread::Dock::Docked {
+        thread: crate::view::second_thread::ThreadRef::new(server, "ses_fx0004aaaaaaaaaaaaaaaaaa"),
+        side: crate::view::second_thread::Side::Right,
+    };
+}
+
+/// The open session while a sidebar thread is dragged over the left half to dock there.
+#[cfg(not(target_arch = "wasm32"))]
+fn second_thread_drag(s: &mut App) {
+    sidebar_threads(s);
+    crate::session::meta::flags::set_fixture(s, None, "second_thread_dock", true);
+    let server = crate::servers::runtime::active(s).clone();
+    crate::view::second_thread::scene_drag(
+        s,
+        crate::view::second_thread::ThreadRef::new(server, "ses_fx0004aaaaaaaaaaaaaaaaaa"),
+        crate::view::second_thread::DropSpot::Left,
+        900.0,
+        400.0,
+    );
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 fn sidebar_threads_grouped(s: &mut App, group_by: crate::settings::new_navigation::GroupBy) {
     use crate::settings::new_navigation::{NavMode, SidebarSort};
@@ -356,6 +383,8 @@ rune_register::register!(SCENE_LIST: Scene = [
         }
     }),
     ("sidebar-threads", sidebar_threads),
+    ("second-thread-dock", second_thread_dock),
+    ("second-thread-drag", second_thread_drag),
     ("sidebar-threads-projects", sidebar_threads_projects),
     ("sidebar-threads-pinned", sidebar_threads_pinned),
     ("sidebar-rows-none", |s| sidebar_rows(s, false, false, false)),
@@ -461,7 +490,15 @@ rune_register::register!(SCENE_LIST: Scene = [
     ("quati-nova", |s| { side_tabs(s); s.open_draft_tab(); quati_branches(s); }),
     ("quati-modelos", |s| { open_side_tabs(s); quati_edicao(s); crate::pickers::PickerHost::open_picker(s, crate::pickers::Kind::Model); }),
     ("quati-rabo", |s| { open_side_tabs(s); quati_edicao(s); crate::pickers::PickerHost::open_picker(s, crate::pickers::Kind::Effort); }),
-    ("quati-preferencias", |s| { open_settled(s); s.open_settings(); quati_config(s, crate::settings::pages::Page::General, ""); }),
+    ("quati-preferencias", |s| {
+        use crate::settings::pages::worktree_cleanup::{Reply, apply};
+        open_settled(s);
+        s.open_settings();
+        quati_config(s, crate::settings::pages::Page::General, "");
+        let settings = quati_kit::WorktreeCleanup { inactive_days: Some(30), on_session_delete: true };
+        let server = crate::servers::runtime::active(s).clone();
+        apply(s, Reply::Loaded { server, changes: 0, value: Some(settings) }, &mut rune::Tx::default());
+    }),
     ("quati-busca", |s| { open_settled(s); s.open_settings(); quati_config(s, crate::settings::pages::Page::General, "tema"); }),
     ("quati-provedores", |s| { open_settled(s); s.open_settings(); quati_config(s, crate::settings::pages::Page::Providers, ""); }),
     ("quati-config-modelos", |s| { open_settled(s); s.open_settings(); quati_config(s, crate::settings::pages::Page::Models, ""); }),

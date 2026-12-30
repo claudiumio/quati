@@ -89,8 +89,6 @@ pub(super) fn steps(room: Option<f32>, last: usize, need: impl Fn(usize) -> f32)
 pub(crate) struct Toolbar {
     /// The pickers' chevrons show.
     pub chevrons: bool,
-    /// Effort has its own button; folded, it is chosen in the model picker (← →, ⇧⌘D).
-    pub effort: bool,
     /// The agent's button: its name, an icon, or gone (⌘. still cycles it).
     pub agent: Agent,
     /// The model's name shows whole; otherwise it fades at its edge from `MODEL_FLOOR` down.
@@ -107,17 +105,16 @@ pub(crate) enum Agent {
 }
 
 impl Toolbar {
-    pub(crate) const FOLDS: usize = 6;
+    pub(crate) const FOLDS: usize = 5;
 
-    /// The toolbar after `k` folds: chevrons, effort, the agent to an icon, the model's name
-    /// fading, the mic, then the agent's icon.
+    /// The toolbar after `k` folds: chevrons, the agent to an icon, the model's name fading, the
+    /// mic, then the agent's icon.
     pub(crate) fn after(k: usize) -> Self {
         Toolbar {
             chevrons: k < 1,
-            effort: k < 2,
-            agent: match k { 0..=2 => Agent::Name, 3..=5 => Agent::Icon, _ => Agent::Gone },
-            model_whole: k < 4,
-            mic: k < 5,
+            agent: match k { 0..=1 => Agent::Name, 2..=4 => Agent::Icon, _ => Agent::Gone },
+            model_whole: k < 3,
+            mic: k < 4,
         }
     }
 }

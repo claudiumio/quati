@@ -5,6 +5,7 @@ import {
   finiteNumber,
   fitExecuteCallSummary,
   primitiveInputSummary,
+  skillToolTitle,
   toolDisplayMetadata,
   webSearchProviderLabel,
 } from "../../src/util/tool-display"
@@ -19,6 +20,13 @@ test("normalizes shared tool primitives", () => {
   expect([finiteNumber(-1.5), finiteNumber(Number.NaN), finiteNumber("1")]).toEqual([-1.5, undefined, undefined])
   expect(primitiveInputSummary({ command: "pwd", count: 2, nested: {} })).toBe("[command=pwd, count=2]")
   expect(primitiveInputSummary({ path: "src/a.ts", line: 2 }, ["path"])).toBe("[line=2]")
+})
+
+test("titles a skill call by the loaded skill, the requested ID or the search", () => {
+  expect(skillToolTitle({ id: "tigerstyle" }, { name: "effect" })).toBe('Skill "effect"')
+  expect(skillToolTitle({ id: "tigerstyle", query: "" }, {})).toBe('Skill "tigerstyle"')
+  expect(skillToolTitle({ id: "", query: "review contract" }, {})).toBe('Skill search "review contract"')
+  expect(skillToolTitle({}, {})).toBeUndefined()
 })
 
 describe("webSearchProviderLabel", () => {

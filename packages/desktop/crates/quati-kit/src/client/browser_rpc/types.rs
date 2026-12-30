@@ -237,16 +237,54 @@ impl WireFile {
         let mut total = 0usize;
         for f in files {
             let trimmed = f.data_base64.trim();
-            let est = (trimmed.len() / 4).saturating_mul(3);
+            let padding = trimmed.bytes().rev().take_while(|&b| b == b'=').count();
+            let est = (trimmed.len() / 4).saturating_mul(3).saturating_sub(padding);
             if est > MAX_FILE_BYTES {
                 return Err(format!("File {} exceeds the 5 MiB transfer limit.", f.name));
             }
             total = total.saturating_add(est);
-            if total > MAX_FILE_BYTES + 24 {
+            if total > MAX_FILE_BYTES {
                 return Err("Combined transfer files exceed the 5 MiB limit.".into());
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use base64::Engine as _;
+
+    use super::{MAX_FILE_BYTES, WireFile};
+
+    fn file(name: &str, len: usize) -> WireFile {
+        WireFile {
+            id: "file_x".into(),
+            name: name.into(),
+            mime: "application/octet-stream".into(),
+            data_base64: base64::engine::general_purpose::STANDARD.encode(vec![0u8; len]),
+        }
+    }
+
+    #[test]
+    fn validate_batch_enforces_exact_and_combined_limits() {
+        assert!(WireFile::validate_batch(&[file("exact.bin", MAX_FILE_BYTES)]).is_ok());
+        assert!(WireFile::validate_batch(&[file("under.bin", MAX_FILE_BYTES - 1)]).is_ok());
+        assert_eq!(
+            WireFile::validate_batch(&[file("over.bin", MAX_FILE_BYTES + 1)]).unwrap_err(),
+            "File over.bin exceeds the 5 MiB transfer limit."
+        );
+
+        let exact_batch: Vec<_> = (0..8)
+            .map(|i| file(&format!("{i}.bin"), MAX_FILE_BYTES / 8))
+            .collect();
+        assert!(WireFile::validate_batch(&exact_batch).is_ok());
+
+        let over_batch: Vec<_> = (0..8).map(|i| file(&format!("{i}.bin"), 655_361)).collect();
+        assert_eq!(
+            WireFile::validate_batch(&over_batch).unwrap_err(),
+            "Combined transfer files exceed the 5 MiB limit."
+        );
     }
 }
 

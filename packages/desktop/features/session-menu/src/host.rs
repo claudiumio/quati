@@ -225,6 +225,11 @@ pub trait SessionMenuHost: quati_kernel::AppEnv + quati_kernel::AppOverlays {
     fn toast_wire_error_titled(&mut self, title: &str, error: WireError) {
         let _ = (title, error);
     }
+    /// Asks `server` whether it deletes worktrees with their sessions, answering through
+    /// [`crate::worktree_default`]; nothing on a server without the setting.
+    fn load_worktree_default(&mut self, server: &ServerKey) {
+        let _ = server;
+    }
     /// Offers an undoable delete toast; when the toast expires or the app quits, the host calls
     /// [`crate::send_delete`], or [`crate::undelete`] if the user presses Undo.
     fn offer_delete_undo(&mut self, title: &str, server: ServerKey, session: String, hidden: Vec<SessionInfo>) {
