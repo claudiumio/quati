@@ -175,7 +175,7 @@ pub(crate) fn pinned_header(s: &App, p: &Pal, collapsed: bool, count: usize) -> 
         }
     })
     .child(heading(quati_i18n::t!("sidebar.recent.pinned").to_owned(), heading_ink(p), Some(p.muted), false))
-    .children(folded_count(s, p, collapsed, count))
+    .children(s.settings.new_navigation.show_count.then(|| count_badge(p, count)))
 }
 
 /// [`count_badge`] while `collapsed`, unless List options › Show › Session count is off.
