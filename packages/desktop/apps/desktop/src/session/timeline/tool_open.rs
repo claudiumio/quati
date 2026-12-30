@@ -71,8 +71,10 @@ pub fn target(name: &str, status: &ToolStatus, input: &Value, metadata: &Value, 
     match name {
         "read" => {
             let path = relative(&path_of(input)?, directory)?;
-            let offset = input["offset"].as_u64().map(|n| n.max(1) as u32);
-            let lines = offset.map(|a| (a, input["limit"].as_u64().map_or(a, |n| a + (n.max(1) as u32) - 1)));
+            let offset = input["offset"].as_u64().map(|n| u32::try_from(n.max(1)).unwrap_or(u32::MAX));
+            let lines = offset.map(|a| {
+                (a, input["limit"].as_u64().map_or(a, |n| a.saturating_add(u32::try_from(n.max(1)).unwrap_or(u32::MAX) - 1)))
+            });
             Some(Target::File { path, lines })
         }
         "write" => Some(Target::File { path: relative(&path_of(input)?, directory)?, lines: None }),
@@ -568,4 +570,34 @@ pub(crate) fn open_change_impl(s: &mut App, sid: &str, path: &str, anchor: Optio
     let line = anchor.and_then(|a| a.near).map(|n| (n, n));
     s.open_workspace_file_at(path, false, line, tx);
     crate::files::data::file_tab_key(path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // `lib.rs` calls mimalloc's `mi_collect`, but only `main.rs` references the `mimalloc`
+    // crate; a lib test binary needs a reference to link it on Linux.
+    #[allow(dead_code)]
+    type MimallocLinked = mimalloc::MiMalloc;
+
+    fn read_lines(offset: u64, limit: Option<u64>) -> Option<(u32, u32)> {
+        let mut input = serde_json::json!({ "filePath": "src/main.rs", "offset": offset });
+        if let Some(limit) = limit {
+            input["limit"] = limit.into();
+        }
+        match target("read", &ToolStatus::Completed, &input, &Value::Null, "") {
+            Some(Target::File { lines, .. }) => lines,
+            other => panic!("unexpected target: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn read_line_range_saturates_instead_of_overflowing_or_truncating() {
+        assert_eq!(read_lines(2, Some(5)), Some((2, 6)));
+        assert_eq!(read_lines(2, Some(u32::MAX as u64)), Some((2, u32::MAX)));
+        assert_eq!(read_lines(1 << 32, None), Some((u32::MAX, u32::MAX)));
+        assert_eq!(read_lines(1 << 32, Some(5)), Some((u32::MAX, u32::MAX)));
+        assert_eq!(read_lines(1, Some(1 << 32)), Some((1, u32::MAX)));
+    }
 }
