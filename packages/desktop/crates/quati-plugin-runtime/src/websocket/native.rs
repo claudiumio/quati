@@ -15,7 +15,7 @@ use tungstenite::protocol::{CloseFrame, WebSocketConfig};
 use tungstenite::stream::MaybeTlsStream;
 use tungstenite::{Error as WsError, Message, WebSocket};
 
-use super::{Control, OutboundCmd, WsEvent, WsPhase};
+use super::{BACKPRESSURE_WAIT, Control, OutboundCmd, WsEvent, WsPhase};
 
 /// Builds an error message out of line, so the happy path keeps only a call on its error edges.
 #[cold]
@@ -27,7 +27,6 @@ fn fail(args: std::fmt::Arguments<'_>) -> String {
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const WRITE_TIMEOUT: Duration = Duration::from_secs(10);
 const CLOSE_HANDSHAKE_WAIT: Duration = Duration::from_millis(250);
-const BACKPRESSURE_WAIT: Duration = Duration::from_millis(50);
 const MAX_MESSAGE_BYTES: usize = 16 << 20;
 const MAX_FRAME_BYTES: usize = 4 << 20;
 
@@ -87,7 +86,8 @@ pub(super) fn run(
         }
 
         // Backpressure: pause socket reads while the inbound queue is at capacity so TCP
-        // pushes back on the peer instead of silently dropping frames.
+        // pushes back on the peer instead of silently dropping frames. Actual-size admission
+        // happens in `Control::apply_event` once the message length is known.
         if !control.has_inbound_capacity(4096) {
             if let Ok(guard) = control.inbox.state.lock() {
                 control.inbox.space_ready.wait_timeout(guard, BACKPRESSURE_WAIT).ok();

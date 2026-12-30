@@ -31,6 +31,10 @@ const MAX_INBOUND_BYTES: usize = 16 << 20;
 #[cfg(not(target_arch = "wasm32"))]
 const MAX_SOCKET_INBOUND_BYTES: usize = 8 << 20;
 
+/// How long a blocked WebSocket worker waits before rechecking inbound capacity.
+#[cfg(not(target_arch = "wasm32"))]
+const BACKPRESSURE_WAIT: std::time::Duration = std::time::Duration::from_millis(50);
+
 /// Maximum WebSocket events delivered per poll so bursts do not stall a 120 Hz frame.
 pub const MAX_DRAIN_PER_POLL: usize = 64;
 
@@ -173,6 +177,25 @@ impl Control {
         self.inbox.state.lock().is_ok_and(|q| q.can_accept_message(self.id, next_bytes))
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    fn reserve_inbound_space<'a>(
+        &self,
+        mut guard: std::sync::MutexGuard<'a, InboxState>,
+        msg_bytes: usize,
+    ) -> std::sync::MutexGuard<'a, InboxState> {
+        loop {
+            if guard.can_accept_message(self.id, msg_bytes) {
+                return guard;
+            }
+            guard = self
+                .inbox
+                .space_ready
+                .wait_timeout(guard, BACKPRESSURE_WAIT)
+                .map(|(g, _)| g)
+                .unwrap_or_else(|e| e.into_inner().0);
+        }
+    }
+
     pub(super) fn apply_event(&self, event: WsEvent) {
         let mut effects = {
             let Ok(mut p) = self.phase.lock() else { return };
@@ -193,6 +216,10 @@ impl Control {
                         WsEffect::EmitClosed { code, reason } => Inbound::Closed { code, reason },
                         WsEffect::SendClose { .. } => continue,
                     };
+                    #[cfg(not(target_arch = "wasm32"))]
+                    if matches!(&item, Inbound::Message { .. }) {
+                        q = self.reserve_inbound_space(q, item.byte_len());
+                    }
                     q.push(self.id, item);
                     pushed = true;
                 }
@@ -346,5 +373,99 @@ impl WebSockets {
                 drop(retired);
             }
         }
+    }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    use super::*;
+
+    fn control(id: u64, inbox: &Arc<Inbox>) -> Control {
+        let (tx, _rx) = mpsc::sync_channel(1);
+        Control {
+            phase: Arc::new(Mutex::new(WsPhase::Open)),
+            tx,
+            pending_close: Arc::new(Mutex::new(None)),
+            inbox: inbox.clone(),
+            id,
+            waker: None,
+        }
+    }
+
+    fn binary(bytes: usize) -> WsEvent {
+        WsEvent::MessageBinary(vec![0; bytes])
+    }
+
+    fn assert_waits_until_drained(
+        inbox: &Arc<Inbox>,
+        control: Control,
+        event: WsEvent,
+        queued_len: usize,
+        queued_bytes: usize,
+    ) {
+        let (started_tx, started_rx) = mpsc::channel();
+        let (done_tx, done_rx) = mpsc::channel();
+        let handle = std::thread::spawn(move || {
+            started_tx.send(()).unwrap();
+            control.apply_event(event);
+            done_tx.send(()).unwrap();
+        });
+        started_rx.recv().unwrap();
+        assert!(
+            done_rx.recv_timeout(Duration::from_millis(100)).is_err(),
+            "message over the inbound budget must wait for space"
+        );
+        {
+            let mut q = inbox.state.lock().unwrap();
+            assert_eq!(q.queue.len(), queued_len);
+            assert_eq!(q.total_bytes, queued_bytes);
+            while let Some((id, ev)) = q.queue.pop_front() {
+                let bytes = ev.byte_len();
+                q.subtract_bytes(id, bytes);
+            }
+            inbox.space_ready.notify_all();
+        }
+        done_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+        handle.join().unwrap();
+    }
+
+    #[test]
+    fn inbound_budget_waits_for_space_instead_of_overrunning_total_cap() {
+        let inbox = Arc::new(Inbox::default());
+        let socket1 = control(1, &inbox);
+        let socket2 = control(2, &inbox);
+
+        socket1.apply_event(binary(MAX_SOCKET_INBOUND_BYTES));
+        assert_waits_until_drained(
+            &inbox,
+            socket2,
+            binary(MAX_INBOUND_BYTES),
+            1,
+            MAX_SOCKET_INBOUND_BYTES,
+        );
+        let q = inbox.state.lock().unwrap();
+        assert_eq!(q.queue.len(), 1);
+        assert_eq!(q.total_bytes, MAX_INBOUND_BYTES);
+    }
+
+    #[test]
+    fn inbound_budget_waits_for_space_instead_of_overrunning_socket_cap() {
+        let inbox = Arc::new(Inbox::default());
+        let socket1 = control(1, &inbox);
+
+        socket1.apply_event(binary(MAX_SOCKET_INBOUND_BYTES / 2));
+        assert_waits_until_drained(
+            &inbox,
+            socket1,
+            binary(MAX_SOCKET_INBOUND_BYTES / 2 + 1),
+            1,
+            MAX_SOCKET_INBOUND_BYTES / 2,
+        );
+        let q = inbox.state.lock().unwrap();
+        assert_eq!(q.queue.len(), 1);
+        assert_eq!(q.total_bytes, MAX_SOCKET_INBOUND_BYTES / 2 + 1);
     }
 }
