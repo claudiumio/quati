@@ -15,6 +15,9 @@ const RETRIES: u32 = 3;
 #[derive(Debug, PartialEq, Eq)]
 enum DefaultBranch {
     Loading,
+    /// Every read failed or came before the Git plugin loaded: ask again once a plugin or branch
+    /// update, or a reconnect, says there may be an answer.
+    Unanswered,
     /// `None`: the server knows none, and starts from the checkout's HEAD.
     Known(Option<String>),
 }
@@ -38,6 +41,10 @@ impl DefaultBranches {
         self.0.get(&key(server, dir)) == Some(&DefaultBranch::Loading)
     }
 
+    pub fn unanswered(&self, server: &ServerKey, dir: &str) -> bool {
+        self.0.get(&key(server, dir)) == Some(&DefaultBranch::Unanswered)
+    }
+
     fn needs(&self, server: &ServerKey, dir: &str) -> bool {
         !dir.is_empty() && !self.0.contains_key(&key(server, dir))
     }
@@ -46,12 +53,31 @@ impl DefaultBranches {
         self.0.insert(key(server, dir), next);
     }
 
-    /// A cold server answers before its Git plugin loads, then announces the branch: ask again.
-    pub(super) fn branch_updated(&mut self, server: &ServerKey, dir: &str) {
+    /// The server has news of `dir`: a lookup that found no branch is asked again.
+    pub(super) fn updated(&mut self, server: &ServerKey, dir: &str) {
         let key = key(server, dir);
-        if self.0.get(&key) == Some(&DefaultBranch::Known(None)) {
+        if matches!(self.0.get(&key), Some(DefaultBranch::Unanswered | DefaultBranch::Known(None))) {
             self.0.remove(&key);
         }
+    }
+
+    pub(super) fn has_prunable(&self, keep: &dyn Fn(&ServerKey, &str) -> bool) -> bool {
+        self.0.iter().any(|((srv, dir), branch)| *branch != DefaultBranch::Loading && !keep(srv, dir))
+    }
+
+    pub(super) fn prune(&mut self, keep: &dyn Fn(&ServerKey, &str) -> bool) -> bool {
+        let before = self.0.len();
+        self.0.retain(|(srv, dir), branch| *branch == DefaultBranch::Loading || keep(srv, dir));
+        self.0.len() != before
+    }
+
+    #[cfg(feature = "perf-monitor")]
+    pub(super) fn estimated_bytes(&self) -> usize {
+        let table = self.0.capacity().saturating_mul(size_of::<((ServerKey, String), DefaultBranch)>() + 1);
+        self.0.iter().fold(table, |total, ((_, dir), branch)| {
+            let name = if let DefaultBranch::Known(Some(name)) = branch { name.capacity() } else { 0 };
+            total.saturating_add(dir.capacity()).saturating_add(name)
+        })
     }
 
     pub(super) fn forget(&mut self, server: &ServerKey) {
@@ -85,12 +111,22 @@ fn load(s: &App, server: ServerKey, dir: String, attempt: u32) {
         Box::new(move |s: &mut App, _: &mut rune::Tx| {
             let key = server.clone();
             crate::servers::runtime::with_server(s, &key, |s| {
-                if info.is_none() && attempt < RETRIES {
-                    return load(s, server, dir, attempt + 1);
-                }
-                let branch = info.and_then(|info| info.branch_default).filter(|b| !b.is_empty());
-                s.sidebar_inbox.branches.defaults.set(&server, &dir, DefaultBranch::Known(branch));
+                let next = match info {
+                    Some(info) => DefaultBranch::Known(info.branch_default.filter(|b| !b.is_empty())),
+                    None if attempt < RETRIES => return load(s, server, dir, attempt + 1),
+                    None => DefaultBranch::Unanswered,
+                };
+                s.sidebar_inbox.branches.defaults.set(&server, &dir, next);
             });
         }) as Apply
     });
+}
+
+/// `plugin.updated` for `dir`: its Git plugin may have loaded. A detached checkout announces no
+/// branch then, so this is its only cue. Writes nothing unless a lookup went unanswered.
+pub fn plugin_updated(s: &mut App, dir: &str) {
+    let server = crate::servers::runtime::active(s).clone();
+    if rune::Tracked::untracked(&s.sidebar_inbox.branches).defaults.unanswered(&server, dir) {
+        s.sidebar_inbox.branches.defaults.updated(&server, dir);
+    }
 }

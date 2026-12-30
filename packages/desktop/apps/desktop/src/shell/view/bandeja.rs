@@ -242,12 +242,14 @@ pub(in crate::shell::view) fn draft(s: &App, p: &Pal) -> El {
     let label = if finding {
         None
     } else if creates {
+        // With no answer, the checked-out branch may not be the one the server picks.
+        let unknown = branches.defaults.unanswered(server, source);
         s.draft_base()
             .or(branches.defaults.get(server, source))
-            .or(observed)
+            .or(observed.filter(|_| !unknown))
             .map(|branch| t!("session.new.workspace.fromBranch", branch = branch))
-            .or_else(|| detached.then(|| t!("session.new.workspace.fromBranch", branch = "HEAD")))
-            .or_else(|| settled.then(|| t!("rune.branch.choose").to_owned()))
+            .or_else(|| (detached && !unknown).then(|| t!("session.new.workspace.fromBranch", branch = "HEAD")))
+            .or_else(|| (settled || unknown).then(|| t!("rune.branch.choose").to_owned()))
     } else {
         s.draft_base()
             .or(observed)
