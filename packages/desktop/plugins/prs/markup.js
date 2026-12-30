@@ -84,7 +84,7 @@ function closesFence(line, fence) {
     return !!match && match[1][0] === fence.char && match[1].length >= fence.size;
 }
 
-// HTML comments outside fences, across lines, are metadata GitHub hides.
+// HTML comments outside fences and inline code, across lines, are metadata GitHub hides.
 function stripComments(text) {
     const lines = text.split("\n");
     let fence = null;
@@ -102,32 +102,97 @@ function stripComments(text) {
             out.push(line);
             continue;
         }
-        let rest = line;
         let kept = "";
-        while (rest.length) {
+        let index = 0;
+        while (index < line.length) {
             if (comment) {
-                const end = rest.indexOf("-->");
-                if (end === -1) {
-                    rest = "";
-                    continue;
-                }
-                rest = rest.slice(end + 3);
+                const end = line.indexOf("-->", index);
+                if (end === -1) break;
+                index = end + 3;
                 comment = false;
                 continue;
             }
-            const start = rest.indexOf("<!--");
-            if (start === -1) {
-                kept += rest;
-                rest = "";
+            const commentStart = line.indexOf("<!--", index);
+            const tick = line.indexOf("`", index);
+            if (tick !== -1 && (commentStart === -1 || tick < commentStart)) {
+                const codeEnd = inlineCodeEnd(line, tick);
+                if (codeEnd !== -1) {
+                    kept += line.slice(index, codeEnd);
+                    index = codeEnd;
+                    continue;
+                }
+                const run = /^`+/.exec(line.slice(tick))[0];
+                kept += line.slice(index, tick + run.length);
+                index = tick + run.length;
                 continue;
             }
-            kept += rest.slice(0, start);
-            rest = rest.slice(start + 4);
+            if (commentStart === -1) {
+                kept += line.slice(index);
+                break;
+            }
+            kept += line.slice(index, commentStart);
+            index = commentStart + 4;
             comment = true;
         }
         out.push(kept);
     }
     return out.join("\n");
+}
+
+function inlineCodeEnd(text, tick) {
+    const run = /^`+/.exec(text.slice(tick))[0];
+    let search = tick + run.length;
+    while (search < text.length) {
+        const next = text.indexOf("`", search);
+        if (next === -1) return -1;
+        const nextRun = /^`+/.exec(text.slice(next))[0];
+        if (nextRun.length === run.length) return next + run.length;
+        search = next + nextRun.length;
+    }
+    return -1;
+}
+
+// Splits a line into inline code spans and the Markdown text around them.
+function splitInlineCode(text) {
+    const parts = [];
+    let start = 0;
+    let index = 0;
+    while (index < text.length) {
+        const tick = text.indexOf("`", index);
+        if (tick === -1) break;
+        const end = inlineCodeEnd(text, tick);
+        if (end === -1) {
+            const run = /^`+/.exec(text.slice(tick))[0];
+            index = tick + run.length;
+            continue;
+        }
+        if (tick > start) parts.push({ code: false, text: text.slice(start, tick) });
+        parts.push({ code: true, text: text.slice(tick, end) });
+        index = end;
+        start = end;
+    }
+    if (start < text.length) parts.push({ code: false, text: text.slice(start) });
+    return parts;
+}
+
+function maskInlineCode(text) {
+    const spans = [];
+    let prefix = "\uE000";
+    while (text.includes(prefix)) prefix += "\uE000";
+    const masked = splitInlineCode(text).map((part) => {
+        if (!part.code) return part.text;
+        const token = `${prefix}${spans.length}\uE001`;
+        spans.push([token, part.text]);
+        return token;
+    }).join("");
+    return {
+        text: masked,
+        restore(value) {
+            let out = value;
+            for (const [token, code] of spans) out = out.split(token).join(code);
+            return out;
+        },
+    };
 }
 
 // One Markdown block (no alerts inside it) turned into Markdown and image rows, keeping
@@ -162,7 +227,8 @@ function markdownBlocks(text) {
             fence = fenceOf(open[1]);
             continue;
         }
-        const line = shortcodes(htmlToMarkdown(raw));
+        const masked = maskInlineCode(raw);
+        const line = shortcodes(masked.restore(htmlToMarkdown(masked.text)));
         const taken = takeImages(line);
         if (!taken.items.length) {
             if (pending.length && line.trim()) flushPending();
@@ -182,14 +248,19 @@ function markdownBlocks(text) {
 
 // Images leave the text: the host's Markdown cannot load them, the panel draws them.
 function takeImages(text) {
-    const plain = text.replace(LINKED_IMAGE, "$1");
+    const masked = maskInlineCode(text);
     const items = [];
-    const rest = plain.replace(IMAGE, (_match, alt, src) => {
-        if (/^(?:javascript|vbscript):/i.test(src)) return "";
-        items.push({ src, alt: decodeEntities(alt).trim() });
-        return "";
-    });
-    return { text: items.length ? rest : plain, items };
+    const rest = masked.text
+        .replace(LINKED_IMAGE, "$1")
+        .replace(IMAGE, (_match, alt, src) => {
+            if (/^(?:javascript|vbscript):/i.test(src)) return "";
+            items.push({
+                src: masked.restore(src),
+                alt: masked.restore(decodeEntities(alt)).trim(),
+            });
+            return "";
+        });
+    return { text: masked.restore(rest), items };
 }
 
 function htmlToMarkdown(text) {
