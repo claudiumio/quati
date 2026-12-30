@@ -308,6 +308,76 @@ describe("ConfigSkillPlugin.Plugin", () => {
     ),
   )
 
+  it.live("keeps plugin skills with the same SKILL.md apart when their folders have files", () =>
+    Effect.acquireDisposable(Effect.promise(() => tmpdir())).pipe(
+      Effect.flatMap((tmp) =>
+        Effect.gen(function* () {
+          const fsService = yield* FSUtil.Service
+          const ip = path.join(tmp.path, "ip")
+          const commercial = path.join(tmp.path, "commercial")
+          const own = path.join(tmp.path, "own")
+          yield* Effect.promise(async () => {
+            await writePlugin(ip, JSON.stringify({ name: "ip-legal" }), { customize: "Same" })
+            await writePlugin(commercial, JSON.stringify({ name: "commercial-legal" }), { customize: "Same" })
+            await fs.mkdir(path.join(ip, "skills", "customize", "references"), { recursive: true })
+            await fs.mkdir(path.join(commercial, "skills", "customize", "references"), { recursive: true })
+            await fs.writeFile(path.join(ip, "skills", "customize", "references", "ip.md"), "IP")
+            await fs.writeFile(
+              path.join(commercial, "skills", "customize", "references", "commercial.md"),
+              "Commercial",
+            )
+            await fs.mkdir(path.join(own, "customize"), { recursive: true })
+            await write(own, "customize", "Same")
+          })
+
+          const find = (sources: string[]) =>
+            Effect.gen(function* () {
+              const skill = yield* startEntries(
+                [new Document({ type: "document", info: decode({ skills: sources }) })],
+                tmp.path,
+                tmp.path,
+                emptyDiscovery,
+              )
+              const ids = (yield* skill.list()).map((item) => String(item.id)).toSorted()
+              const resolved = yield* Effect.forEach(
+                [
+                  { id: "ip-legal:customize", root: ip, file: "references/ip.md" },
+                  { id: "commercial-legal:customize", root: commercial, file: "references/commercial.md" },
+                ],
+                (item) =>
+                  Effect.gen(function* () {
+                    const found = yield* skill.resolve(item.id)
+                    const prepared = yield* Skill.prepare(fsService, found!)
+                    return {
+                      id: item.id,
+                      path: found?.path,
+                      expectedPath: AbsolutePath.make(path.join(item.root, "skills", "customize", "SKILL.md")),
+                      hasFile: prepared.output.includes(path.join(item.root, "skills", "customize", item.file)),
+                    }
+                  }),
+              )
+              return { ids, resolved, ownPath: (yield* skill.resolve("customize"))?.path }
+            }).pipe(Effect.provide(AppNodeBuilder.build(LayerNode.group([Skill.node, Bus.node]))))
+
+          for (const sources of [[ip, commercial], [commercial, ip], [ip, own, commercial], [commercial, ip, own]]) {
+            const result = yield* find(sources)
+            const hasOwn = sources.includes(own)
+            expect(result.ids).toEqual(
+              hasOwn
+                ? ["commercial-legal:customize", "customize", "ip-legal:customize"]
+                : ["commercial-legal:customize", "ip-legal:customize"],
+            )
+            for (const item of result.resolved) {
+              expect(item.path).toBe(item.expectedPath)
+              expect(item.hasFile).toBe(true)
+            }
+            expect(result.ownPath).toBe(hasOwn ? AbsolutePath.make(path.join(own, "customize", "SKILL.md")) : undefined)
+          }
+        }),
+      ),
+    ),
+  )
+
   it.live("finds the plugin above a source that points at its skills folder", () =>
     Effect.acquireDisposable(Effect.promise(() => tmpdir())).pipe(
       Effect.flatMap((tmp) =>

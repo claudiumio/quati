@@ -202,6 +202,8 @@ type Entry = {
   readonly load?: Effect.Effect<string, LoadError>
   /** Virtual files besides SKILL.md. */
   readonly files: ReadonlyMap<FilePath, File>
+  /** The skill folder has other entries, so examples with the same SKILL.md may have different attachments. */
+  readonly resources: boolean
   readonly origin?: Origin
   /** The ID and name it was added with. Its own get a plugin's name in front when plugins share that ID. */
   readonly added: Pick<Info, "id" | "name">
@@ -221,13 +223,15 @@ export type Editor = {
   aliases: (id: string) => readonly string[]
   /**
    * Adds a skill, replacing the one the same plugin added with this ID, or the one added from outside any plugin.
-   * Different plugins' skills with the same ID are all kept, as `<plugin>:<id>`, unless they are identical.
+   * Different plugins' skills with the same ID are all kept, as `<plugin>:<id>`, unless they are identical copies
+   * with no files or other resources.
    * A skill whose content is an effect is listed with `content: ""` until it's loaded.
    */
   add: (
     skill: Omit<Info, "content"> & { readonly content: Content },
     files?: Readonly<Record<string, File>>,
     origin?: Origin,
+    options?: { readonly resources?: boolean },
   ) => void
   update: (id: string, update: (skill: Types.DeepMutable<Info>) => void) => void
   remove: (id: string) => void
@@ -277,6 +281,8 @@ const names = (entry: Entry) =>
   ].filter((name) => name !== entry.info.id)
 
 const identical = (a: Entry, b: Entry) =>
+  !a.resources &&
+  !b.resources &&
   isDeepStrictEqual(
     [a.added.name, a.info.description, a.info.autoinvoke, a.info.content, a.load],
     [b.added.name, b.info.description, b.info.autoinvoke, b.info.content, b.load],
@@ -322,20 +328,22 @@ const layer = Layer.effect(
           const entry = editor.entries.get(ID.make(id))
           return entry ? names(entry) : []
         },
-        add: (skill, files, origin) => {
+        add: (skill, files, origin, options) => {
           const content = skill.content
+          // Files are named by whoever adds the skill, so unsafe paths are dropped here.
+          const parsedFiles = new Map(
+            Object.entries(files ?? {})
+              .flatMap(([file, value]) => {
+                const parsed = parseFilePath(file)
+                return parsed && parsed !== manifest ? [[parsed, value] as const] : []
+              })
+              .toSorted(([a], [b]) => a.localeCompare(b)),
+          )
           place(editor.entries, {
             info: { ...skill, content: typeof content === "string" ? content : "" },
             ...(typeof content === "string" ? {} : { load: content }),
-            // Files are named by whoever adds the skill, so unsafe paths are dropped here.
-            files: new Map(
-              Object.entries(files ?? {})
-                .flatMap(([file, value]) => {
-                  const parsed = parseFilePath(file)
-                  return parsed && parsed !== manifest ? [[parsed, value] as const] : []
-                })
-                .toSorted(([a], [b]) => a.localeCompare(b)),
-            ),
+            files: parsedFiles,
+            resources: Boolean(options?.resources) || parsedFiles.size > 0,
             origin,
             added: { id: skill.id, name: skill.name },
             sources: [origin?.type === "plugin" ? origin.name : undefined],

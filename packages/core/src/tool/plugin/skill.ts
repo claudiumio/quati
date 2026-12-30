@@ -19,7 +19,7 @@ export const Output = Schema.Struct({
   content: Schema.String,
 })
 export const description = [
-  "Load a specialized skill's instructions and resources into the current conversation when the task at hand matches its description. You MUST load the skill that fits before you start on the task, even if you already know how to do it.",
+  "Load a specialized skill's instructions and resources into the current conversation when the task at hand matches its description.",
   "",
   `The skill ID must match an available skill or a skill explicitly referenced by the user. ${Skill.sharedNames}`,
 ].join("\n")
