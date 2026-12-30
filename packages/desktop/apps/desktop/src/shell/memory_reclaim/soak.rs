@@ -185,6 +185,7 @@ fn window_keeps_on_server(s: &App, server: &ServerKey, sid: &str) -> bool {
             o.id == sid || matches!(&o.from, Route::Session { server: srv, id } if same(srv) && id == sid)
         })
         || Tracked::untracked(&s.queue.starts).has_for(server, sid)
+        || crate::view::second_thread::docked_id_for(s, server) == Some(sid)
 }
 
 fn has_active_inbox_work(s: &App, server: &ServerKey, sid: &str) -> bool {
@@ -248,7 +249,7 @@ pub(crate) fn prune_settled_inbox(s: &mut App, sid: &str) {
     if windows::any_other_window_unreported(win_id) {
         return;
     }
-    let other_shown = windows::other_windows_shown(win_id, server);
+    let other_shown = crate::view::second_thread::shown_on_server(s, win_id, server);
     let running = Tracked::untracked(&s.running);
     let kept = s.ancestors(sid).any(|anc| {
         window_keeps_on_server(s, server, anc)
@@ -372,7 +373,7 @@ pub(super) fn prune_side_tables(s: &mut App, kept_ids: &HashSet<String>, kept_sc
     let other_shown = if other_unreported {
         Vec::new()
     } else {
-        windows::other_windows_shown(&win_id, &active_srv)
+        crate::view::second_thread::shown_on_server(s, &win_id, &active_srv)
     };
     prune_server_inboxes(s, &active_srv, other_unreported, &other_shown, |id| kept_ids.contains(id));
     s.turn_diffs.retain(&|id| kept_ids.contains(id));

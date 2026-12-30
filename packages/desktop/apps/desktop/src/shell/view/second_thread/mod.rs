@@ -5,11 +5,17 @@
 
 mod state;
 
-pub(crate) use state::{DOCK, Dock, DropSpot, SecondThreadFeature, Side, ThreadRef, attach_row, scene_drag, split_content_width, take_press};
-use state::{DockDrag, DOCK_DRAG, DOCK_GAP, DOCK_LIVE, can_dock, close, current, drop_rect, note_main};
+pub(crate) use state::{
+    DOCK, Dock, DropSpot, SecondThreadFeature, Side, ThreadRef, attach_row, docked_id_for,
+    is_docked_on_active, scene_drag, shown_on_server, split_content_width, take_press,
+};
+use state::{
+    DOCK_DRAG, DOCK_GAP, DOCK_LIVE, DockDrag, can_dock, close, current, drop_rect,
+    is_active_server, note_main,
+};
 
 use quati_i18n::t;
-use quati_kit::model::{Message, Part};
+use quati_kit::model::{Message, Part, Transcript};
 use quati_ui::focus::FocusExt;
 use quati_ui::style::PANEL_RADIUS;
 use rune::{El, ScrollSpec, Spring, TextStyle, col, el, icon, row, text};
@@ -39,7 +45,7 @@ const USER_TEXT: TextStyle = TextStyle::new(13.0, 440.0).lh(20.0);
 const READ_ONLY: TextStyle = TextStyle::new(11.5, 440.0).lh(15.0);
 
 /// Builds the main area: the active page card, or the two-card split with the docked thread.
-pub(crate) fn main(
+pub(super) fn main(
     s: &App,
     p: &Pal,
     sb: &super::safe_area::ShellBleed,
@@ -98,8 +104,10 @@ pub(crate) fn main(
         .mr(sb.panel_inset_x)
         .mb(sb.panel_mb)
         .on_layout_tx(|s: &mut App, rect: [f32; 4], tx: &mut rune::Tx| {
-            tx.live_only();
-            note_main(s, rect);
+            let width_changed = note_main(s, rect);
+            if !(width_changed && current(s).is_some()) {
+                tx.live_only();
+            }
         })
         .child(content);
     let drag = s.kernel.slots.get(&DOCK_DRAG);
@@ -134,12 +142,72 @@ fn surface(frame: El, p: &Pal, sb: &super::safe_area::ShellBleed, switching: boo
     }
 }
 
+struct DockView {
+    present: bool,
+    project: Option<String>,
+    title: String,
+    lines: Vec<PreviewLine>,
+}
+
+fn missing_title() -> String {
+    t!("rune.secondThread.missing").to_owned()
+}
+
+fn missing_view() -> DockView {
+    DockView {
+        present: false,
+        project: None,
+        title: missing_title(),
+        lines: Vec::new(),
+    }
+}
+
+fn dock_view(s: &App, thread: &ThreadRef) -> DockView {
+    if is_active_server(s, &thread.server) {
+        let info = s.session_untracked(&thread.id);
+        let project = info.map(|info| super::project_or_dir(s.project_for_session(info), &info.directory));
+        let title = info.map(super::title_of).unwrap_or_else(missing_title);
+        let lines = preview_lines(rune::Tracked::untracked(&s.transcripts).get(&thread.id));
+        return DockView { present: info.is_some(), project, title, lines };
+    }
+    s.checkout
+        .with_parked_home_data(&thread.server, |_, sessions, transcripts, _| {
+            let info = sessions.iter().find(|info| info.id == thread.id);
+            let project = info.map(|info| {
+                let project = s.checkout.parked_project_for_dir(
+                    &thread.server,
+                    Some(&info.project),
+                    &info.directory,
+                );
+                super::project_or_dir(project.as_ref(), &info.directory)
+            });
+            let title = info.map(super::title_of).unwrap_or_else(missing_title);
+            let lines = preview_lines(transcripts.get(&thread.id));
+            DockView { present: info.is_some(), project, title, lines }
+        })
+        .unwrap_or_else(missing_view)
+}
+
+fn thread_title(s: &App, thread: &ThreadRef) -> String {
+    if is_active_server(s, &thread.server) {
+        return s
+            .session_untracked(&thread.id)
+            .map(super::title_of)
+            .unwrap_or_else(missing_title);
+    }
+    s.checkout
+        .with_parked_home_data(&thread.server, |_, sessions, _, _| {
+            sessions
+                .iter()
+                .find(|info| info.id == thread.id)
+                .map(super::title_of)
+                .unwrap_or_else(missing_title)
+        })
+        .unwrap_or_else(missing_title)
+}
+
 fn dock_panel(s: &App, p: &Pal, thread: &ThreadRef, md_w: f32) -> El {
-    let info = s.session_untracked(&thread.id);
-    let project = info.map(|info| super::project_or_dir(s.project_for_session(info), &info.directory));
-    let title = info
-        .map(super::title_of)
-        .unwrap_or_else(|| t!("rune.secondThread.missing").to_owned());
+    let DockView { present, project, title, lines } = dock_view(s, thread);
     let has_project = project.is_some();
     let close_label = t!("rune.secondThread.close");
     let header = row()
@@ -172,7 +240,7 @@ fn dock_panel(s: &App, p: &Pal, thread: &ThreadRef, md_w: f32) -> El {
                 .on_press(close)
                 .child(icon(&ic::CLOSE, 16.0).color(p.icon_muted)),
         );
-    let note = info.is_some().then(|| {
+    let note = present.then(|| {
         row()
             .key("second-thread-note")
             .w_full()
@@ -189,15 +257,14 @@ fn dock_panel(s: &App, p: &Pal, thread: &ThreadRef, md_w: f32) -> El {
         .min_w(0.0)
         .min_h(0.0)
         .child(header)
-        .child(dock_body(s, p, thread, md_w))
+        .child(dock_body(p, present, &lines, md_w))
         .children(note)
 }
 
-fn dock_body(s: &App, p: &Pal, thread: &ThreadRef, md_w: f32) -> El {
-    if s.session_untracked(&thread.id).is_none() {
+fn dock_body(p: &Pal, present: bool, lines: &[PreviewLine], md_w: f32) -> El {
+    if !present {
         return col().key("second-thread-body").w_full().grow(1.0).shrink().min_w(0.0).min_h(0.0);
     }
-    let lines = preview_lines(s, &thread.id);
     let body = col()
         .key("second-thread-body")
         .w_full()
@@ -213,7 +280,7 @@ fn dock_body(s: &App, p: &Pal, thread: &ThreadRef, md_w: f32) -> El {
     if lines.is_empty() {
         return body.child(text(t!("rune.secondThread.waiting")).font(READ_ONLY).color(p.faint));
     }
-    body.children(lines.into_iter().enumerate().map(|(i, line)| match line {
+    body.children(lines.iter().enumerate().map(|(i, line)| match line {
         PreviewLine::User(body) => user_line(p, body, md_w),
         PreviewLine::Assistant(body) => assistant_line(p, body, md_w, i),
     }))
@@ -224,8 +291,8 @@ enum PreviewLine {
     Assistant(String),
 }
 
-fn preview_lines(s: &App, id: &str) -> Vec<PreviewLine> {
-    let Some(transcript) = rune::Tracked::untracked(&s.transcripts).get(id) else {
+fn preview_lines(transcript: Option<&Transcript>) -> Vec<PreviewLine> {
+    let Some(transcript) = transcript else {
         return Vec::new();
     };
     let mut lines = Vec::new();
@@ -276,7 +343,7 @@ fn clip_chars(text: &str, max: usize) -> String {
     }
 }
 
-fn user_line(p: &Pal, body: String, md_w: f32) -> El {
+fn user_line(p: &Pal, body: &str, md_w: f32) -> El {
     row()
         .key("second-thread-user")
         .w_full()
@@ -295,7 +362,7 @@ fn user_line(p: &Pal, body: String, md_w: f32) -> El {
         )
 }
 
-fn assistant_line(p: &Pal, body: String, md_w: f32, index: usize) -> El {
+fn assistant_line(p: &Pal, body: &str, md_w: f32, index: usize) -> El {
     let style = quati_ui::style::markdown_style(p, p.text, md_w);
     let markdown = rune_kit::Markdown::new(body)
         .key(format!("second-thread-markdown-{index}"))
@@ -339,10 +406,7 @@ fn ghost(s: &App, p: &Pal, drag: &DockDrag, main: [f32; 4]) -> Option<El> {
     if !x.is_finite() || !y.is_finite() {
         return None;
     }
-    let title = s
-        .session_untracked(&thread.id)
-        .map(super::title_of)
-        .unwrap_or_else(|| t!("rune.session.untitled").to_owned());
+    let title = thread_title(s, thread);
     Some(
         row()
             .key("second-thread-ghost")
@@ -369,5 +433,32 @@ mod tests {
         assert_eq!(clip_chars("short", 10), "short");
         assert_eq!(clip_chars("ação longa", 4), "ação…");
         assert_eq!(clip_chars("abcdef", 3), "abc…");
+    }
+
+    #[test]
+    fn preview_lines_keeps_the_last_four_text_messages() {
+        let mut transcript = Transcript::default();
+        transcript.messages = vec![
+            Message::User { id: "m1".into(), text: "one".into() },
+            Message::Assistant(quati_kit::model::Assistant {
+                id: "m2".into(),
+                parts: vec![Part::Text { text: "two".into() }].into(),
+                ..Default::default()
+            }),
+            Message::User { id: "m3".into(), text: "three".into() },
+            Message::Assistant(quati_kit::model::Assistant {
+                id: "m4".into(),
+                parts: vec![Part::Text { text: "four".into() }].into(),
+                ..Default::default()
+            }),
+            Message::User { id: "m5".into(), text: "five".into() },
+        ];
+        let lines = preview_lines(Some(&transcript));
+        assert_eq!(lines.len(), 4);
+        assert!(matches!(&lines[0], PreviewLine::Assistant(body) if body == "two"));
+        assert!(matches!(&lines[1], PreviewLine::User(body) if body == "three"));
+        assert!(matches!(&lines[2], PreviewLine::Assistant(body) if body == "four"));
+        assert!(matches!(&lines[3], PreviewLine::User(body) if body == "five"));
+        assert!(preview_lines(None).is_empty());
     }
 }

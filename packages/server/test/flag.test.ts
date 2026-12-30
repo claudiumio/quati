@@ -42,6 +42,7 @@ it.live("reports full_codemode on by default in dev builds", () =>
         mcp_apps: true,
         sidebar_multi_select: true,
         no_project: true,
+        second_thread_dock: true,
       },
     })
   }),
@@ -56,6 +57,7 @@ it.live("reports full Code Mode on by default in releases too", () =>
       mcp_apps: false,
       sidebar_multi_select: false,
       no_project: false,
+      second_thread_dock: false,
     })
   }),
 )
@@ -70,6 +72,7 @@ it.live("follows the project's quati.json", () =>
       mcp_apps: false,
       sidebar_multi_select: false,
       no_project: false,
+      second_thread_dock: false,
     })
     expect(off.body.data).toEqual({
       codemode: true,
@@ -77,6 +80,7 @@ it.live("follows the project's quati.json", () =>
       mcp_apps: true,
       sidebar_multi_select: true,
       no_project: true,
+      second_thread_dock: true,
     })
   }),
 )
@@ -95,6 +99,7 @@ it.live("lets QUATI_FLAGS override config", () =>
       mcp_apps: false,
       sidebar_multi_select: false,
       no_project: false,
+      second_thread_dock: false,
     })
     expect(off.body.data).toEqual({
       codemode: true,
@@ -102,6 +107,7 @@ it.live("lets QUATI_FLAGS override config", () =>
       mcp_apps: true,
       sidebar_multi_select: true,
       no_project: true,
+      second_thread_dock: true,
     })
   }),
 )
@@ -115,6 +121,7 @@ it.live("only reports allowlisted flags", () =>
       "mcp_apps",
       "sidebar_multi_select",
       "no_project",
+      "second_thread_dock",
     ])
   }),
 )

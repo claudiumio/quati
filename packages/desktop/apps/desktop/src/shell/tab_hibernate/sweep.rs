@@ -484,7 +484,7 @@ fn collect_protected(
             chain(&mut active, &pin.session_id);
         }
     }
-    for id in windows::other_windows_shown(&Tracked::untracked(&s.window).id, server) {
+    for id in crate::view::second_thread::shown_on_server(s, &Tracked::untracked(&s.window).id, server) {
         chain(&mut active, &id);
     }
 

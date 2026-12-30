@@ -40,6 +40,7 @@ struct LocalWatchStamp {
     starts_ver: u64,
     pages_cell: (u64, u64),
     pages_flight_sig: u64,
+    dock_ver: u64,
 }
 
 impl LocalWatchStamp {
@@ -51,6 +52,12 @@ impl LocalWatchStamp {
             starts_ver: Tracked::version(&s.queue.starts),
             pages_cell: (Tracked::id(&s.pages), Tracked::version(&s.pages)),
             pages_flight_sig: Tracked::untracked(&s.pages).in_flight_sig(),
+            dock_ver: s
+                .kernel
+                .slots
+                .try_tracked(&crate::view::second_thread::DOCK)
+                .map(Tracked::version)
+                .unwrap_or(0),
         }
     }
 }
@@ -110,6 +117,9 @@ fn collect_local_watched(s: &App) -> Vec<Box<str>> {
     }
     if let Some(opening) = Tracked::untracked(&s.opening) {
         push(&opening.id);
+    }
+    if let Some(id) = crate::view::second_thread::docked_id_for(s, active_srv) {
+        push(id);
     }
     Tracked::untracked(&s.pages).visit_in_flight_ids(&mut push);
     Tracked::untracked(&s.queue.starts).visit_active_ids_for(

@@ -5,7 +5,7 @@
 //! and drag transitions are plain functions ([`drop_target`], [`drop_rect`], [`DockDrag::step`])
 //! so they can be tested without a window.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::time::Duration;
 
 use quati_i18n::t;
@@ -204,16 +204,51 @@ pub(super) static DOCK_DRAG: Slot<DockDrag> = Slot::new();
 pub(super) static DOCK_LIVE: Slot<DockLive> = Slot::new();
 
 /// The last laid-out main-area rect in window points, read by drag hit-testing without
-/// subscribing the shell to layout reports, plus the docked transcript version last drawn so
-/// new messages in the docked thread refresh the preview.
+/// subscribing the shell to layout reports, the thread whose preview was requested, and the
+/// docked preview version last drawn so new messages refresh it.
 #[derive(Default)]
 pub(crate) struct DockLive {
     pub(super) main: Cell<[f32; 4]>,
+    requested: RefCell<Option<ThreadRef>>,
     version: Cell<Option<u64>>,
 }
 
 pub(super) fn can_dock(s: &App) -> bool {
-    !s.narrow() && !s.settings_open() && matches!(*s.route, Route::Session { .. })
+    crate::session::meta::flags::any_server_flag(s, "second_thread_dock")
+        && !s.narrow()
+        && !s.settings_open()
+        && matches!(*s.route, Route::Session { .. })
+}
+
+pub(super) fn is_active_server(s: &App, server: &ServerKey) -> bool {
+    crate::servers::runtime::same_peer_key(crate::servers::runtime::active(s), server)
+}
+
+/// The docked session's id when its server matches `server`.
+pub(crate) fn docked_id_for<'a>(s: &'a App, server: &ServerKey) -> Option<&'a str> {
+    match s.kernel.slots.try_untracked(&DOCK)? {
+        Dock::Docked { thread, .. } if crate::servers::runtime::same_peer_key(&thread.server, server) => {
+            Some(&thread.id)
+        }
+        _ => None,
+    }
+}
+
+/// The docked session's id when its server is the active checkout.
+pub(crate) fn is_docked_on_active(s: &App, id: &str) -> bool {
+    docked_id_for(s, crate::servers::runtime::active(s)) == Some(id)
+}
+
+/// Sessions this window shows on `server`: sibling windows' visible sessions plus the
+/// second-thread dock when it is docked on that server.
+pub(crate) fn shown_on_server(s: &App, win_id: &str, server: &ServerKey) -> Vec<String> {
+    let mut shown = crate::windows::other_windows_shown(win_id, server);
+    if let Some(id) = docked_id_for(s, server)
+        && !shown.iter().any(|existing| existing == id)
+    {
+        shown.push(id.to_owned());
+    }
+    shown
 }
 
 /// The dock panel to show now, if any: hidden on narrow windows, in Settings, outside a session
@@ -254,10 +289,16 @@ pub(crate) fn split_content_width(s: &App) -> Option<f32> {
     (card_w > 0.0).then(|| (card_w - session_view::style::sides()).max(240.0))
 }
 
-pub(super) fn note_main(s: &App, rect: [f32; 4]) {
-    if rect.iter().all(|v| v.is_finite()) {
-        s.kernel.slots.untracked(&DOCK_LIVE).main.set(rect);
+pub(super) fn note_main(s: &App, rect: [f32; 4]) -> bool {
+    if !rect.iter().all(|v| v.is_finite()) {
+        return false;
     }
+    let previous = s.kernel.slots.untracked(&DOCK_LIVE).main.replace(rect);
+    width_changed(previous, rect)
+}
+
+fn width_changed(previous: [f32; 4], rect: [f32; 4]) -> bool {
+    (previous[2] - rect[2]).abs() > 0.5
 }
 
 pub(crate) fn take_press(s: &mut App, uid: &str) -> bool {
@@ -339,7 +380,8 @@ fn apply_dock(s: &mut App, thread: ThreadRef, spot: DropSpot, tx: &mut Tx) {
                 return;
             }
             let side = if spot == DropSpot::Left { Side::Left } else { Side::Right };
-            *s.kernel.slots.get_mut(&DOCK) = Dock::Docked { thread, side };
+            *s.kernel.slots.get_mut(&DOCK) = Dock::Docked { thread: thread.clone(), side };
+            begin_preview(s, &thread);
         }
         DropSpot::ReplaceDock => {
             let Dock::Docked { side, .. } = s.kernel.slots.untracked(&DOCK) else { return };
@@ -347,7 +389,8 @@ fn apply_dock(s: &mut App, thread: ThreadRef, spot: DropSpot, tx: &mut Tx) {
             if same_active {
                 return;
             }
-            *s.kernel.slots.get_mut(&DOCK) = Dock::Docked { thread, side };
+            *s.kernel.slots.get_mut(&DOCK) = Dock::Docked { thread: thread.clone(), side };
+            begin_preview(s, &thread);
         }
         DropSpot::ReplaceMain => {
             if same_active {
@@ -370,6 +413,50 @@ fn apply_dock(s: &mut App, thread: ThreadRef, spot: DropSpot, tx: &mut Tx) {
     tx.animated();
 }
 
+fn begin_preview(s: &App, thread: &ThreadRef) {
+    s.kernel.slots.untracked(&DOCK_LIVE).requested.replace(Some(thread.clone()));
+    ensure_loaded(s, thread);
+}
+
+fn ensure_loaded(s: &App, thread: &ThreadRef) {
+    if is_active_server(s, &thread.server) {
+        if rune::Tracked::untracked(&s.transcripts).contains_key(&thread.id)
+            || s.session_untracked(&thread.id).is_none()
+        {
+            return;
+        }
+        s.reload_session(&thread.id);
+        return;
+    }
+    s.checkout.with_parked_home_data(&thread.server, |_, sessions, transcripts, pages| {
+        if transcripts.contains_key(&thread.id) {
+            return;
+        }
+        let Some(info) = sessions.iter().find(|info| info.id == thread.id) else {
+            return;
+        };
+        let updated = info.updated.max(info.busy.unwrap_or(0)).max(info.idle.unwrap_or(0));
+        pages.request_resident(crate::session_pages::Key { id: thread.id.clone(), updated });
+    });
+}
+
+fn preview_version(s: &App, thread: &ThreadRef) -> u64 {
+    if is_active_server(s, &thread.server) {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        (
+            rune::Tracked::id(&s.projects),
+            rune::Tracked::version(&s.projects),
+            rune::Tracked::id(&s.sessions),
+            rune::Tracked::version(&s.sessions),
+            s.own_transcript_version(&thread.id),
+        )
+            .hash(&mut h);
+        return h.finish();
+    }
+    s.checkout.parked_preview_stamp(&thread.server)
+}
+
 pub(crate) fn poll(s: &mut App) -> bool {
     let mut changed = false;
     if matches!(s.kernel.slots.untracked(&DOCK_DRAG), DockDrag::Dropped { .. }) {
@@ -384,10 +471,24 @@ pub(crate) fn poll(s: &mut App) -> bool {
         *s.kernel.slots.get_mut(&DOCK) = Dock::Closed;
         changed = true;
     }
-    if let Dock::Docked { thread, .. } = s.kernel.slots.untracked(&DOCK) {
-        let version = s.own_transcript_version(&thread.id);
-        if s.kernel.slots.untracked(&DOCK_LIVE).version.replace(Some(version)) != Some(version) {
-            changed = true;
+    let docked = match s.kernel.slots.untracked(&DOCK) {
+        Dock::Docked { thread, .. } => Some(thread.clone()),
+        Dock::Closed => None,
+    };
+    match docked {
+        Some(thread) => {
+            if s.kernel.slots.untracked(&DOCK_LIVE).requested.borrow().as_ref() != Some(&thread) {
+                begin_preview(s, &thread);
+            }
+            let version = preview_version(s, &thread);
+            if s.kernel.slots.untracked(&DOCK_LIVE).version.replace(Some(version)) != Some(version) {
+                changed = true;
+            }
+        }
+        None => {
+            let live = s.kernel.slots.untracked(&DOCK_LIVE);
+            live.requested.replace(None);
+            live.version.set(None);
         }
     }
     changed
@@ -527,6 +628,13 @@ mod tests {
         assert_eq!(drag.step(Event::Down { uid: "a", thread: thread("ses_b") }), Effect::None);
         assert_eq!(drag.step(Event::Up { cancelled: false }), Effect::None);
         assert_eq!(drag, DockDrag::Idle);
+    }
+
+    #[test]
+    fn width_changes_are_measured_for_split_layout() {
+        assert!(width_changed([0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 1010.0, 600.0]));
+        assert!(width_changed([0.0, 0.0, 1010.0, 600.0], [0.0, 0.0, 900.0, 600.0]));
+        assert!(!width_changed([0.0, 0.0, 1010.0, 600.0], [0.0, 10.0, 1010.0, 590.0]));
     }
 
     #[test]

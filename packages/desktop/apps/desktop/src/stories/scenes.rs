@@ -100,6 +100,7 @@ fn sidebar_threads_pinned(s: &mut App) {
 #[cfg(not(target_arch = "wasm32"))]
 fn second_thread_dock(s: &mut App) {
     sidebar_threads(s);
+    crate::session::meta::flags::set_fixture(s, None, "second_thread_dock", true);
     let server = crate::servers::runtime::active(s).clone();
     *s.kernel.slots.get_mut(&crate::view::second_thread::DOCK) = crate::view::second_thread::Dock::Docked {
         thread: crate::view::second_thread::ThreadRef::new(server, "ses_fx0004aaaaaaaaaaaaaaaaaa"),
@@ -111,6 +112,7 @@ fn second_thread_dock(s: &mut App) {
 #[cfg(not(target_arch = "wasm32"))]
 fn second_thread_drag(s: &mut App) {
     sidebar_threads(s);
+    crate::session::meta::flags::set_fixture(s, None, "second_thread_dock", true);
     let server = crate::servers::runtime::active(s).clone();
     crate::view::second_thread::scene_drag(
         s,
