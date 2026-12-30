@@ -729,6 +729,50 @@ describe("LiteLLMPlugin", () => {
     ),
   )
 
+  it.effect("caps economy tiers by upstream target rather than by an exposed alias", () =>
+    withEnv(unset, () =>
+      Effect.gen(function* () {
+        const litellm = yield* proxy
+        litellm.state.info = {
+          data: [
+            {
+              model_name: "team-fast",
+              litellm_params: { model: "moonshotai/kimi-k3.2-flash" },
+              model_info: { mode: "chat" },
+            },
+            {
+              model_name: "plain-alias",
+              litellm_params: { model: "moonshotai/kimi-k3.2-flash-eco" },
+              model_info: { mode: "chat" },
+            },
+          ],
+        }
+        yield* configure({ litellm: { settings: { baseURL: litellm.origin, apiKey: "sk-key" } } })
+        const host = yield* PluginHost.make(yield* Plugin.Service, "test")
+        yield* host.provider.transform((editor) => {
+          editor.add({
+            info: { ...Provider.Info.empty(Provider.ID.make("moonshotai")), package: "@quati/ai/providers/moonshotai" },
+            models: [
+              {
+                ...Model.Info.default(Provider.ID.make("moonshotai"), Model.ID.make("kimi-k3.2-flash")),
+                time: { released: 1 },
+                variants: ["low", "medium", "high", "xhigh", "max"].map((id) => ({ id: Model.VariantID.make(id) })),
+              },
+            ],
+          })
+        })
+        yield* install()
+
+        const efforts = (id: string) =>
+          Effect.map(discoveredModel(id), (model) => model?.variants.map((variant): string => variant.id) ?? [])
+        // A tier-looking alias of a regular upstream keeps the upstream's full ladder.
+        expect(yield* efforts("team-fast")).toEqual(["low", "medium", "high", "xhigh", "max"])
+        // A plain-looking alias of a tier upstream is capped at high.
+        expect(yield* efforts("plain-alias")).toEqual(["low", "medium", "high"])
+      }),
+    ),
+  )
+
   it.effect("keeps LiteLLM's metadata ahead of models.dev and never copies its prices", () =>
     withEnv(unset, () =>
       Effect.gen(function* () {
