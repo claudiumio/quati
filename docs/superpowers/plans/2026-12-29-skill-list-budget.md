@@ -1,5 +1,7 @@
 # Lista de skills só com IDs: plano de implementação
 
+> **Atualização:** a lista só com IDs foi trocada por uma com descrições curtas depois do teste com modelo real. O desenho atual está em `docs/superpowers/specs/2026-12-29-skill-list-budget-design.md`; este plano fica como registro da primeira versão.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** com a flag `skill_lazy`, a sessão começa só com os IDs das skills (até 2.000 tokens) e o modelo é instruído a procurar a skill certa a cada pedido novo.

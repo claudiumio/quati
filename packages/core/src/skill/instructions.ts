@@ -53,35 +53,69 @@ const update = Instructions.listUpdate<Summary>({
   text: updateText,
 })
 
-/** Tokens a list of IDs may take, at the start of a session and in each later announcement. */
-const ID_LIST_TOKENS = 2_000
+const Line = Schema.Struct({ id: Skill.ID, summary: Schema.String })
+type Line = typeof Line.Type
 
-const idEntries = (ids: ReadonlyArray<Skill.ID>) => {
-  const end = ids.findIndex((_, index) => Token.estimate(ids.slice(0, index + 1).join("\n")) > ID_LIST_TOKENS)
+/** Tokens the list may take, at the start of a session and in each later announcement. */
+const LIST_TOKENS = 20_000
+const WHAT_CHARS = 40
+const WHEN_CHARS = 60
+/** Where a description turns from what the skill does to when to use it. */
+const WHEN =
+  /\b(?:should be used|use (?:(?:this|the|it) )?(?:skill |tool )?(?:only |proactively )?(?:when|whenever|for|if|after|before|to|quando|para|ao)|usar quando|triggers?|when (?:the )?user)\b/i
+
+const cut = (text: string, length: number) => {
+  const chars = Array.from(text)
+  if (chars.length <= length) return text
+  const head = chars.slice(0, length).join("")
+  const space = head.lastIndexOf(" ")
+  return `${space > 0 ? head.slice(0, space) : head}…`
+}
+
+/**
+ * Most descriptions say when to use the skill only after a long account of what it does. Cutting them at the start alone
+ * drops that part, and models then skip the skill.
+ */
+const shorten = (description: string) => {
+  const text = description.replace(/\s+/g, " ").trim()
+  if (text.length <= WHAT_CHARS + WHEN_CHARS) return text
+  const when = text.search(WHEN)
+  if (when === -1) return cut(text, WHAT_CHARS + WHEN_CHARS)
+  return [cut(text.slice(0, when).trim(), WHAT_CHARS), cut(text.slice(when), WHEN_CHARS)].join(" ").trim()
+}
+
+/** Over the limit, descriptions go first, then the last skills: a skill that isn't listed is only found by searching. */
+const lazyEntries = (skills: ReadonlyArray<Line>) => {
+  const described = skills.map((skill) => `${skill.id}: ${skill.summary}`)
+  if (Token.estimate(described.join("\n")) <= LIST_TOKENS) return described
+  const ids = skills.map((skill) => skill.id)
+  const end = ids.findIndex((_, index) => Token.estimate(ids.slice(0, index + 1).join("\n")) > LIST_TOKENS)
   if (end === -1) return ids
   return [...ids.slice(0, end), `(${ids.length - end} more skills are not listed. Search to find them.)`]
 }
 
-const renderIDs = (ids: ReadonlyArray<Skill.ID>) =>
+const renderLazy = (skills: ReadonlyArray<Line>) =>
   [
     "Skills provide specialized instructions and workflows for specific tasks, often written for this user or project.",
-    "You MUST look for a skill before you start on each new request from the user, and load the one that fits before you do anything else:",
-    "1. If an ID below clearly matches the request, load it with the skill tool.",
-    "2. Otherwise, you MUST search for what the request needs with the skill tool's query. Use English keywords, such as \"review contract\", and search again in the user's language if nothing fits. Load the result that fits.",
-    "3. Continue without a skill only after a search finds nothing that fits. A vague or missing ID below does not mean that no skill exists.",
-    "Do not be lazy about this. Already knowing how to do the task, the task looking simple, or saving a step is never a reason to skip the search.",
-    "Only small talk, a follow-up that continues the same work, and a skill already loaded in this conversation need no search.",
+    "On each new request from the user, your first tool call MUST be the skill tool, before you read, run or write anything:",
+    "- When a skill below may fit, pass its ID to load it.",
+    '- When none clearly fits, pass a query with what the request needs. Use English keywords, such as "review contract", and search again in the user\'s language if nothing fits. Load the result that fits.',
+    "The list is shortened, so a skill can cover more than its line says. Continue without a skill only after a search finds nothing that fits.",
+    "Do not be lazy about this. Already knowing how to do the task, the task looking simple, or saving a step is never a reason to skip it: the skill may hold rules of this user or project that you cannot guess.",
+    "Only small talk, a follow-up that continues the same work, and a skill already loaded in this conversation need no skill call.",
     userInvoked,
-    ...(ids.some((id) => id.includes(":")) ? [Skill.sharedNames] : []),
-    "Available skill IDs:",
-    ...idEntries(ids),
+    ...(skills.some((skill) => skill.id.includes(":")) ? [Skill.sharedNames] : []),
+    "Available skills:",
+    ...lazyEntries(skills),
+    "",
+    "Reminder: on each new request, the skill tool comes first. Load the skill above that fits, or search with a query, before any other tool.",
   ].join("\n")
 
-const updateIDs = Instructions.listUpdate<Skill.ID>({
-  key: (id) => id,
-  changed: () => false,
-  entries: idEntries,
-  render: renderIDs,
+const updateLazy = Instructions.listUpdate<Line>({
+  key: (skill) => skill.id,
+  changed: (before, after) => before.summary !== after.summary,
+  entries: lazyEntries,
+  render: renderLazy,
   text: updateText,
 })
 
@@ -111,11 +145,15 @@ const layer = Layer.effect(
         const removed = () => "Skill guidance is no longer available. Do not use any previously listed skill."
         // Each format has its own codec under one key, so a session that changes format gets the whole list again.
         if (yield* flags.enabled("skill_lazy"))
-          return Instructions.make<ReadonlyArray<Skill.ID>>({
+          return Instructions.make<ReadonlyArray<Line>>({
             key,
-            codec: Schema.toCodecJson(Schema.Array(Skill.ID)),
-            read: Effect.succeed(available.length === 0 ? Instructions.removed : available.map((skill) => skill.id)),
-            render: { initial: renderIDs, changed: updateIDs, removed },
+            codec: Schema.toCodecJson(Schema.Array(Line)),
+            read: Effect.succeed(
+              available.length === 0
+                ? Instructions.removed
+                : available.map((skill) => ({ id: skill.id, summary: shorten(skill.description) })),
+            ),
+            render: { initial: renderLazy, changed: updateLazy, removed },
           })
         return Instructions.make<ReadonlyArray<Summary>>({
           key,
