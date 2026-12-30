@@ -151,8 +151,6 @@ pub(super) fn scrub_headers_and_kv(
                     continue;
                 }
             }
-            i = key_end;
-            continue;
         }
 
         if key.len() <= 128 && has_kv_separator(bytes, key_end) && !is_source_filename(key) {
