@@ -178,25 +178,26 @@ function evaluateTemplate(
     const args = Command.parseArguments(input)
     const placeholders = template.match(placeholderRegex) ?? []
     const last = Math.max(0, ...placeholders.map((item) => Number(item.slice(1))))
-    const withArguments = template.replaceAll(argumentRegex, (match, index) => {
-      if (match === "$ARGUMENTS") return input
-      const position = Number(index)
-      const argIndex = position - 1
-      if (argIndex >= args.length) return ""
-      if (position === last) return args.slice(argIndex).join(" ")
-      return args[argIndex]
-    })
-    const text =
-      placeholders.length === 0 && !template.includes("$ARGUMENTS") && input.trim()
-        ? `${withArguments}\n\n${input}`.trim()
-        : withArguments.trim()
-    const matches = Array.from(text.matchAll(shellRegex))
-    if (matches.length === 0) return text
+    const appended = placeholders.length === 0 && !template.includes("$ARGUMENTS") && input.trim() ? `\n\n${input}` : ""
+    // Split before substituting, so arguments can't add shell blocks. Odd parts are the template's shell sources.
+    const parts = template.split(shellRegex).map((part) =>
+      part.replaceAll(argumentRegex, (match, index) => {
+        if (match === "$ARGUMENTS") return input
+        const position = Number(index)
+        const argIndex = position - 1
+        if (argIndex >= args.length) return ""
+        if (position === last) return args.slice(argIndex).join(" ")
+        return args[argIndex]
+      }),
+    )
+    if (parts.length === 1) return `${parts[0]}${appended}`.trim()
     const shell = yield* services.shell.resolve({ priority: "config" })
-    const outputs = yield* Effect.forEach(
-      matches,
-      (match) => {
-        const source = match[1] ?? ""
+    const evaluated = yield* Effect.forEach(
+      parts,
+      (source, index) => {
+        if (index === 0) return Effect.succeed(source.trimStart())
+        if (index === parts.length - 1) return Effect.succeed(`${source}${appended}`.trimEnd())
+        if (index % 2 === 0) return Effect.succeed(source)
         return services.processes
           .run(
             ChildProcess.make(shell, ShellSelect.args(shell, source), {
@@ -214,8 +215,7 @@ function evaluateTemplate(
       },
       { concurrency: 2 },
     )
-    const iterator = outputs[Symbol.iterator]()
-    return text.replace(shellRegex, () => iterator.next().value ?? "")
+    return evaluated.join("")
   })
 }
 
