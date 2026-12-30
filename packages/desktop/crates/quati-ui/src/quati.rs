@@ -78,8 +78,24 @@ pub fn simbolo(lado: f32, dark: bool) -> El {
 }
 
 /// O que o mascote está fazendo.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Pose { Anda, Fareja, Dorme, Parado }
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Pose {
+    Anda,
+    Fareja,
+    Dorme,
+    /// De pé e imóvel, também para quem pede menos movimento.
+    Parado,
+    /// De pé, abanando o rabo de vez em quando.
+    Descansa,
+}
+
+/// O corpo parado com o rabo da passada: quieto quase o tempo todo, com dois abanos no fim.
+const DESCANSA: [[&str; 3]; 8] = {
+    let [corpo, sombra, rabo] = PARADO[0];
+    let quieto = [corpo, sombra, rabo];
+    let abana = [corpo, sombra, ANDA[4][2]];
+    [quieto, quieto, quieto, quieto, quieto, abana, quieto, abana]
+};
 
 /// Os quadros de uma camada num ícone só, um aceso por vez. O Rune para a animação quando o sistema
 /// pede menos movimento, e aí fica o primeiro quadro.
@@ -105,14 +121,15 @@ pub fn mascote(p: &Pal, pose: Pose, escala: u8) -> El {
 
 /// De costas, ele olha para a esquerda e vem sem o rabo, que quem chama desenha.
 fn quati(p: &Pal, pose: Pose, e: f32, de_costas: bool) -> El {
-    static FOLHAS: [OnceLock<[Icon; 3]>; 8] = [const { OnceLock::new() }; 8];
+    static FOLHAS: [OnceLock<[Icon; 3]>; 10] = [const { OnceLock::new() }; 10];
     let (quadros, passo): (&[[&str; 3]], f32) = match pose {
         Pose::Anda => (&ANDA, 0.09),
         Pose::Fareja => (&FAREJA, 0.15),
         Pose::Dorme => (&DORME, 0.38),
         Pose::Parado => (&PARADO, 1.0),
+        Pose::Descansa => (&DESCANSA, 0.3),
     };
-    let folha = FOLHAS[pose as usize + if de_costas { 4 } else { 0 }].get_or_init(|| [0, 1, 2].map(|c| camada(quadros, c, passo, de_costas)));
+    let folha = FOLHAS[pose as usize + if de_costas { 5 } else { 0 }].get_or_init(|| [0, 1, 2].map(|c| camada(quadros, c, passo, de_costas)));
     let sombra = Color::srgb(if p.dark { 0x8b_95b5 } else { 0x7c_84a0 });
     let mut m = el().size(26.0 * e, 18.0 * e).a11y_hidden().unmirrored();
     for (i, cor) in [tinta(p.dark), sombra, azul(p.dark)].into_iter().enumerate().take(if de_costas { 2 } else { 3 }) {
