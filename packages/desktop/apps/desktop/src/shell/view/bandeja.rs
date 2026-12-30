@@ -237,8 +237,13 @@ pub(in crate::shell::view) fn draft(s: &App, p: &Pal) -> El {
     }
     let picker_open = s.kernel.slots.untracked(&crate::new_worktree::NEW_WORKTREE).picker.is_open();
     let open = creates && picker_open;
-    let label = if creates {
+    // Until the default branch lands there is no name to show: the checked-out one would be wrong.
+    let finding = creates && s.draft_base().is_none() && branches.defaults.loading(server, source);
+    let label = if finding {
+        None
+    } else if creates {
         s.draft_base()
+            .or(branches.defaults.get(server, source))
             .or(observed)
             .map(|branch| t!("session.new.workspace.fromBranch", branch = branch))
             .or_else(|| detached.then(|| t!("session.new.workspace.fromBranch", branch = "HEAD")))
@@ -251,7 +256,7 @@ pub(in crate::shell::view) fn draft(s: &App, p: &Pal) -> El {
             .or_else(|| settled.then(|| t!("session.location.noBranch").to_owned()))
     };
     let onboarding = !creates && !super::draft_location::used();
-    let show_skeleton = label.is_none() && skeleton_on;
+    let show_skeleton = label.is_none() && (finding || skeleton_on);
     let help = if onboarding {
         format!(
             "{}\n{}\n{}",

@@ -11,6 +11,7 @@ import { Location } from "../location.js"
 import { State } from "../state.js"
 import { WorktreeGit } from "./git.js"
 import { FSUtil } from "@quati/util/fs-util"
+import { AppProcess } from "@quati/util/process"
 
 export interface Strategy {
   readonly id: Worktree.StrategyID
@@ -70,5 +71,5 @@ const layer = Layer.effect(
 export const node = makeLocationNode({
   service: Service,
   layer,
-  deps: [Location.node, Global.node, Git.node, FSUtil.node],
+  deps: [Location.node, Global.node, Git.node, FSUtil.node, AppProcess.node],
 })

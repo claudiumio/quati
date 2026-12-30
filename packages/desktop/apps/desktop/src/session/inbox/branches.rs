@@ -187,6 +187,7 @@ fn next_branches_id() -> u64 {
 /// off-thread without booting server project locations (preserving Home project recency order),
 /// explicit draft/picker choices load from `/api/vcs`, and `vcs.branch.updated` keeps all rows live.
 pub struct Branches {
+    pub defaults: super::default_branch::DefaultBranches,
     id: u64,
     version: u64,
     /// Nested by `ServerKey` so lookups borrow `&str` without cloning or normalizing-allocating.
@@ -206,6 +207,7 @@ pub struct Branches {
 impl Default for Branches {
     fn default() -> Self {
         Self {
+            defaults: Default::default(),
             id: next_branches_id(),
             version: 0,
             by_dir: FxHashMap::default(),
@@ -415,6 +417,7 @@ impl Branches {
     /// store unconditionally scoped by `server` so events received before a draft opens are never dropped.
     pub fn updated_vcs(&mut self, server: &ServerKey, dir: &str, branch: Option<String>, detached: bool) {
         if !dir.is_empty() {
+            self.defaults.branch_updated(server, dir);
             let (srv, norm) = branch_key(server, dir);
             let next = Branch::Ok(GitHead::from_vcs(branch, detached));
             match self.by_dir.entry(srv).or_default().entry(norm) {
@@ -434,6 +437,7 @@ impl Branches {
 
     /// A reconnect isn't a visit. Do not re-open locations for failed decoration reads.
     pub fn reconnected(&mut self, server: &ServerKey) {
+        self.defaults.forget(server);
         if let Some(dirs) = self.by_dir.get_mut(server) {
             for b in dirs.values_mut().filter(|b| **b == Branch::Failed) { *b = Branch::Observed; }
         }
@@ -448,6 +452,7 @@ impl Branches {
 
     /// Drops every cached/queued branch entry belonging to removed server `server`.
     pub(crate) fn forget_server(&mut self, server: &ServerKey) {
+        self.defaults.forget(server);
         let mut dropped_ok = false;
         if let Some(dirs) = self.by_dir.remove(server) {
             for b in dirs.into_values() {

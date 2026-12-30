@@ -142,7 +142,7 @@ fn picker_inner(host: &dyn NewWorktreeHost, p: &Pal, ops: &dyn picker_ops::Picke
     let active = active_branch(host, &rows);
     let source = source_dir(host);
     let checkout_branch = host.checkout_branch(source).unwrap_or("");
-    let selected = draft_base(host).map(str::to_owned).or_else(|| host.checkout_branch(source).map(str::to_owned));
+    let selected = draft_base(host).or_else(|| host.default_branch(source)).or_else(|| host.checkout_branch(source)).map(str::to_owned);
     // The search row: 32 tall, 12 in and 8 from the end, the glyph 8 before the field.
     let placeholder = quati_i18n::t!("session.new.workspace.branch.search.placeholder");
     let input = ops.wire_input(dlg::combobox_field(

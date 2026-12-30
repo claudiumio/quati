@@ -40,6 +40,8 @@ pub trait NewWorktreeHost {
     fn touch_project(&mut self, id: &str);
 
     fn checkout_branch(&self, _dir: &str) -> Option<&str> { None }
+    /// The branch a new worktree of `_dir` starts from when none is picked.
+    fn default_branch(&self, _dir: &str) -> Option<&str> { None }
     fn enqueue_branch_dir(&mut self, _directory: String) {}
     fn settings_open(&self) -> bool { false }
     fn project_switcher_open(&self) -> bool { false }
@@ -57,7 +59,7 @@ pub trait NewWorktreeHost {
 #[derive(Default)]
 pub struct NewWorktree {
     /// Drafts that start in a new worktree, by tab id, with the branch picked to start it from
-    /// (`None`: the checkout's current branch).
+    /// (`None`: the repository's default branch).
     drafts: HashMap<String, Option<String>>,
     /// Each project's worktree inventory (`/api/worktree`), its own checkout left out.
     listed: HashMap<String, path::Directories>,
@@ -271,7 +273,7 @@ pub fn set_draft_base(host: &mut dyn NewWorktreeHost, base: Option<String>) {
 }
 
 /// New worktree in the location dialog: the session will start in a new worktree of
-/// `project`, from its checkout's current branch.
+/// `project`, from its default branch.
 pub fn choose_new_worktree(host: &mut dyn NewWorktreeHost, project: &str, directory: String) {
     host.update_draft_dir(directory);
     host.mark_worktree_onboarding_used();
