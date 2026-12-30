@@ -88,5 +88,11 @@
   "need.failed.other": "{{count}} checks failed",
   "need.changes": "@{{name}} requested changes",
   "need.reply": "@{{name}} is waiting for your reply",
-  "need.ready": "Approved, ready to merge on GitHub"
+  "need.ready": "Approved, ready to merge on GitHub",
+  "mine": "Needs me",
+  "noneMine": "No pull request is waiting for you.",
+  "count.pending.one": "{{count}} pending",
+  "count.pending.other": "{{count}} pending",
+  "count.skipped.one": "{{count}} skipped",
+  "count.skipped.other": "{{count}} skipped"
 }

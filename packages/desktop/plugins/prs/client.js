@@ -1,7 +1,7 @@
 const fields = "number,title,url,author,isDraft,isCrossRepository,headRefName,baseRefName";
 // A list row carries its own state and checks, so the list reads by what each pull request is,
 // not by the filter above it.
-const listFields = `${fields},state,statusCheckRollup`;
+const listFields = `${fields},state,statusCheckRollup,reviewRequests,reviewDecision,latestReviews,mergeable`;
 const detailFields = `${fields},body,state,additions,deletions,changedFiles,reviewDecision,statusCheckRollup,comments,reviews,commits,reviewRequests,latestReviews,mergeable`;
 
 function target(href) {
@@ -139,6 +139,11 @@ function step(state, event) {
     }
     if (state !== event.request) return state;
     if (event.type === "failed") return { kind: "error", route: state.route, error: event.error };
+    if (state.route.landing) {
+        // The first list opens on what waits for the reader, when something does.
+        const tab = event.data.items.some(need) ? "mine" : "open";
+        return { kind: "ready", route: { tab, page: 1 }, data: event.data, bytes: state.bytes };
+    }
     if (state.route.tab !== "summary") return { kind: "ready", route: state.route, data: event.data, bytes: state.bytes };
     // The header keeps its totals while the reader moves between the pull request's tabs.
     const { additions, deletions, changedFiles, attention } = event.data;
@@ -150,10 +155,46 @@ function step(state, event) {
 }
 
 // The signed-in person and, for each unresolved thread, the last to speak in it.
-function attentionOf(viewer, pr) {
+function attentionOf(viewer, threads) {
     if (!viewer?.login) return null;
-    const open = (pr?.reviewThreads?.nodes || []).filter((thread) => !thread.isResolved);
+    const open = (threads || []).filter((thread) => !thread.isResolved);
     return { viewer: viewer.login, threads: open.map((thread) => thread.comments?.nodes?.[0]?.author?.login || "ghost") };
+}
+
+// The next page of one pull request's review threads, since GitHub returns at most 100 per call.
+async function moreThreads(gh, url, number, cursor) {
+    const [, , host, owner, name] = url.split("/");
+    const query = "query($owner:String!,$name:String!,$number:Int!,$cursor:String!){repository(owner:$owner,name:$name){pullRequest(number:$number){reviewThreads(first:100,after:$cursor){pageInfo{hasNextPage endCursor} nodes{isResolved comments(last:1){nodes{author{login}}}}}}}}";
+    const answer = await gh(["api", "graphql", "--hostname", host, "-f", `query=${query}`, "-f", `owner=${owner}`, "-f", `name=${name}`, "-F", `number=${number}`, "-f", `cursor=${cursor}`]);
+    return answer.data?.repository?.pullRequest?.reviewThreads;
+}
+
+// Every open pull request's signed-in reader and complete thread list, page by page.
+async function openAttention(gh, url) {
+    const [, , host, owner, name] = url.split("/");
+    const query = "query($owner:String!,$name:String!,$cursor:String){viewer{login} repository(owner:$owner,name:$name){pullRequests(states:OPEN,first:100,after:$cursor,orderBy:{field:CREATED_AT,direction:DESC}){pageInfo{hasNextPage endCursor} nodes{number reviewThreads(first:100){pageInfo{hasNextPage endCursor} nodes{isResolved comments(last:1){nodes{author{login}}}}}}}}}";
+    const nodes = new Map();
+    let viewer = null;
+    let cursor = null;
+    for (;;) {
+        const args = ["api", "graphql", "--hostname", host, "-f", `query=${query}`, "-f", `owner=${owner}`, "-f", `name=${name}`];
+        if (cursor) args.push("-f", `cursor=${cursor}`);
+        else args.push("-F", "cursor=null");
+        const answer = await gh(args);
+        viewer = answer.data?.viewer || viewer;
+        const page = answer.data?.repository?.pullRequests;
+        for (const pr of page?.nodes || []) nodes.set(pr.number, pr);
+        if (!page?.pageInfo?.hasNextPage) break;
+        cursor = page.pageInfo.endCursor;
+    }
+    for (const pr of nodes.values()) {
+        while (pr.reviewThreads?.pageInfo?.hasNextPage) {
+            const next = await moreThreads(gh, url, pr.number, pr.reviewThreads.pageInfo.endCursor);
+            pr.reviewThreads.nodes = [...(pr.reviewThreads.nodes || []), ...(next?.nodes || [])];
+            pr.reviewThreads.pageInfo = next?.pageInfo;
+        }
+    }
+    return { viewer, nodes };
 }
 
 async function load(Process, cwd, route, measure) {
@@ -186,9 +227,18 @@ async function load(Process, cwd, route, measure) {
         return pr.state === "OPEN" ? reference(pr) : null;
     }
     if (!route.pr) {
+        const open = route.tab === "mine" || route.tab === "open";
         // gh's closed state also includes merged pull requests.
         const search = route.tab === "closed" ? ["--search", "is:unmerged"] : [];
-        const items = await gh(["pr", "list", "--state", route.tab, ...search, "--limit", "100", "--json", listFields]);
+        let items = await gh(["pr", "list", "--state", open ? "open" : route.tab, ...search, "--limit", "100", "--json", listFields]);
+        if (open && items.length) {
+            const attention = await openAttention(gh, items[0].url).catch((error) => {
+                // Only "needs me" depends on this answer; the open list reads without it.
+                if (route.tab === "mine") throw error;
+                return null;
+            });
+            items = items.map((pr) => ({ ...pr, attention: attentionOf(attention?.viewer, attention?.nodes.get(pr.number)?.reviewThreads?.nodes) }));
+        }
         const head = await Process.RunAsync({ program: "git", args: ["branch", "--show-current"], cwd, timeout: 5 });
         return { items, branch: head.ok ? head.stdout.trim() : "" };
     }
@@ -201,9 +251,16 @@ async function load(Process, cwd, route, measure) {
             detail,
             Promise.resolve(pr.url || detail.then((answer) => answer.url)).then(async (url) => {
                 const [, , host, owner, name] = url.split("/");
-                const query = "query($owner:String!,$name:String!,$number:Int!){viewer{login} repository(owner:$owner,name:$name){pullRequest(number:$number){reviewThreads(last:100){nodes{isResolved comments(last:1){nodes{author{login}}}}}}}}";
+                const query = "query($owner:String!,$name:String!,$number:Int!){viewer{login} repository(owner:$owner,name:$name){pullRequest(number:$number){reviewThreads(first:100){pageInfo{hasNextPage endCursor} nodes{isResolved comments(last:1){nodes{author{login}}}}}}}}";
                 const answer = await gh(["api", "graphql", "--hostname", host, "-f", `query=${query}`, "-f", `owner=${owner}`, "-f", `name=${name}`, "-F", `number=${pr.number}`]);
-                return attentionOf(answer.data?.viewer, answer.data?.repository?.pullRequest);
+                const viewer = answer.data?.viewer;
+                let page = answer.data?.repository?.pullRequest?.reviewThreads;
+                const threads = [...(page?.nodes || [])];
+                while (page?.pageInfo?.hasNextPage) {
+                    page = await moreThreads(gh, url, pr.number, page.pageInfo.endCursor);
+                    threads.push(...(page?.nodes || []));
+                }
+                return attentionOf(viewer, threads);
             }).catch(() => null),
         ]);
         return { ...data, attention };

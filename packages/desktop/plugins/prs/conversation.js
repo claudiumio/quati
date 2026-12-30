@@ -431,7 +431,7 @@ module.exports = function conversation(ctx, env) {
     function ensure(tab, view) {
         if (tab.state != null) return;
         const number = tabNumber(tab.tab);
-        view.open(number == null ? { tab: "open", page: 1 } : { tab: "summary", pr: tab.ref || { number }, page: 1 });
+        view.open(number == null ? { tab: "open", page: 1, landing: true } : { tab: "summary", pr: tab.ref || { number }, page: 1 });
     }
 
     ctx.AddPanel({
