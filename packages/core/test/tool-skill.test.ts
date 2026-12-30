@@ -9,6 +9,7 @@ import { AbsolutePath } from "@quati/core/schema"
 import { Session } from "@quati/core/session"
 import { Skill } from "@quati/core/skill"
 import { Config } from "@quati/core/config"
+import { Flag } from "@quati/core/flag"
 import { Bus } from "@quati/core/bus"
 import { SkillTool } from "@quati/core/tool/plugin/skill"
 import { Tool } from "@quati/core/tool"
@@ -25,10 +26,72 @@ import { registerIntegrationPolicy, setOrganizationPolicy } from "./fixture/poli
 const skillToolNode = makeLocationNode({
   name: "test/skill-tool-plugin",
   layer: Layer.effectDiscard(registerToolPlugin(SkillTool.Plugin)),
-  deps: [Tool.node, FSUtil.node, Skill.node, Permission.node],
+  deps: [Tool.node, FSUtil.node, Skill.node, Permission.node, Flag.node],
 })
 
 const sessionID = Session.ID.make("ses_skill_tool_test")
+const lazy = Flag.node.replace(Flag.testLayer([], { overrides: "skill_lazy" }))
+const eager = Flag.node.replace(Flag.testLayer([], { overrides: "-skill_lazy" }))
+
+const virtual = (id: string, description?: string, extra?: { readonly name?: string; readonly autoinvoke?: boolean }) =>
+  Skill.Info.make({
+    id: Skill.ID.make(id),
+    name: Skill.Name.make(extra?.name ?? id),
+    ...(description === undefined ? {} : { description }),
+    ...(extra?.autoinvoke === undefined ? {} : { autoinvoke: extra.autoinvoke }),
+    path: AbsolutePath.make(`/virtual/${id}.md`),
+    content: `${id} guidance`,
+  })
+
+/** The skill tool over in-memory skills; policy denies the ones whose ID contains "denied". `checked` records each check. */
+const virtualLayer = (current: ReadonlyArray<Skill.Info>, flag: typeof lazy, checked: Array<string> = []) =>
+  AppNodeBuilder.build(LayerNode.group([Tool.node, skillToolNode]), [
+    ...toolNodeReplacements(
+      permissionLayer({
+        assert: () => Effect.void,
+        assertNotDenied: (input) =>
+          Effect.suspend(() => {
+            checked.push(...input.resources)
+            if (!input.resources.some((resource) => resource.includes("denied"))) return Effect.void
+            return Effect.fail(
+              new Permission.BlockedError({
+                rules: [],
+                permission: input.action,
+                resources: input.resources,
+                reason: "Denied by policy",
+              }),
+            )
+          }),
+      }),
+    ),
+    flag,
+    Skill.node.replace(
+      Layer.mock(Skill.Service, {
+        get: (id) => Effect.succeed(current.find((skill) => skill.id === id)),
+        resolve: (id) => Effect.succeed(current.find((skill) => skill.id === id)),
+        instructions: (id) => Effect.succeed(current.find((skill) => skill.id === id)?.content ?? ""),
+        files: () => Effect.undefined,
+        approval: (id) => Effect.succeed({ resources: [id], save: [id], aliases: {} }),
+        list: () => Effect.succeed([...current]),
+        aliases: () => Effect.succeed(new Map()),
+      }),
+    ),
+  ])
+
+const run = (input: { readonly id?: string; readonly query?: string }) =>
+  Effect.gen(function* () {
+    const tools = yield* Tool.Service
+    return yield* executeTool(tools, {
+      sessionID,
+      ...toolIdentity,
+      call: { type: "tool-call", id: "call-skill", name: "skill", input },
+    })
+  })
+
+const matchIDs = (input: { readonly id?: string; readonly query?: string }) =>
+  run(input).pipe(
+    Effect.map((result) => (result.output.matches as ReadonlyArray<{ readonly id: string }>).map((match) => match.id)),
+  )
 
 describe("SkillTool", () => {
   it.effect("refuses a policy-blocked skill before authorization or content preparation", () =>
@@ -116,6 +179,7 @@ describe("SkillTool", () => {
           })
           const skillToolLayer = AppNodeBuilder.build(LayerNode.group([Tool.node, skillToolNode]), [
             ...toolNodeReplacements(permission),
+            eager,
             Skill.node.replace(skills),
           ])
 
@@ -207,6 +271,265 @@ describe("SkillTool", () => {
       ),
     ),
   )
+  it.effect("loads a skill from a Code Mode script", () => {
+    const info = Skill.Info.make({
+      id: Skill.ID.make("effect"),
+      name: Skill.Name.make("Effect"),
+      description: "Use Effect",
+      path: AbsolutePath.make("/virtual/effect.md"),
+      content: "# Effect\n\nGuidance",
+    })
+    const permission = permissionLayer({ assert: () => Effect.void })
+    const skills = Layer.mock(Skill.Service, {
+      get: (id) => Effect.succeed([info].find((skill) => skill.id === id)),
+      resolve: (id) => Effect.succeed([info].find((skill) => skill.id === id)),
+      instructions: (id) => Effect.succeed([info].find((skill) => skill.id === id)?.content ?? ""),
+      files: () => Effect.undefined,
+      approval: (id) => Effect.succeed({ resources: [id], save: [id], aliases: {} }),
+      list: () => Effect.succeed([info]),
+      aliases: () => Effect.succeed(new Map()),
+    })
+    const layer = AppNodeBuilder.build(LayerNode.group([Tool.node, skillToolNode]), [
+      ...toolNodeReplacements(permission),
+      Skill.node.replace(skills),
+    ])
+    return Effect.gen(function* () {
+      const tools = yield* Tool.Service
+      const snapshot = yield* tools.snapshot()
+      // Loading a skill is one call, not a script; Code Mode programs still reach it because a direct
+      // tool stays in the program's reachable set.
+      expect(snapshot.codeModeCatalog?.tools ?? []).not.toContainEqual(expect.objectContaining({ name: "skill" }))
+      expect(snapshot.definitions.map((definition) => definition.name)).toContain("skill")
+      const result = yield* executeTool(
+        tools,
+        {
+          sessionID,
+          ...toolIdentity,
+          call: {
+            type: "tool-call",
+            id: "call-skill-script",
+            name: "execute",
+            input: { code: 'return await tools.skill({ id: "effect" })' },
+          },
+        },
+        { mode: { full: false, agents: false } },
+      )
+      expect(result).toMatchObject({ status: "completed" })
+      if (result.status !== "completed") return
+      expect(JSON.parse(result.output.output)).toMatchObject({
+        directory: "/virtual",
+        content: Skill.toModelOutput(info, []),
+      })
+    }).pipe(Effect.provide(layer))
+  })
+
+  it.effect("keeps the tool unchanged when skill_lazy is off", () =>
+    Effect.gen(function* () {
+      const tools = yield* Tool.Service
+      const [definition] = yield* toolDefinitions(tools)
+      expect(definition).toMatchObject({ name: "skill", description: SkillTool.description })
+      expect(Object.keys(definition.inputSchema.properties ?? {})).toEqual(["id"])
+      expect(definition.inputSchema.required).toEqual(["id"])
+      expect(yield* run({ query: "effect" })).toMatchObject({ status: "error" })
+      expect(yield* run({ id: "effect" })).toMatchObject({ status: "completed", metadata: { name: "effect" } })
+    }).pipe(Effect.provide(virtualLayer([virtual("effect", "Use Effect")], eager))),
+  )
+
+  describe("with skill_lazy", () => {
+    it.effect("tells the model to look for a skill on each request", () =>
+      Effect.gen(function* () {
+        const tools = yield* Tool.Service
+        const [definition] = yield* toolDefinitions(tools)
+        expect(definition.description).toBe(SkillTool.lazyDescription)
+        expect(definition.description).toContain(
+          "This MUST be your first tool call on each new request from the user",
+        )
+        expect(definition.description).toContain(Skill.sharedNames)
+        expect(Object.keys(definition.inputSchema.properties ?? {})).toEqual(["id", "query"])
+        expect(definition.inputSchema.required ?? []).toEqual([])
+      }).pipe(Effect.provide(virtualLayer([], lazy))),
+    )
+
+    it.effect("searches full descriptions and hides skills the model may not invoke", () => {
+      const effect = virtual("effect", "Build applications with Effect, including layers and services")
+      return Effect.gen(function* () {
+        expect(yield* run({ query: "EFFECT" })).toMatchObject({
+          status: "completed",
+          output: { matches: [{ id: "effect", description: effect.description, name: "effect" }] },
+          content: [{ type: "text", text: `effect: ${effect.description}` }],
+        })
+        expect(yield* matchIDs({ query: "layers   services" })).toEqual(["effect"])
+        expect(yield* run({ query: "hidden" })).toMatchObject({
+          status: "completed",
+          output: { matches: [] },
+          content: [{ type: "text", text: 'No skill matches "hidden".' }],
+        })
+        expect(yield* matchIDs({ query: "denied" })).toEqual([])
+        expect(yield* matchIDs({ query: "undescribed" })).toEqual([])
+      }).pipe(
+        Effect.provide(
+          virtualLayer(
+            [
+              effect,
+              virtual("hidden", "Hidden Effect guidance", { autoinvoke: false }),
+              virtual("denied", "Denied Effect guidance"),
+              virtual("undescribed"),
+            ],
+            lazy,
+          ),
+        ),
+      )
+    })
+
+    it.effect("finds a skill from a natural-language request", () =>
+      Effect.gen(function* () {
+        expect((yield* matchIDs({ query: "look over an NDA for my startup" }))[0]).toBe("nda-review")
+      }).pipe(
+        Effect.provide(
+          virtualLayer(
+            [
+              virtual("code-review", "Review code changes for security and correctness"),
+              virtual("nda-review", "Check a confidentiality agreement before signing"),
+            ],
+            lazy,
+          ),
+        ),
+      ),
+    )
+
+    it.effect("finds plugin skills that share a name by subject, except one denied by its bare name", () =>
+      Effect.gen(function* () {
+        const skills = yield* Skill.Service
+        yield* skills.transform((editor) => {
+          for (const plugin of ["ip-legal", "commercial-legal", "hidden-legal"])
+            editor.add(virtual("customize", `Adapt the ${plugin} playbook`), undefined, {
+              type: "plugin",
+              name: plugin,
+            })
+        })
+        expect((yield* matchIDs({ query: "ip playbook" }))[0]).toBe("ip-legal:customize")
+        expect((yield* matchIDs({ query: "customize" })).toSorted()).toEqual([
+          "commercial-legal:customize",
+          "ip-legal:customize",
+        ])
+        expect(yield* run({ id: "customize" })).toMatchObject({
+          status: "error",
+          error: { message: expect.stringContaining("- ip-legal:customize: Adapt the ip-legal playbook") },
+        })
+      }).pipe(
+        Effect.provide(
+          AppNodeBuilder.build(LayerNode.group([Tool.node, skillToolNode, Skill.node, Bus.node]), [
+            ...toolNodeReplacements(
+              permissionLayer({
+                assert: () => Effect.void,
+                assertNotDenied: (input, options) =>
+                  options?.aliases?.["hidden-legal:customize"]?.includes("customize")
+                    ? Effect.fail(
+                        new Permission.BlockedError({
+                          rules: [],
+                          permission: input.action,
+                          resources: input.resources,
+                        }),
+                      )
+                    : Effect.void,
+              }),
+            ),
+            lazy,
+          ]),
+        ),
+      ),
+    )
+
+    it.effect("ignores accents in both directions", () =>
+      Effect.gen(function* () {
+        expect((yield* matchIDs({ query: "revisao de contratos" }))[0]).toBe("revisar-contrato")
+        expect((yield* matchIDs({ query: "résumé" }))[0]).toBe("resume")
+      }).pipe(
+        Effect.provide(
+          virtualLayer(
+            [
+              virtual("revisar-contrato", "Revisão de contratos em português"),
+              virtual("resume", "Write a resume"),
+              virtual("effect", "Use Effect"),
+            ],
+            lazy,
+          ),
+        ),
+      ),
+    )
+
+    it.effect("uses the filled field when the other is blank, and the ID when both are filled", () =>
+      Effect.gen(function* () {
+        const loaded = { status: "completed", metadata: { name: "effect", directory: "/virtual" } }
+        expect(yield* run({ id: "effect", query: "" })).toMatchObject(loaded)
+        expect(yield* run({ id: "effect", query: "layers" })).toMatchObject(loaded)
+        expect(yield* matchIDs({ id: "", query: "effect" })).toEqual(["effect"])
+        const missing = {
+          status: "error" as const,
+          error: { type: "tool.execution", message: "Pass a skill ID to load, or a query to search" },
+        }
+        expect(yield* run({ id: "", query: " " })).toEqual(missing)
+        expect(yield* run({})).toEqual(missing)
+      }).pipe(Effect.provide(virtualLayer([virtual("effect", "Use Effect")], lazy))),
+    )
+
+    it.effect("limits results after removing denied skills", () =>
+      Effect.gen(function* () {
+        const ids = yield* matchIDs({ query: "report" })
+        expect(ids).toHaveLength(5)
+        expect(ids.filter((id) => id.includes("denied"))).toEqual([])
+      }).pipe(
+        Effect.provide(
+          virtualLayer(
+            Array.from({ length: 6 }, (_, index) => [
+              virtual(`report-denied-${index}`, "Report"),
+              virtual(`finance-${index}`, "Prepare the quarterly status report for the finance team"),
+            ]).flat(),
+            lazy,
+          ),
+        ),
+      ),
+    )
+
+    it.effect("puts each result on one line", () =>
+      Effect.gen(function* () {
+        expect(yield* run({ query: "effect" })).toMatchObject({
+          content: [{ type: "text", text: "effect: Use Effect. Trigger: any service or layer." }],
+        })
+      }).pipe(
+        Effect.provide(virtualLayer([virtual("effect", "Use Effect.\n\nTrigger:\n  any service or layer.\n")], lazy)),
+      ),
+    )
+
+    it.effect("stops checking permissions once it has enough results", () => {
+      const checked: Array<string> = []
+      return Effect.gen(function* () {
+        expect(yield* matchIDs({ query: "report" })).toHaveLength(5)
+        expect(checked).toHaveLength(6)
+      }).pipe(
+        Effect.provide(
+          virtualLayer(
+            [
+              virtual("report-denied", "Report"),
+              ...Array.from({ length: 50 }, (_, index) => virtual(`finance-${index}`, "Prepare the quarterly report")),
+            ],
+            lazy,
+            checked,
+          ),
+        ),
+      )
+    })
+
+    it.effect("answers a query without words", () =>
+      Effect.gen(function* () {
+        expect(yield* run({ query: "???" })).toMatchObject({
+          status: "completed",
+          output: { matches: [] },
+          content: [{ type: "text", text: 'No skill matches "???".' }],
+        })
+      }).pipe(Effect.provide(virtualLayer([virtual("effect", "Use Effect")], lazy))),
+    )
+  })
 
   it.effect("tells skills that share a name apart, and asks which one a bare name means", () => {
     const asserted: (Permission.AssertOptions | undefined)[] = []

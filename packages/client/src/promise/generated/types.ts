@@ -3173,6 +3173,7 @@ export type ConfigEntry =
           project_overlay?: boolean
           quati_api?: boolean
           compaction_jobs?: boolean
+          skill_lazy?: boolean
           sqlite_fts?: boolean
           litellm_gateways?: boolean
           portkey?: boolean

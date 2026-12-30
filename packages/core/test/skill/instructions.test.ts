@@ -2,6 +2,7 @@ import path from "path"
 import { describe, expect } from "bun:test"
 import { Effect, Layer } from "effect"
 import { Agent } from "@quati/core/agent"
+import { Flag } from "@quati/core/flag"
 import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
 import { PermissionPolicy } from "@quati/core/permission/policy"
 import { AbsolutePath } from "@quati/core/schema"
@@ -40,11 +41,12 @@ const manual = Skill.Info.make({
   content: "Manual guidance",
 })
 
-const layer = (list: () => Skill.Info[], aliases: Skill.Aliases = new Map()) =>
+const layer = (list: () => Skill.Info[], overrides?: string, aliases: Skill.Aliases = new Map()) =>
   AppNodeBuilder.build(SkillInstructions.node, [
     Skill.node.replace(
       Layer.mock(Skill.Service, { list: () => Effect.succeed(list()), aliases: () => Effect.succeed(aliases) }),
     ),
+    Flag.node.replace(Flag.testLayer([], { overrides })),
   ])
 
 describe("SkillInstructions", () => {
@@ -85,6 +87,193 @@ describe("SkillInstructions", () => {
     }).pipe(Effect.provide(layer(() => skills)))
   })
 
+  describe("with skill_lazy", () => {
+    const intro = [
+      "Skills provide specialized instructions and workflows for specific tasks, often written for this user or project.",
+      "On each new request from the user, your first tool call MUST be the skill tool, before you read, run or write anything:",
+      "- When a skill below may fit, pass its ID to load it.",
+      "- When none clearly fits, pass a query with what the request needs. Use English keywords, such as \"review contract\", and search again in the user's language if nothing fits. Load the result that fits.",
+      "The list is shortened, so a skill can cover more than its line says. Continue without a skill only after a search finds nothing that fits.",
+      "Do not be lazy about this. Already knowing how to do the task, the task looking simple, or saving a step is never a reason to skip it: the skill may hold rules of this user or project that you cannot guess.",
+      "Only small talk, a follow-up that continues the same work, and a skill already loaded in this conversation need no skill call.",
+      "The user may also invoke a skill directly. When that happens, its instructions appear in the conversation as a <skill_content> block, the same shape the skill tool returns. A skill that is already present this way does not need to be invoked again.",
+      "Available skills:",
+    ]
+    const reminder =
+      "\n\nReminder: on each new request, the skill tool comes first. Load the skill above that fits, or search with a query, before any other tool."
+    const described = (id: string, description = `Description of ${id}`) =>
+      Skill.Info.make({
+        id: Skill.ID.make(id),
+        name: Skill.Name.make(`Name of ${id}`),
+        description,
+        path: AbsolutePath.make(path.resolve(`/skills/${id}/SKILL.md`)),
+        content: `${id} guidance`,
+      })
+    const many = (length: number) =>
+      Array.from({ length }, (_, index) => described(`skill-${String(index).padStart(5, "0")}`))
+    const load = Effect.gen(function* () {
+      const instructions = yield* SkillInstructions.Service
+      return yield* instructions.load(
+        PermissionPolicy.fromRules([{ action: "skill", resource: "denied", effect: "deny" }]),
+      )
+    })
+
+    const lines = (skills: Skill.Info[]) =>
+      load.pipe(
+        Effect.flatMap(readInitial),
+        Effect.map((initialized) =>
+          initialized.text.slice(initialized.text.indexOf("Available skills:\n") + 18, -reminder.length).split("\n"),
+        ),
+        Effect.provide(layer(() => skills, "skill_lazy")),
+      )
+
+    it.effect("lists each skill the model may invoke with its short description", () =>
+      Effect.gen(function* () {
+        const initialized = yield* load.pipe(Effect.flatMap(readInitial))
+        expect(initialized.text).toBe(
+          [...intro, "debugging: Description of debugging", "effect: Build applications with Effect"].join("\n") +
+            reminder,
+        )
+      }).pipe(Effect.provide(layer(() => [hidden, denied, manual, effect, described("debugging")], "skill_lazy"))),
+    )
+
+    it.effect("shortens a long description to what the skill does and when to use it", () =>
+      Effect.gen(function* () {
+        const what =
+          "The error format of our HTTP API, with the JSON envelope and the status code for each kind of failure."
+        expect(
+          yield* lines([
+            described("a", `${what} Use when an endpoint has to return an error.`),
+            described("b", `${what}\n  This skill should be used when the user asks to change how any endpoint reports errors.`),
+            described("c", `${what} Use quando um endpoint precisa devolver um erro.`),
+            described("d", what),
+            described("e", `Use when an endpoint has to return an error. ${what}`),
+            described("f", "🦫".repeat(120)),
+          ]),
+        ).toEqual([
+          "a: The error format of our HTTP API, with… Use when an endpoint has to return an error.",
+          "b: The error format of our HTTP API, with… should be used when the user asks to change how any…",
+          "c: The error format of our HTTP API, with… Use quando um endpoint precisa devolver um erro.",
+          "d: The error format of our HTTP API, with the JSON envelope and the status code for each kind of…",
+          "e: Use when an endpoint has to return an error. The error…",
+          `f: ${"🦫".repeat(100)}…`,
+        ])
+      }),
+    )
+
+    it.effect("tells skills that share a name apart when the list has any", () =>
+      Effect.gen(function* () {
+        const initialized = yield* load.pipe(Effect.flatMap(readInitial))
+        expect(initialized.text).toContain(
+          [
+            "",
+            Skill.sharedNames,
+            "Available skills:",
+            "commercial-legal:customize: Description of commercial-legal:customize",
+            "ip-legal:customize: Description of ip-legal:customize",
+            "",
+          ].join("\n"),
+        )
+      }).pipe(
+        Effect.provide(
+          layer(() => [described("ip-legal:customize"), described("commercial-legal:customize")], "skill_lazy"),
+        ),
+      ),
+    )
+
+    it.effect("drops the descriptions before it leaves out a skill", () =>
+      Effect.gen(function* () {
+        expect((yield* lines(many(1_000)))[999]).toBe("skill-00999: Description of skill-00999")
+
+        const ids = yield* lines(many(3_000))
+        expect(ids).toHaveLength(3_000)
+        expect(ids[2_999]).toBe("skill-02999")
+
+        const cut = yield* lines(many(10_000))
+        expect(cut.slice(-2)).toEqual([
+          "skill-06665",
+          "(3334 more skills are not listed. Search to find them.)",
+        ])
+      }),
+    )
+
+    it.effect("applies the same limit to skills added during the session", () => {
+      let skills = [effect]
+      return Effect.gen(function* () {
+        const initialized = yield* load.pipe(Effect.flatMap(readInitial))
+        skills = [effect, described("debugging")]
+        const one = yield* load.pipe(Effect.flatMap((context) => readUpdate(context, initialized)))
+        expect(one.text).toBe(
+          "New skills are available in addition to those previously listed:\ndebugging: Description of debugging",
+        )
+
+        skills = [effect, described("debugging"), ...many(3_000)]
+        const added = yield* load.pipe(Effect.flatMap((context) => readUpdate(context, one)))
+        expect(added.text).toStartWith(
+          "New skills are available in addition to those previously listed:\nskill-00000\nskill-00001\n",
+        )
+
+        skills = [described("debugging"), ...many(3_000)]
+        const removed = yield* load.pipe(Effect.flatMap((context) => readUpdate(context, added)))
+        expect(removed.text).toBe("The following skill IDs are no longer available and must not be used: effect.")
+      }).pipe(Effect.provide(layer(() => skills, "skill_lazy")))
+    })
+
+    it.effect("announces a changed description only when its short form changes", () => {
+      const start = "Build applications with Effect, the TypeScript library for typed errors, services and concurrency."
+      let skills = [described("effect", `${start} Use when a file imports effect. Covers v3.`)]
+      return Effect.gen(function* () {
+        const initialized = yield* load.pipe(Effect.flatMap(readInitial))
+        skills = [
+          Skill.Info.make({
+            ...described("effect", `${start} Use when a file imports effect. Covers v3.`),
+            name: Skill.Name.make("Effect 4"),
+          }),
+        ]
+        expect(yield* load.pipe(Effect.flatMap((context) => readUpdate(context, initialized)))).toMatchObject({
+          changed: false,
+          text: "",
+        })
+
+        skills = [described("effect", `${start} Use when a file imports Schema.`)]
+        expect((yield* load.pipe(Effect.flatMap((context) => readUpdate(context, initialized)))).text).toBe(
+          [
+            "The following skills have changed. Each entry replaces the previously listed skill with the same ID:",
+            "effect: Build applications with Effect, the… Use when a file imports Schema.",
+          ].join("\n"),
+        )
+      }).pipe(Effect.provide(layer(() => skills, "skill_lazy")))
+    })
+
+    it.effect("restates the whole list when skill_lazy changes during a session", () =>
+      Effect.gen(function* () {
+        const eager = yield* load.pipe(Effect.provide(layer(() => [effect], "-skill_lazy")))
+        const lazy = yield* load.pipe(Effect.provide(layer(() => [effect], "skill_lazy")))
+        const before = yield* readInitial(eager)
+        const after = yield* readInitial(lazy)
+        expect((yield* readUpdate(lazy, before)).text).toBe(after.text)
+        expect((yield* readUpdate(eager, after)).text).toBe(before.text)
+        expect(before.text).toContain("<available_skills>")
+        expect(after.text).toBe([...intro, "effect: Build applications with Effect"].join("\n") + reminder)
+      }),
+    )
+  })
+
+  it.effect("keeps the full description when skill_lazy is off", () => {
+    const long = Skill.Info.make({
+      id: Skill.ID.make("long"),
+      name: Skill.Name.make("Long"),
+      description: "a".repeat(57) + " detail that belongs behind a query",
+      path: AbsolutePath.make(path.resolve("/skills/long/SKILL.md")),
+      content: "Long guidance",
+    })
+    return Effect.gen(function* () {
+      const instructions = yield* SkillInstructions.Service
+      const initialized = yield* instructions.load(PermissionPolicy.empty).pipe(Effect.flatMap(readInitial))
+      expect(initialized.text).toContain(`<description>${long.description}</description>`)
+    }).pipe(Effect.provide(layer(() => [long])))
+  })
+
   it.effect("tells skills that share a name apart when the list has any", () => {
     const customize = Skill.Info.make({ ...effect, id: Skill.ID.make("ip-legal:customize") })
     const initial = (skills: Skill.Info[]) =>
@@ -106,7 +295,7 @@ describe("SkillInstructions", () => {
       const initialized = yield* instructions.load(policy).pipe(Effect.flatMap(readInitial))
       expect(initialized.text).toContain("<id>effect</id>")
       expect(initialized.text).not.toContain("ip-legal")
-    }).pipe(Effect.provide(layer(() => [effect, customize], new Map([[customize.id, ["customize"]]]))))
+    }).pipe(Effect.provide(layer(() => [effect, customize], undefined, new Map([[customize.id, ["customize"]]]))))
   })
 
   it.effect("keeps the standard guidance while still explaining repeated names", () => {
