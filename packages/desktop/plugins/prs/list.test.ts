@@ -46,6 +46,54 @@ test("a lista junta pedidos de revisão e comentários em aberto e abre no que e
     expect(state.data.items.map((pr: any) => client.need(pr)?.kind)).toEqual(["reply", "review", undefined]);
 });
 
+test("conversas além das primeiras 100 continuam esperando por mim", async () => {
+    const asks: string[][] = [];
+    const Process = {
+        RunAsync: async ({ program, args }: { program: string; args: string[] }) => {
+            if (program === "git") return { ok: true, stdout: "main" };
+            asks.push(args);
+            if (args[1] !== "graphql") return { ok: true, stdout: JSON.stringify([mine]) };
+            if (!args.join(" ").includes("pullRequest(number")) {
+                return {
+                    ok: true,
+                    stdout: JSON.stringify({
+                        data: {
+                            viewer: { login: "eu" },
+                            repository: {
+                                pullRequests: {
+                                    pageInfo: { hasNextPage: false },
+                                    nodes: [{ number: 1, reviewThreads: { pageInfo: { hasNextPage: true, endCursor: "page-2" }, nodes: [] } }],
+                                },
+                            },
+                        },
+                    }),
+                };
+            }
+            return {
+                ok: true,
+                stdout: JSON.stringify({
+                    data: {
+                        repository: {
+                            pullRequest: {
+                                reviewThreads: {
+                                    pageInfo: { hasNextPage: false },
+                                    nodes: [{ isResolved: false, comments: { nodes: [{ author: { login: "rafael" } }] } }],
+                                },
+                            },
+                        },
+                    },
+                }),
+            };
+        },
+    };
+    const request = client.step(null, { type: "open", route: { tab: "open", page: 1, landing: true } });
+    const data = await client.load(Process, "/project", request.route);
+    const state = client.step(request, { type: "loaded", request, data });
+    expect(state.route.tab).toBe("mine");
+    expect(client.need(state.data.items[0])).toEqual({ kind: "reply", name: "rafael", go: "comments" });
+    expect(asks.some((args) => args.includes("cursor=page-2"))).toBe(true);
+});
+
 test("sem nada à espera, ou sem a resposta dos comentários, a lista abre nos abertos", async () => {
     expect((await land([quiet], reply)).route.tab).toBe("open");
     const blind = await land([mine, asked], null);
