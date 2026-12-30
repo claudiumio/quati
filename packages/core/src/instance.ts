@@ -10,6 +10,7 @@ import { Command } from "./command.js"
 import { CodeModeSnapshotSweep } from "./codemode/snapshot-sweep.js"
 import { CodeModeWarmup } from "./codemode/warmup.js"
 import { Config } from "./config.js"
+import { ContextIndex } from "./context-index/service.js"
 import { Flag } from "./flag.js"
 import { LayerNode } from "@quati/util/effect/layer-node"
 import { Node } from "@quati/util/effect/app-node"
@@ -74,6 +75,7 @@ const nodes = [
   Environment.node,
   Environments.node,
   Config.node,
+  ContextIndex.node,
   Flag.node,
   Agent.node,
   Artifact.node,

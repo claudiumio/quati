@@ -6,6 +6,7 @@ import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
 import { Agent } from "@quati/core/agent"
 import { Bus } from "@quati/core/bus"
 import { Config } from "@quati/core/config"
+import { ContextIndex } from "@quati/core/context-index/service"
 import { Database } from "@quati/core/database/database"
 import { Environments } from "@quati/core/environments"
 import { Environment } from "@quati/core/environment/index"
@@ -196,6 +197,7 @@ const toolPlugins = makeLocationNode({
     Agent.node,
     Bus.node,
     Config.node,
+    ContextIndex.node,
     Environment.node,
     FileAccess.node,
     FileMutation.node,
@@ -203,6 +205,7 @@ const toolPlugins = makeLocationNode({
     Flag.node,
     Formatter.node,
     FSUtil.node,
+    Global.node,
     Image.node,
     InstructionDiscovery.node,
     Job.node,

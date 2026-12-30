@@ -65,6 +65,42 @@ describe("ContextIndex service", () => {
     }),
   )
 
+  on.effect("marks a pointer hit stale when its backing file changed or disappeared", () =>
+    Effect.gen(function* () {
+      const backing = path.join(data, "backing.txt")
+      yield* Effect.promise(() => Bun.write(backing, "first\nunique needle line\nlast\n"))
+      const info = yield* Effect.promise(() => Bun.file(backing).stat())
+      const index = yield* ContextIndex.Service
+      const added = yield* index.add({
+        source: "shell:stale-check",
+        kind: "pointer",
+        path: backing,
+        file: { size: info.size, mtimeMs: info.mtime?.getTime() ?? 0 },
+        chunks: [
+          {
+            title: "line 2",
+            body: "unique needle line",
+            pointer: { path: backing, startLine: 2, endLine: 2 },
+          },
+        ],
+      })
+      expect(added).toMatchObject({ status: "added", chunks: 1 })
+      const fresh = yield* index.search({ query: "needle", source: "shell:stale-check" })
+      expect(fresh[0]?.stale).toBeUndefined()
+      expect(fresh[0]?.snippet).toContain("needle")
+      expect(fresh[0]).not.toHaveProperty("file")
+
+      yield* Effect.promise(() => Bun.write(backing, "first\nunique needle line changed\nlast\nmore\n"))
+      const changed = yield* index.search({ query: "needle", source: "shell:stale-check" })
+      expect(changed[0]?.stale).toBe(true)
+      expect(changed[0]?.snippet).toBe("Stale: the backing file changed or was removed.")
+
+      yield* Effect.promise(() => Bun.file(backing).delete())
+      const gone = yield* index.search({ query: "needle", source: "shell:stale-check" })
+      expect(gone[0]?.stale).toBe(true)
+    }),
+  )
+
   off.effect("does nothing while the flag is off", () =>
     Effect.gen(function* () {
       const index = yield* ContextIndex.Service

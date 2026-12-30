@@ -5,12 +5,14 @@ import { TestLLM } from "@quati/ai/testing"
 import { Agent } from "@quati/core/agent"
 import { Bus } from "@quati/core/bus"
 import { Config } from "@quati/core/config"
+import { ContextIndex } from "@quati/core/context-index/service"
 import { Database } from "@quati/core/database/database"
 import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
 import { LayerNodePlatform } from "@quati/core/effect/app-node-platform"
 import { Environment } from "@quati/core/environment/index"
 import { FileAccess } from "@quati/core/file-access"
 import { Flag } from "@quati/core/flag"
+import { FSUtil } from "@quati/util/fs-util"
 import { Job } from "@quati/core/job"
 import { KV } from "@quati/core/kv"
 import { Location } from "@quati/core/location"
@@ -66,9 +68,12 @@ const pluginSupervisor = makeLocationNode({
     Agent.node,
     Bus.node,
     Config.node,
+    ContextIndex.node,
     Environment.node,
     FileAccess.node,
     Flag.node,
+    FSUtil.node,
+    Global.node,
     Job.node,
     Location.node,
     Model.node,

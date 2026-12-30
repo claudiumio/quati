@@ -34,9 +34,11 @@ import { ShellTool } from "@quati/core/tool/plugin/shell"
 import { SubagentTool } from "@quati/core/tool/plugin/subagent"
 import { Tool } from "@quati/core/tool"
 import { Config } from "@quati/core/config"
+import { ContextIndex } from "@quati/core/context-index/service"
 import { Environment } from "@quati/core/environment/index"
 import { FileAccess } from "@quati/core/file-access"
 import { Flag } from "@quati/core/flag"
+import { FSUtil } from "@quati/util/fs-util"
 import { Model } from "@quati/core/model"
 import { Permission } from "@quati/core/permission"
 import { PluginHooks } from "@quati/core/plugin/hooks"
@@ -67,9 +69,12 @@ const pluginSupervisor = makeLocationNode({
   deps: [
     Agent.node,
     Config.node,
+    ContextIndex.node,
     Environment.node,
     FileAccess.node,
     Flag.node,
+    FSUtil.node,
+    Global.node,
     Job.node,
     Location.node,
     Model.node,

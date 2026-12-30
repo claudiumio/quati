@@ -7,6 +7,7 @@ import { Bus } from "@quati/core/bus"
 import { Database } from "@quati/core/database/database"
 import { AppProcess } from "@quati/util/process"
 import { Config } from "@quati/core/config"
+import { ContextIndex } from "@quati/core/context-index/service"
 import { Environment } from "@quati/core/environment/index"
 import { Environments } from "@quati/core/environments"
 import { FileAccess } from "@quati/core/file-access"
@@ -80,6 +81,7 @@ const toolPlugins = makeLocationNode({
   deps: [
     Agent.node,
     Config.node,
+    ContextIndex.node,
     Environment.node,
     FileAccess.node,
     FileMutation.node,
@@ -87,6 +89,7 @@ const toolPlugins = makeLocationNode({
     Flag.node,
     Formatter.node,
     FSUtil.node,
+    Global.node,
     Image.node,
     InstructionDiscovery.node,
     Job.node,
