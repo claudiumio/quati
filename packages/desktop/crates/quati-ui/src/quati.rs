@@ -10,7 +10,7 @@ use rune::{Color, Direction, El, Icon, Path, Shape, canvas, el, icon};
 
 use crate::palette::Pal;
 pub use desenhos::{ANEIS, CORPO};
-pub use icones::icone;
+pub use icones::{ENGRENAGEM, icone};
 use desenhos::{
     ANDA, ANEIS_PEQUENOS, BALANCO, CORPO_PEQUENO, DORME, FAREJA, LARGURA, LARGURA_PEQUENA, PARADO, RABO, SIMBOLO, SIMBOLO_PEQUENO,
 };

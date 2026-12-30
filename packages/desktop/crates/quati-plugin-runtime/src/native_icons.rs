@@ -43,7 +43,7 @@ static SELECT_CHEVRON: Icon = Icon {
     body: r#"<path d="M4.25 6.25L8 10L11.75 6.25" stroke="currentColor" stroke-width="1.5"/>"#,
 };
 
-const ALL: [&Icon; 7] = [&ARROW_LEFT, &ARROW_RIGHT, &UNIFIED, &SPLIT, &EXPAND_LINES, &COLLAPSE_LINES, &SELECT_CHEVRON];
+const ALL: [&Icon; 8] = [&ARROW_LEFT, &ARROW_RIGHT, &UNIFIED, &SPLIT, &EXPAND_LINES, &COLLAPSE_LINES, &SELECT_CHEVRON, &quati_ui::quati::ENGRENAGEM];
 
 /// The icon named `name`, if it is one of these.
 pub fn named(name: &str) -> Option<&'static Icon> {
