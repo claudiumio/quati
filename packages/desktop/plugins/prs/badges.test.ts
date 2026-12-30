@@ -100,6 +100,7 @@ function desktop() {
     const ctx = {
         GetService: (name: string) => services[name],
         CreateSignal: signal,
+        FocusChanged: signal(),
         CreateEditor: editor,
         AddPanel() {},
         AddSlot() {},
