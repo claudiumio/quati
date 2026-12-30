@@ -110,8 +110,9 @@ describe("SkillTool", () => {
             resolve: (id) => Effect.succeed(current.find((skill) => skill.id === id)),
             instructions: (id) => Effect.succeed(current.find((skill) => skill.id === id)?.content ?? ""),
             files: () => Effect.undefined,
-            approval: (id) => Effect.succeed({ resources: [id], save: [id] }),
+            approval: (id) => Effect.succeed({ resources: [id], save: [id], aliases: {} }),
             list: () => Effect.succeed(current),
+            aliases: () => Effect.succeed(new Map()),
           })
           const skillToolLayer = AppNodeBuilder.build(LayerNode.group([Tool.node, skillToolNode]), [
             ...toolNodeReplacements(permission),
@@ -205,5 +206,113 @@ describe("SkillTool", () => {
         }),
       ),
     ),
+  )
+
+  it.effect("tells skills that share a name apart, and asks which one a bare name means", () => {
+    const asserted: (Permission.AssertOptions | undefined)[] = []
+    return Effect.gen(function* () {
+      const skills = yield* Skill.Service
+      const tools = yield* Tool.Service
+      const add = (editor: Skill.Editor, plugin: string, description: string) =>
+        editor.add(
+          Skill.Info.make({
+            id: Skill.ID.make("customize"),
+            name: Skill.Name.make("customize"),
+            description,
+            path: AbsolutePath.make(`/unavailable/${plugin}/customize.md`),
+            content: `Customize ${plugin}`,
+          }),
+          undefined,
+          { type: "plugin", name: plugin },
+        )
+      yield* skills.transform((editor) => {
+        add(editor, "ip-legal", "Trademarks\n  and patents")
+        add(editor, "commercial-legal", "Vendor contracts")
+        add(editor, "hidden-legal", "Hidden")
+      })
+      const load = (id: string) =>
+        executeTool(tools, {
+          sessionID,
+          ...toolIdentity,
+          call: { type: "tool-call", id: "call-shared-skill", name: "skill", input: { id } },
+        })
+
+      const description = (yield* toolDefinitions(tools))[0]?.description
+      expect(description).toContain(Skill.sharedNames)
+      expect(description).toContain("Load a specialized skill's instructions and resources into the current conversation")
+      expect(yield* load("customize")).toEqual({
+        status: "error",
+        error: {
+          type: "tool.execution",
+          message: [
+            "customize is the name of several different skills. Load the one that fits the subject of the request, by its whole ID:",
+            "- ip-legal:customize: Trademarks and patents",
+            "- commercial-legal:customize: Vendor contracts",
+          ].join("\n"),
+        },
+      })
+      const loaded = yield* load("ip-legal:customize")
+      expect(loaded).toMatchObject({
+        status: "completed",
+        output: {
+          content: expect.stringContaining(`<skill_content name="ip-legal:customize">`),
+        },
+      })
+      // A rule written for the bare name still applies.
+      expect(asserted).toEqual([{ aliases: { "ip-legal:customize": ["customize"] } }])
+    }).pipe(
+      Effect.provide(
+        AppNodeBuilder.build(LayerNode.group([Tool.node, skillToolNode, Skill.node, Bus.node]), [
+          ...toolNodeReplacements(
+            permissionLayer({
+              assert: (_input, options) => Effect.sync(() => void asserted.push(options)),
+              assertNotDenied: (input, options) =>
+                options?.aliases?.["hidden-legal:customize"]?.includes("customize")
+                  ? Effect.fail(
+                      new Permission.BlockedError({ rules: [], permission: input.action, resources: input.resources }),
+                    )
+                  : Effect.void,
+            }),
+          ),
+        ]),
+      ),
+    )
+  })
+
+  it.effect("uses the standard tool description while explaining repeated names", () =>
+    Effect.sync(() => {
+      expect(SkillTool.description).toBe(
+        [
+          "Load a specialized skill's instructions and resources into the current conversation when the task at hand matches its description.",
+          "",
+          `The skill ID must match an available skill or a skill explicitly referenced by the user. ${Skill.sharedNames}`,
+        ].join("\n"),
+      )
+    }),
+  )
+
+  it.effect("checks a plugin skill's permission under all its names", () =>
+    Effect.gen(function* () {
+      const skills = yield* Skill.Service
+      yield* skills.transform((editor) => {
+        for (const plugin of ["ip-legal", "commercial-legal"])
+          editor.add(
+            Skill.Info.make({
+              id: Skill.ID.make("customize"),
+              name: Skill.Name.make("customize"),
+              description: plugin,
+              path: AbsolutePath.make(`/unavailable/${plugin}/customize.md`),
+              content: plugin,
+            }),
+            undefined,
+            { type: "plugin", name: plugin },
+          )
+      })
+      expect(yield* skills.approval(Skill.ID.make("ip-legal:customize"))).toEqual({
+        resources: ["ip-legal:customize"],
+        save: ["ip-legal:customize"],
+        aliases: { "ip-legal:customize": ["customize"] },
+      })
+    }).pipe(Effect.provide(AppNodeBuilder.build(Skill.node))),
   )
 })

@@ -40,9 +40,11 @@ const manual = Skill.Info.make({
   content: "Manual guidance",
 })
 
-const layer = (list: () => Skill.Info[]) =>
+const layer = (list: () => Skill.Info[], aliases: Skill.Aliases = new Map()) =>
   AppNodeBuilder.build(SkillInstructions.node, [
-    Skill.node.replace(Layer.mock(Skill.Service, { list: () => Effect.succeed(list()) })),
+    Skill.node.replace(
+      Layer.mock(Skill.Service, { list: () => Effect.succeed(list()), aliases: () => Effect.succeed(aliases) }),
+    ),
   ])
 
 describe("SkillInstructions", () => {
@@ -81,6 +83,47 @@ describe("SkillInstructions", () => {
           .pipe(Effect.flatMap((context) => readUpdate(context, initialized))),
       ).toMatchObject({ text: "Skill guidance is no longer available. Do not use any previously listed skill." })
     }).pipe(Effect.provide(layer(() => skills)))
+  })
+
+  it.effect("tells skills that share a name apart when the list has any", () => {
+    const customize = Skill.Info.make({ ...effect, id: Skill.ID.make("ip-legal:customize") })
+    const initial = (skills: Skill.Info[]) =>
+      Effect.gen(function* () {
+        const instructions = yield* SkillInstructions.Service
+        return (yield* instructions.load(PermissionPolicy.empty).pipe(Effect.flatMap(readInitial))).text
+      }).pipe(Effect.provide(layer(() => skills)))
+    return Effect.gen(function* () {
+      expect(yield* initial([effect, customize])).toContain(`${Skill.sharedNames}\n<available_skills>`)
+      expect(yield* initial([effect])).not.toContain(Skill.sharedNames)
+    })
+  })
+
+  it.effect("hides a skill denied by another of its names", () => {
+    const customize = Skill.Info.make({ ...effect, id: Skill.ID.make("ip-legal:customize") })
+    return Effect.gen(function* () {
+      const instructions = yield* SkillInstructions.Service
+      const policy = PermissionPolicy.fromRules([{ action: "skill", resource: "customize", effect: "deny" }])
+      const initialized = yield* instructions.load(policy).pipe(Effect.flatMap(readInitial))
+      expect(initialized.text).toContain("<id>effect</id>")
+      expect(initialized.text).not.toContain("ip-legal")
+    }).pipe(Effect.provide(layer(() => [effect, customize], new Map([[customize.id, ["customize"]]]))))
+  })
+
+  it.effect("keeps the standard guidance while still explaining repeated names", () => {
+    const customize = Skill.Info.make({ ...effect, id: Skill.ID.make("ip-legal:customize") })
+    return Effect.gen(function* () {
+      const instructions = yield* SkillInstructions.Service
+      const initialized = yield* instructions.load(PermissionPolicy.empty).pipe(Effect.flatMap(readInitial))
+      expect(initialized.text).toContain(
+        [
+          "Skills provide specialized instructions and workflows for specific tasks.",
+          "Use the skill tool to load a skill when a task matches its description.",
+          "The user may also invoke a skill directly. When that happens, its instructions appear in the conversation as a <skill_content> block, the same shape the skill tool returns. A skill that is already present this way does not need to be invoked again.",
+          Skill.sharedNames,
+        ].join("\n"),
+      )
+      expect(initialized.text).not.toContain("You MUST look through the skills below")
+    }).pipe(Effect.provide(layer(() => [effect, customize])))
   })
 
   it.effect("announces added and removed skills as deltas without restating the list", () => {

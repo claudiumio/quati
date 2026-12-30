@@ -76,11 +76,16 @@ export const Plugin = {
                 if (!skill || Skill.locate(skill)._tag !== "virtual")
                   return yield* new ToolFailure({ message: `File not found: ${input.path}` })
                 const files = [Skill.manifest, ...((yield* skills.files(id)) ?? [])]
-                yield* permission.assert({
-                  action: "skill",
-                  ...(yield* skills.approval(skill.id)),
-                  ...Permission.invocation(context),
-                })
+                const approval = yield* skills.approval(skill.id)
+                yield* permission.assert(
+                  {
+                    action: "skill",
+                    resources: approval.resources,
+                    save: approval.save,
+                    ...Permission.invocation(context),
+                  },
+                  { aliases: approval.aliases },
+                )
                 yield* permission.assert(
                   {
                     action: "read",

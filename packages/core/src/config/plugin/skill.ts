@@ -17,6 +17,21 @@ import { SkillFile } from "./skill-file.js"
 import { SkillScan } from "./skill-scan.js"
 
 type Source = Skill.DirectorySource | Skill.UrlSource
+type Loaded = { readonly skill: Skill.Info; readonly plugin?: string; readonly resources?: boolean }
+
+/** Skill.Service rather than ctx.skill, whose editor can't tell which plugin a skill comes from. */
+const register = Effect.fnUntraced(function* (loaded: () => readonly Loaded[]) {
+  const skills = yield* Skill.Service
+  yield* skills.transform((editor) => {
+    for (const item of loaded())
+      editor.add(
+        item.skill,
+        undefined,
+        item.plugin === undefined ? undefined : { type: "plugin", name: item.plugin },
+        item.resources ? { resources: true } : undefined,
+      )
+  })
+})
 
 /**
  * Watches skill sources and coalesces bursts of file events into one serialized rescan.
@@ -113,7 +128,7 @@ export const Plugin = define({
     const fs = yield* FSUtil.Service
     const global = yield* Global.Service
     const location = yield* Location.Service
-    const loaded: { sources: Source[]; skills: Skill.Info[]; complete: boolean } = {
+    const loaded: { sources: Source[]; skills: Loaded[]; complete: boolean } = {
       sources: [],
       skills: [],
       complete: false,
@@ -193,9 +208,9 @@ export const Plugin = define({
       // A failed pull yields no directories, the same as an empty index.
       if (source.type === "url" && directories.length === 0) loaded.complete = false
       const roots = (yield* Effect.forEach(directories, watchDirectory)).flat()
-      const skills: Skill.Info[] = []
+      const skills: Loaded[] = []
       for (const directory of directories) {
-        for (const filepath of yield* SkillScan.scan(directory)) {
+        for (const { path: filepath, plugin, resources } of yield* SkillScan.scan(directory)) {
           const resolved = yield* fs.realPath(filepath).pipe(Effect.orElseSucceed(() => filepath))
           if (!roots.some((root) => FSUtil.contains(root, resolved))) yield* sources.watch(resolved, "file")
           const content = yield* fs.readFileStringSafe(filepath).pipe(Effect.orElseSucceed(() => undefined))
@@ -209,14 +224,14 @@ export const Plugin = define({
             })
             continue
           }
-          skills.push(parsed.skill)
+          skills.push({ skill: parsed.skill, plugin, resources })
         }
       }
       yield* Effect.logDebug("skill source loaded", {
         source: Skill.Source.key(source),
         type: source.type,
         directories,
-        skills: skills.map((skill) => skill.id),
+        skills: skills.map((item) => item.skill.id),
       })
       return skills
     })
@@ -231,21 +246,13 @@ export const Plugin = define({
           loaded.sources = next
         }
         loaded.complete = true
-        const skills = new Map<Skill.ID, Skill.Info>()
         const current = loaded.sources
-        yield* sources.sync(
-          Effect.gen(function* () {
-            for (const source of current) {
-              for (const skill of yield* load(source)) skills.set(skill.id, skill)
-            }
-          }),
-        )
-        loaded.skills = Array.from(skills.values())
+        loaded.skills = (yield* sources.sync(Effect.forEach(current, load))).flat()
         if (file) {
           yield* Effect.logInfo("skills rescanned", {
             file,
             sources: current.map(Skill.Source.key),
-            skills: loaded.skills.map((skill) => skill.id),
+            skills: loaded.skills.map((item) => item.skill.id),
           })
         }
         return true
@@ -263,9 +270,7 @@ export const Plugin = define({
       Effect.forkScoped({ startImmediately: true }),
     )
     yield* refresh()
-    yield* ctx.skill.transform((editor) => {
-      for (const skill of loaded.skills) editor.add(skill)
-    })
+    yield* register(() => loaded.skills)
   }),
 })
 
@@ -276,7 +281,7 @@ export const CompatibilityPlugin = define({
     const config = yield* Config.Service
     const fs = yield* FSUtil.Service
     const sources = yield* sourceWatches()
-    const skills: Skill.Info[] = []
+    const skills: Loaded[] = []
     const compatibility = () =>
       config.compatibility ? config.compatibility() : Effect.succeed({ claude: [], agents: [] })
 
@@ -284,23 +289,23 @@ export const CompatibilityPlugin = define({
       function* () {
         const roots = yield* compatibility()
         const directories = [...roots.claude, ...roots.agents].map((root) => path.join(root, "skills"))
-        const loaded = new Map<Skill.ID, Skill.Info>()
+        const loaded: Loaded[] = []
         yield* sources.sync(
           Effect.gen(function* () {
             for (const directory of directories) {
               const resolved = yield* fs.realPath(directory).pipe(Effect.orElseSucceed(() => undefined))
               if (!resolved) continue
               yield* sources.watch(resolved, "directory")
-              for (const filepath of yield* SkillScan.scan(resolved)) {
+              for (const { path: filepath, plugin, resources } of yield* SkillScan.scan(resolved)) {
                 const content = yield* fs.readFileStringSafe(filepath).pipe(Effect.orElseSucceed(() => undefined))
                 if (!content) continue
                 const parsed = SkillFile.parse(resolved, filepath, content)
-                if (parsed._tag === "Parsed") loaded.set(parsed.skill.id, parsed.skill)
+                if (parsed._tag === "Parsed") loaded.push({ skill: parsed.skill, plugin, resources })
               }
             }
           }),
         )
-        skills.splice(0, skills.length, ...loaded.values())
+        skills.splice(0, skills.length, ...loaded)
       },
       (effect) => sources.serialized(effect),
     )
@@ -314,9 +319,7 @@ export const CompatibilityPlugin = define({
       Effect.forkScoped({ startImmediately: true }),
     )
     yield* refresh()
-    yield* ctx.skill.transform((editor) => {
-      for (const skill of skills) editor.add(skill)
-    })
+    yield* register(() => skills)
   }),
 })
 

@@ -9,7 +9,7 @@ import { ConfigPolicy } from "@quati/schema/config/policy"
 import { ID } from "@quati/schema/event"
 import { Credential } from "@quati/core/credential"
 import { WebSearch } from "@quati/core/websearch"
-import { Effect, Schema, Stream } from "effect"
+import { Effect, Layer, Schema, Stream } from "effect"
 import { host } from "../plugin/host"
 
 /** A connected organization's policy as the Quati Console delivers it: an integration config document. */
@@ -57,7 +57,7 @@ export const registerIntegrationPolicy = Effect.fn(function* (input: {
       },
       skill: {
         list: () => Effect.die("unused skill.list"),
-        transform: (callback) => input.skill?.transform(callback) ?? Effect.succeed({ dispose: Effect.void }),
+        transform: () => Effect.die("unused skill.transform"),
         reload: () => input.skill?.reload() ?? Effect.void,
       },
       permission: {
@@ -93,6 +93,11 @@ export const registerIntegrationPolicy = Effect.fn(function* (input: {
         transform: () => Effect.succeed({ dispose: Effect.void }),
         reload: () => Effect.void,
       }),
+    ),
+    Effect.provide(
+      input.skill
+        ? Layer.succeed(Skill.Service, input.skill)
+        : Layer.mock(Skill.Service, { transform: () => Effect.succeed({ dispose: Effect.void }) }),
     ),
   )
 })
