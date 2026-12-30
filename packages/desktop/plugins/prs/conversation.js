@@ -452,8 +452,9 @@ module.exports = function conversation(ctx, env) {
                 const ref = tabs.get(`${sessionId}\n${tab}`)?.ref;
                 out.push({
                     instance: tab,
-                    // The strip measures the title, so it reads as the label draws it.
+                    // The strip measures this one while another tab is selected.
                     title: tabTitle(ref, number),
+                    short: `#${number}`,
                     icon: require("./panel").statusIcon(ref),
                 });
             }
@@ -464,7 +465,7 @@ module.exports = function conversation(ctx, env) {
             const number = tabNumber(tab);
             if (number == null) return require("./panel").label(null, null, I18n.T("panelTitle"));
             const ref = tabs.get(`${props.sessionId}\n${tab}`)?.ref;
-            return require("./panel").label(ref, number, tabTitle(ref, number));
+            return require("./panel").label(ref, number, ref?.title || "", props.active, I18n.T);
         },
         render(view, props) {
             const ui = require("@quati/ui");

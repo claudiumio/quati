@@ -72,17 +72,22 @@ function statusIcon(pr) {
     return look ? look[0] : "pull-request";
 }
 
-// A tab's label in the strip: GitHub's state icon, then the same words the tab is titled with,
-// so the strip measures what it draws.
-function label(pr, number, title) {
+// A tab's label in the strip: the pull request's state, its number, and its title while it is
+// the selected tab. The other tabs show just their number, which the strip measures.
+function label(pr, number, title, active, t) {
     const look = number == null ? null : statuses[client.stateOf(pr)] || null;
-    return ui.row(
-        { key: number == null ? "pr-label-list" : `pr-label-${number}`, shrink: true, minW: 0, gap: 6, align: "center", help: title },
-        [
-            ui.icon(look ? look[0] : "pull-request", { size: 16, color: look ? look[1] : "text-muted" }),
-            ui.text(title, { ...labelText, tabular: number != null }),
-        ]
-    );
+    if (number == null) {
+        return ui.row({ key: "pr-label-list", shrink: true, minW: 0, gap: 6, align: "center", help: title }, [
+            ui.icon("pull-request", { size: 16, color: "text-muted" }), ui.text(title, labelText),
+        ]);
+    }
+    const help = [`#${number}${title ? ` ${title}` : ""}`, look ? t(look[2]) : ""].filter(Boolean).join(" · ");
+    const nodes = [
+        ui.icon(look ? look[0] : "pull-request", { size: 16, color: look ? look[1] : "text-muted" }),
+        ui.text(`#${number}`, { size: 13, lineHeight: 20, weight: "medium", tabular: true, noWrap: true, shrink: false, color: look ? look[1] : "text-muted" }),
+    ];
+    if (active && title) nodes.push(ui.text(title, { ...labelText, truncate: true, shrink: true, minW: 0 }));
+    return ui.row({ key: `pr-label-${number}`, shrink: true, minW: 0, gap: 6, align: "center", help }, nodes);
 }
 
 function line() {
@@ -525,7 +530,7 @@ function render(panel, canChat, width, branchPr) {
             })
             : ui.button({
                 key: "link", text: t(isLinked ? "linkedShort" : "link"), icon: isLinked ? "check" : "link",
-                label: t(isLinked ? "unlink" : "link"), help: t(isLinked ? "unlink" : "link"),
+                help: t(isLinked ? "unlink" : "link"),
                 variant: isLinked ? "ghost-muted" : "ghost", size: "small",
                 onPress: () => (isLinked ? panel.unlink() : panel.link(linkable)),
             }));

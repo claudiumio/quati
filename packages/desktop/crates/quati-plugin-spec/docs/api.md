@@ -4594,6 +4594,7 @@ What a panel's `label` render receives.
 | `sessionId` | `string` | The routed session. |
 | `instance` | `string \| undefined` | An instance panel's tab. |
 | `active` | `boolean` | The tab is selected. |
+| `focused` | `boolean` | The pane that holds the tab strip also holds the keyboard. Since 1.23. |
 | `preview` | `boolean` | The tab is the replaceable preview tab. |
 
 ### PanelTab
@@ -4604,6 +4605,7 @@ One tab an instance panel lists.
 |---|---|---|
 | `instance` | `string` | The instance id. |
 | `title` | `string` | The accessible name, and the label without a `label` render. |
+| `short` | `string \| undefined` | The tab's shorter name while another tab is selected, such as just its number. The strip measures this one, so the selected tab opens wide and the others stay narrow. Since 1.23. |
 | `pinned` | `boolean \| undefined` | Listed before every other tab, never closed or dragged. |
 | `missing` | `boolean \| undefined` | Struck through, such as a deleted file. |
 | `file` | `string \| undefined` | The workspace file the tab shows. |
