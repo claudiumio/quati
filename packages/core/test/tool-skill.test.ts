@@ -342,7 +342,7 @@ describe("SkillTool", () => {
         const [definition] = yield* toolDefinitions(tools)
         expect(definition.description).toBe(SkillTool.lazyDescription)
         expect(definition.description).toContain(
-          "You MUST look for a skill before you start on each new request from the user",
+          "This MUST be your first tool call on each new request from the user",
         )
         expect(definition.description).toContain(Skill.sharedNames)
         expect(Object.keys(definition.inputSchema.properties ?? {})).toEqual(["id", "query"])

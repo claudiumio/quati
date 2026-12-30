@@ -48,7 +48,7 @@ export const LazyOutput = Schema.Union([Output, Schema.Struct({ matches: Schema.
 export const lazyDescription = [
   "Find and load skills: specialized instructions for specific kinds of work, often written for this user or project.",
   "",
-  "You MUST look for a skill before you start on each new request from the user, even if you already know how to do the task: load it by ID when a listed or suggested ID clearly matches, otherwise search with a query.",
+  "This MUST be your first tool call on each new request from the user, even if you already know how to do the task: load a listed or suggested skill that may fit by its ID, otherwise search with a query.",
   `- id: loads that skill's instructions and resources into the conversation. It must be an available skill or one the user explicitly referenced. ${Skill.sharedNames}`,
   `- query: returns up to ${SkillSearch.limit} skills with their descriptions, most relevant first, without loading any. Say what the request needs in English keywords, such as "review contract". If nothing fits, search again in the user's language.`,
   "Pass one of them, not both.",
