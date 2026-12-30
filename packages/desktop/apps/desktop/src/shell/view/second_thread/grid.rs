@@ -71,7 +71,7 @@ impl Grid {
         })
     }
 
-    fn find(&self, cell: &Cell) -> Option<(usize, usize)> {
+    pub(super) fn find(&self, cell: &Cell) -> Option<(usize, usize)> {
         self.columns
             .iter()
             .enumerate()
@@ -171,14 +171,16 @@ impl Grid {
         (self.opens_in_focus(dragged, spot) || self.place(dragged, spot) != *self).then_some(spot)
     }
 
-    /// Where `dragged` ends up after dropping it at `spot`, in window points.
-    pub(super) fn landing(&self, dragged: &Cell, spot: Spot, main: [f32; 4]) -> Option<[f32; 4]> {
+    /// Every card after dropping `dragged` at `spot`, with where it ends up in window points.
+    pub(super) fn plan(&self, dragged: &Cell, spot: Spot, main: [f32; 4]) -> Vec<(Cell, [f32; 4])> {
+        let mut next = self.place(dragged, spot);
         if self.opens_in_focus(dragged, spot) {
-            return Some(self.rect(spot.column, spot.row, main));
+            next.columns[spot.column][spot.row] = dragged.clone();
         }
-        let next = self.place(dragged, spot);
-        let (column, row) = next.find(dragged)?;
-        Some(next.rect(column, row, main))
+        let placed = |(c, rows): (usize, &Vec<Cell>)| {
+            rows.iter().enumerate().map(|(r, cell)| (cell.clone(), next.rect(c, r, main))).collect::<Vec<_>>()
+        };
+        next.columns.iter().enumerate().flat_map(placed).collect()
     }
 
     /// The grid once `active` is the routed session. Opening a thread that already has a card

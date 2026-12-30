@@ -21,6 +21,10 @@ fn spot(column: usize, row: usize, edge: Edge) -> Spot {
     Spot { column, row, edge }
 }
 
+fn landing(grid: &Grid, dragged: &Cell, spot: Spot) -> Option<[f32; 4]> {
+    grid.plan(dragged, spot, MAIN).into_iter().find(|(cell, _)| cell == dragged).map(|(_, rect)| rect)
+}
+
 #[test]
 fn a_lone_card_splits_toward_the_nearer_side() {
     let lone = Grid::default();
@@ -62,7 +66,7 @@ fn a_new_thread_on_the_focused_card_opens_there() {
     assert!(two.opens_in_focus(&cell("c"), center));
     assert!(!two.opens_in_focus(&cell("b"), center));
     assert_eq!(two.place(&cell("c"), center), two);
-    assert_eq!(two.landing(&cell("c"), center, MAIN), Some([10.0, 20.0, 600.0, 808.0]));
+    assert_eq!(landing(&two, &cell("c"), center), Some([10.0, 20.0, 600.0, 808.0]));
 }
 
 #[test]
@@ -87,8 +91,21 @@ fn a_side_without_room_replaces_the_card() {
 #[test]
 fn the_highlight_is_where_the_card_lands() {
     let two = grid(&[&["*"], &["b"]]);
-    assert_eq!(two.landing(&cell("c"), spot(1, 0, Edge::Bottom), MAIN), Some([618.0, 428.0, 600.0, 400.0]));
-    assert_eq!(Grid::default().landing(&cell("b"), spot(0, 0, Edge::Left), MAIN), Some([10.0, 20.0, 600.0, 808.0]));
+    assert_eq!(landing(&two, &cell("c"), spot(1, 0, Edge::Bottom)), Some([618.0, 428.0, 600.0, 400.0]));
+    assert_eq!(landing(&Grid::default(), &cell("b"), spot(0, 0, Edge::Left)), Some([10.0, 20.0, 600.0, 808.0]));
+}
+
+#[test]
+fn the_plan_shows_where_every_other_card_goes() {
+    let two = grid(&[&["*"], &["b"]]);
+    let (left, right) = ([10.0, 20.0, 600.0, 808.0], [618.0, 20.0, 600.0, 808.0]);
+    let center = spot(0, 0, Edge::Center);
+    assert_eq!(two.plan(&cell("b"), center, MAIN), [(cell("b"), left), (Cell::Focused, right)]);
+    assert_eq!(two.plan(&cell("c"), center, MAIN), [(cell("c"), left), (cell("b"), right)]);
+    assert_eq!(
+        two.plan(&cell("c"), spot(1, 0, Edge::Top), MAIN),
+        [(Cell::Focused, left), (cell("c"), [618.0, 20.0, 600.0, 400.0]), (cell("b"), [618.0, 428.0, 600.0, 400.0])]
+    );
 }
 
 #[test]

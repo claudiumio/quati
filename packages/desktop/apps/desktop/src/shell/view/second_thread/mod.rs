@@ -1,5 +1,5 @@
 //! The main area's split: the focused card with the open session, and beside it any number of
-//! docked threads with their live timelines, the drop highlight and the drag ghost.
+//! docked threads with their live timelines, the drop plan and the drag ghost.
 //!
 //! The layout rules live in [`grid`], the state and drag wiring in [`state`].
 
@@ -22,6 +22,7 @@ use rune::{El, ScrollSpec, Spring, TextStyle, col, el, icon, row, text};
 use rune_theme_opencode::icons as ic;
 
 use crate::palette::{Elevate as _, Pal};
+use crate::view::sidebar::row_motion::{GLIDE, fade};
 use crate::App;
 
 /// Height of the docked card's project/title bar (matches the prototype's split `.topbar`).
@@ -36,6 +37,10 @@ const MESSAGE_GAP: f32 = 18.0;
 const PREVIEW_MESSAGES: usize = 4;
 const PREVIEW_CHARS: usize = 360;
 const GHOST_MAX_W: f32 = 250.0;
+const GHOST_MAX_H: f32 = 56.0;
+/// The ghost's distance from the pointer.
+const GHOST_X: f32 = 12.0;
+const GHOST_Y: f32 = 10.0;
 const REPLY_H: f32 = 44.0;
 const REPLY_X: f32 = 12.0;
 const REPLY_TEXT: TextStyle = TextStyle::new(13.0, 440.0).lh(18.0);
@@ -43,7 +48,8 @@ const REPLY_TEXT: TextStyle = TextStyle::new(13.0, 440.0).lh(18.0);
 const HEADER_PROJECT: TextStyle = TextStyle::new(12.5, 500.0).lh(16.0);
 const HEADER_TITLE: TextStyle = TextStyle::new(12.5, 560.0).lh(16.0);
 const GHOST_TEXT: TextStyle = TextStyle::new(12.5, 540.0).lh(16.0);
-const DROP_LABEL: TextStyle = TextStyle::new(12.5, 540.0).lh(16.0);
+const DROP_LABEL: TextStyle = TextStyle::new(12.0, 500.0).lh(16.0);
+const TILE_TEXT: TextStyle = TextStyle::new(13.0, 540.0).lh(18.0);
 const USER_TEXT: TextStyle = TextStyle::new(13.0, 440.0).lh(20.0);
 const READ_ONLY: TextStyle = TextStyle::new(11.5, 440.0).lh(15.0);
 
@@ -93,15 +99,15 @@ pub(super) fn main(
         .child(content);
     let drag = s.kernel.slots.get(&DOCK_DRAG);
     let main_rect = s.kernel.slots.untracked(&DOCK_LIVE).main.get();
-    let overlay = match drag {
+    let (plan, label) = match drag {
         DockDrag::Dragging { thread, spot: Some(spot), .. } if can_dock(s) => {
             let grid = grid.unwrap_or_default();
             let dragged = cell_of(s, thread);
-            grid.landing(&dragged, *spot, main_rect).map(|rect| drop_overlay(p, spot.edge, rect, main_rect))
+            (Some(drop_plan(s, p, &grid, &dragged, *spot, main_rect)), Some(drop_label(&grid, &dragged, *spot)))
         }
-        _ => None,
+        _ => (None, None),
     };
-    wrapper.children(overlay).children(ghost(s, p, drag, main_rect))
+    wrapper.children(plan).children(ghost(s, p, drag, label, main_rect))
 }
 
 /// Lays the cards out in the grid's equal columns and rows. `focused` is the open session's card.
@@ -485,42 +491,62 @@ fn assistant_line(p: &Pal, body: &str, md_w: f32, index: usize) -> El {
     col().key("second-thread-assistant").w_full().min_w(0.0).child(markdown)
 }
 
-fn drop_label(edge: Edge) -> &'static str {
-    match edge {
+/// What letting go here does, in words.
+fn drop_label(grid: &Grid, dragged: &Cell, spot: Spot) -> &'static str {
+    match spot.edge {
         Edge::Left => t!("rune.secondThread.dockLeft"),
         Edge::Right => t!("rune.secondThread.dockRight"),
         Edge::Top => t!("rune.secondThread.dockTop"),
         Edge::Bottom => t!("rune.secondThread.dockBottom"),
+        Edge::Center if grid.opens_in_focus(dragged, spot) => t!("rune.secondThread.openHere"),
+        Edge::Center if grid.find(dragged).is_some() => t!("rune.secondThread.swap"),
         Edge::Center => t!("rune.secondThread.replace"),
     }
 }
 
-fn drop_overlay(p: &Pal, edge: Edge, rect: [f32; 4], main: [f32; 4]) -> El {
-    col()
-        .key("second-thread-drop-zone")
-        .pin(Some((rect[0] - main[0]).max(0.0)), Some((rect[1] - main[1]).max(0.0)), None, None)
-        .w(rect[2])
-        .h(rect[3])
+/// The layout a drop would leave, drawn over the cards: every thread named where it ends up, the
+/// dragged one lit and named by the ghost. The tiles keep their thread's key, so they glide and make room as the pointer
+/// moves on. The cards underneath stay still, as wrapping their timelines again is slow.
+fn drop_plan(s: &App, p: &Pal, grid: &Grid, dragged: &Cell, spot: Spot, main: [f32; 4]) -> El {
+    let routed = state::routed(s);
+    let tiles = grid.plan(dragged, spot, main).into_iter().map(|(cell, rect)| {
+        let lit = cell == *dragged;
+        let thread = match &cell {
+            Cell::Focused => routed.as_ref(),
+            Cell::Thread(thread) => Some(thread),
+        };
+        let key = thread.map_or_else(|| "second-thread-tile".to_owned(), |thread| format!("{}-tile", card_uid(thread)));
+        let tile = col()
+            .key(key)
+            .pin(Some(rect[0] - main[0]), Some(rect[1] - main[1]), None, None)
+            .w(rect[2])
+            .h(rect[3])
+            .px(DOCK_BODY_X)
+            .center()
+            .radius(PANEL_RADIUS)
+            .fill(p.bg_base.alpha(0.86))
+            .motion(GLIDE);
+        if lit {
+            let tint = el().key("tint").pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).radius(PANEL_RADIUS).fill(p.accent.alpha(0.16));
+            return tile.border(1.5, p.accent).child(tint);
+        }
+        let title = thread.map(|thread| thread_title(s, thread)).unwrap_or_default();
+        tile.border(1.0, p.border).child(text(title).font(TILE_TEXT).color(p.text).truncate())
+    });
+    el()
+        .key("second-thread-drop-plan")
+        .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
         .radius(PANEL_RADIUS)
-        .border(1.5, p.accent)
-        .fill(p.accent.alpha(0.14))
-        .center()
+        .fill(p.bg_deep.alpha(0.6))
         .inert()
         .a11y_hidden()
-        .child(
-            row()
-                .key("second-thread-drop-label")
-                .px(11.0)
-                .py(7.0)
-                .radius(9.0)
-                .fill(p.layer2)
-                .border(1.0, p.border)
-                .center_y()
-                .child(text(drop_label(edge)).font(DROP_LABEL).color(p.text)),
-        )
+        .transition(fade(*s.appearance_state.reduced_motion))
+        .children(tiles.collect::<Vec<_>>())
 }
 
-fn ghost(s: &App, p: &Pal, drag: &DockDrag, main: [f32; 4]) -> Option<El> {
+/// The dragged thread at the pointer, with what letting go there does. It follows the pointer
+/// exactly, and turns to its other side by the main area's far edges.
+fn ghost(s: &App, p: &Pal, drag: &DockDrag, label: Option<&'static str>, main: [f32; 4]) -> Option<El> {
     let DockDrag::Dragging { thread, x, y, spot, .. } = drag else { return None };
     // A pinned row lifted to reorder follows the pointer itself until it leaves the sidebar.
     if spot.is_none() && crate::shell::navigation::pin_drag::lifted_any(s) {
@@ -530,20 +556,26 @@ fn ghost(s: &App, p: &Pal, drag: &DockDrag, main: [f32; 4]) -> Option<El> {
         return None;
     }
     let title = thread_title(s, thread);
+    let (x, y) = (x - main[0], y - main[1]);
+    let (left, right) = if x + GHOST_X + GHOST_MAX_W > main[2] { (None, Some(main[2] - x + GHOST_X)) } else { (Some(x + GHOST_X), None) };
+    let (top, bottom) = if y + GHOST_Y + GHOST_MAX_H > main[3] { (None, Some(main[3] - y + GHOST_Y)) } else { (Some(y + GHOST_Y), None) };
     Some(
-        row()
+        col()
             .key("second-thread-ghost")
-            .pin(Some(x + 12.0 - main[0]), Some(y + 10.0 - main[1]), None, None)
+            .pin(left, top, right, bottom)
             .max_w(GHOST_MAX_W)
             .px(11.0)
             .py(8.0)
+            .gap(2.0)
             .radius(10.0)
-            .fill(p.layer2)
+            .fill(p.bg_base)
             .border(1.0, p.border)
             .elevate(p.floating)
+            .raise()
             .inert()
             .a11y_hidden()
-            .child(text(title).font(GHOST_TEXT).color(p.text).truncate()),
+            .child(text(title).font(GHOST_TEXT).color(p.text).truncate())
+            .children(label.map(|label| text(label).font(DROP_LABEL).color(p.accent).truncate())),
     )
 }
 

@@ -169,7 +169,7 @@ pub(crate) fn shown_on_server(s: &App, win_id: &str, server: &ServerKey) -> Vec<
     shown
 }
 
-fn routed(s: &App) -> Option<ThreadRef> {
+pub(super) fn routed(s: &App) -> Option<ThreadRef> {
     match &*s.route {
         Route::Session { server, id } => Some(ThreadRef::new(server.clone(), id)),
         _ => None,
