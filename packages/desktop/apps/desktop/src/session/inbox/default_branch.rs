@@ -1,11 +1,16 @@
 //! Each checkout's default branch (`branch.default` of `/api/vcs`): where the server starts a new
 //! worktree when no branch is picked, so the draft names it instead of the checked-out branch.
+use std::time::Duration;
+
 use quati_kit::project::{VCS_TIMEOUT, VcsHeadInfo};
 use quati_kit::servers::ServerKey;
 use rustc_hash::FxHashMap;
 
 use crate::App;
 use crate::jobs::Apply;
+
+/// Reads after the first one that failed or came before the server's Git plugin loaded.
+const RETRIES: u32 = 3;
 
 #[derive(Debug, PartialEq, Eq)]
 enum DefaultBranch {
@@ -64,12 +69,28 @@ pub(super) fn poll(s: &mut App) {
         return;
     }
     s.sidebar_inbox.branches.defaults.set(&server, &dir, DefaultBranch::Loading);
-    s.job_async(move |srv| async move {
+    load(s, server, dir, 0);
+}
+
+fn load(s: &App, server: ServerKey, dir: String, attempt: u32) {
+    let delay = if attempt == 0 { Duration::ZERO } else { Duration::from_secs(1 << (attempt - 1)) };
+    s.job_after_async(delay, move |srv| async move {
         let path = format!("/api/vcs?location%5Bdirectory%5D={}", crate::switcher::encode(&dir));
-        let info = srv.get_json_within_with(&path, VCS_TIMEOUT, VcsHeadInfo::parse_json_bytes).await;
-        let branch = info.ok().and_then(|info| info.branch_default).filter(|b| !b.is_empty());
+        // The draft's folder is Git, so no provider means its plugin hasn't loaded yet.
+        let info = srv
+            .get_json_within_with(&path, VCS_TIMEOUT, VcsHeadInfo::parse_json_bytes)
+            .await
+            .ok()
+            .filter(|info| info.provider.is_some());
         Box::new(move |s: &mut App, _: &mut rune::Tx| {
-            s.sidebar_inbox.branches.defaults.set(&server, &dir, DefaultBranch::Known(branch));
+            let key = server.clone();
+            crate::servers::runtime::with_server(s, &key, |s| {
+                if info.is_none() && attempt < RETRIES {
+                    return load(s, server, dir, attempt + 1);
+                }
+                let branch = info.and_then(|info| info.branch_default).filter(|b| !b.is_empty());
+                s.sidebar_inbox.branches.defaults.set(&server, &dir, DefaultBranch::Known(branch));
+            });
         }) as Apply
     });
 }
