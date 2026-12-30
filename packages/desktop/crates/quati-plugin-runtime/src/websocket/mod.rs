@@ -182,10 +182,13 @@ impl Control {
         &self,
         mut guard: std::sync::MutexGuard<'a, InboxState>,
         msg_bytes: usize,
-    ) -> std::sync::MutexGuard<'a, InboxState> {
+    ) -> (std::sync::MutexGuard<'a, InboxState>, bool) {
         loop {
+            if self.state() != WsPhase::Open {
+                return (guard, false);
+            }
             if guard.can_accept_message(self.id, msg_bytes) {
-                return guard;
+                return (guard, true);
             }
             guard = self
                 .inbox
@@ -218,7 +221,11 @@ impl Control {
                     };
                     #[cfg(not(target_arch = "wasm32"))]
                     if matches!(&item, Inbound::Message { .. }) {
-                        q = self.reserve_inbound_space(q, item.byte_len());
+                        let (guard, accepted) = self.reserve_inbound_space(q, item.byte_len());
+                        q = guard;
+                        if !accepted {
+                            continue;
+                        }
                     }
                     q.push(self.id, item);
                     pushed = true;
@@ -467,5 +474,39 @@ mod tests {
         let q = inbox.state.lock().unwrap();
         assert_eq!(q.queue.len(), 1);
         assert_eq!(q.total_bytes, MAX_SOCKET_INBOUND_BYTES / 2 + 1);
+    }
+
+    fn assert_waits_until_cancelled(action: fn(&Control)) {
+        let inbox = Arc::new(Inbox::default());
+        let socket1 = control(1, &inbox);
+        let socket2 = control(2, &inbox);
+
+        socket1.apply_event(binary(MAX_SOCKET_INBOUND_BYTES));
+        let (started_tx, started_rx) = mpsc::channel();
+        let (done_tx, done_rx) = mpsc::channel();
+        let waiting = socket2.clone();
+        let handle = std::thread::spawn(move || {
+            started_tx.send(()).unwrap();
+            waiting.apply_event(binary(MAX_INBOUND_BYTES));
+            done_tx.send(()).unwrap();
+        });
+        started_rx.recv().unwrap();
+        assert!(done_rx.recv_timeout(Duration::from_millis(100)).is_err());
+        action(&socket2);
+        done_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+        handle.join().unwrap();
+        let q = inbox.state.lock().unwrap();
+        assert_eq!(q.queue.len(), 1);
+        assert_eq!(q.total_bytes, MAX_SOCKET_INBOUND_BYTES);
+    }
+
+    #[test]
+    fn inbound_admission_stops_when_socket_is_aborted() {
+        assert_waits_until_cancelled(|control| control.abort());
+    }
+
+    #[test]
+    fn inbound_admission_stops_when_socket_closes() {
+        assert_waits_until_cancelled(|control| control.close(1000, String::new()));
     }
 }
