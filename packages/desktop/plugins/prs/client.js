@@ -113,7 +113,11 @@ function need(pr) {
     }
     const failed = (pr.statusCheckRollup || []).filter((check) => checkGroup(check) === "failed");
     if (failed.length) return { kind: "failed", name: failed[0].name || failed[0].context, count: failed.length };
-    if (pr.reviewDecision === "CHANGES_REQUESTED") return { kind: "changes", name: reviewer(pr), go: "comments" };
+    if (pr.reviewDecision === "CHANGES_REQUESTED") {
+        // Inline comments live in the Comments tab; a review written only in its body is in the PR on GitHub.
+        const inline = pr.attention.threads.some((login) => login !== viewer);
+        return { kind: "changes", name: reviewer(pr), go: inline ? "comments" : "github" };
+    }
     const waiting = pr.attention.threads.find((login) => login !== viewer);
     if (waiting) return { kind: "reply", name: waiting, go: "comments" };
     const settled = rollup(pr.statusCheckRollup) !== "pending" && pr.mergeable !== "CONFLICTING";
@@ -158,6 +162,7 @@ function attentionOf(viewer, pr) {
 }
 
 async function load(Process, cwd, route, measure) {
+    let bytes = 0;
     async function gh(args) {
         const result = await Process.RunAsync({
             program: "gh", args, cwd, timeout: 30,
@@ -171,7 +176,8 @@ async function load(Process, cwd, route, measure) {
             if (message.includes("remote") || message.includes("not a git repository")) throw new Error("repository");
             throw new Error("unavailable");
         }
-        if (measure) measure(Buffer.byteLength(result.stdout, "utf8"));
+        bytes += Buffer.byteLength(result.stdout, "utf8");
+        if (measure) measure(bytes);
         return JSON.parse(result.stdout);
     }
 

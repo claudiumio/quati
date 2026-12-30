@@ -21,6 +21,7 @@ test("no meu PR a falha vem antes da revisão, e a revisão antes dos comentári
     };
     expect(client.need(pr({ ...changes, statusCheckRollup: [passed, { context: "linux", state: "FAILURE" }] }))).toEqual({ kind: "failed", name: "linux", count: 1 });
     expect(client.need(pr(changes))).toEqual({ kind: "changes", name: "marina", go: "comments" });
+    expect(client.need(pr({ ...changes, attention: { viewer: "eu", threads: [] } }))).toEqual({ kind: "changes", name: "marina", go: "github" });
     expect(client.need(pr({ attention: changes.attention }))).toEqual({ kind: "reply", name: "rafael", go: "comments" });
 });
 
