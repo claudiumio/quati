@@ -1423,6 +1423,42 @@ const layer = Layer.effect(
       directory: AbsolutePath
       force: boolean
     }) {
+      // Git refuses modified and untracked files without --force, but silently removes ignored ones.
+      if (!input.force) {
+        const ignored = yield* proc
+          .run(
+            ChildProcess.make(
+              gitExecutable(),
+              ["ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z"],
+              { cwd: input.directory, extendEnv: true, stdin: "ignore" },
+            ),
+          )
+          .pipe(
+            Effect.mapError(
+              (cause) =>
+                new WorktreeError({
+                  operation: "remove",
+                  directory: input.directory,
+                  message: cause.message,
+                  cause,
+                }),
+            ),
+          )
+        if (ignored.exitCode !== 0)
+          return yield* new WorktreeError({
+            operation: "remove",
+            directory: input.directory,
+            message:
+              ignored.stderr.toString("utf8").trim() || "Failed to check the worktree for ignored files",
+          })
+        if (ignored.stdout.length > 0)
+          return yield* new WorktreeError({
+            operation: "remove",
+            directory: input.directory,
+            message: "Worktree contains ignored files",
+            forceRequired: true,
+          })
+      }
       yield* worktreeRun(
         "remove",
         input.repository,
