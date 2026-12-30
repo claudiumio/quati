@@ -41,10 +41,10 @@ pub(crate) struct Relogio {
 enum Tom { Normal, Vivo, Ruim }
 
 #[derive(PartialEq, Hash, Debug)]
-struct Linha { verbo: String, alvo: String, tom: Tom, pose: u8, rodando: bool, tempo: bool }
+struct Linha { verbo: String, alvo: String, tom: Tom, pose: Pose, rodando: bool, tempo: bool }
 
 fn linha(verbo: impl Into<String>, alvo: impl Into<String>, pose: Pose) -> Linha {
-    Linha { verbo: verbo.into(), alvo: alvo.into(), tom: Tom::Normal, pose: pose as u8, rodando: true, tempo: false }
+    Linha { verbo: verbo.into(), alvo: alvo.into(), tom: Tom::Normal, pose, rodando: true, tempo: false }
 }
 
 fn ultimo_turno<'a>(t: &'a Transcript, revert: Option<&str>) -> Option<(&'a str, &'a [Message])> {
@@ -115,7 +115,7 @@ fn acabou(turno: &[Message], esperou: i64) -> Option<Linha> {
     arquivos.dedup();
     let alvo = if arquivos.is_empty() { String::new() } else { plural!("rune.quati.status.editados", arquivos.len()) };
     let tempo = duracao(((fim - inicio - esperou) / 1000).max(1));
-    Some(Linha { rodando: false, ..linha(t!("rune.quati.status.terminei", tempo = tempo), alvo, Pose::Dorme) })
+    Some(Linha { rodando: false, ..linha(t!("rune.quati.status.terminei", tempo = tempo), alvo, Pose::Descansa) })
 }
 
 /// Para que ele precisa da pessoa.
@@ -195,7 +195,7 @@ pub(crate) fn poll(s: &mut App, tx: &mut Tx) -> bool {
     })
     .flatten()
     .unwrap_or_default();
-    let pensando = atual(s, &sessao).is_some_and(|l| l.rodando && l.alvo.is_empty() && l.pose == Pose::Anda as u8);
+    let pensando = atual(s, &sessao).is_some_and(|l| l.rodando && l.alvo.is_empty() && l.pose == Pose::Anda);
     let r = s.kernel.slots.get_mut(&RELOGIO);
     if r.turno != turno {
         *r = Relogio { turno, inicio: criado.unwrap_or(agora), segundo: -1, ..Relogio::default() };
@@ -235,13 +235,7 @@ pub(crate) fn regiao(s: &App, p: &Pal) -> Option<El> {
 
 fn desenha(s: &App, p: &Pal, l: &Linha) -> El {
     let quieto = s.reduced_motion() || TimelineHost::software_decorative_reduced(s);
-    let pose = match l.pose {
-        2 => Pose::Dorme,
-        _ if quieto => Pose::Parado,
-        0 => Pose::Anda,
-        1 => Pose::Fareja,
-        _ => Pose::Parado,
-    };
+    let pose = if quieto { Pose::Parado } else { l.pose };
     let cor = match l.tom { Tom::Normal => p.text, Tom::Vivo => p.accent, Tom::Ruim => p.danger };
     let falado = if l.alvo.is_empty() { l.verbo.clone() } else { format!("{} {}", l.verbo, l.alvo) };
     let tempo = s.kernel.slots.try_untracked(&RELOGIO).filter(|_| l.tempo).and_then(|r| {
