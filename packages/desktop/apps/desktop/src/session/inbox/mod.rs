@@ -1,5 +1,6 @@
 pub mod archive;
 pub mod branches;
+pub mod default_branch;
 pub mod model;
 pub mod moves;
 pub mod queue;

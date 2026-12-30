@@ -678,7 +678,7 @@ impl Server {
     }) }
 
     /// `worktree.create`: a new worktree of `project` from the checkout `from`, on `branch` or
-    /// the checkout's current one; returns its directory. The server runs the project's setup
+    /// the repository's default one; returns its directory. The server runs the project's setup
     /// script before it answers (often a dependency install), so this waits up to ten minutes.
     pub async fn create_worktree(&self, project: &str, from: &str, branch: Option<&str>) -> Result<String, WireError> {
         let mut body = serde_json::json!({ "projectID": project, "from": from });

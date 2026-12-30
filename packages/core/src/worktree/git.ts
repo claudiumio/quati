@@ -3,20 +3,24 @@ export * as WorktreeGit from "./git.js"
 import { Effect } from "effect"
 import { Worktree } from "@quati/schema/worktree"
 import { FSUtil } from "@quati/util/fs-util"
+import { AppProcess } from "@quati/util/process"
 import { Git } from "../git.js"
+import { VcsGitPlugin } from "../plugin/vcs/git.js"
 import { canonical, DirectoryUnavailableError } from "./directory.js"
 import type { Strategy } from "./strategies.js"
 
 export const make = Effect.gen(function* () {
   const fs = yield* FSUtil.Service
   const git = yield* Git.Service
+  const vcs = VcsGitPlugin.makeGit(yield* AppProcess.Service)
 
   return {
     id: Worktree.StrategyID.make("git"),
     create: Effect.fn("Worktree.Git.create")(function* (input) {
       const repository = yield* git.repo.discover(input.sourceDirectory)
       if (!repository) return yield* new DirectoryUnavailableError({ directory: input.sourceDirectory })
-      yield* git.worktree.create({ repository, directory: input.directory, ref: input.branch })
+      const ref = input.branch ?? (yield* vcs.startPoint(input.sourceDirectory))
+      yield* git.worktree.create({ repository, directory: input.directory, ref })
       return { directory: yield* canonical(fs, input.directory) }
     }),
     remove: Effect.fn("Worktree.Git.remove")(function* (input) {

@@ -354,6 +354,7 @@ fn prune_stale_asked(s: &mut App) {
 pub fn poll(s: &mut App, now: f64, tx: &mut Tx) -> bool {
     // Every poll comes here: the inbox is written only when an answered request leaves it.
     prune_stale_asked(s);
+    super::default_branch::poll(s);
     let (has_candidate, selected_dir, to_observe) = collect_branch_work(s);
     let archived = needs_archived(s) && load_archived(s, now, tx);
     if !has_candidate {

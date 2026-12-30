@@ -61,7 +61,15 @@ function worktreeLayer(
   workspaceID?: Workspace.ID,
 ) {
   return AppNodeBuilder.build(
-    LayerNode.group([Worktree.node, WorktreeStrategies.node, Git.node, FSUtil.node, Location.node, Global.node]),
+    LayerNode.group([
+      Worktree.node,
+      WorktreeStrategies.node,
+      Git.node,
+      FSUtil.node,
+      AppProcess.node,
+      Location.node,
+      Global.node,
+    ]),
     [
       Database.node.replace(Layer.succeed(Database.Service, database)),
       Bus.node.replace(Layer.succeed(Bus.Service, bus)),
@@ -226,6 +234,47 @@ describe.concurrent("Worktree", () => {
 
       expect(yield* stored(input.projectID)).toEqual([{ directory: input.sourceDirectory, strategy: null }])
       expect(yield* Effect.promise(() => Bun.file(target).exists())).toBe(false)
+    }),
+  )
+
+  it.live("starts from the default branch instead of the branch the checkout is on", () =>
+    Effect.gen(function* () {
+      const input = yield* setup()
+      const worktree = yield* fixtureWorktree()
+      const parent = abs(path.join(input.root.path, "bases"))
+      const commit = (message: string) =>
+        Effect.promise(async () => {
+          await $`git commit --allow-empty -m ${message}`.cwd(input.root.path).quiet()
+          return (await $`git rev-parse HEAD`.cwd(input.root.path).text()).trim()
+        })
+      const run = (...args: string[]) =>
+        Effect.promise(() => $`git ${args}`.cwd(input.root.path).quiet()).pipe(Effect.asVoid)
+      const base = Effect.fnUntraced(function* (name: string, branch?: string) {
+        const created = yield* worktree.create({ directory: parent, name, branch })
+        return (yield* Effect.promise(() => $`git rev-parse HEAD`.cwd(created.directory).text())).trim()
+      })
+
+      yield* run("checkout", "-B", "main")
+      const local = yield* commit("local main")
+      yield* run("checkout", "-b", "old-feature")
+      const feature = yield* commit("feature")
+      expect(yield* base("no-remote")).toBe(local)
+      expect(yield* base("chosen", "old-feature")).toBe(feature)
+
+      // The remote moved on and the local default branch is behind.
+      yield* run("checkout", "--detach", "main")
+      const remote = yield* commit("remote main")
+      yield* run("remote", "add", "origin", "https://example.com/team/repo.git")
+      yield* run("update-ref", "refs/remotes/origin/main", remote)
+      yield* run("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+      yield* run("checkout", "old-feature")
+      expect(yield* base("remote")).toBe(remote)
+
+      // Local commits on top of the remote are kept.
+      yield* run("checkout", "-B", "main", remote)
+      const ahead = yield* commit("not pushed")
+      yield* run("checkout", "old-feature")
+      expect(yield* base("ahead")).toBe(ahead)
     }),
   )
 

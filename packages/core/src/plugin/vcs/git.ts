@@ -205,7 +205,7 @@ const count = (value: string) => {
   return Number.isFinite(parsed) ? parsed : 0
 }
 
-function makeGit(proc: AppProcess.Interface, env?: Record<string, string>) {
+export function makeGit(proc: AppProcess.Interface, env?: Record<string, string>) {
   const run = Effect.fnUntraced(
     function* (args: string[], opts: { cwd: string; maxOutputBytes?: number }) {
       const result = yield* proc.run(
@@ -315,6 +315,16 @@ function makeGit(proc: AppProcess.Interface, env?: Record<string, string>) {
   const ancestor = Effect.fnUntraced(function* (cwd: string, commit: string, ref: string) {
     if (!/^[a-f0-9]{40,64}$/.test(commit)) return false
     return (yield* run(["merge-base", "--is-ancestor", commit, ref], { cwd })).exitCode === 0
+  })
+
+  /** Where new work starts: the default branch, whatever the checkout has checked out. */
+  const startPoint = Effect.fn("VcsGit.startPoint")(function* (cwd: string) {
+    const root = yield* defaultBranch(cwd)
+    const commit = root && (yield* resolve(cwd, root.ref))
+    if (!root || !commit) return
+    // A local default branch that already contains the remote one may hold commits not pushed yet.
+    const local = `refs/heads/${root.name}`
+    return (yield* ancestor(cwd, commit, local)) ? local : root.ref
   })
 
   const namedRef = Effect.fnUntraced(function* (cwd: string, input: string) {
@@ -509,6 +519,7 @@ function makeGit(proc: AppProcess.Interface, env?: Record<string, string>) {
     branches,
     base,
     defaultBranch,
+    startPoint,
     hasHead,
     mergeBase,
     status,
