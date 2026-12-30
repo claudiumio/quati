@@ -108,6 +108,25 @@ test("código inline preserva imagens, HTML, entidades e comentários", () => {
     expect(text).toContain("`![pixel](https://tracker.example/q.png)`");
 });
 
+test("imagem com código no alt continua sendo extraída", () => {
+    const blocks = markup.blocks("![saída de `bun test`](https://example.com/result.png)");
+    expect(blocks).toEqual([
+        {
+            kind: "images",
+            items: [{ src: "https://example.com/result.png", alt: "saída de `bun test`" }],
+        },
+    ]);
+});
+
+test("terminador de comentário HTML dentro de backticks ainda fecha o comentário", () => {
+    const blocks = markup.blocks("<!-- `-->`\n\nTexto visível.");
+    const text = blocks
+        .filter((block: any) => block.kind === "markdown")
+        .map((block: any) => block.source)
+        .join("\n");
+    expect(text).toContain("Texto visível.");
+});
+
 test("avatar GitHub sai do login e tira o sufixo de bot", () => {
     expect(markup.avatarURL("claudiumio")).toBe("https://github.com/claudiumio.png?size=64");
     expect(markup.avatarURL("quaticode[bot]")).toBe("https://github.com/quaticode.png?size=64");

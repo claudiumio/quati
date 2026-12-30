@@ -103,37 +103,53 @@ function stripComments(text) {
             continue;
         }
         let kept = "";
-        for (const part of splitInlineCode(line)) {
-            if (part.code) {
-                if (!comment) kept += part.text;
+        let index = 0;
+        while (index < line.length) {
+            if (comment) {
+                const end = line.indexOf("-->", index);
+                if (end === -1) break;
+                index = end + 3;
+                comment = false;
                 continue;
             }
-            let rest = part.text;
-            while (rest.length) {
-                if (comment) {
-                    const end = rest.indexOf("-->");
-                    if (end === -1) {
-                        rest = "";
-                        continue;
-                    }
-                    rest = rest.slice(end + 3);
-                    comment = false;
+            const commentStart = line.indexOf("<!--", index);
+            const tick = line.indexOf("`", index);
+            if (tick !== -1 && (commentStart === -1 || tick < commentStart)) {
+                const codeEnd = inlineCodeEnd(line, tick);
+                if (codeEnd !== -1) {
+                    kept += line.slice(index, codeEnd);
+                    index = codeEnd;
                     continue;
                 }
-                const start = rest.indexOf("<!--");
-                if (start === -1) {
-                    kept += rest;
-                    rest = "";
-                    continue;
-                }
-                kept += rest.slice(0, start);
-                rest = rest.slice(start + 4);
-                comment = true;
+                const run = /^`+/.exec(line.slice(tick))[0];
+                kept += line.slice(index, tick + run.length);
+                index = tick + run.length;
+                continue;
             }
+            if (commentStart === -1) {
+                kept += line.slice(index);
+                break;
+            }
+            kept += line.slice(index, commentStart);
+            index = commentStart + 4;
+            comment = true;
         }
         out.push(kept);
     }
     return out.join("\n");
+}
+
+function inlineCodeEnd(text, tick) {
+    const run = /^`+/.exec(text.slice(tick))[0];
+    let search = tick + run.length;
+    while (search < text.length) {
+        const next = text.indexOf("`", search);
+        if (next === -1) return -1;
+        const nextRun = /^`+/.exec(text.slice(next))[0];
+        if (nextRun.length === run.length) return next + run.length;
+        search = next + nextRun.length;
+    }
+    return -1;
 }
 
 // Splits a line into inline code spans and the Markdown text around them.
@@ -144,27 +160,16 @@ function splitInlineCode(text) {
     while (index < text.length) {
         const tick = text.indexOf("`", index);
         if (tick === -1) break;
-        const run = /^`+/.exec(text.slice(tick))[0];
-        let close = -1;
-        let search = tick + run.length;
-        while (search < text.length) {
-            const next = text.indexOf("`", search);
-            if (next === -1) break;
-            const nextRun = /^`+/.exec(text.slice(next))[0];
-            if (nextRun.length === run.length) {
-                close = next;
-                break;
-            }
-            search = next + nextRun.length;
-        }
-        if (close === -1) {
+        const end = inlineCodeEnd(text, tick);
+        if (end === -1) {
+            const run = /^`+/.exec(text.slice(tick))[0];
             index = tick + run.length;
             continue;
         }
         if (tick > start) parts.push({ code: false, text: text.slice(start, tick) });
-        parts.push({ code: true, text: text.slice(tick, close + run.length) });
-        index = close + run.length;
-        start = index;
+        parts.push({ code: true, text: text.slice(tick, end) });
+        index = end;
+        start = end;
     }
     if (start < text.length) parts.push({ code: false, text: text.slice(start) });
     return parts;
@@ -243,18 +248,19 @@ function markdownBlocks(text) {
 
 // Images leave the text: the host's Markdown cannot load them, the panel draws them.
 function takeImages(text) {
+    const masked = maskInlineCode(text);
     const items = [];
-    const rest = splitInlineCode(text).map((part) => {
-        if (part.code) return part.text;
-        return part.text
-            .replace(LINKED_IMAGE, "$1")
-            .replace(IMAGE, (_match, alt, src) => {
-                if (/^(?:javascript|vbscript):/i.test(src)) return "";
-                items.push({ src, alt: decodeEntities(alt).trim() });
-                return "";
+    const rest = masked.text
+        .replace(LINKED_IMAGE, "$1")
+        .replace(IMAGE, (_match, alt, src) => {
+            if (/^(?:javascript|vbscript):/i.test(src)) return "";
+            items.push({
+                src: masked.restore(src),
+                alt: masked.restore(decodeEntities(alt)).trim(),
             });
-    }).join("");
-    return { text: rest, items };
+            return "";
+        });
+    return { text: masked.restore(rest), items };
 }
 
 function htmlToMarkdown(text) {
