@@ -20,6 +20,12 @@ const HOME = "main";
 const PR = "pr-";
 const PR_URL = /^https:\/\/github\.com\/([A-Za-z0-9-]+\/[A-Za-z0-9_.-]+)\/pull\/[1-9]\d{0,9}(?:[/?#]|$)/;
 
+// How a thread's title keeps itself current: off, the pull request it follows, the agent's
+// latest work, or the pull request when there is one and the work otherwise.
+const TITLE_MODES = ["off", "pr", "work", "auto"];
+// The server waits for the title model while handling an empty-title PATCH.
+const TITLE_TIMEOUT_S = 120;
+
 function prRepo(pr) {
     const match = pr?.url ? PR_URL.exec(pr.url) : null;
     return match ? match[1] : "";
@@ -54,9 +60,12 @@ module.exports = function conversation(ctx, env) {
     const Composer = ctx.GetService("Composer");
     const System = ctx.GetService("System");
     const Store = ctx.GetService("Store");
+    const Dialog = ctx.GetService("Dialog");
     // The pull request this conversation follows. `null` follows the branch, a stored pull
     // request pins another one, as a review of a branch that isn't checked out.
     const linked = Store.SessionValue("linked", { pr: null });
+    // How each thread's title follows a pull request or the agent's work; absent is "off".
+    const titleMode = Store.SessionValue("titleMode", "off");
     let branch = null;
     // The pinned pull request's own answer, on the same clock as the branch's.
     let pin = null;
@@ -66,6 +75,7 @@ module.exports = function conversation(ctx, env) {
     linked.Changed.Connect(() => {
         changed.Fire();
         refreshBadges();
+        syncTitles();
     });
     // One view per tab, holding the folder it was read in: its route, loading state and diff.
     const tabs = new Map();
@@ -80,6 +90,11 @@ module.exports = function conversation(ctx, env) {
     let badgeRefreshTimer = null;
     let tabTimer = null;
     let focused = true;
+    // Title writes waiting for the server: the text a thread's title was last asked to become,
+    // whether its generation is running, and the title each thread had when its run started.
+    const pendingTitles = new Map(); // sessionId -> title being written
+    const regenerating = new Set(); // sessionId whose title is being generated
+    const startedTitles = new Map(); // sessionId -> title when its execution started
     env.ligado.Changed.Connect(() => {
         if (!env.ligado.Get()) {
             tabs.clear();
@@ -93,6 +108,7 @@ module.exports = function conversation(ctx, env) {
         }
         changed.Fire();
         refreshBadges();
+        syncTitles();
     });
 
     // The sidebar shows the pull request each thread follows: the pinned one or the branch's.
@@ -109,7 +125,10 @@ module.exports = function conversation(ctx, env) {
     }
 
     function refreshBadges() {
-        if (typeof Sessions.SetOwner !== "function") return;
+        if (typeof Sessions.SetOwner !== "function") {
+            syncTitles();
+            return;
+        }
         const rows = env.ligado.Get() ? badgeSessions() : [];
         const wanted = new Map();
         for (const session of rows) {
@@ -128,7 +147,127 @@ module.exports = function conversation(ctx, env) {
             Sessions.SetOwner(id, { badge, icon: "pull-request" });
             publishedBadges.set(id, badge);
         }
+        syncTitles();
         scheduleBadgeRefresh();
+    }
+
+    // The session a title write targets: a root thread of the app's own server.
+    function titleSession(session) {
+        return session != null && session.serverId === "local" && !!session.directory && !session.parentId;
+    }
+
+    function sessionOf(id) {
+        if (typeof Sessions.Get !== "function") return null;
+        return Sessions.Get(id, "local") || Sessions.Get(id);
+    }
+
+    function modeOf(id) {
+        const mode = titleMode.Get(id);
+        return TITLE_MODES.includes(mode) ? mode : "off";
+    }
+
+    // The pull request that names this thread: its pinned one, else the branch's cached answer.
+    function prOf(session) {
+        if (!env.ligado.Get()) return null;
+        const pinned = followed(session);
+        if (pinned?.number) return pinned;
+        return badgeDirs.get(session.directory)?.pr ?? null;
+    }
+
+    function followsPr(session, mode) {
+        return env.ligado.Get() && (mode === "pr" || mode === "auto") && !!prOf(session)?.title;
+    }
+
+    function followsWork(session, mode) {
+        if (mode === "work") return true;
+        return mode === "auto" && !(env.ligado.Get() && prOf(session)?.title);
+    }
+
+    function titlePath(id) {
+        return `/api/session/${Server.EncodeUri(id)}`;
+    }
+
+    // Sets a thread's title, skipping one it already has and coalescing a repeated ask.
+    function writeTitle(session, title) {
+        if (!titleSession(session) || typeof title !== "string" || !title) return;
+        if (session.title === title) return;
+        if (pendingTitles.get(session.id) === title) return;
+        pendingTitles.set(session.id, title);
+        task.spawn(async () => {
+            try {
+                await Server.RequestAsync("PATCH", titlePath(session.id), { title }, {
+                    server: "local",
+                    timeout: 30,
+                });
+            } catch {
+                // The next session event or pull request refresh asks again.
+            }
+            if (pendingTitles.get(session.id) === title) pendingTitles.delete(session.id);
+        });
+    }
+
+    // Asks the server to name the thread from its conversation; the server answers once the
+    // title model is done, so only one generation per thread is in flight.
+    function regenerateTitle(id) {
+        if (regenerating.has(id)) return;
+        regenerating.add(id);
+        task.spawn(async () => {
+            try {
+                await Server.RequestAsync("PATCH", titlePath(id), { title: "" }, {
+                    server: "local",
+                    timeout: TITLE_TIMEOUT_S,
+                });
+            } catch {
+                // A failed generation leaves the current title in place.
+            }
+            regenerating.delete(id);
+        });
+    }
+
+    // Keeps every local root thread's title on its pull request when its mode asks for it.
+    function syncTitles() {
+        if (typeof Sessions.List !== "function") return;
+        for (const session of badgeSessions()) {
+            const mode = modeOf(session.id);
+            if (!followsPr(session, mode)) continue;
+            writeTitle(session, prOf(session)?.title);
+        }
+    }
+
+    function applyTitleMode(sessionId, mode) {
+        const session = sessionOf(sessionId);
+        if (!titleSession(session) || mode === "off") return;
+        if (followsPr(session, mode)) {
+            writeTitle(session, prOf(session)?.title);
+            return;
+        }
+        if (env.ligado.Get() && (mode === "pr" || mode === "auto")) {
+            // The branch's pull request has not been read yet: it applies once the badge refresh
+            // answers. Automatic threads still follow the work meanwhile.
+            queueBranchBadge(session.directory);
+            if (mode === "auto") regenerateTitle(session.id);
+            return;
+        }
+        if (followsWork(session, mode)) regenerateTitle(session.id);
+    }
+
+    async function chooseTitleMode(sessionId) {
+        const session = sessionOf(sessionId);
+        if (!titleSession(session)) return;
+        const current = modeOf(session.id);
+        const picked = await Dialog.SelectAsync({
+            title: I18n.T("titleMode.title"),
+            body: I18n.T("titleMode.body"),
+            value: current,
+            options: TITLE_MODES.map((mode) => ({
+                value: mode,
+                label: I18n.T(`titleMode.option.${mode}.label`),
+                description: I18n.T(`titleMode.option.${mode}.description`),
+            })),
+        });
+        if (picked == null || !TITLE_MODES.includes(picked) || picked === modeOf(session.id)) return;
+        titleMode.Set(session.id, picked);
+        applyTitleMode(session.id, picked);
     }
 
     function queueBranchBadge(directory) {
@@ -169,6 +308,7 @@ module.exports = function conversation(ctx, env) {
         badgeTimer = task.delay(0.25, () => {
             badgeTimer = null;
             refreshBadges();
+            syncTitles();
         });
     }
 
@@ -352,6 +492,8 @@ module.exports = function conversation(ctx, env) {
                 if (typeof Sessions.SetOwner === "function") {
                     badgeDirs.set(request.directory, { loading: false, pr, at: Date.now() });
                     refreshBadges();
+                } else {
+                    syncTitles();
                 }
                 changed.Fire();
             });
@@ -736,6 +878,68 @@ module.exports = function conversation(ctx, env) {
         },
     });
 
+    if (typeof titleMode.Changed?.Connect === "function") {
+        titleMode.Changed.Connect(() => {
+            changed.Fire();
+            scheduleBadges();
+        });
+    }
+
+    // A thread whose title follows the agent's work gets a new title after each completed run;
+    // the first run is left to the server's own naming of an untitled thread.
+    if (typeof Server.OnEvent === "function") {
+        const execution = Server.OnEvent("session.execution.", { server: "local" });
+        if (typeof execution?.Connect === "function") {
+            execution.Connect((event) => {
+                const id = event?.data?.sessionID;
+                if (typeof id !== "string" || !id) return;
+                if (event.type === "session.execution.started") {
+                    const session = sessionOf(id);
+                    if (session) startedTitles.set(id, session.title ?? "");
+                    return;
+                }
+                if (event.type === "session.execution.succeeded") {
+                    const started = startedTitles.has(id) ? startedTitles.get(id) : sessionOf(id)?.title;
+                    startedTitles.delete(id);
+                    const session = sessionOf(id);
+                    if (!titleSession(session)) return;
+                    const mode = modeOf(id);
+                    if (!followsWork(session, mode)) return;
+                    if (typeof started !== "string" || started.trim() === "") return;
+                    regenerateTitle(id);
+                    return;
+                }
+                if (event.type === "session.execution.failed" || event.type === "session.execution.interrupted") {
+                    startedTitles.delete(id);
+                }
+            });
+        }
+    }
+
+    ctx.AddMenuItem({
+        menu: "session.row",
+        id: "titleMode",
+        title: I18n.T("titleMode.menu"),
+        order: 20,
+        when(sid) {
+            return !!sid && titleSession(sessionOf(sid));
+        },
+        run(sid) {
+            if (sid) chooseTitleMode(sid).catch(() => {});
+        },
+    });
+
+    ctx.AddCommand({
+        id: "titleMode",
+        title: I18n.T("titleMode.command"),
+        section: "session",
+        requiresSession: true,
+        run() {
+            const session = Sessions.Routed();
+            if (session && titleSession(session)) chooseTitleMode(session.id).catch(() => {});
+        },
+    });
+
     if (typeof Sessions.Changed?.Connect === "function") Sessions.Changed.Connect(scheduleBadges);
     // The routed session is the only strip on screen, and its signal carries its folder: a moved
     // session forgets its tabs right away, whether or not this host draws owner badges.
@@ -746,4 +950,5 @@ module.exports = function conversation(ctx, env) {
         });
     }
     if (typeof Sessions.SetOwner === "function") refreshBadges();
+    syncTitles();
 };

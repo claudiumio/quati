@@ -95,8 +95,11 @@ test("os PRs ficam na barra lateral direita, sem UI de PR na esquerda", () => {
     expect(app.slots.find((slot) => slot.id === "badges").render()).toBeNull();
     expect(app.slots.some((slot) => slot.at === "sidebar.footer")).toBe(false);
     expect(app.links.map((link) => link.id)).toEqual(["pull"]);
-    expect(app.menus.map((menu) => [menu.menu, menu.id])).toEqual([["session.panel", "open"]]);
-    expect(app.commands.map((command) => command.id)).toEqual(["open"]);
+    expect(app.menus.map((menu) => [menu.menu, menu.id])).toEqual([
+        ["session.panel", "open"],
+        ["session.row", "titleMode"],
+    ]);
+    expect(app.commands.map((command) => command.id)).toEqual(["open", "titleMode"]);
     expect(app.titlebars).toEqual([]);
     expect(app.popovers).toEqual([]);
     expect(app.dialogs).toEqual([]);

@@ -4,7 +4,7 @@ name = "Pull requests"
 version = "0.1.0"
 contract = "1.25"
 capabilities = ["process"]
-description = "The project's pull requests in the right sidebar's Pull requests tab, each one in a tab of its own, read with the GitHub CLI"
+description = "The project's pull requests in the right sidebar's Pull requests tab, each one in a tab of its own, read with the GitHub CLI, and thread titles that follow a pull request or the agent's work"
 
 [[stores]]
 name = "ligado"
@@ -12,4 +12,8 @@ scope = "global"
 
 [[stores]]
 name = "linked"
+scope = "session"
+
+[[stores]]
+name = "titleMode"
 scope = "session"
