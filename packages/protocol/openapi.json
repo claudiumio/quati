@@ -1622,6 +1622,16 @@
               "$ref": "#/components/schemas/Session.ID"
             },
             "required": true
+          },
+          {
+            "name": "experimental.worktree",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["true", "false"]
+            },
+            "required": false,
+            "description": "Experimental: may change without compatibility guarantees. Whether to also delete the session's worktree once no other session, automation (paused ones too) or terminal uses it. Omitted, the worktree is kept."
           }
         ],
         "security": [],
@@ -18220,6 +18230,98 @@
         }
       }
     },
+    "/api/experimental/worktree/cleanup": {
+      "get": {
+        "tags": ["worktree"],
+        "operationId": "experimental.worktree.cleanup.get",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Worktree.CleanupSettings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Worktree.CleanupSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Experimental: may change without compatibility guarantees. Return when Quati deletes unused worktrees by itself.",
+        "summary": "Get worktree cleanup settings"
+      },
+      "put": {
+        "tags": ["worktree"],
+        "operationId": "experimental.worktree.cleanup.update",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Worktree.CleanupSettings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Worktree.CleanupSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Experimental: may change without compatibility guarantees. Choose when Quati deletes unused worktrees by itself. It only deletes git worktrees Quati created in the project's worktree folder, and keeps those with uncommitted changes, commits on no branch, or active or paused automations.",
+        "summary": "Update worktree cleanup settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Worktree.CleanupSettings"
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
     "/api/vcs/init": {
       "post": {
         "tags": ["vcs"],
@@ -21762,6 +21864,12 @@
                 "type": "boolean"
               },
               "mcp_apps": {
+                "type": "boolean"
+              },
+              "tool_loop_guard": {
+                "type": "boolean"
+              },
+              "mcp_authenticate": {
                 "type": "boolean"
               },
               "no_project": {
@@ -32999,6 +33107,30 @@
       "Workspace.ID": {
         "type": "string",
         "pattern": "^wrk_[A-Za-z0-9_-]+$"
+      },
+      "Worktree.CleanupSettings": {
+        "type": "object",
+        "properties": {
+          "inactiveDays": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 3650
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Delete worktrees with no session activity for this many days. Null never does."
+          },
+          "onSessionDelete": {
+            "type": "boolean",
+            "description": "Whether clients should offer to delete a session's worktree along with it by default. The server only deletes it when the request asks."
+          }
+        },
+        "required": ["inactiveDays", "onSessionDelete"],
+        "additionalProperties": false
       },
       "Worktree.CreateInput": {
         "type": "object",

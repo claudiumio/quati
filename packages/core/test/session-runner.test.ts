@@ -6716,6 +6716,91 @@ describe("SessionRunnerLLM", () => {
     ])
   })
 
+  const loopWarnings = (request: LLMRequest | undefined) =>
+    request?.messages.filter((message) => JSON.stringify(message.content).includes("repeat the same calls")).length
+
+  scenario("warns about repeated tool calls, stops the turn, and starts over on a new message", function* (s) {
+    s.experimental = new ConfigExperimental.Info({ tool_loop_guard: true })
+    let count = 0
+    yield* s.llm.serve(() => TestLLM.toolCall(`call-${++count}`, "echo", { text: "same" }))
+
+    expect(yield* s.runPrompt("Loop").pipe(Effect.flip)).toMatchObject({ error: { type: "tool-loop" } })
+    expect(s.executions).toHaveLength(25)
+    expect(s.requests).toHaveLength(25)
+    expect(loopWarnings(s.requests[2])).toBe(0)
+    expect(loopWarnings(s.requests[3])).toBe(1)
+    expect(loopWarnings(s.requests[24])).toBe(1)
+
+    yield* s.llm.serve(() => TestLLM.text("Done", "done"))
+    yield* s.runPrompt("Try something else")
+    expect(s.requests).toHaveLength(26)
+  })
+
+  scenario("counts repeated tool calls across a compaction", function* (s) {
+    s.experimental = new ConfigExperimental.Info({ tool_loop_guard: true })
+    s.currentModel = recoveryModel
+    let count = 0
+    let compacted = false
+    yield* s.llm.serve((request) => {
+      if (userTexts(request).at(-1)?.includes("Summarize only what the user")) {
+        compacted = true
+        return TestLLM.text("## Objective\n- Loop", "summary")
+      }
+      if (count === 10 && !compacted) return TestLLM.failAfter(contextOverflow("prompt too long"))
+      return TestLLM.toolCall(`call-${++count}`, "echo", { text: "same" })
+    })
+
+    expect(yield* s.runPrompt("Loop").pipe(Effect.flip)).toMatchObject({ error: { type: "tool-loop" } })
+    expect(compacted).toBe(true)
+    expect(s.executions).toHaveLength(25)
+  })
+
+  scenario("does not count tool calls from turns that already ended", function* (s) {
+    s.experimental = new ConfigExperimental.Info({ tool_loop_guard: true })
+    let count = 0
+    yield* s.llm.serve(() =>
+      ++count % 2 === 0 ? TestLLM.text("Done", `done-${count}`) : TestLLM.toolCall(`call-${count}`, "echo", { text: "same" }),
+    )
+
+    yield* Effect.forEach(
+      Array.from({ length: 30 }, (_, index) => index),
+      (index) =>
+        Effect.gen(function* () {
+          yield* s.session.synthetic({ sessionID, text: `Scheduled run ${index}`, resume: false })
+          yield* s.resume
+          yield* s.bus.publish(SessionEvent.Execution.Succeeded, { sessionID })
+        }),
+    )
+    expect(s.executions).toHaveLength(30)
+    expect(loopWarnings(s.requests.at(-1))).toBe(0)
+  })
+
+  scenario("warns about a repeated cycle of tool calls but not about varied ones", function* (s) {
+    s.experimental = new ConfigExperimental.Info({ tool_loop_guard: true })
+    const inputs = ["a", "b", "c", "d", "a", "b", "a", "b", "a", "b"]
+    let count = 0
+    yield* s.llm.serve(() => {
+      const text = inputs[count++]
+      return text === undefined ? TestLLM.text("Done", "done") : TestLLM.toolCall(`call-${count}`, "echo", { text })
+    })
+
+    yield* s.runPrompt("Alternate")
+    expect(s.executions).toEqual(inputs)
+    expect(s.requests.map(loopWarnings)).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1])
+  })
+
+  scenario("leaves repeated tool calls alone without the loop guard", function* (s) {
+    s.experimental = new ConfigExperimental.Info({ tool_loop_guard: false })
+    let count = 0
+    yield* s.llm.serve(() =>
+      ++count > 30 ? TestLLM.text("Done", "done") : TestLLM.toolCall(`call-${count}`, "echo", { text: "same" }),
+    )
+
+    yield* s.runPrompt("Poll")
+    expect(s.executions).toHaveLength(30)
+    expect(loopWarnings(s.requests.at(-1))).toBe(0)
+  })
+
   scenario("forces a text response on an agent's configured final step", function* (s) {
     const agents = yield* Agent.Service
     yield* agents.transform((editor) =>

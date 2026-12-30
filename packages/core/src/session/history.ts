@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, lt, or, sql } from "drizzle-orm"
+import { and, asc, desc, eq, gt, gte, inArray, lt, or, sql } from "drizzle-orm"
 import { Message } from "@quati/ai/effect"
 import { Effect, Option, Schema, SchemaGetter } from "effect"
 import type { Credential } from "@quati/schema/credential"
@@ -437,6 +437,40 @@ export const incompleteAssistants = Effect.fn("SessionHistory.incompleteAssistan
     .all()
     .pipe(Effect.orDie)
   return yield* decodeMessageRows(db, rows)
+})
+
+/**
+ * The current turn's latest assistant messages, oldest first. Unlike the runner's history it does not stop at a
+ * compaction, and it leaves media as refs.
+ */
+export const recentSteps = Effect.fn("SessionHistory.recentSteps")(function* (
+  db: DatabaseService,
+  sessionID: SessionSchema.ID,
+  limit: number,
+) {
+  const start = yield* db
+    .select({ seq: SessionMessageTable.seq })
+    .from(SessionMessageTable)
+    .where(and(eq(SessionMessageTable.session_id, sessionID), inArray(SessionMessageTable.type, ["user", "idle"])))
+    .orderBy(desc(SessionMessageTable.seq))
+    .limit(1)
+    .get()
+    .pipe(Effect.orDie)
+  const rows = yield* db
+    .select()
+    .from(SessionMessageTable)
+    .where(
+      and(
+        eq(SessionMessageTable.session_id, sessionID),
+        eq(SessionMessageTable.type, "assistant"),
+        start ? gt(SessionMessageTable.seq, start.seq) : undefined,
+      ),
+    )
+    .orderBy(desc(SessionMessageTable.seq))
+    .limit(limit)
+    .all()
+    .pipe(Effect.orDie)
+  return yield* Effect.forEach(yield* withParts(db, rows.toReversed()), decodeMessageRow, { concurrency: 1 })
 })
 
 /** The latest completed compaction, only if no assistant message has followed it. */
