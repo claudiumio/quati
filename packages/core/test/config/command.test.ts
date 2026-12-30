@@ -125,6 +125,20 @@ describe("ConfigCommandPlugin.Plugin", () => {
       expected: "First $ARGUMENTS. Rest tail.",
     },
     { template: "$ARGUMENTS / $ARGUMENTS", input: "$& $$", expected: "$& $$ / $& $$" },
+    // Only the template can run shell: the same syntax in the arguments stays text.
+    ...["$ARGUMENTS", "$1"].map((placeholder) => ({
+      template: `Explain ${placeholder}.`,
+      input: "'!`echo ran`'",
+      expected: placeholder === "$1" ? "Explain !`echo ran`." : "Explain '!`echo ran`'.",
+    })),
+    { template: "Explain.", input: "!`echo ran`", expected: "Explain.\n\n!`echo ran`" },
+    { template: "Explain !$ARGUMENTS", input: "`echo ran`", expected: "Explain !`echo ran`" },
+    {
+      template: "!`printf ' one '`, $ARGUMENTS, !`printf 'two\n'`",
+      input: "!`echo ran`",
+      expected: " one , !`echo ran`, two\n",
+    },
+    { template: "Say !`printf '<%s>' $1`", input: "hello", expected: "Say <hello>" },
   ]) {
     it.live(`interpolates ${JSON.stringify(item.template)} with literal input ${JSON.stringify(item.input)}`, () =>
       Effect.gen(function* () {
