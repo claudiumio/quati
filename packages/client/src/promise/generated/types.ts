@@ -3733,6 +3733,15 @@ export type MessageNotFoundError = {
 export const isMessageNotFoundError = (value: unknown): value is MessageNotFoundError =>
   typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "MessageNotFoundError"
 
+export type ModelNotFoundError = {
+  readonly _tag: "ModelNotFoundError"
+  readonly providerID: string
+  readonly modelID: string
+  readonly message: string
+}
+export const isModelNotFoundError = (value: unknown): value is ModelNotFoundError =>
+  typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "ModelNotFoundError"
+
 export type ConflictError = {
   readonly _tag: "ConflictError"
   readonly message: string
@@ -3824,15 +3833,6 @@ export type ProviderNotFoundError = {
 }
 export const isProviderNotFoundError = (value: unknown): value is ProviderNotFoundError =>
   typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "ProviderNotFoundError"
-
-export type ModelNotFoundError = {
-  readonly _tag: "ModelNotFoundError"
-  readonly providerID: string
-  readonly modelID: string
-  readonly message: string
-}
-export const isModelNotFoundError = (value: unknown): value is ModelNotFoundError =>
-  typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "ModelNotFoundError"
 
 export type UnsupportedModelError = {
   readonly _tag: "UnsupportedModelError"

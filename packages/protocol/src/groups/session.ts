@@ -17,6 +17,7 @@ import { HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware, HttpApiSchema, OpenAp
 import {
   ConflictError,
   LocationNotFoundError,
+  AgentNotFoundError,
   CommandExecutionError,
   CommandNotFoundError,
   FormAlreadySettledError,
@@ -25,6 +26,7 @@ import {
   InvalidCursorError,
   InvalidRequestError,
   MessageNotFoundError,
+  ModelNotFoundError,
   ServiceUnavailableError,
   SessionBusyError,
   SessionNotFoundError,
@@ -327,28 +329,32 @@ export const makeSessionGroup = <I extends HttpApiMiddleware.AnyId, S, FormI ext
         params: { sessionID: Session.ID },
         payload: Schema.Struct({ agent: Agent.ID }),
         success: HttpApiSchema.NoContent,
-        error: SessionNotFoundError,
-      }).annotateMerge(
-        OpenApi.annotations({
-          identifier: "session.switchAgent",
-          summary: "Switch session agent",
-          description: "Change the agent the session uses from its next model call on.",
-        }),
-      ),
+        error: [SessionNotFoundError, AgentNotFoundError],
+      })
+        .middleware(sessionLocationMiddleware)
+        .annotateMerge(
+          OpenApi.annotations({
+            identifier: "session.switchAgent",
+            summary: "Switch session agent",
+            description: "Change the agent the session uses from its next model call on.",
+          }),
+        ),
     )
     .add(
       HttpApiEndpoint.post("session.switchModel", "/api/session/:sessionID/model", {
         params: { sessionID: Session.ID },
         payload: Schema.Struct({ model: Model.Ref }),
         success: HttpApiSchema.NoContent,
-        error: SessionNotFoundError,
-      }).annotateMerge(
-        OpenApi.annotations({
-          identifier: "session.switchModel",
-          summary: "Switch session model",
-          description: "Change the model the session uses from its next model call on.",
-        }),
-      ),
+        error: [SessionNotFoundError, ModelNotFoundError, InvalidRequestError],
+      })
+        .middleware(sessionLocationMiddleware)
+        .annotateMerge(
+          OpenApi.annotations({
+            identifier: "session.switchModel",
+            summary: "Switch session model",
+            description: "Change the model the session uses from its next model call on.",
+          }),
+        ),
     )
     .add(
       HttpApiEndpoint.patch("session.update", "/api/session/:sessionID", {
