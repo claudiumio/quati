@@ -3,48 +3,48 @@
   "app": "quati",
   "artifact": "desktop-rune",
   "channel": "dev",
-  "sequence": 7201,
-  "commit": "bded15fcba07a985d03d07cf507fda86ec4629f5",
+  "sequence": 7701,
+  "commit": "bb788b6c083f6092a272e7ba053fcb9b7d1af125",
   "release": {
-    "version": "0.0.0-dev-72",
+    "version": "0.0.0-dev-77",
     "rollout_percent": 100,
-    "notes": "## What changed\n\nAutomatic development build from `main` at `bded15f` — Merge pull request #99 from claudiumio/eco-reasoning.\n\n- **fix(core): cap inferred reasoning efforts of economy tiers at high** — fix(core): cap inferred reasoning efforts of economy tiers at high ([#99](https://github.com/claudiumio/quati/pull/99))\n\n### Merged pull requests\n\n- [#99](https://github.com/claudiumio/quati/pull/99) — fix(core): cap inferred reasoning efforts of economy tiers at high (@claudiumio)\n",
+    "notes": "## What changed\n\nAutomatic development build from `main` at `bb788b6` — Merge pull request #45 from claudiumio/shell-context-index.\n\n- **feat(core): index oversized tool output for search** — feat(core): index oversized tool output for search ([#42](https://github.com/claudiumio/quati/pull/42))\n- **feat(core): wire shell output to context index search** — feat(core): wire shell output to context index search ([#45](https://github.com/claudiumio/quati/pull/45))\n- **fix(tui): keep prompt history across terminals** — fix(tui): keep prompt history across terminals ([#61](https://github.com/claudiumio/quati/pull/61))\n- **fix(tui): keep pasted text after C1 control characters** — fix(tui): keep pasted text after C1 control characters ([#63](https://github.com/claudiumio/quati/pull/63))\n- **fix(tui): use Quati prefix in terminal title** — fix(tui): use Quati prefix in terminal title ([#80](https://github.com/claudiumio/quati/pull/80))\n\n### Merged pull requests\n\n- [#42](https://github.com/claudiumio/quati/pull/42) — feat(core): index oversized tool output for search (@claudiumio)\n- [#45](https://github.com/claudiumio/quati/pull/45) — feat(core): wire shell output to context index search (@claudiumio)\n- [#61](https://github.com/claudiumio/quati/pull/61) — fix(tui): keep prompt history across terminals (@claudiumio)\n- [#63](https://github.com/claudiumio/quati/pull/63) — fix(tui): keep pasted text after C1 control characters (@claudiumio)\n- [#80](https://github.com/claudiumio/quati/pull/80) — fix(tui): use Quati prefix in terminal title (@claudiumio)\n",
     "targets": {
       "macos-arm64": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-72-macos-arm64.zip",
-        "size": 189958426,
-        "sha256": "aab688aa0349f9dd5b7ca930ae1cb4705786ca326049f585f5222c90547f4022",
-        "signature": "TIaKbTqND6CDD7uY1VsUZos3Vr9ZFnGX2yhTwsWMnh5AO84KP4lmHDZfu/dQK4yIRcLYbW/Xuc3F/hnHGGw1CQ=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-77-macos-arm64.zip",
+        "size": 190032119,
+        "sha256": "981229852529fd4dd09914693068b92009d42286613f1516ccddc3cceb6bae96",
+        "signature": "4QX/eOQehOC912EpoMUonAtKLrSMAED9MjdidS89BJzNSIQMhUHHrCHyRVcCUtB5z3C4U9Jw35bSRsrs6LSfCg=="
       },
       "macos-arm64-dmg": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-72-macos-arm64.dmg",
-        "size": 142811619,
-        "sha256": "6ce4115161b8ed77ce673c2d9eff774560bc2b1ba036de83525ea96735959c7c",
-        "signature": "B5ZmJsnSUfDad8Y9QDPjFFIEVvQ/VH90RIgk7OCqvJkSUosOOBZuBHhWVR7MXg3jecfy7dhIkJ+117d3+t2XBg=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-77-macos-arm64.dmg",
+        "size": 142854931,
+        "sha256": "537bd2d1d32d88d22e7710edf36f1d1a1f157f7e126785c51a48b33f023e805c",
+        "signature": "3ownMwCQXcDqFH5KCpKf5uyp5F/p17G9JojZyTn8JaYE1TBbr6IMQLBJr4+Yc65o2Byu4EpOWDNxO7JCLuEODg=="
       },
       "windows-x64": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-72-windows-x64.zip",
-        "size": 209185874,
-        "sha256": "6baecba2a4a1da7ad92529290e244d554fc0af577bb326de38f7096511f7ea63",
-        "signature": "AABesSfq44/Q74b2NHl0Fw3JVtN9xInbc3IVOYibpNuMpup3v21jLL60Y3uaA+viKYAXQufh2mmWX1ZCfWhABQ=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-77-windows-x64.zip",
+        "size": 209252902,
+        "sha256": "fcaaf8877cdd0a0e8943f654eaa0dd91181368ca0fcb11c6db6a650392a1a353",
+        "signature": "fB5NRAdVCoR1DACbHBox2CYGjp/tnjqfjPcmuncLO9ga+nKlfBserut1dM0qHb6ld3a87UNda42bNy8A82y+CQ=="
       },
       "windows-x64-setup": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-72-windows-x64-setup.exe",
-        "size": 210240512,
-        "sha256": "0a35af5ae8a3e0681db1b30cc254f369275228d08a66b4204c2cfb0887cf023c",
-        "signature": "1wzxa6ZZo8S0FxmAccRQT5XKytsfbKrB6qrCyo79PRORNGuPxzgpKR+SJOHKW8SoaV2H5Y84BEbpavPNhudcCQ=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-77-windows-x64-setup.exe",
+        "size": 210307584,
+        "sha256": "b3ef422b6606e15ab37971e8a3c9bab465ca4f7700b8481b22ba217e9ad5781b",
+        "signature": "r0tXPMGYThZzeHCQB0kVrzUFEJIrd1So4d+he7Qk+WUnhZBzs5L4b1qJrFkgRzpcy0jepqSm89Tm2Wub9TQxBg=="
       },
       "linux-x64-appimage": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-72-linux-x64.AppImage",
-        "size": 191199736,
-        "sha256": "a24eac67116295e2dcc546f48409637a162b88d17849990baa720ad9ca3b0f79",
-        "signature": "wBEq9lh50QN4o+i8dbpv/JF9I/kGMbRuISEszojXm8tiEKC+8yRuY/xv5KnKMvcnMzWGQ59PE/sjgX3D2MCkDg=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-77-linux-x64.AppImage",
+        "size": 191289848,
+        "sha256": "14c3198b5587a782af977119b33f03b0bd17c474d43f108cbd81c71d58949746",
+        "signature": "+fxyq5ZRtB00EWyVX2CRnaaldfdpFA8x85KZZURutiNUn9mq8OjM50MCg8pVwRJ4ywyb3JfmwKlPTMu4D31PAg=="
       },
       "linux-x64-deb": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-72-linux-x64.deb",
-        "size": 151335660,
-        "sha256": "49e37716f8e5c33cf5535068f8db65761798a0f6d09efac8f2fec128fe0ee81e",
-        "signature": "z60HcOz6qQuBWB7rHCAoDPVzujt/wGgPXbC/dZXcZCeGfLFMk7Vb70GQP79V6zuaOqxHtRJYqJp0iIw9HEvaDA=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-77-linux-x64.deb",
+        "size": 151364348,
+        "sha256": "f547f827838c5df8bdc2fa5bb71285598944ed83b8ca2ff3c9d8f981191dafbe",
+        "signature": "nhOZ34lflK3XZLAMieLEBjNoTKU3asZ0pmmGovXF6koxHVh5FdyzeXmG0dAbC2EdSzjXIDnLYLGw6UGQ11fcAA=="
       }
     }
   }
