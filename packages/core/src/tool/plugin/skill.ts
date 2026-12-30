@@ -4,6 +4,8 @@ import type { Context } from "@quati/plugin/effect/plugin"
 import { SystemPart, ToolFailure } from "@quati/ai/effect"
 import { Effect, Option, Schema, Stream } from "effect"
 import { FSUtil } from "@quati/util/fs-util"
+import { ContextIndex } from "../../context-index/service.js"
+import { ContextIndexSkill } from "../../context-index/skill.js"
 import { Flag } from "../../flag.js"
 import { Skill } from "../../skill.js"
 import { SkillSearch } from "../../skill/search.js"
@@ -65,6 +67,7 @@ export const Plugin = {
     const fs = yield* FSUtil.Service
     const skills = yield* Skill.Service
     const permission = yield* Permission.Service
+    const index = yield* ContextIndex.Service
     const flags = yield* Flag.Service
     const sessions = yield* Effect.serviceOption(Session.Service)
 
@@ -77,7 +80,10 @@ export const Plugin = {
         : { source: { type: "tool" as const, messageID: context.messageID, id: context.id } }),
     })
 
-    const visible = Effect.fnUntraced(function* (skill: Skill.Info, context: Pick<Tool.Context, "sessionID" | "agent">) {
+    const visible = Effect.fnUntraced(function* (
+      skill: Skill.Info,
+      context: Pick<Tool.Context, "sessionID" | "agent">,
+    ) {
       const approval = yield* skills.approval(skill.id)
       return yield* permission
         .assertNotDenied(
@@ -118,11 +124,15 @@ export const Plugin = {
           { action: name, resources: approval.resources, save: approval.save, ...invocation(context) },
           { aliases: approval.aliases },
         )
+        const body = yield* skills.instructions(skill.id)
         const { directory, output: content } = yield* Skill.prepare(
           fs,
-          { ...skill, content: yield* skills.instructions(skill.id) },
+          { ...skill, content: body },
           yield* skills.files(skill.id),
         )
+        if (flags.current().context_index.enabled) {
+          yield* ContextIndexSkill.capture({ index, skill, content: body, approval }).pipe(Effect.asVoid)
+        }
         return {
           output: { directory, content },
           content,
@@ -194,7 +204,9 @@ export const Plugin = {
           if (suggestions.length > 0) return
           const available = yield* Stream.fromIterable(SkillSearch.eligible(all), { chunkSize: 1 }).pipe(
             Stream.filterEffect((skill) =>
-              visible(skill, { sessionID: event.sessionID, agent: event.agent }).pipe(Effect.orElseSucceed(() => false)),
+              visible(skill, { sessionID: event.sessionID, agent: event.agent }).pipe(
+                Effect.orElseSucceed(() => false),
+              ),
             ),
             Stream.take(1),
             Stream.runCollect,

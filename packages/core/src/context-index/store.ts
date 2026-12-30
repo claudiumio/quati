@@ -9,7 +9,7 @@ import { isQueryError } from "../session/search-index.js"
 type Db = Database.Interface["db"]
 
 /** Bump when the schema, tokenizer or trigger text changes, so `ensure` rebuilds. */
-export const Version = 2
+export const Version = 3
 
 /**
  * Portuguese-first: `porter` stems English and mangles Portuguese suffixes. Accent folding is symmetric, so a query
@@ -59,6 +59,8 @@ export type AddInput = {
   readonly path?: string
   /** Present for a local file-backed source; read marks hits stale when the file changed or disappeared. */
   readonly file?: FileStamp
+  /** Opaque version or identity of the source content; hits carry it so callers can reject stale stored text. */
+  readonly stamp?: string
   readonly chunks: ReadonlyArray<Chunk>
 }
 
@@ -70,6 +72,8 @@ export type SearchInput = {
   readonly query: string
   readonly source?: string
   readonly limit?: number
+  /** Number of ranked hits to skip, for callers that filter results and need the next batch. */
+  readonly offset?: number
 }
 
 export type Hit = {
@@ -78,6 +82,10 @@ export type Hit = {
   readonly snippet: string
   readonly score: number
   readonly pointer?: Pointer
+  /** Exact stored text for a content chunk (such as a skill section); pointer hits keep the bytes at their home. */
+  readonly content?: string
+  /** Version or identity captured with the source, so callers can check a hit against the current source. */
+  readonly stamp?: string
   /** Internal stamp; `ContextIndex.Service.search` compares it with the backing file and strips it. */
   readonly file?: FileStamp
 }
@@ -192,12 +200,12 @@ export const add = Effect.fn("ContextIndexStore.add")(function* (db: Db, input: 
           yield* db.run(sql`DELETE FROM context_index_chunk WHERE source_id = ${input.source}`).pipe(Effect.orDie)
           yield* db
             .run(
-              sql`INSERT INTO context_index_source (id, kind, path, bytes, chunks, file_size, file_mtime, created_at, last_hit_at)
+              sql`INSERT INTO context_index_source (id, kind, path, bytes, chunks, file_size, file_mtime, stamp, created_at, last_hit_at)
               VALUES (${input.source}, ${input.kind}, ${input.path ?? null}, ${bytes}, ${chunks.length},
-                ${input.file?.size ?? null}, ${input.file?.mtimeMs ?? null}, ${now}, ${now})
+                ${input.file?.size ?? null}, ${input.file?.mtimeMs ?? null}, ${input.stamp ?? null}, ${now}, ${now})
               ON CONFLICT (id) DO UPDATE SET kind = excluded.kind, path = excluded.path, bytes = excluded.bytes,
                 chunks = excluded.chunks, file_size = excluded.file_size, file_mtime = excluded.file_mtime,
-                last_hit_at = excluded.last_hit_at`,
+                stamp = excluded.stamp, last_hit_at = excluded.last_hit_at`,
             )
             .pipe(Effect.orDie)
           for (const [ordinal, chunk] of chunks.entries()) {
@@ -221,6 +229,7 @@ export const search = Effect.fn("ContextIndexStore.search")(function* (db: Db, i
   const requested = input.limit ?? 8
   if (!Number.isFinite(requested) || requested <= 0) return [] as ReadonlyArray<Hit>
   const limit = Math.min(Math.floor(requested), 32)
+  const offset = Number.isFinite(input.offset) && (input.offset ?? 0) > 0 ? Math.floor(input.offset!) : 0
   const rows = yield* db
     .all<{
       source_id: string
@@ -229,19 +238,21 @@ export const search = Effect.fn("ContextIndexStore.search")(function* (db: Db, i
       path: string | null
       start_line: number | null
       end_line: number | null
+      kind: string
       file_size: number | null
       file_mtime: number | null
+      stamp: string | null
       score: number
     }>(
       sql`SELECT c.source_id, c.title, c.body, c.path, c.start_line, c.end_line,
-          s.file_size, s.file_mtime, bm25(context_index_fts, 5.0, 1.0) AS score
+          s.kind, s.file_size, s.file_mtime, s.stamp, bm25(context_index_fts, 5.0, 1.0) AS score
         FROM context_index_fts
         JOIN context_index_chunk c ON c.id = context_index_fts.rowid
         JOIN context_index_source s ON s.id = c.source_id
         WHERE context_index_fts MATCH ${expression}
           ${input.source === undefined ? sql`` : sql`AND c.source_id = ${input.source}`}
-        ORDER BY score
-        LIMIT ${limit}`,
+        ORDER BY score, c.id
+        LIMIT ${limit} OFFSET ${offset}`,
     )
     .pipe(Effect.orDie)
   const touched = Array.from(new Set(rows.map((row) => row.source_id)))
@@ -263,6 +274,8 @@ export const search = Effect.fn("ContextIndexStore.search")(function* (db: Db, i
         : {
             pointer: { path: row.path, startLine: row.start_line ?? 1, endLine: row.end_line ?? row.start_line ?? 1 },
           }),
+      ...(row.kind === "content" ? { content: row.body } : {}),
+      ...(row.stamp === null ? {} : { stamp: row.stamp }),
       ...(row.file_size === null || row.file_mtime === null
         ? {}
         : { file: { size: row.file_size, mtimeMs: row.file_mtime } }),
@@ -312,6 +325,7 @@ const SourceTable = `CREATE TABLE IF NOT EXISTS context_index_source (
   chunks INTEGER NOT NULL,
   file_size INTEGER,
   file_mtime INTEGER,
+  stamp TEXT,
   created_at INTEGER NOT NULL,
   last_hit_at INTEGER NOT NULL
 )`

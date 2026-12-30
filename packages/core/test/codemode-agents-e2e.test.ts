@@ -37,6 +37,7 @@ import { SessionRestart } from "@quati/core/session/execution/restart"
 import { SessionRunnerModel } from "@quati/core/session/runner/model"
 import { SessionStore } from "@quati/core/session/store"
 import { SubagentJob } from "@quati/core/session/subagent-job"
+import { ContextIndex } from "@quati/core/context-index/service"
 import { Skill } from "@quati/core/skill"
 import { Tool } from "@quati/core/tool"
 import { CodeModeAgentsPlugin } from "@quati/core/tool/plugin/codemode-agents"
@@ -86,6 +87,7 @@ const pluginSupervisor = (
       CodeModeAgents.node,
       CodeModeRepl.node,
       Config.node,
+      ContextIndex.node,
       Database.node,
       Environment.node,
       FileAccess.node,
@@ -410,7 +412,10 @@ const addSubagent = (h: Harness, id: string) =>
   ).pipe(Effect.provide(h.locations.get(h.location)))
 
 const withTimeout = <A, E>(effect: Effect.Effect<A, E>) =>
-  Effect.raceFirst(effect.pipe(Effect.map((value) => ({ done: true as const, value }))), Effect.sleep("2 seconds").pipe(Effect.as({ done: false as const })))
+  Effect.raceFirst(
+    effect.pipe(Effect.map((value) => ({ done: true as const, value }))),
+    Effect.sleep("2 seconds").pipe(Effect.as({ done: false as const })),
+  )
 
 const narrationThenTool = (narration: string, textID: string, callID: string, name: string, input: unknown) =>
   TestLLM.toolCalls(
@@ -1546,10 +1551,7 @@ describe("subagent_join", () => {
               TestLLM.text("A interim", "a-interim"),
               Stream.fromEffect(Deferred.succeed(turn2Started, undefined).pipe(Effect.andThen(Effect.never))),
             ],
-            reviewerB: [
-              TestLLM.toolCall("call-wait", "wait_checkpoint", {}),
-              TestLLM.text("B done", "b-done"),
-            ],
+            reviewerB: [TestLLM.toolCall("call-wait", "wait_checkpoint", {}), TestLLM.text("B done", "b-done")],
           },
         ),
       )
@@ -1617,7 +1619,9 @@ describe("subagent_join", () => {
       yield* finishBackground(h, job)
       expect(JSON.parse(yield* Fiber.join(runFiber))).toEqual({ bugs: ["attempt-2"] })
       const requests = (yield* h.llm.requests()).filter((request) => request.model.id === "reviewer")
-      expect(requests.some((request) => text(request).includes("You ended without calling structured_output"))).toBe(true)
+      expect(requests.some((request) => text(request).includes("You ended without calling structured_output"))).toBe(
+        true,
+      )
     }),
   )
 
@@ -1813,7 +1817,9 @@ describe("subagent_join", () => {
       const activeStarted = yield* Deferred.make<void>()
       const activeRelease = yield* Deferred.make<void>()
       yield* Effect.addFinalizer(() =>
-        Ref.get(stoppingID).pipe(Effect.map((id) => (id === undefined ? undefined : CodeModeAgents.unmarkStopping(id)))),
+        Ref.get(stoppingID).pipe(
+          Effect.map((id) => (id === undefined ? undefined : CodeModeAgents.unmarkStopping(id))),
+        ),
       )
       yield* Tool.Service.use((registry) =>
         registry.transform((editor) => {

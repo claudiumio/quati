@@ -8,8 +8,9 @@ import { Permission } from "@quati/core/permission"
 import { AbsolutePath } from "@quati/core/schema"
 import { Session } from "@quati/core/session"
 import { Skill } from "@quati/core/skill"
-import { Config } from "@quati/core/config"
+import { ContextIndex } from "@quati/core/context-index/service"
 import { Flag } from "@quati/core/flag"
+import { Config } from "@quati/core/config"
 import { Bus } from "@quati/core/bus"
 import { SkillTool } from "@quati/core/tool/plugin/skill"
 import { Tool } from "@quati/core/tool"
@@ -20,13 +21,17 @@ import { imagePassthrough } from "./lib/image"
 import { permissionLayer } from "./lib/permission"
 import { makeLocationNode } from "@quati/util/effect/app-node"
 import { FSUtil } from "@quati/util/fs-util"
+import { Global } from "@quati/util/global"
+import { Location } from "@quati/core/location"
 import { toolIdentity, executeTool, registerToolPlugin, toolDefinitions, toolNodeReplacements } from "./lib/tool"
 import { registerIntegrationPolicy, setOrganizationPolicy } from "./fixture/policy"
+import { tempGlobalLayer } from "./fixture/global"
+import { tempLocationLayer } from "./fixture/location"
 
 const skillToolNode = makeLocationNode({
   name: "test/skill-tool-plugin",
   layer: Layer.effectDiscard(registerToolPlugin(SkillTool.Plugin)),
-  deps: [Tool.node, FSUtil.node, Skill.node, Permission.node, Flag.node],
+  deps: [Tool.node, FSUtil.node, Skill.node, Permission.node, ContextIndex.node, Flag.node],
 })
 
 const sessionID = Session.ID.make("ses_skill_tool_test")
@@ -45,7 +50,9 @@ const virtual = (id: string, description?: string, extra?: { readonly name?: str
 
 /** The skill tool over in-memory skills; policy denies the ones whose ID contains "denied". `checked` records each check. */
 const virtualLayer = (current: ReadonlyArray<Skill.Info>, flag: typeof lazy, checked: Array<string> = []) =>
-  AppNodeBuilder.build(LayerNode.group([Tool.node, skillToolNode]), [
+  AppNodeBuilder.build(LayerNode.group([Tool.node, skillToolNode, ContextIndex.node]), [
+    Location.node.replace(tempLocationLayer),
+    Global.node.replace(tempGlobalLayer),
     ...toolNodeReplacements(
       permissionLayer({
         assert: () => Effect.void,
@@ -120,11 +127,18 @@ describe("SkillTool", () => {
       ).toEqual({ status: "error", error: { type: "tool.execution", message: "Unable to load skill private" } })
     }).pipe(
       Effect.provide(
-        AppNodeBuilder.build(LayerNode.group([Tool.node, skillToolNode, Skill.node, Config.node, Bus.node]), [
-          Config.node.replace(Config.testLayer()),
-          Permission.node.replace(permissionLayer({ assert: () => Effect.die("Blocked skill reached authorization") })),
-          Image.node.replace(imagePassthrough),
-        ]),
+        AppNodeBuilder.build(
+          LayerNode.group([Tool.node, skillToolNode, Skill.node, ContextIndex.node, Config.node, Bus.node]),
+          [
+            Config.node.replace(Config.testLayer()),
+            Location.node.replace(tempLocationLayer),
+            Global.node.replace(tempGlobalLayer),
+            Permission.node.replace(
+              permissionLayer({ assert: () => Effect.die("Blocked skill reached authorization") }),
+            ),
+            Image.node.replace(imagePassthrough),
+          ],
+        ),
       ),
     ),
   )
@@ -177,10 +191,13 @@ describe("SkillTool", () => {
             list: () => Effect.succeed(current),
             aliases: () => Effect.succeed(new Map()),
           })
-          const skillToolLayer = AppNodeBuilder.build(LayerNode.group([Tool.node, skillToolNode]), [
+          const skillToolLayer = AppNodeBuilder.build(LayerNode.group([Tool.node, skillToolNode, ContextIndex.node]), [
             ...toolNodeReplacements(permission),
             eager,
             Skill.node.replace(skills),
+            Location.node.replace(tempLocationLayer),
+            Global.node.replace(tempGlobalLayer),
+            Flag.node.replace(Flag.testLayer([], { overrides: "context_index" })),
           ])
 
           return yield* Effect.gen(function* () {
@@ -200,6 +217,10 @@ describe("SkillTool", () => {
               content: [{ type: "text", text: Skill.toModelOutput(info, [reference]) }],
             })
             expect(Skill.toModelOutput(info, [reference])).toContain(`Base directory for this skill: ${directory}`)
+            const index = yield* ContextIndex.Service
+            expect(yield* index.search({ query: "Guidance" })).toMatchObject([
+              { source: "skill:effect", title: "Effect", content: "# Effect\n\nGuidance" },
+            ])
             expect(
               yield* executeTool(registry, {
                 sessionID,
@@ -289,9 +310,11 @@ describe("SkillTool", () => {
       list: () => Effect.succeed([info]),
       aliases: () => Effect.succeed(new Map()),
     })
-    const layer = AppNodeBuilder.build(LayerNode.group([Tool.node, skillToolNode]), [
+    const layer = AppNodeBuilder.build(LayerNode.group([Tool.node, skillToolNode, ContextIndex.node]), [
       ...toolNodeReplacements(permission),
       Skill.node.replace(skills),
+      Location.node.replace(tempLocationLayer),
+      Global.node.replace(tempGlobalLayer),
     ])
     return Effect.gen(function* () {
       const tools = yield* Tool.Service
@@ -341,9 +364,7 @@ describe("SkillTool", () => {
         const tools = yield* Tool.Service
         const [definition] = yield* toolDefinitions(tools)
         expect(definition.description).toBe(SkillTool.lazyDescription)
-        expect(definition.description).toContain(
-          "This MUST be your first tool call on each new request from the user",
-        )
+        expect(definition.description).toContain("This MUST be your first tool call on each new request from the user")
         expect(definition.description).toContain(Skill.sharedNames)
         expect(Object.keys(definition.inputSchema.properties ?? {})).toEqual(["id", "query"])
         expect(definition.inputSchema.required ?? []).toEqual([])
@@ -418,7 +439,9 @@ describe("SkillTool", () => {
         })
       }).pipe(
         Effect.provide(
-          AppNodeBuilder.build(LayerNode.group([Tool.node, skillToolNode, Skill.node, Bus.node]), [
+          AppNodeBuilder.build(LayerNode.group([Tool.node, skillToolNode, Skill.node, ContextIndex.node, Bus.node]), [
+            Location.node.replace(tempLocationLayer),
+            Global.node.replace(tempGlobalLayer),
             ...toolNodeReplacements(
               permissionLayer({
                 assert: () => Effect.void,
@@ -562,7 +585,9 @@ describe("SkillTool", () => {
 
       const description = (yield* toolDefinitions(tools))[0]?.description
       expect(description).toContain(Skill.sharedNames)
-      expect(description).toContain("Load a specialized skill's instructions and resources into the current conversation")
+      expect(description).toContain(
+        "Load a specialized skill's instructions and resources into the current conversation",
+      )
       expect(yield* load("customize")).toEqual({
         status: "error",
         error: {
@@ -585,7 +610,9 @@ describe("SkillTool", () => {
       expect(asserted).toEqual([{ aliases: { "ip-legal:customize": ["customize"] } }])
     }).pipe(
       Effect.provide(
-        AppNodeBuilder.build(LayerNode.group([Tool.node, skillToolNode, Skill.node, Bus.node]), [
+        AppNodeBuilder.build(LayerNode.group([Tool.node, skillToolNode, Skill.node, ContextIndex.node, Bus.node]), [
+          Location.node.replace(tempLocationLayer),
+          Global.node.replace(tempGlobalLayer),
           ...toolNodeReplacements(
             permissionLayer({
               assert: (_input, options) => Effect.sync(() => void asserted.push(options)),
