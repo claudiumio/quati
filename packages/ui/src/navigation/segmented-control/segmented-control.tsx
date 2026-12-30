@@ -79,6 +79,12 @@ export function measureOffset(root: OffsetElement, button: OffsetElement) {
   return { x: offset, width: button.offsetWidth }
 }
 
+export function nextSegmentIndex(current: number, count: number, direction: 1 | -1) {
+  if (current < 0 || count === 0) return -1
+
+  return (current + direction + count) % count
+}
+
 export type SegmentedControlProps = Omit<ComponentProps<"div">, "onChange"> &
   ParentProps<{
     /** Selected value when controlled (including `null` when empty). Omit key for uncontrolled. */
@@ -202,8 +208,7 @@ export function SegmentedControl(props: SegmentedControlProps) {
       root.querySelectorAll<HTMLButtonElement>(`button[data-slot="segmented-control-v2-item"]`),
     ).filter((b) => !b.disabled)
 
-    const i = buttons.indexOf(from)
-    const next = buttons[i + direction]
+    const next = buttons[nextSegmentIndex(buttons.indexOf(from), buttons.length, direction)]
     next?.focus()
   }
 
