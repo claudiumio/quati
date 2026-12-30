@@ -23,11 +23,13 @@ const integrationID = Integration.ID.make("mcp_box")
 let status: Mcp.ServerInfo["status"]
 let asked: Form.CreateInput[] = []
 let answer: Effect.Effect<Form.TerminalState> = Effect.never
+let onServers: (() => void) | undefined
 
 beforeEach(() => {
   status = { status: "needs_auth", error: "401" }
   asked = []
   answer = Effect.never
+  onServers = undefined
 })
 
 const toolNode = makeLocationNode({
@@ -46,7 +48,14 @@ const it = testEffect(
       }),
     ),
     Mcp.node.replace(
-      Layer.mock(Mcp.Service, { servers: () => Effect.sync(() => [{ name: "box", status, integrationID }]) }),
+      Layer.mock(Mcp.Service, {
+        servers: () =>
+          Effect.sync(() => {
+            const snapshot = [{ name: "box", status, integrationID }]
+            onServers?.()
+            return snapshot
+          }),
+      }),
     ),
   ]),
 )
@@ -76,6 +85,18 @@ it.live("reports the server connected once the user signs in, without an answer 
     status = { status: "connected" }
     yield* bus.publish(McpEvent.StatusChanged, { server: "box" })
     expect(JSON.parse(yield* Fiber.join(running))).toEqual({ status: "connected" })
+  }),
+)
+
+it.live("reports a server that connects between the status check and the subscription", () =>
+  Effect.gen(function* () {
+    let calls = 0
+    onServers = () => {
+      calls += 1
+      if (calls === 1) status = { status: "connected" }
+    }
+    const result = yield* authenticate("box").pipe(Effect.timeout("1 second"))
+    expect(JSON.parse(result)).toEqual({ status: "connected" })
   }),
 )
 
