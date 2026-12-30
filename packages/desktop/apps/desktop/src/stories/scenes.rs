@@ -96,6 +96,31 @@ fn sidebar_threads_pinned(s: &mut App) {
     pin_two(s);
 }
 
+/// The open session with a second thread docked on the right.
+#[cfg(not(target_arch = "wasm32"))]
+fn second_thread_dock(s: &mut App) {
+    sidebar_threads(s);
+    let server = crate::servers::runtime::active(s).clone();
+    *s.kernel.slots.get_mut(&crate::view::second_thread::DOCK) = crate::view::second_thread::Dock::Docked {
+        thread: crate::view::second_thread::ThreadRef::new(server, "ses_fx0004aaaaaaaaaaaaaaaaaa"),
+        side: crate::view::second_thread::Side::Right,
+    };
+}
+
+/// The open session while a sidebar thread is dragged over the left half to dock there.
+#[cfg(not(target_arch = "wasm32"))]
+fn second_thread_drag(s: &mut App) {
+    sidebar_threads(s);
+    let server = crate::servers::runtime::active(s).clone();
+    crate::view::second_thread::scene_drag(
+        s,
+        crate::view::second_thread::ThreadRef::new(server, "ses_fx0004aaaaaaaaaaaaaaaaaa"),
+        crate::view::second_thread::DropSpot::Left,
+        900.0,
+        400.0,
+    );
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 fn sidebar_threads_grouped(s: &mut App, group_by: crate::settings::new_navigation::GroupBy) {
     use crate::settings::new_navigation::{NavMode, SidebarSort};
@@ -356,6 +381,8 @@ rune_register::register!(SCENE_LIST: Scene = [
         }
     }),
     ("sidebar-threads", sidebar_threads),
+    ("second-thread-dock", second_thread_dock),
+    ("second-thread-drag", second_thread_drag),
     ("sidebar-threads-projects", sidebar_threads_projects),
     ("sidebar-threads-pinned", sidebar_threads_pinned),
     ("sidebar-rows-none", |s| sidebar_rows(s, false, false, false)),

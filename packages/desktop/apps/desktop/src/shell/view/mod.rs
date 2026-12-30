@@ -37,6 +37,7 @@ mod regions;
 #[cfg(all(not(target_arch = "wasm32"), feature = "stories"))]
 mod rhythm_stories;
 mod safe_area;
+pub(crate) mod second_thread;
 mod session;
 mod settings_window;
 pub(crate) mod server_unavailable;
@@ -514,15 +515,6 @@ fn shell(s: &App, p: &Pal, cx: &mut Cx<App>, zoom: f32) -> El {
     // the side region's flight by layout in Desktop too, on whole device pixels. Under a phone's
     // side insets the frame reaches the screen's edge and the page (`panel`) sits inside them.
     let sw = quati_ui::style::settled_software();
-    let surface = |frame: El| {
-        let frame = frame.grow(1.0).shrink().min_w(0.0).min_h(0.0).ml(sb.panel_inset_x).mt(chrome().top()).mr(sb.panel_inset_x).mb(sb.panel_mb)
-            .fill(p.bg_base).elevate(p.raised);
-        let frame = if sb.narrow_bleed_x { frame.corners([PANEL_RADIUS, PANEL_RADIUS, 0.0, 0.0]) } else { frame.radius(PANEL_RADIUS) };
-        if sw {
-            let frame = frame.motion(Spring::NONE).motion_snaps();
-            if switching { frame.raise() } else { frame }
-        } else if switching { frame.motion(GLIDE).raise() } else { frame.motion(crate::panels::view::SIDE_SPRING).motion_snaps() }
-    };
     let top_r = if !s.narrow() && !s.settings_open() && session::pose::timeline_owns_pose(s).is_some() { 0.0 } else { PANEL_RADIUS };
     let bottom_switcher_shown = chrome().bottom && kb <= 0.0 && !kb_resizes;
     let drop_bot_r = if sb.narrow_bleed_x { 0.0 } else { PANEL_RADIUS };
@@ -583,11 +575,7 @@ fn shell(s: &App, p: &Pal, cx: &mut Cx<App>, zoom: f32) -> El {
         .child(drop_overlay);
     #[cfg(not(target_arch = "wasm32"))]
     let page = crate::dropzone::page(page);
-    let panel = if area.inset_l + area.inset_r + area.inset_b > 0.0 || sb.narrow_bleed_x {
-        surface(col().key("panel-frame").pl(area.inset_l).pr(area.inset_r).pb(sb.panel_pb)).child(page.grow(1.0).w_full().min_h(0.0))
-    } else {
-        surface(page)
-    };
+    let panel = second_thread::main(s, p, &sb, &area, page, switching, sw);
     // Ground comes from `zoom`, leaving `root` transparent at `0..chrome().row_h` so the
     // full-width `titlebar-band` and `drag-inset` pinned on `window-body` stay visible above both
     // `window-main` and `plugin-window-right` (keeping native caption buttons on the true top-right
