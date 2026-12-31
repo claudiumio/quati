@@ -576,9 +576,10 @@ pub struct ComposerPopupSpec {
     pub width: f32,
     pub boundary: Option<f32>,
     pub search: Option<El>,
-    /// Optional leading section header and divider after the first `count` rows (used for the
-    /// `Attached` section in the `@` mentions popover, `opencode#68157`).
-    pub section: Option<(String, usize)>,
+    /// A titled run of rows among the others: its header goes over the first and a divider after
+    /// the last (`Attached` in the `@` popover, `opencode#68157`; the skills in the `/` one).
+    /// No header when it holds every row.
+    pub section: Option<(String, Range<usize>)>,
     pub style: ComposerPopupStyle,
 }
 
@@ -692,8 +693,10 @@ fn composer_popup_inner(
     let row_h = composer_row_h();
     let searching = spec.search.is_some();
     let search_h = if searching { SEARCH_H } else { 0.0 };
-    let section = spec.section.filter(|(_, split)| *split > 0 && *split < count);
-    let section_h = if section.is_some() { COMPOSER_SECTION_HEADER_H + COMPOSER_SECTION_SEP_H } else { 0.0 };
+    let section = spec.section.filter(|(_, r)| !r.is_empty() && r.end <= count && r.len() < count);
+    let section_h = section.as_ref().map_or(0.0, |(_, r)| {
+        COMPOSER_SECTION_HEADER_H + if r.end < count { COMPOSER_SECTION_SEP_H } else { 0.0 }
+    });
     let total_h = search_h + section_h + count as f32 * row_h + 2.0 * COMPOSER_PAD;
     let mut h = total_h.min(composer_max_height(spec.boundary.unwrap_or(2.0 * COMPOSER_MAX_H), searching, false));
     if count > 0 {
@@ -713,15 +716,6 @@ fn composer_popup_inner(
     });
     let mut items = Vec::with_capacity(if window.is_some() { 32 } else { count + usize::from(section.is_some()) * 2 });
     let mut y = COMPOSER_PAD + search_h;
-    let split = section.map(|(title, split)| {
-        items.push(
-            row().key("section-header").w_full().h(COMPOSER_SECTION_HEADER_H).px(8.0).pt(2.0).pb(4.0).gap(8.0).center_y()
-                .child(text(title).font(TextStyle::new(11.0, 500.0).lh(16.0)).color(p.faint))
-                .child(el().key("section-rule").grow(1.0).h(1.0).fill(p.border_muted)),
-        );
-        y += COMPOSER_SECTION_HEADER_H;
-        split
-    });
     let mut skipped: Option<(usize, usize)> = None;
     let flush_gap = |out: &mut Vec<El>, skipped: &mut Option<(usize, usize)>| {
         if let Some((first, n)) = skipped.take() {
@@ -731,7 +725,18 @@ fn composer_popup_inner(
         }
     };
     for idx in 0..count {
-        if split == Some(idx) {
+        if let Some((title, r)) = &section
+            && r.start == idx
+        {
+            flush_gap(&mut items, &mut skipped);
+            items.push(
+                row().key("section-header").w_full().h(COMPOSER_SECTION_HEADER_H).px(8.0).pt(2.0).pb(4.0).gap(8.0).center_y()
+                    .child(text(title.as_str()).font(TextStyle::new(11.0, 500.0).lh(16.0)).color(p.faint))
+                    .child(el().key("section-rule").grow(1.0).h(1.0).fill(p.border_muted)),
+            );
+            y += COMPOSER_SECTION_HEADER_H;
+        }
+        if section.as_ref().is_some_and(|(_, r)| r.end == idx) {
             flush_gap(&mut items, &mut skipped);
             items.push(el().key("section-sep").w_full().py(4.0).px(8.0).child(el().w_full().h(1.0).fill(p.border_muted)));
             y += COMPOSER_SECTION_SEP_H;

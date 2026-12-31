@@ -124,18 +124,18 @@ pub type BubbleBadges = (
 );
 
 /// Single-pass ASCII pre-scan of `body` for the exact byte triggers that can produce a mention
-/// badge (`@`, `ses_`) or a plain URL link (`http://`, `https://`).
+/// badge (`@`, a skill's `/`, `ses_`) or a plain URL link (`http://`, `https://`).
 ///
 /// Every recorded mention in `quati_kit::mention::recorded_mentions` requires its slice to
-/// start with `'@'`, `@session:ses_` and `plain_session_ids` require `"ses_"`, and
+/// start with `'@'` or `'/'`, `@session:ses_` and `plain_session_ids` require `"ses_"`, and
 /// `crate::tools::plain::urls` requires `"http://"` or `"https://"`. Because all trigger bytes
 /// are ASCII (`< 0x80`), they never appear inside multi-byte UTF-8 sequences.
 fn scan_body_triggers(body: &str) -> (bool, bool, bool) {
     let b = body.as_bytes();
-    let (mut has_at, mut has_ses, mut has_url) = (false, false, false);
+    let (mut has_mark, mut has_ses, mut has_url) = (false, false, false);
     for (i, &byte) in b.iter().enumerate() {
         match byte {
-            b'@' => has_at = true,
+            b'@' | b'/' => has_mark = true,
             b'_' if !has_ses && i >= 3 && &b[i - 3..i] == b"ses" => has_ses = true,
             b':' if !has_url
                 && b.get(i + 1..i + 3) == Some(b"//")
@@ -145,11 +145,11 @@ fn scan_body_triggers(body: &str) -> (bool, bool, bool) {
             }
             _ => {}
         }
-        if has_at && has_ses && has_url {
+        if has_mark && has_ses && has_url {
             break;
         }
     }
-    (has_at, has_ses, has_url)
+    (has_mark, has_ses, has_url)
 }
 
 mod ops {
@@ -201,11 +201,11 @@ pub fn bubble_badges<S: TimelineHost>(s: &S, p: &Pal, id: &str, body: &str, ink:
 
 #[inline(never)]
 fn bubble_badges_inner(s: &dyn ops::BubbleBadgeOps, p: &Pal, id: &str, body: &str, ink: Color, pr_links: bool) -> BubbleBadges {
-    let (has_at, has_ses, has_url) = scan_body_triggers(body);
-    if !has_at && !has_ses && !has_url && !pr_links {
+    let (has_mark, has_ses, has_url) = scan_body_triggers(body);
+    if !has_mark && !has_ses && !has_url && !pr_links {
         return (body.to_owned(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
     }
-    let mentions = if has_at { Some(mention::user_mentions(id)) } else { None };
+    let mentions = if has_mark { Some(mention::user_mentions(id)) } else { None };
     let mentions_slice = mentions.as_deref().unwrap_or(&[]);
     let (text, marks) = if !mentions_slice.is_empty() || has_ses {
         let title = |sid: &str| s.session_ref(sid).map(|r| r.title).filter(|t| !t.trim().is_empty()).or_else(|| s.session_title(sid));

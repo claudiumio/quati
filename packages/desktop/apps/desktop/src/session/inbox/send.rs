@@ -266,7 +266,12 @@ impl App {
             );
             return;
         }
+        if clear_draft {
+            self.pin_typed_skill();
+        }
         let wire = self.mention_wire();
+        // A prompt that starts with a skill's pill reads `/name` too, but names no command.
+        let leads_with_skill = wire.marks.iter().any(|m| m.range.start == 0 && m.kind == quati_kit::mention::MentionKind::Skill);
         if wire.text.is_empty() && !self.composer_ext.attach.any() && !self.kernel.slots.get(&crate::quote::QUOTE).any() {
             return;
         }
@@ -281,7 +286,7 @@ impl App {
         let trimmed = wire.text.trim();
         let has_slash_args = trimmed.contains(char::is_whitespace);
         let is_cd = matches!(trimmed.split_whitespace().next(), Some("/cd"));
-        if self.run_slash_with_mode(&wire.text, mode, tx) {
+        if !leads_with_skill && self.run_slash_with_mode(&wire.text, mode, tx) {
             if has_slash_args && !is_cd && self.composer.text.is_empty() {
                 if session_view::TimelineHost::smooth_timeline(self)
                     && !session_view::TimelineHost::reduced_motion(self)
@@ -298,7 +303,7 @@ impl App {
         let sub_mode = match mode { SubmitMode::Default => "default", SubmitMode::Alternate => "alternate", SubmitMode::InPlace => "in-place", SubmitMode::QueueFirst => "queue-first" };
         let sub_sid = self.active_session_id().map(str::to_owned);
         let sub_dir = self.composer_directory();
-        let command = self.slash_command(&wire.text);
+        let command = if leads_with_skill { None } else { self.slash_command(&wire.text) };
         // Match official `packages/app/src/composer/submit.ts`: block live non-slash, non-shell
         // prompts when no available model is selected so the composer stays intact and no empty
         // session starts.

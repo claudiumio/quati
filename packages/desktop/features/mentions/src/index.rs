@@ -1,10 +1,10 @@
 //! The `@` popover's rows for a query, as Desktop's `contextList` builds them
-//! (`composer/editor/interaction.ts:290-334`) over `composer/model.ts`'s sources: references, skills
-//! and subagents (`context`, `:226-259`), sessions (`searchSessions`, `:360-407`), the files open in
+//! (`composer/editor/interaction.ts:290-334`) over `composer/model.ts`'s sources: references and
+//! subagents (`context`, `:226-259`; the skills are in the `/` list), sessions (`searchSessions`, `:360-407`), the files open in
 //! the session's side tabs (`recent`, `:87-92`) and the server's file search (`searchContextFiles`,
-//! `:408-415`). fuzzysort filters the first three and the open files by their label; sessions and
+//! `:408-415`). fuzzysort filters the first two and the open files by their label; sessions and
 //! searched files are already matched and keep their order after them (`skipFilter`); then the rows
-//! group as skills, agents, sessions, references, resources, open files and files
+//! group as agents, sessions, references, resources, open files and files
 //! (`sortGroupsBy`). A query with a space lists only sessions. A frame asking for the same rows
 //! again gets the list it built.
 
@@ -51,8 +51,8 @@ struct PreparedKey {
     live: bool,
     server: ServerKey,
     directory: String,
-    catalog_counts: (usize, usize, usize),
-    /// Content digest over every reference, skill, and agent field read by `context_items`, so
+    catalog_counts: (usize, usize),
+    /// Content digest over every reference and agent field read by `context_items`, so
     /// same-length renames or replacements invalidate even when counts and slice pointers match.
     catalog_hash: u64,
     recent: Rc<[String]>,
@@ -62,7 +62,7 @@ struct PreparedKey {
 struct PreparedCatalog {
     key: PreparedKey,
     /// Filterable items paired with owned fuzzysort targets in exact `context_items` order:
-    /// attachments, references, skills, agents, then recent files.
+    /// attachments, references, agents, then recent files.
     entries: Rc<[PreparedEntry]>,
 }
 
@@ -108,7 +108,7 @@ struct ItemsKey {
     sessions: SessionsKey,
     /// The file search's answer (its query and length), or the fixture's version and file count.
     files: FilesKey,
-    catalog: (usize, usize, usize),
+    catalog: (usize, usize),
     context_stamp: (u64, u64, u64),
     recent: Rc<[String]>,
     /// Current prompt attachments `(id, label, detail)` for `@` attachment mentions (`opencode#68157`).
@@ -119,12 +119,11 @@ struct ItemsKey {
 fn group(item: &Item) -> u8 {
     match item.kind {
         Kind::Attachment => 0,
-        Kind::Skill => 1,
-        Kind::Agent => 2,
-        Kind::Session => 3,
-        Kind::Reference => 4,
-        Kind::File if item.recent => 6,
-        Kind::File => 7,
+        Kind::Agent => 1,
+        Kind::Session => 2,
+        Kind::Reference => 3,
+        Kind::File if item.recent => 4,
+        Kind::File => 5,
     }
 }
 
@@ -197,17 +196,16 @@ fn catalog_for<'a>(
     host: &'a dyn MentionsHost,
     server: &ServerKey,
     directory: &str,
-) -> (&'a [Reference], &'a [crate::Skill], &'a [(String, String)]) {
+) -> (&'a [Reference], &'a [(String, String)]) {
     let m = host.mentions();
     if host.is_live() {
         let same = |a: &ServerKey, b: &ServerKey| host.same_peer_key(a, b);
         (
             m.references_for_matching(server, directory, same),
-            m.skills_for_matching(server, directory, same),
             m.agents_for_matching(server, directory, same),
         )
     } else {
-        (m.fixture_references(server), m.fixture_skills(server), m.fixture_agents(server))
+        (m.fixture_references(server), m.fixture_agents(server))
     }
 }
 
@@ -281,8 +279,8 @@ pub fn mention_items_shared(host: &dyn MentionsHost) -> Rc<[Item]> {
     } else {
         (None, Some((m.paths_version(), m.file_index.len())))
     };
-    let (refs, skills, agents) = catalog_for(host, &server, &directory);
-    let catalog = (refs.len(), skills.len(), agents.len());
+    let (refs, agents) = catalog_for(host, &server, &directory);
+    let catalog = (refs.len(), agents.len());
     let context_stamp = host.context_stamp();
     let stamped = context_stamp != (0, 0, 0);
 
@@ -467,8 +465,8 @@ pub fn empty_items_shared(host: &dyn MentionsHost) -> Rc<[Item]> {
     let (host_sessions, found_sessions) = (host.sessions(), m.found_sessions_matching(&server, same));
     let counts = (host_sessions.len(), found_sessions.len(), stamp.tabs_len);
     let sessions_stamp = (stamp.sessions, stamp.projects, stamp.tabs_version);
-    let (refs, skills_list, agents_list) = catalog_for(host, &server, &directory);
-    let catalog = (refs.len(), skills_list.len(), agents_list.len());
+    let (refs, agents_list) = catalog_for(host, &server, &directory);
+    let catalog = (refs.len(), agents_list.len());
     let context_stamp = host.context_stamp();
     let stamped = context_stamp != (0, 0, 0);
     let (reused_recent, reused_attachments) = {
@@ -508,9 +506,8 @@ pub fn empty_items_shared(host: &dyn MentionsHost) -> Rc<[Item]> {
             Rc::clone(items)
         } else {
             let sessions = sessions::empty_sessions(host, host_sessions, found_sessions, key.sessions.route.as_deref(), &key.sessions.directory);
-            let mut items = Vec::with_capacity(key.attachments.len() + skills_list.len() + agents_list.len() + sessions.len() + refs.len() + key.recent.len());
+            let mut items = Vec::with_capacity(key.attachments.len() + agents_list.len() + sessions.len() + refs.len() + key.recent.len());
             for (id, label, detail) in key.attachments.iter() { items.push(attachment_item(id, label, detail)); }
-            for s in skills_list { items.push(tagged_item("skill:", &s.id, Kind::Skill, &s.id, collapse_whitespace(&s.description))); }
             for (name, _) in agents_list { items.push(tagged_item("agent:", name, Kind::Agent, name, String::new())); }
             items.extend(sessions);
             for r in refs { items.push(tagged_item("reference:", &r.path, Kind::Reference, &r.name, collapse_whitespace(&r.description))); }
@@ -523,11 +520,10 @@ pub fn empty_items_shared(host: &dyn MentionsHost) -> Rc<[Item]> {
     with_plugin_items(host, "", builtin)
 }
 
-fn hash_catalog(refs: &[Reference], skills: &[crate::Skill], agents: &[(String, String)]) -> u64 {
+fn hash_catalog(refs: &[Reference], agents: &[(String, String)]) -> u64 {
     let mut h = DefaultHasher::new();
-    (refs.len(), skills.len(), agents.len()).hash(&mut h);
+    (refs.len(), agents.len()).hash(&mut h);
     for r in refs { (r.path.as_str(), r.name.as_str(), r.description.as_str()).hash(&mut h); }
-    for s in skills { (s.id.as_str(), s.description.as_str()).hash(&mut h); }
     for (name, _) in agents { name.as_str().hash(&mut h); }
     h.finish()
 }
@@ -552,13 +548,13 @@ fn prepared_entry(item: Item) -> PreparedEntry {
     (item, [target])
 }
 
-fn prepared_entries(slot: &mut Option<PreparedCatalog>, host: &dyn MentionsHost, key: &ItemsKey, catalog: (&[Reference], &[crate::Skill], &[(String, String)])) -> Rc<[PreparedEntry]> {
-    let (refs, skills_list, agents_list) = catalog;
+fn prepared_entries(slot: &mut Option<PreparedCatalog>, host: &dyn MentionsHost, key: &ItemsKey, catalog: (&[Reference], &[(String, String)])) -> Rc<[PreparedEntry]> {
+    let (refs, agents_list) = catalog;
     let live = host.is_live();
     let server = &key.sessions.server;
     let directory = key.sessions.directory.as_str();
-    let catalog_counts = (refs.len(), skills_list.len(), agents_list.len());
-    let catalog_hash = hash_catalog(refs, skills_list, agents_list);
+    let catalog_counts = (refs.len(), agents_list.len());
+    let catalog_hash = hash_catalog(refs, agents_list);
     if let Some(cached) = slot.as_ref()
         && cached.key.live == live
         && cached.key.catalog_counts == catalog_counts
@@ -570,16 +566,13 @@ fn prepared_entries(slot: &mut Option<PreparedCatalog>, host: &dyn MentionsHost,
     {
         return Rc::clone(&cached.entries);
     }
-    let total = key.attachments.len() + refs.len() + skills_list.len() + agents_list.len() + key.recent.len();
+    let total = key.attachments.len() + refs.len() + agents_list.len() + key.recent.len();
     let mut entries = Vec::with_capacity(total);
     for (id, label, detail) in key.attachments.iter() {
         entries.push(prepared_entry(attachment_item(id, label, detail)));
     }
     for r in refs {
         entries.push(prepared_entry(tagged_item("reference:", &r.path, Kind::Reference, &r.name, collapse_whitespace(&r.description))));
-    }
-    for s in skills_list {
-        entries.push(prepared_entry(tagged_item("skill:", &s.id, Kind::Skill, &s.id, collapse_whitespace(&s.description))));
     }
     for (name, _) in agents_list {
         entries.push(prepared_entry(tagged_item("agent:", name, Kind::Agent, name, String::new())));
@@ -607,11 +600,11 @@ fn prepared_entries(slot: &mut Option<PreparedCatalog>, host: &dyn MentionsHost,
 fn context_items(host: &dyn MentionsHost, key: &ItemsKey, sessions: Vec<Item>, prepared_slot: &mut Option<PreparedCatalog>) -> Vec<Item> {
     let server = &key.sessions.server;
     let directory = &key.sessions.directory;
-    let (refs, skills_list, agents_list) = catalog_for(host, server, directory);
+    let (refs, agents_list) = catalog_for(host, server, directory);
     if let Some((reference, _)) = crate::nested_reference(&key.query, refs) {
         return reference_files(host, server, directory, reference, &key.query);
     }
-    let prepared = prepared_entries(prepared_slot, host, key, (refs, skills_list, agents_list));
+    let prepared = prepared_entries(prepared_slot, host, key, (refs, agents_list));
     let live = host.is_live();
     let live_paths: &[String] = if live
         && search_matches_scope(host, server, directory)

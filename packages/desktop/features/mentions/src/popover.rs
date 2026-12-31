@@ -13,8 +13,8 @@ use rune_theme_opencode::icons as ic;
 use crate::list::{self, Spec, popup_with};
 use crate::{AttachedItem, Item, Kind, MentionsHost, attachment, index};
 
-/// A row's mark (`editor.tsx:1916-1943`): 16 pt attachment preview/icon, `comment` (session) and
-/// `post-skill` (skill), 14 pt `brain` (`size="small"`, `icon-info-active`), 16 pt file/folder.
+/// A row's mark (`editor.tsx:1916-1943`): 16 pt attachment preview/icon, `comment` (session),
+/// 14 pt `brain` (`size="small"`, `icon-info-active`), 16 pt file/folder.
 fn row_icon(
     p: &Pal,
     ink: Color,
@@ -26,7 +26,6 @@ fn row_icon(
         Kind::Attachment => attachment::row_icon(p, item.key.strip_prefix("attachment:").and_then(|id| attached.get(id)).copied(), &item.label),
         Kind::Session => icon(&SPEECH_BUBBLE, 16.0).color(ink),
         Kind::Agent => icon(&ic::BRAIN, 14.0).color(info),
-        Kind::Skill => icon(&ic::POST_SKILL, 16.0).color(ink),
         Kind::File => icon(rune_theme_opencode::file_icons::file(&item.label), 16.0).color(p.text),
         Kind::Reference => icon(rune_theme_opencode::file_icons::folder(item.key.strip_prefix("reference:").unwrap_or(&item.label), false), 16.0).color(p.text),
     }
@@ -41,7 +40,7 @@ fn prepare_view(
     let att_count = items.iter().take_while(|i| i.kind == Kind::Attachment).count();
     let attachment_list = if att_count > 0 { host.mention_attachments() } else { Vec::new() };
     let section = (att_count > 0 && att_count < items.len())
-        .then(|| (quati_i18n::t!("ui.promptInput.attachmentsSection").to_owned(), att_count));
+        .then(|| (quati_i18n::t!("ui.promptInput.attachmentsSection").to_owned(), 0..att_count));
     let spec = Spec {
         key: "mentions",
         label: quati_i18n::t!("rune.composer.mentions"),

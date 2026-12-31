@@ -768,6 +768,7 @@ fn restore_pills(
                 match mk {
                     MentionKind::Agent => format!("agent:{val}"),
                     MentionKind::Skill => {
+                        let val = val.strip_prefix('/').unwrap_or(val);
                         let sid = resolve_skill_id(val);
                         format!("skill:{}", sid.as_deref().unwrap_or(val))
                     }
