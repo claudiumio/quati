@@ -130,8 +130,9 @@ export const Plugin = {
         if ((yield* SubagentAutonomy.current(config, flags)) !== "on-request") return
         if (yield* requested(event.sessionID)) return
         event.effect = "ask"
+        const target = event.resources.length > 0 ? ` to ${event.resources.join(", ")}` : ""
         event.message =
-          event.message ?? "Subagents are on request: the user did not ask to delegate. Allow this delegation?"
+          event.message ?? `Subagents are on request: the user did not ask to delegate. Allow delegation${target}?`
       }),
     )
 

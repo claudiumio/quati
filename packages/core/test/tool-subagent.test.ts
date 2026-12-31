@@ -380,6 +380,7 @@ describe("SubagentTool", () => {
           const request = yield* Deferred.await(asked)
           expect(request).toMatchObject({ action: "subagent", resources: ["reviewer"] })
           expect(request.message).toContain("Subagents are on request")
+          expect(request.message).toContain("Allow delegation to reviewer?")
           yield* permission.reply({ requestID: request.id, reply: "once" })
           expect(yield* Fiber.join(fiber)).toMatchObject({ status: "completed", metadata: { status: "running" } })
           expect((yield* sessions.list({ parentID: parent.id })).data).toHaveLength(1)
