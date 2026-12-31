@@ -58,6 +58,8 @@ type Line = typeof Line.Type
 
 /** Tokens the list may take, at the start of a session and in each later announcement. */
 const LIST_TOKENS = 20_000
+/** Below this, full Code Mode shows the list instead of per-request suggestions. */
+const SMALL_LIST_TOKENS = 1_500
 const WHAT_CHARS = 40
 const WHEN_CHARS = 60
 /** Where a description turns from what the skill does to when to use it. */
@@ -76,7 +78,7 @@ const cut = (text: string, length: number) => {
  * Most descriptions say when to use the skill only after a long account of what it does. Cutting them at the start alone
  * drops that part, and models then skip the skill.
  */
-const shorten = (description: string) => {
+export const shortenDescription = (description: string) => {
   const text = description.replace(/\s+/g, " ").trim()
   if (text.length <= WHAT_CHARS + WHEN_CHARS) return text
   const when = text.search(WHEN)
@@ -101,11 +103,10 @@ const renderLazy = (skills: ReadonlyArray<Line>) =>
     "- When a skill below may fit, pass its ID to load it.",
     '- When none clearly fits, pass a query with what the request needs. Use English keywords, such as "review contract", and search again in the user\'s language if nothing fits. Load the result that fits.',
     "The list is shortened, so a skill can cover more than its line says. Continue without a skill only after a search finds nothing that fits.",
-    "Do not be lazy about this. Already knowing how to do the task, the task looking simple, or saving a step is never a reason to skip it: the skill may hold rules of this user or project that you cannot guess.",
     "Only small talk, a follow-up that continues the same work, and a skill already loaded in this conversation need no skill call.",
     userInvoked,
     ...(skills.some((skill) => skill.id.includes(":")) ? [Skill.sharedNames] : []),
-    "Available skills:",
+    listHeading,
     ...lazyEntries(skills),
     "",
     "Reminder: on each new request, the skill tool comes first. Load the skill above that fits, or search with a query, before any other tool.",
@@ -119,9 +120,42 @@ const updateLazy = Instructions.listUpdate<Line>({
   text: updateText,
 })
 
+const guidanceKey = Instructions.Key.make("core/skill-guidance")
+
+/** Heading of a rendered skill list; the skill tool looks for it to avoid adding per-request suggestions over it. */
+export const listHeading = "Available skills:"
+
+/** The rule and the search, without any skills: for sessions that suggest skills per request instead of listing them. */
+export const lazyGuidance = [
+  "Skills provide specialized instructions and workflows for specific tasks, often written for this user or project.",
+  "On each new request from the user, your first tool call MUST be the skill tool, before you read, run or write anything:",
+  "- When a skill suggested for this request may fit, pass its ID to load it.",
+  '- When none is suggested, pass a query with what the request needs. Use English keywords, such as "review contract", and search again in the user\'s language if nothing fits. Load the result that fits.',
+  "Only small talk, a follow-up that continues the same work, and a skill already loaded in this conversation need no skill call.",
+  userInvoked,
+].join("\n")
+
+/** Guidance-only source for sessions that offer matched skills per request in Code Mode instead of a list. */
+export const guidance = () =>
+  Instructions.make({
+    key: guidanceKey,
+    codec: Schema.toCodecJson(Schema.String),
+    read: Effect.succeed(lazyGuidance),
+    render: {
+      initial: (text) => text,
+      changed: (_previous, text) => text,
+    },
+  })
+
 export interface Interface {
-  /** Lists skills the given policy does not deny; callers pass the session's effective permission policy. */
-  readonly load: (policy: PermissionPolicy.Policy) => Effect.Effect<Instructions.List>
+  /**
+   * Lists skills the given policy does not deny; callers pass the session's effective permission policy.
+   * With `lazyCodeMode`, a short list is still shown; a long one gives way to guidance and per-request suggestions.
+   */
+  readonly load: (
+    policy: PermissionPolicy.Policy,
+    options?: { readonly lazyCodeMode?: boolean },
+  ) => Effect.Effect<Instructions.List>
 }
 
 export class Service extends Context.Service<Service, Interface>()("@quati/SkillInstructions") {}
@@ -133,7 +167,7 @@ const layer = Layer.effect(
     const flags = yield* Flag.Service
 
     return Service.of({
-      load: Effect.fn("SkillInstructions.load")(function* (policy) {
+      load: Effect.fn("SkillInstructions.load")(function* (policy, options) {
         const available = Skill.available(yield* skills.list(), policy, yield* skills.aliases())
           .flatMap((skill) =>
             skill.description === undefined || skill.autoinvoke === false
@@ -141,22 +175,26 @@ const layer = Layer.effect(
               : [{ id: skill.id, name: skill.name, description: skill.description }],
           )
           .toSorted((a, b) => a.id.localeCompare(b.id))
-        const key = Instructions.Key.make("core/skill-guidance")
         const removed = () => "Skill guidance is no longer available. Do not use any previously listed skill."
-        // Each format has its own codec under one key, so a session that changes format gets the whole list again.
-        if (yield* flags.enabled("skill_lazy"))
-          return Instructions.make<ReadonlyArray<Line>>({
-            key,
+        const lines = available.map((skill) => ({ id: skill.id, summary: shortenDescription(skill.description) }))
+        const lazyList = (read: ReadonlyArray<Line> | typeof Instructions.removed) =>
+          Instructions.make<ReadonlyArray<Line>>({
+            key: guidanceKey,
             codec: Schema.toCodecJson(Schema.Array(Line)),
-            read: Effect.succeed(
-              available.length === 0
-                ? Instructions.removed
-                : available.map((skill) => ({ id: skill.id, summary: shorten(skill.description) })),
-            ),
+            read: Effect.succeed(read),
             render: { initial: renderLazy, changed: updateLazy, removed },
           })
+        // Each format has its own codec under one key, so a session that changes format gets the whole list again.
+        if (yield* flags.enabled("skill_lazy")) {
+          if (options?.lazyCodeMode === true) {
+            if (available.length === 0) return lazyList(Instructions.removed)
+            if (Token.estimate(lazyEntries(lines).join("\n")) > SMALL_LIST_TOKENS) return guidance()
+            return lazyList(lines)
+          }
+          return lazyList(available.length === 0 ? Instructions.removed : lines)
+        }
         return Instructions.make<ReadonlyArray<Summary>>({
-          key,
+          key: guidanceKey,
           codec: Schema.toCodecJson(Schema.Array(Summary)),
           read: Effect.succeed(available.length === 0 ? Instructions.removed : available),
           render: {

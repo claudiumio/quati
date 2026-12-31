@@ -50,6 +50,17 @@ const layer = (list: () => Skill.Info[], overrides?: string, aliases: Skill.Alia
   ])
 
 describe("SkillInstructions", () => {
+  it.effect("guides the model without listing skills when the session omits the catalogue", () =>
+    Effect.gen(function* () {
+      const initialized = yield* readInitial(SkillInstructions.guidance())
+      expect(initialized.text).toBe(SkillInstructions.lazyGuidance)
+      expect(initialized.text).toContain("your first tool call MUST be the skill tool")
+      expect(initialized.text).not.toContain("Do not be lazy about this")
+      expect(initialized.text).not.toContain("Available skills:")
+      expect(initialized.text).not.toContain("effect:")
+    }),
+  )
+
   it.effect("renders described agent skills and updates the complete available list", () => {
     const agent = Agent.Info.make({
       ...Agent.Info.default(build),
@@ -94,7 +105,6 @@ describe("SkillInstructions", () => {
       "- When a skill below may fit, pass its ID to load it.",
       "- When none clearly fits, pass a query with what the request needs. Use English keywords, such as \"review contract\", and search again in the user's language if nothing fits. Load the result that fits.",
       "The list is shortened, so a skill can cover more than its line says. Continue without a skill only after a search finds nothing that fits.",
-      "Do not be lazy about this. Already knowing how to do the task, the task looking simple, or saving a step is never a reason to skip it: the skill may hold rules of this user or project that you cannot guess.",
       "Only small talk, a follow-up that continues the same work, and a skill already loaded in this conversation need no skill call.",
       "The user may also invoke a skill directly. When that happens, its instructions appear in the conversation as a <skill_content> block, the same shape the skill tool returns. A skill that is already present this way does not need to be invoked again.",
       "Available skills:",
@@ -159,6 +169,39 @@ describe("SkillInstructions", () => {
           `f: ${"🦫".repeat(100)}…`,
         ])
       }),
+    )
+
+    it.effect("shows the list in full Code Mode while it is short and guidance once it grows", () =>
+      Effect.gen(function* () {
+        const read = (skills: Skill.Info[], lazyCodeMode: boolean) =>
+          Effect.gen(function* () {
+            const instructions = yield* SkillInstructions.Service
+            return yield* instructions
+              .load(PermissionPolicy.empty, { lazyCodeMode })
+              .pipe(Effect.flatMap(readInitial))
+          }).pipe(Effect.provide(layer(() => skills, "skill_lazy")))
+
+        const small = yield* read([effect, described("debugging")], true)
+        expect(small.text).toContain("Available skills:")
+        expect(small.text).toContain("debugging: Description of debugging")
+        const large = yield* read(many(200), true)
+        expect(large.text).toBe(SkillInstructions.lazyGuidance)
+        expect(large.text).not.toContain("Available skills:")
+      }),
+    )
+
+    it.effect("omits instructions in full Code Mode when every skill is denied", () =>
+      Effect.gen(function* () {
+        const instructions = yield* SkillInstructions.Service
+        const policy = PermissionPolicy.fromRules([
+          { action: "skill", resource: "effect", effect: "deny" },
+          { action: "skill", resource: "debugging", effect: "deny" },
+        ])
+        const initialized = yield* instructions
+          .load(policy, { lazyCodeMode: true })
+          .pipe(Effect.flatMap(readInitial))
+        expect(initialized.text).toBe("")
+      }).pipe(Effect.provide(layer(() => [effect, described("debugging")], "skill_lazy"))),
     )
 
     it.effect("tells skills that share a name apart when the list has any", () =>

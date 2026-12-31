@@ -580,4 +580,55 @@ describe("SessionContextUsage", () => {
         expect(usage.media.count).toBe(4)
       }),
   )
+
+  itDb.effect("attributes a skill loaded from inside Code Mode to the skills bucket", () =>
+    Effect.gen(function* () {
+      const { db } = yield* Database.Service
+      const sessionID = sid("slim_codemode_skill")
+      yield* seedSession(db, sessionID)
+
+      yield* insertMsg(db, sessionID, 1, mid("u1"), "user", { text: "Check docs.", time: { created: t0 } })
+      yield* insertMsg(db, sessionID, 2, mid("a1"), "assistant", {
+        agent: Agent.ID.make("build"),
+        model: claudeRef,
+        finish: "tool-calls",
+        tokens: { input: 500, output: 20, reasoning: 0, cache: { read: 0, write: 0 } },
+        content: [
+          {
+            type: "tool",
+            id: "call_skill",
+            name: "execute",
+            state: {
+              status: "completed",
+              input: { code: 'return await tools.skill({ id: "docs" })' },
+              content: [
+                {
+                  type: "text",
+                  text: '<skill_content name="Docs">\n# Skill: Docs\n\nDocumentation rules.\n</skill_content>',
+                },
+              ],
+              metadata: { toolCalls: [{ tool: "skill", input: { id: "docs" } }] },
+            },
+            time: { created: t0 + 1, ran: t0 + 2, completed: t0 + 3 },
+          },
+        ],
+        time: { created: t0 + 1, completed: t0 + 4 },
+      })
+      yield* insertMsg(db, sessionID, 3, mid("a2"), "assistant", {
+        agent: Agent.ID.make("build"),
+        model: claudeRef,
+        finish: "stop",
+        tokens: { input: 900, output: 15, reasoning: 0, cache: { read: 0, write: 0 } },
+        content: [{ type: "text", text: "Done." }],
+        time: { created: t0 + 5, completed: t0 + 6 },
+      })
+
+      const usage = yield* SessionContextUsage.get({ sessionID })
+      const skills = usage.buckets.find((bucket) => bucket.id === "skills")
+      expect(skills).toMatchObject({ count: 1 })
+      expect(skills!.items[0]).toMatchObject({ label: "docs" })
+      expect(skills!.tokens).toBeGreaterThan(0)
+      expect(usage.buckets.find((bucket) => bucket.id === "codemode")).toBeUndefined()
+    }),
+  )
 })

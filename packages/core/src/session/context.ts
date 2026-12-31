@@ -249,12 +249,14 @@ const layer = Layer.effect(
         tools: available,
       })
       const cwd = yield* sessionCwd.current(session.id)
+      const offeredSkills = tools.codeModeCatalog?.tools.some((tool) => tool.type === "tool" && tool.name === "skill")
+      const lazySkills = mode.full && offeredSkills === true && lazySkillsFlag
       const loaded = yield* Effect.all(
         {
           builtins: builtins.load({ cwd: cwd && SessionCwd.describe(cwd, environment.id) }),
           cwd: cwdInstructions.load(cwd, session.id),
           discovery: discovery.load(),
-          skills: skillInstructions.load(policy),
+          skills: skillInstructions.load(policy, { lazyCodeMode: lazySkills }),
           references: referenceInstructions.load(),
           mcp: mcpInstructions.load(tools),
           machines: machineInstructions.load(),
@@ -262,8 +264,6 @@ const layer = Layer.effect(
         },
         { concurrency: "unbounded" },
       )
-      const offeredSkills = tools.codeModeCatalog?.tools.some((tool) => tool.type === "tool" && tool.name === "skill")
-      const lazySkills = mode.full && offeredSkills === true && lazySkillsFlag
       return {
         session,
         agent,
@@ -275,7 +275,7 @@ const layer = Layer.effect(
           CodeModeAgents.instructions(codeModeAgents && tools.codeModeCatalog !== undefined, delegate),
           loaded.mcp,
           loaded.references,
-          lazySkills ? Instructions.empty : loaded.skills,
+          loaded.skills,
           loaded.machines,
           loaded.discovery,
           loaded.builtins,
