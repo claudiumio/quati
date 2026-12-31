@@ -570,11 +570,17 @@ function render(panel, canChat, width, branchPr) {
         : route.tab === "summary" ? summary(panel, state.data)
         : page(panel, state.data);
     const prose = pr && route.tab !== "files";
+    // Tells whether the top of the page is on screen, only when that changes: `onScroll` would draw
+    // the whole page again on every step.
+    if (prose && ready) content.unshift(ui.virtualList({
+        key: "top", w: "full", scrollY: false, count: 1, estimatedRowHeight: 1, renderRow: () => ui.box({ h: 1 }),
+        onVisibleRows: (event) => panel.reachTop(event.last > event.first),
+    }));
     return ui.col({ w: "full", h: "full" }, [
         ui.col({ w: "full", gap: 10, px: inset, pt: 14, pb: pr ? 0 : 8 }, header),
         ui.col({
             key: `${panel.id}-${route.tab}-${pr?.number || 0}-${route.page || 1}`, w: "full", grow: 1, minH: 0, scrollY: true,
-            px: prose ? inset : inset - 8, pt: prose ? 16 : 4, pb: 20, gap: prose ? 14 : 0,
+            px: prose ? inset : inset - 8, pt: prose ? (ready ? 1 : 16) : 4, pb: 20, gap: prose ? 14 : 0,
         }, content),
     ]);
 }
