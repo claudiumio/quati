@@ -1,6 +1,6 @@
 //! The storybook's Commands story (Composer › Commands): the one command list as `/` shows it
 //! over the composer with the skills after it, as a `/` inside the text shows the skills alone, as
-//! Search commands shows it alone, and in ⌘K's search. R replays; S, K, P and E switch between them.
+//! Search commands shows it alone, and in ⌘K's search. R replays; S, I, P and E switch between them.
 
 use rune::{El, Play, TextEdit, Tx, col};
 
@@ -13,7 +13,7 @@ const VARIANTS: &[(&str, usize)] = &[("Slash", 0), ("Commands", 1), ("Search", 2
 const KEYS: &[Trigger] = &[
     replay(open),
     Trigger { key: 's', label: "Type / in the composer", run: |s, tx| show(s, 0, tx) },
-    Trigger { key: 'k', label: "Type / inside the text", run: |s, tx| show(s, 3, tx) },
+    Trigger { key: 'i', label: "Type / inside the text", run: |s, tx| show(s, 3, tx) },
     Trigger { key: 'p', label: "Search commands", run: |s, tx| show(s, 1, tx) },
     Trigger { key: 'e', label: "⌘K, typed \"toggle\"", run: |s, tx| show(s, 2, tx) },
 ];
