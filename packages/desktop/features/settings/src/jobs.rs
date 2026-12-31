@@ -107,8 +107,9 @@ pub enum SettingsRequest {
         value: String,
         previous: String,
     },
-    SetMcpApps {
+    SetExperimentalFlag {
         key: ServerKey,
+        flag: &'static str,
         value: bool,
     },
     SetCodeMode {
@@ -166,7 +167,7 @@ pub enum PluginUpdateResult {
 }
 
 /// Result of a [`SettingsRequest`], applied on the UI thread by [`apply_reply`].
-/// Failure when changing the server's `experimental.mcp_apps` flag or its Code Mode level.
+/// Failure when changing a server's experimental flag or its Code Mode level.
 #[derive(Clone, Debug)]
 pub enum McpAppsSaveError {
     Wire(WireError),
@@ -247,8 +248,9 @@ pub enum SettingsReply {
         previous: String,
         failed: Option<WireError>,
     },
-    McpAppsSaved {
+    ExperimentalFlagSaved {
         key: ServerKey,
+        flag: &'static str,
         value: bool,
         outcome: Result<(), McpAppsSaveError>,
     },
@@ -483,10 +485,12 @@ pub async fn execute_request(srv: &Server, request: SettingsRequest) -> Settings
             let failed = srv.write("PATCH", "/api/experimental/config", Some(body)).await.err();
             SettingsReply::ServerShellSaved { key, previous, failed }
         }
-        SettingsRequest::SetMcpApps { key, value } => {
-            let body = json!({ "experimental": { "mcp_apps": value } });
-            let outcome = write_experimental_flags(srv, body, |flags| flags.get("mcp_apps").copied() == Some(value)).await;
-            SettingsReply::McpAppsSaved { key, value, outcome }
+        SettingsRequest::SetExperimentalFlag { key, flag, value } => {
+            let mut experimental = serde_json::Map::new();
+            experimental.insert(flag.to_owned(), Value::Bool(value));
+            let body = json!({ "experimental": Value::Object(experimental) });
+            let outcome = write_experimental_flags(srv, body, |flags| flags.get(flag).copied() == Some(value)).await;
+            SettingsReply::ExperimentalFlagSaved { key, flag, value, outcome }
         }
         SettingsRequest::SetCodeMode { key, level } => {
             let (codemode, full) = level.flags();
@@ -703,26 +707,8 @@ pub fn apply_reply(host: &mut dyn SettingsHost, reply: SettingsReply, tx: &mut T
                 host.on_server_shell_changed(&key);
             }
         }
-        SettingsReply::McpAppsSaved { key, value, outcome } => {
-            tx.instant();
-            crate::pages::experimental::step_mcp_apps(
-                &mut host.settings_pages_mut().mcp_apps,
-                crate::pages::experimental::McpAppsEvent::Saved { server: key.clone() },
-            );
-            match outcome {
-                Ok(()) => host.on_mcp_apps_changed(&key, Some(value), tx),
-                Err(McpAppsSaveError::Overridden) => {
-                    host.on_mcp_apps_changed(&key, None, tx);
-                    host.toast_fail(
-                        t!("common.requestFailed").into(),
-                        t!("rune.settings.experimental.row.mcpApps.overridden").into(),
-                    );
-                }
-                Err(McpAppsSaveError::Wire(e)) => {
-                    host.on_mcp_apps_changed(&key, None, tx);
-                    host.toast_failed_wire(t!("common.requestFailed").into(), &e);
-                }
-            }
+        SettingsReply::ExperimentalFlagSaved { key, flag, value, outcome } => {
+            crate::pages::experimental::apply_saved(host, tx, key, flag, value, outcome);
         }
         SettingsReply::CodeModeSaved { key, level, outcome } => {
             tx.instant();

@@ -116,14 +116,14 @@ pub(crate) struct SettingsModule {
 /// Per-window loader slot and pending-action queue stored in [`SETTINGS_SPLIT`].
 pub(crate) struct SettingsSplit {
     pub(crate) slot: SplitSlot<SettingsModule>,
-    pub(crate) code_mode_save: Option<(ServerKey, Weak<()>)>,
+    pub(crate) server_save: Option<(ServerKey, Weak<()>)>,
     pending: VecDeque<PendingSettingsAction>,
     phase: LoadPhase,
 }
 
 impl Default for SettingsSplit {
     fn default() -> Self {
-        Self { slot: slot(load_settings_module), code_mode_save: None, pending: VecDeque::new(), phase: LoadPhase::Idle }
+        Self { slot: slot(load_settings_module), server_save: None, pending: VecDeque::new(), phase: LoadPhase::Idle }
     }
 }
 
@@ -280,15 +280,15 @@ fn spawn_job_impl(s: &mut App, job: SettingsJob) {
     match job {
         SettingsJob::ActiveServer(request) => run(s, request),
         SettingsJob::ForServer { server, request } => {
-            let code_mode = matches!(request, SettingsRequest::SetCodeMode { .. });
+            let tracked = matches!(request, SettingsRequest::SetCodeMode { .. } | SettingsRequest::SetExperimentalFlag { .. });
             let token = crate::servers::runtime::with_server(s, &server, |s| {
                 run(s, request);
                 s.server_jobs_token()
             });
-            if code_mode {
-                s.kernel.slots.get_or_default_mut_untracked(&SETTINGS_SPLIT).code_mode_save =
+            if tracked {
+                s.kernel.slots.get_or_default_mut_untracked(&SETTINGS_SPLIT).server_save =
                     token.filter(|t| t.upgrade().is_some()).map(|t| (server, t));
-                super::feature::poll_code_mode_save(s);
+                super::feature::poll_server_save(s);
             }
         }
     }

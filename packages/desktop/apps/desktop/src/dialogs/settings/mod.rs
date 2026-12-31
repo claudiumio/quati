@@ -173,6 +173,31 @@ impl SettingsHost for App {
         let _ = (server, enabled, tx);
     }
 
+    fn skill_lazy_flag(&self, server: &ServerKey) -> Option<bool> {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            crate::session::meta::flags::server_flag_state(self, server, "skill_lazy")
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let _ = server;
+            None
+        }
+    }
+
+    fn on_skill_lazy_changed(&mut self, server: &ServerKey, enabled: Option<bool>, tx: &mut Tx) {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            if let Some(on) = enabled {
+                crate::session::meta::flags::set_cached_server_flag(self, server, "skill_lazy", on);
+            }
+            crate::session::meta::flags::connection_replaced(self, server);
+            tx.instant();
+        }
+        #[cfg(target_arch = "wasm32")]
+        let _ = (server, enabled, tx);
+    }
+
     fn code_mode_level(&self, server: &ServerKey) -> Option<CodeModeLevel> {
         crate::session::meta::flags::code_mode_level(self, server)
     }

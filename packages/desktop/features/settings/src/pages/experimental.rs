@@ -3,19 +3,19 @@
 use quati_i18n::{key, t};
 use quati_ui::palette::Pal;
 use quati_ui::popup::PopupHost;
-use rune::{El, col};
+use rune::{El, Tx, col};
 
 use quati_kit::servers::ServerKey;
 
 use super::{header, page};
 use crate::host::SettingsHost;
-use crate::jobs::{SettingsJob, SettingsRequest};
+use crate::jobs::{McpAppsSaveError, SettingsJob, SettingsRequest};
 use crate::preferences::{self, PreferenceKey, PreferencePage, PreferenceRow};
 use crate::{Settings, list};
 
-/// Explicit save state machine for the server-backed `mcp_apps` toggle.
+/// Explicit save state machine for a server-backed experimental flag toggle.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub enum McpAppsState {
+pub enum FlagState {
     #[default]
     Idle,
     Saving {
@@ -24,22 +24,38 @@ pub enum McpAppsState {
     },
 }
 
-pub enum McpAppsEvent {
+pub enum FlagEvent {
     Toggle { server: ServerKey, value: bool },
     Saved { server: ServerKey },
+    /// The server connection's reply queue was discarded before `Saved` could arrive.
+    Dropped { server: ServerKey },
 }
 
-pub fn step_mcp_apps(state: &mut McpAppsState, event: McpAppsEvent) {
+pub fn step_flag(state: &mut FlagState, event: FlagEvent) {
     match event {
-        McpAppsEvent::Toggle { server, value } => {
-            *state = McpAppsState::Saving { server, optimistic: value };
+        FlagEvent::Toggle { server, value } => {
+            *state = FlagState::Saving { server, optimistic: value };
         }
-        McpAppsEvent::Saved { server } => {
-            if matches!(state, McpAppsState::Saving { server: s, .. } if *s == server) {
-                *state = McpAppsState::Idle;
+        FlagEvent::Saved { server } => {
+            if matches!(state, FlagState::Saving { server: s, .. } if *s == server) {
+                *state = FlagState::Idle;
+            }
+        }
+        FlagEvent::Dropped { server } => {
+            if matches!(state, FlagState::Saving { server: s, .. } if *s == server) {
+                *state = FlagState::Idle;
             }
         }
     }
+}
+
+fn flag_checked(state: &FlagState, server: &ServerKey, current: Option<bool>) -> bool {
+    if let FlagState::Saving { server: saving, optimistic } = state
+        && *saving == *server
+    {
+        return *optimistic;
+    }
+    current == Some(true)
 }
 
 /// MCP Apps run on native desktop only, when the active server can be configured.
@@ -55,13 +71,17 @@ pub fn mcp_apps_visible(s: &dyn SettingsHost) -> bool {
     }
 }
 
-fn mcp_apps_checked(s: &dyn SettingsHost, server: &ServerKey) -> bool {
-    if let McpAppsState::Saving { server: saving, optimistic } = &s.settings_pages().mcp_apps
-        && *saving == *server
+/// Lazy skill loading runs on native desktop only, when the active server can be configured.
+pub fn skill_lazy_visible(s: &dyn SettingsHost) -> bool {
+    #[cfg(target_arch = "wasm32")]
     {
-        return *optimistic;
+        let _ = s;
+        false
     }
-    s.mcp_apps_flag(server) == Some(true)
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        s.can_write() && s.skill_lazy_flag(&s.active_server_key()).is_some()
+    }
 }
 
 fn toggle_mcp_apps(host: &mut dyn SettingsHost) {
@@ -69,15 +89,72 @@ fn toggle_mcp_apps(host: &mut dyn SettingsHost) {
         return;
     }
     let server = host.active_server_key();
-    let next = !mcp_apps_checked(host, &server);
-    step_mcp_apps(
+    let next = !flag_checked(&host.settings_pages().mcp_apps, &server, host.mcp_apps_flag(&server));
+    step_flag(
         &mut host.settings_pages_mut().mcp_apps,
-        McpAppsEvent::Toggle { server: server.clone(), value: next },
+        FlagEvent::Toggle { server: server.clone(), value: next },
     );
     host.spawn_job(SettingsJob::ForServer {
         server: server.clone(),
-        request: SettingsRequest::SetMcpApps { key: server, value: next },
+        request: SettingsRequest::SetExperimentalFlag { key: server, flag: "mcp_apps", value: next },
     });
+}
+
+fn toggle_skill_lazy(host: &mut dyn SettingsHost) {
+    if !host.can_write() {
+        return;
+    }
+    let server = host.active_server_key();
+    let next = !flag_checked(&host.settings_pages().skill_lazy, &server, host.skill_lazy_flag(&server));
+    step_flag(
+        &mut host.settings_pages_mut().skill_lazy,
+        FlagEvent::Toggle { server: server.clone(), value: next },
+    );
+    host.spawn_job(SettingsJob::ForServer {
+        server: server.clone(),
+        request: SettingsRequest::SetExperimentalFlag { key: server, flag: "skill_lazy", value: next },
+    });
+}
+
+pub fn apply_saved(
+    host: &mut dyn SettingsHost,
+    tx: &mut Tx,
+    key: ServerKey,
+    flag: &str,
+    value: bool,
+    outcome: Result<(), McpAppsSaveError>,
+) {
+    tx.instant();
+    let mcp_apps = flag == "mcp_apps";
+    step_flag(
+        match mcp_apps {
+            true => &mut host.settings_pages_mut().mcp_apps,
+            false => &mut host.settings_pages_mut().skill_lazy,
+        },
+        FlagEvent::Saved { server: key.clone() },
+    );
+    match outcome {
+        Ok(()) => match mcp_apps {
+            true => host.on_mcp_apps_changed(&key, Some(value), tx),
+            false => host.on_skill_lazy_changed(&key, Some(value), tx),
+        },
+        Err(e) => {
+            match mcp_apps {
+                true => host.on_mcp_apps_changed(&key, None, tx),
+                false => host.on_skill_lazy_changed(&key, None, tx),
+            }
+            match e {
+                McpAppsSaveError::Overridden => {
+                    let message = match mcp_apps {
+                        true => t!("rune.settings.experimental.row.mcpApps.overridden"),
+                        false => t!("rune.settings.experimental.row.skillLazy.overridden"),
+                    };
+                    host.toast_fail(t!("common.requestFailed").into(), message.into());
+                }
+                McpAppsSaveError::Wire(e) => host.toast_failed_wire(t!("common.requestFailed").into(), &e),
+            }
+        }
+    }
 }
 
 const fn exp_switch(
@@ -109,9 +186,10 @@ pub const PREFERENCES: &[PreferenceRow] = &[
 
 pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
     let mut rows = preferences::render_rows(s, p, PREFERENCES);
+    let mut insert_at = usize::from(rows.first().is_some_and(|(k, _)| *k == "settings-question-composer"));
     if mcp_apps_visible(s) {
         let server = s.active_server_key();
-        let checked = mcp_apps_checked(s, &server);
+        let checked = flag_checked(&s.settings_pages().mcp_apps, &server, s.mcp_apps_flag(&server));
         let control = crate::switch(p, "mcp-apps-switch", checked)
             .on_press(|host: &mut H| toggle_mcp_apps(host));
         let row = crate::setting(
@@ -121,8 +199,22 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
             t!("rune.settings.experimental.row.mcpApps.description"),
             control,
         );
-        let insert_at = usize::from(rows.first().is_some_and(|(k, _)| *k == "settings-question-composer"));
         rows.insert(insert_at, ("settings-mcp-apps", row));
+        insert_at += 1;
+    }
+    if skill_lazy_visible(s) {
+        let server = s.active_server_key();
+        let checked = flag_checked(&s.settings_pages().skill_lazy, &server, s.skill_lazy_flag(&server));
+        let control = crate::switch(p, "skill-lazy-switch", checked)
+            .on_press(|host: &mut H| toggle_skill_lazy(host));
+        let row = crate::setting(
+            p,
+            "settings-skill-lazy",
+            t!("rune.settings.experimental.row.skillLazy.title"),
+            t!("rune.settings.experimental.row.skillLazy.description"),
+            control,
+        );
+        rows.insert(insert_at, ("settings-skill-lazy", row));
     }
     let developer = s.developer_section(p).map(|section| super::revealable(s, p, "record-glitches", 0.0, section));
     let body = col()

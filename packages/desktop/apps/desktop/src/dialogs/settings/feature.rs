@@ -249,22 +249,27 @@ impl App {
     }
 }
 
-/// Clears a Code Mode save whose server reply queue was dropped on disconnect/refit (no `Saved` will arrive).
-pub(super) fn poll_code_mode_save(s: &mut App) -> bool {
-    let saving = s.kernel.slots.try_untracked(&SETTINGS_PAGES)
-        .is_some_and(|sp| matches!(sp.code_mode, pages::code_mode::SaveState::Saving { .. }));
+/// Clears a server-backed save whose reply queue was dropped on disconnect/refit (no `Saved` will arrive).
+pub(super) fn poll_server_save(s: &mut App) -> bool {
+    let saving = s.kernel.slots.try_untracked(&SETTINGS_PAGES).is_some_and(|sp| {
+        matches!(sp.code_mode, pages::code_mode::SaveState::Saving { .. })
+            || matches!(sp.mcp_apps, pages::experimental::FlagState::Saving { .. })
+            || matches!(sp.skill_lazy, pages::experimental::FlagState::Saving { .. })
+    });
     if !saving {
-        s.kernel.slots.get_or_default_mut_untracked(&super::split::SETTINGS_SPLIT).code_mode_save = None;
+        s.kernel.slots.get_or_default_mut_untracked(&super::split::SETTINGS_SPLIT).server_save = None;
         return false;
     }
     let server = {
         let st = s.kernel.slots.get_or_default_mut_untracked(&super::split::SETTINGS_SPLIT);
-        if st.code_mode_save.as_ref().is_some_and(|(_, token)| token.upgrade().is_some()) { return false; }
-        st.code_mode_save.take().map(|(server, _)| server)
+        if st.server_save.as_ref().is_some_and(|(_, token)| token.upgrade().is_some()) { return false; }
+        st.server_save.take().map(|(server, _)| server)
     };
     let Some(server) = server else { return false };
     if let Some(sp) = s.kernel.slots.try_get_mut_untracked(&SETTINGS_PAGES) {
-        pages::code_mode::step(&mut sp.code_mode, pages::code_mode::SaveEvent::Dropped { server });
+        pages::code_mode::step(&mut sp.code_mode, pages::code_mode::SaveEvent::Dropped { server: server.clone() });
+        pages::experimental::step_flag(&mut sp.mcp_apps, pages::experimental::FlagEvent::Dropped { server: server.clone() });
+        pages::experimental::step_flag(&mut sp.skill_lazy, pages::experimental::FlagEvent::Dropped { server });
     }
     s.kernel.slots.touch(&SETTINGS_PAGES);
     true
@@ -383,7 +388,7 @@ impl Feature<App> for SettingsFeature {
                 | models_split::poll_if_requested(s, tx);
             changed
         });
-        builder.schedule(stage::INGEST_LOCAL, "settings.code_mode_save", |s, _, _| poll_code_mode_save(s));
+        builder.schedule(stage::INGEST_LOCAL, "settings.server_save", |s, _, _| poll_server_save(s));
         builder.schedule(stage::INGEST_LOCAL, "settings.search", |s, _, tx| {
             split::poll_with(s, |m, s| (m.poll_search_and_models)(s, tx))
         }).after("settings.split");

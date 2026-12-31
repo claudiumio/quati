@@ -51,6 +51,13 @@ pub trait SettingsHost: quati_kernel::AppEnv + quati_kernel::AppFeedback + quati
     }
     /// Invoked after updating the global `experimental.mcp_apps` flag and reloading locations.
     fn on_mcp_apps_changed(&mut self, _server: &ServerKey, _enabled: Option<bool>, _tx: &mut Tx) {}
+    /// State of the `skill_lazy` server flag for `server`: `None` while loading or unavailable,
+    /// `Some(true)` when enabled, `Some(false)` when disabled.
+    fn skill_lazy_flag(&self, _server: &ServerKey) -> Option<bool> {
+        None
+    }
+    /// Invoked after updating the global `experimental.skill_lazy` flag and reloading locations.
+    fn on_skill_lazy_changed(&mut self, _server: &ServerKey, _enabled: Option<bool>, _tx: &mut Tx) {}
     /// The Code Mode level at `server`'s default location: `None` while loading or on a server without the flag.
     fn code_mode_level(&self, _server: &ServerKey) -> Option<CodeModeLevel> {
         None

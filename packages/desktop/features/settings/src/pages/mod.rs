@@ -88,7 +88,9 @@ pub struct State {
     /// A project's own pages.
     pub project: project::State,
     /// Explicit save state machine for the server-backed Settings › Experimental › MCP Apps toggle.
-    pub mcp_apps: experimental::McpAppsState,
+    pub mcp_apps: experimental::FlagState,
+    /// Explicit save state machine for the server-backed Settings › Experimental › Skills on demand toggle.
+    pub skill_lazy: experimental::FlagState,
     /// Save state machine for the server-backed Settings › General › Code Mode select.
     pub code_mode: code_mode::SaveState,
     /// Each server's worktree cleanup settings, for Settings › General.
@@ -101,7 +103,8 @@ impl State {
     pub fn has_background_work(&self) -> bool {
         self.worktrees.has_pending_work()
             || matches!(self.server.wait, servers::unavailable::Wait::Armed { .. })
-            || matches!(self.mcp_apps, experimental::McpAppsState::Saving { .. })
+            || matches!(self.mcp_apps, experimental::FlagState::Saving { .. })
+            || matches!(self.skill_lazy, experimental::FlagState::Saving { .. })
             || matches!(self.code_mode, code_mode::SaveState::Saving { .. })
     }
 
