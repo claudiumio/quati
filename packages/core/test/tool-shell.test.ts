@@ -34,6 +34,7 @@ import { CodeModeJob } from "@quati/core/codemode/job"
 import { CodeModeTool } from "@quati/core/codemode/tool"
 import { Config } from "@quati/core/config"
 import { ContextIndex } from "@quati/core/context-index/service"
+import { ContextIndexOutput } from "@quati/core/context-index/output"
 import { Environment } from "@quati/core/environment/index"
 import { FSUtil } from "@quati/util/fs-util"
 import { Global } from "@quati/util/global"
@@ -245,6 +246,11 @@ const contextIndexIt = testEffect(
 )
 const noContextIndexIt = testEffect(
   shellLayer.pipe(Layer.provide(Layer.succeed(Flag.Overrides, "-context_index,-full_codemode,-codemode_shell_timeout"))),
+)
+const codeModeContextIndexIt = testEffect(
+  shellLayer.pipe(
+    Layer.provide(Layer.succeed(Flag.Overrides, "full_codemode,context_index,-codemode_shell_timeout")),
+  ),
 )
 const subagentJoinIt = testEffect(shellLayer.pipe(Layer.provide(Layer.succeed(Flag.Overrides, "subagent_join,-full_codemode,-codemode_shell_timeout"))))
 const subagentJoinCodeModeIt = testEffect(
@@ -2471,6 +2477,33 @@ describe("ShellTool", () => {
     }),
   )
 
+  codeModeContextIndexIt.live("indexes a large Code Mode result saved by the tool output boundary", () =>
+    withTempDir((tmp) => {
+      reset()
+      return withSession(tmp.path, (registry) =>
+        Effect.gen(function* () {
+          const result = yield* runScript(registry, "call-cm-indexed-result", {
+            code: 'return "unique_cm_result_token " + "x".repeat(9000)',
+          })
+          expect(result.status).toBe("completed")
+          const text =
+            result.content
+              ?.flatMap((part) => (part.type === "text" ? [part.text] : []))
+              .join("\n") ?? ""
+          expect(text).toContain(ContextIndexOutput.SearchHint)
+          const searched = yield* runScript(registry, "call-cm-indexed-search", {
+            code: 'return await tools.quati.context.search({ query: "unique_cm_result_token" })',
+          })
+          const parsed = JSON.parse(searched.output.output)
+          const hit = parsed.results.find((item: { pointer?: { path?: string } }) =>
+            item.pointer?.path?.includes("tool-output"),
+          )
+          expect(hit?.pointer).toMatchObject({ startLine: 1, endLine: 1 })
+        }),
+      )
+    }),
+  )
+
   noContextIndexIt.live("hides context search and the search hint while context_index is off", () =>
     withTempDir((tmp) => {
       reset()
@@ -2953,12 +2986,14 @@ describe("ShellTool", () => {
   it.live("keeps whole lines at both ends so the truncation note counts only whole lines", () =>
     withTempDir((tmp) => {
       reset()
-      const lines = Array.from({ length: 10 }, (_, index) => `${index + 1}`.padEnd(10 * 1024, "x"))
+      const lines = Array.from({ length: 10 }, (_, index) => `${index + 1}`.padEnd(1024, "x"))
       return truncatedText(tmp.path, lines.join("\n") + "\n", "call-long-lines").pipe(
         Effect.andThen((text) =>
           Effect.sync(() => {
-            expect(text).toStartWith(`${lines[0]}\n${lines[1]}\n\n[lines 3-8 of 10 cut (60 KB); full output saved to `)
-            expect(text).toEndWith(`]\n\n${lines[8]}\n${lines[9]}`)
+            expect(text).toStartWith(
+              `${lines[0]}\n${lines[1]}\n${lines[2]}\n\n[lines 4-7 of 10 cut (4 KB); full output saved to `,
+            )
+            expect(text).toEndWith(`]\n\n${lines[7]}\n${lines[8]}\n${lines[9]}`)
           }),
         ),
       )
@@ -2968,11 +3003,13 @@ describe("ShellTool", () => {
   it.live("keeps the start and end of a single long line", () =>
     withTempDir((tmp) => {
       reset()
-      return truncatedText(tmp.path, "head\n" + "x".repeat(200 * 1024), "call-long-line").pipe(
+      const contents = "head\n" + "x".repeat(200 * 1024)
+      const cut = Buffer.byteLength(contents) - ("head\n".length + (ToolOutput.MAX_BYTES / 2 - 5)) - ToolOutput.MAX_BYTES / 2
+      return truncatedText(tmp.path, contents, "call-long-line").pipe(
         Effect.andThen((text) =>
           Effect.sync(() => {
             expect(text).toStartWith(
-              `head\n${"x".repeat(ToolOutput.MAX_BYTES / 2 - 5)}\n\n[part of line 2 of 2 cut (150 KB); `,
+              `head\n${"x".repeat(ToolOutput.MAX_BYTES / 2 - 5)}\n\n[part of line 2 of 2 cut (${ToolOutput.formatSize(cut)}); `,
             )
             expect(text).toEndWith(`]\n\n${"x".repeat(ToolOutput.MAX_BYTES / 2)}`)
           }),
@@ -2980,7 +3017,6 @@ describe("ShellTool", () => {
       )
     }),
   )
-
   it.live("cuts both ends on whole UTF-8 characters", () =>
     withTempDir((tmp) => {
       reset()
@@ -3003,18 +3039,20 @@ describe("ShellTool", () => {
     withTempDir((tmp) => {
       reset()
       const lines = Array.from({ length: 2500 }, (_, index) => `line ${index + 1}`)
-      return truncatedText(tmp.path, lines.join("\n") + "\n", "call-many-lines").pipe(
-        Effect.andThen((text) =>
-          Effect.sync(() => {
-            expect(text).toStartWith("line 1\n")
-            expect(text).toContain("line 1000\n\n[lines 1001-1500 of 2500 cut (5 KB); full output saved to ")
-            expect(text).toEndWith("]\n\nline 1501\n" + lines.slice(1501).join("\n"))
-          }),
-        ),
-      )
+      return Effect.gen(function* () {
+        yield* Effect.promise(() =>
+          Bun.write(
+            path.join(tmp.path, "quati.json"),
+            JSON.stringify({ tool_output: { max_lines: 1000, max_bytes: 100_000 } }),
+          ),
+        )
+        const text = yield* truncatedText(tmp.path, lines.join("\n") + "\n", "call-many-lines")
+        expect(text).toStartWith("line 1\n")
+        expect(text).toContain("line 500\n\n[lines 501-2000 of 2500 cut (")
+        expect(text).toEndWith("]\n\nline 2001\n" + lines.slice(2001).join("\n"))
+      })
     }),
   )
-
   it.live(
     "reports the shell ID for a running command",
     () =>

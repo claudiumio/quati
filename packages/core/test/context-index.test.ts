@@ -33,6 +33,18 @@ describe("ContextIndexStore", () => {
     }),
   )
 
+  it.effect("returns large stored text as a byte-bounded window around the match", () =>
+    Effect.sync(() => {
+      const body = "a".repeat(10_000) + " needletoken " + "b".repeat(10_000)
+      const excerpt = ContextIndexStore.excerpt(body, "needletoken")
+      expect(Buffer.byteLength(excerpt)).toBeLessThanOrEqual(ContextIndexStore.MaxHitContentBytes)
+      expect(excerpt).toContain("needletoken")
+      expect(excerpt).toStartWith("…")
+      expect(excerpt).toEndWith("…")
+      expect(ContextIndexStore.excerpt("short text", "short")).toBe("short text")
+    }),
+  )
+
   it.effect("returns a pointer for content whose home is elsewhere and counts only the projection", () =>
     Effect.gen(function* () {
       const database = yield* db

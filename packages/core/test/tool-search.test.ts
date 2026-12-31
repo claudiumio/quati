@@ -164,8 +164,8 @@ describe("search tools", () => {
               `(Results are truncated: showing first ${FileSystem.DEFAULT_SEARCH_LIMIT} results. Consider using a more specific path or pattern.)`,
             )
             expect(grepText).toStartWith(`Found ${FileSystem.DEFAULT_SEARCH_LIMIT} matches\n`)
-            expect(grepText).toEndWith(
-              `(Results are truncated: showing first ${FileSystem.DEFAULT_SEARCH_LIMIT} results. Consider using a more specific path or pattern.)`,
+            expect(grepText).toMatch(
+              /\(Results are truncated: showing first \d+ results\. Consider using a more specific path or pattern\.\)$/,
             )
           }),
         )

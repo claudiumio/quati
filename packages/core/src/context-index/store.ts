@@ -484,3 +484,42 @@ function snippet(body: string, terms: ReadonlyArray<string>) {
   const end = Math.min(flat.length, origin + SnippetContext)
   return `${start > 0 ? "…" : ""}${flat.slice(start, end).trim()}${end < flat.length ? "…" : ""}`
 }
+
+/** Longest stored text one hit returns inline, in UTF-8 bytes. */
+export const MaxHitContentBytes = 4 * 1024
+
+/**
+ * Returns the stored text unchanged when it fits `budget`, or a byte-bounded window around the first matching term so
+ * a clipped hit still shows the part that matched.
+ */
+export function excerpt(body: string, query: string, budget = MaxHitContentBytes) {
+  if (Buffer.byteLength(body) <= budget) return body
+  const flat = body.replaceAll(/\s+/g, " ").trim()
+  if (Buffer.byteLength(flat) <= budget) return flat
+  const terms = termsOf(query)
+  const folded = fold(flat)
+  const found = terms.map((term) => folded.indexOf(term)).find((at) => at >= 0)
+  const origin = Math.min(found ?? 0, flat.length)
+  const chars = Array.from(flat)
+  const originChar = Array.from(flat.slice(0, origin)).length
+  const half = Math.max(0, Math.floor((budget - 8) / 2))
+  let left = originChar
+  let leftBytes = 0
+  while (left > 0) {
+    const size = Buffer.byteLength(chars[left - 1]!)
+    if (leftBytes + size > half) break
+    leftBytes += size
+    left--
+  }
+  let right = originChar
+  let rightBytes = 0
+  while (right < chars.length) {
+    const size = Buffer.byteLength(chars[right]!)
+    if (rightBytes + size > half) break
+    rightBytes += size
+    right++
+  }
+  const prefix = left > 0 ? "…" : ""
+  const suffix = right < chars.length ? "…" : ""
+  return `${prefix}${chars.slice(left, right).join("")}${suffix}`
+}

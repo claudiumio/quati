@@ -238,7 +238,7 @@ describe("Shell unified lifecycle and remote output capture", () => {
         expect(res.info.exit).toBe(0)
         expect(res.capture?.truncated).toBe(true)
         expect(res.capture?.output).toContain(
-          `\n\n[lines 26-615 of 640 cut (590 KB); full output saved to ${info.file}]\n\n`,
+          `\n\n[lines 5-636 of 640 cut (632 KB); full output saved to ${info.file}]\n\n`,
         )
 
         // The full output file is readable directly on the target Environment.
@@ -701,7 +701,7 @@ describe("Shell worker-owned remote output files", () => {
           const bigRes = yield* shell.result(big)
           expect(bigRes.capture?.truncated).toBe(true)
           expect(bigRes.capture?.output).toContain(
-            `\n\n[lines 26-615 of 640 cut (590 KB); full output saved to ${big.file}]\n\n`,
+            `\n\n[lines 5-636 of 640 cut (632 KB); full output saved to ${big.file}]\n\n`,
           )
           expect(fsCalls(worker.received, "read")).toHaveLength(2)
           expect(fsCalls(worker.received, "stat")).toEqual([])

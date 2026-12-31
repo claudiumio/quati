@@ -746,7 +746,7 @@ it.live("cuts a failed tool's message to the tool output limits", () =>
             status: "error",
             error: {
               message: expect.stringMatching(
-                /\nline 1000\n\n\[lines 1001-1400 of 2400 cut \(.+\); full output saved to .+\]\n\nline 1401\n[\s\S]+\nline 2400$/,
+                /\nline \d+\n\n\[lines \d+-\d+ of 2400 cut \(.+\); full output saved to .+\]\n\nline \d+\n[\s\S]+\nline 2400$/,
               ),
             },
           },

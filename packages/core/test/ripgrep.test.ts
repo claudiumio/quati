@@ -10,6 +10,7 @@ import { Ripgrep } from "@quati/core/ripgrep"
 import { RipgrepBinary } from "@quati/core/ripgrep/binary"
 import { RelativePath } from "@quati/core/schema"
 import { GrepTool } from "@quati/core/tool/plugin/grep"
+import { ToolOutput } from "@quati/core/tool-output"
 import { tmpdirScoped, withTempDir } from "./fixture/tmpdir"
 import { testEffect } from "./lib/effect"
 import { tempLocationLayer } from "./fixture/location"
@@ -256,9 +257,9 @@ describe("Ripgrep", () => {
 
         // Output stops at whole matches once it would pass the tool output byte limit.
         const capped = GrepTool.toModelContent(Array.from({ length: 100 }, () => matches[1]!))
-        expect(Buffer.byteLength(capped)).toBeLessThanOrEqual(50 * 1024)
+        expect(Buffer.byteLength(capped)).toBeLessThanOrEqual(ToolOutput.MAX_BYTES)
         expect(capped).toEndWith(
-          "(Results are truncated: showing first 24 results. Consider using a more specific path or pattern.)",
+          "(Results are truncated: showing first 3 results. Consider using a more specific path or pattern.)",
         )
       }),
     ),

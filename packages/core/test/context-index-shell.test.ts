@@ -21,6 +21,22 @@ describe("ContextIndexShell", () => {
     )
   })
 
+  it("keeps every line of an output that fits the projection", () => {
+    const lines = Array.from({ length: 100 }, (_, index) => `value_${index + 1} = ${"x".repeat(40)}`)
+    const skeleton = ContextIndexShell.scan(lines.join("\n"))
+    const chunks = ContextIndexShell.chunks("/logs/medium.txt", skeleton)
+    expect(skeleton.dense).toBe(true)
+    expect(chunks).toHaveLength(100)
+    expect(chunks.find((chunk) => chunk.body.includes("value_42"))?.pointer).toEqual({
+      path: "/logs/medium.txt",
+      startLine: 42,
+      endLine: 42,
+    })
+    expect(chunks.reduce((total, chunk) => total + Buffer.byteLength(chunk.body), 0)).toBeLessThanOrEqual(
+      ContextIndexShell.MaxProjectionBytes,
+    )
+  })
+
   it("samples structural lines across a huge output instead of keeping only the first", () => {
     const lines = Array.from({ length: 10_000 }, (_, index) =>
       index % 2 === 0 ? `error: repeated failure ${index + 1}` : `noise ${index + 1}`,

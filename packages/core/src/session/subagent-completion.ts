@@ -9,6 +9,46 @@ import type { SessionSchema } from "./schema.js"
 
 export const NO_TEXT = "Subagent completed without a text response."
 
+/** A report longer than this is cut to head and tail around a pointer to the child session's transcript. */
+export const MAX_REPORT_BYTES = 8 * 1024
+
+const size = (bytes: number) => (bytes >= 1024 ? `${Math.round(bytes / 1024)} KB` : `${bytes} bytes`)
+
+function headBytes(text: string, budget: number) {
+  let used = 0
+  let out = ""
+  for (const character of text) {
+    const bytes = Buffer.byteLength(character)
+    if (used + bytes > budget) break
+    out += character
+    used += bytes
+  }
+  return out
+}
+
+function tailBytes(text: string, budget: number) {
+  const chars = Array.from(text)
+  let used = 0
+  const out: string[] = []
+  for (let index = chars.length - 1; index >= 0; index--) {
+    const character = chars[index]!
+    const bytes = Buffer.byteLength(character)
+    if (used + bytes > budget) break
+    out.push(character)
+    used += bytes
+  }
+  return out.reverse().join("")
+}
+
+/** Keeps a large report's start and end and points at the child session that holds the exact text. */
+export function boundReport(body: string, childSessionID: SessionSchema.ID) {
+  const bytes = Buffer.byteLength(body)
+  if (bytes <= MAX_REPORT_BYTES) return body
+  const half = Math.floor((MAX_REPORT_BYTES - 200) / 2)
+  const note = `[Report cut (${size(bytes)} total); full text is in session ${childSessionID}. Read it with quati.session.read({ sessionID: "${childSessionID}" }).]`
+  return `${headBytes(body, half)}\n\n${note}\n\n${tailBytes(body, half)}`
+}
+
 export type RunningBackgroundItem = SessionBackground.OutstandingItem
 
 /** A Session handle narrow enough for both Session.Service and SessionExecution to deliver a report. */
@@ -93,7 +133,7 @@ export const deliver = Effect.fnUntraced(function* <E>(
   const outstanding = options?.join ? [] : recovery.outstanding
   // Older rows lack the snapshot. Replay their recorded job status and preserve the full report body.
   const state = input.status === "completed" && outstanding?.length ? "running" : input.status
-  const formatted = formatBody(body, recovery.childSessionID, outstanding)
+  const formatted = formatBody(boundReport(body, recovery.childSessionID), recovery.childSessionID, outstanding)
   yield* sessions.synthetic({
     ...(input.notificationID ? { id: input.notificationID } : {}),
     sessionID: recovery.parentSessionID,

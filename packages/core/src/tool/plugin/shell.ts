@@ -15,6 +15,7 @@ import { Bus } from "../../bus.js"
 import { CodeModeAgents } from "../../codemode/agents.js"
 import { CodeModeTool } from "../../codemode/tool.js"
 import { ContextIndex } from "../../context-index/service.js"
+import { ContextIndexOutput } from "../../context-index/output.js"
 import { ContextIndexShell } from "../../context-index/shell.js"
 import { Environment } from "../../environment/index.js"
 import { Flag } from "../../flag.js"
@@ -43,8 +44,7 @@ const MAX_TIMEOUT_MS = 10 * 60 * 1_000
 export const CODEMODE_TIMEOUT_MS = 10 * 60 * 1_000
 export const CODEMODE_MAX_TIMEOUT_MS = 2 * 60 * 60 * 1_000
 export const CODEMODE_MAX_BYTES = 1024 * 1024 // 1 MiB
-export const CONTEXT_SEARCH_HINT =
-  'Search this output with quati.context.search({ query: "..." }); each hit gives the file and line range to read.'
+export const CONTEXT_SEARCH_HINT = ContextIndexOutput.SearchHint
 // How long a call the user interrupted waits for its stopped command to exit before settling with the output so far.
 const INTERRUPT_WAIT = "500 millis"
 
@@ -74,7 +74,7 @@ const description = (
     ...(contextSearch
       ? ["Truncated output is indexed for search: quati.context.search finds matching lines and the range to read."]
       : []),
-    "Rely on automatic truncation unless filtering the output is more useful.",
+    "Filter in the command (head, tail, rg, jq, wc) so the output you need fits; rely on automatic truncation when the whole output matters.",
     // Code Mode has no background parameter, and no timeout without codemode_shell_timeout.
     ...(codeMode
       ? [

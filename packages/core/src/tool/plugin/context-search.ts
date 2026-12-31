@@ -7,6 +7,7 @@ import { Bus } from "../../bus.js"
 import { ContextIndex } from "../../context-index/service.js"
 import { ContextIndexMemory } from "../../context-index/memory.js"
 import { ContextIndexSkill } from "../../context-index/skill.js"
+import { ContextIndexStore } from "../../context-index/store.js"
 import { Flag } from "../../flag.js"
 import { Location } from "../../location.js"
 import { Permission } from "../../permission.js"
@@ -161,7 +162,10 @@ export const Plugin = {
                         Effect.flatMap(skills.approval(id), (approval) => allowed(id, approval, context)),
                       )
                       if (!permitted.every(Boolean)) return undefined
-                      return { ...publicHit, content: ContextIndexMemory.text(found.message) }
+                      return {
+                        ...publicHit,
+                        content: ContextIndexStore.excerpt(ContextIndexMemory.text(found.message), query),
+                      }
                     }
                     if (!hit.source.startsWith("skill:")) return publicHit
                     const id = Skill.ID.make(hit.source.slice("skill:".length))
@@ -171,7 +175,13 @@ export const Plugin = {
                     const current = ContextIndexSkill.identity({ skill, approval })
                     if (current === undefined || hit.stamp !== current) return undefined
                     if (!(yield* allowed(id, approval, context))) return undefined
-                    return publicHit
+                    const content = publicHit.content
+                    if (content === undefined || Buffer.byteLength(content) <= ContextIndexStore.MaxHitContentBytes)
+                      return publicHit
+                    return {
+                      ...publicHit,
+                      content: `${ContextIndexStore.excerpt(content, query)}\n\n[Section clipped; read the full skill at ${skill.path}]`,
+                    }
                   }),
                 )
                 for (const hit of checked) {

@@ -3,16 +3,18 @@ export * as ToolOutput from "./tool-output.js"
 import path from "path"
 import { isUtf8 } from "node:buffer"
 import type { Tool } from "./tool.js"
-import { Context, Duration, Effect, Layer, Queue } from "effect"
+import { Context, Duration, Effect, Layer, Option, Queue } from "effect"
 import { makeGlobalNode, makeLocationNode } from "@quati/util/effect/app-node"
 import { FSUtil } from "@quati/util/fs-util"
 import { Global } from "@quati/util/global"
 import { Identifier } from "@quati/schema/identifier"
+import { ContextIndex } from "./context-index/service.js"
+import { ContextIndexOutput } from "./context-index/output.js"
 import { FileRetention } from "./file-retention.js"
 import { State } from "./state.js"
 
-export const MAX_LINES = 2_000
-export const MAX_BYTES = 50 * 1024 // 50 KiB
+export const MAX_LINES = 1_000
+export const MAX_BYTES = 8 * 1024 // 8 KiB
 export const RETENTION = Duration.days(7)
 export const DIRECTORY = "tool-output"
 
@@ -106,6 +108,24 @@ const layer = Layer.effect(
       }
     })
 
+    // Captures the saved output in the Location's context index when one is installed, so a search finds a line the
+    // preview cut. The index is a cache: an absent index or a failed write only loses the search hint.
+    const indexText = Effect.fnUntraced(function* (file: string, text: string) {
+      const index = yield* Effect.serviceOption(ContextIndex.Service)
+      if (Option.isNone(index)) return false
+      const info = yield* fs.stat(file).pipe(Effect.orElseSucceed(() => undefined))
+      const mtime = info === undefined ? undefined : Option.getOrUndefined(info.mtime)?.getTime()
+      const stamp =
+        info === undefined || mtime === undefined ? undefined : { size: Number(info.size), mtimeMs: mtime }
+      const added = yield* ContextIndexOutput.capture({
+        index: index.value,
+        file,
+        text,
+        ...(stamp === undefined ? {} : { stamp }),
+      })
+      return added.status === "added"
+    })
+
     const truncate = Effect.fnUntraced(function* (result: Result) {
       if (result.metadata?.truncated !== undefined) return result
       const content = result.content
@@ -124,9 +144,15 @@ const layer = Layer.effect(
       if (totalLines <= limits.maxLines && Buffer.byteLength(text, "utf-8") <= limits.maxBytes)
         return { ...result, metadata: { ...result.metadata, truncated: false } }
       const saved = yield* write(text)
+      const indexed = saved.failure === undefined ? yield* indexText(saved.file, text) : false
       const bytes = Buffer.from(text, "utf-8")
       const ends = keepEnds(bytes, bytes, 0, bytes.length, limits.maxBytes, limits.maxLines)
-      const shown = [ends.start.toString("utf-8"), cutNote(ends, totalLines, saved.saved), ends.end.toString("utf-8")]
+      const shown = [
+        ends.start.toString("utf-8"),
+        cutNote(ends, totalLines, saved.saved),
+        ends.end.toString("utf-8"),
+        ...(indexed ? [ContextIndexOutput.SearchHint] : []),
+      ]
         .filter((part) => part !== "")
         .map((part) => part.replace(/\r?\n$/, ""))
         .join("\n\n")

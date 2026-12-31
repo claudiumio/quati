@@ -177,7 +177,7 @@ describe("Shell on the process daemon", () => {
           env.daemon.exit(1, 0)
           const result = yield* shell.result(long)
           expect(result.capture?.output).toContain(
-            `line 1000\n\n[lines 1001-2000 of 3000 cut (10 KB); full output saved to ${long.file}]\n\nline 2001\n`,
+            `line 467\n\n[lines 468-2591 of 3000 cut (20 KB); full output saved to ${long.file}]\n\nline 2592\n`,
           )
 
           const failed = yield* shell.create({ shell: "/bin/sh", command: "failed" })
@@ -194,7 +194,7 @@ describe("Shell on the process daemon", () => {
 
           // The start ends just before a line break, so its line is whole.
           const exact = yield* shell.create({ shell: "/bin/sh", command: "exact" })
-          env.daemon.output(3, `${"a".repeat(25 * 1024)}\n${"b".repeat(100)}\n${"c".repeat(25 * 1024 - 1)}\n`)
+          env.daemon.output(3, `${"a".repeat(4090)}\n${"b".repeat(100)}\n${"c".repeat(4090)}\n`)
           env.daemon.exit(3, 0)
           expect((yield* shell.result(exact)).capture?.output).toContain(
             `a\n\n[line 2 of 3 cut (101 bytes); full output saved to ${exact.file}]\n\nc`,
@@ -207,7 +207,7 @@ describe("Shell on the process daemon", () => {
           const ends = (yield* shell.result(crlf)).capture?.output
           expect(ends).toStartWith("\nline\r\n")
           expect(ends).toContain(
-            `line\n\n[lines 1001-2002 of 3002 cut (6 KB); full output saved to ${crlf.file}]\n\nline\r\n`,
+            `line\n\n[lines 501-2502 of 3002 cut (12 KB); full output saved to ${crlf.file}]\n\nline\r\n`,
           )
           expect(ends).toEndWith("line\r\n")
 
@@ -216,7 +216,7 @@ describe("Shell on the process daemon", () => {
           env.daemon.output(5, `short\n${"x".repeat(60 * 1024)}\n`)
           env.daemon.exit(5, 0)
           expect((yield* shell.result(wide)).capture?.output).toEndWith(
-            `x\n\n[part of line 2 of 2 cut (10 KB); full output saved to ${wide.file}]\n\n${"x".repeat(25 * 1024 - 1)}`,
+            `x\n\n[part of line 2 of 2 cut (52 KB); full output saved to ${wide.file}]\n\n${"x".repeat(4095)}`,
           )
         }),
       )

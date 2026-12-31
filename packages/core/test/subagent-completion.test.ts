@@ -232,4 +232,16 @@ describe("SubagentCompletion", () => {
       )
     }),
   )
+
+  it.effect("cuts an oversized report to head and tail with a pointer to the child session", () =>
+    Effect.sync(() => {
+      const body = "start-" + "x".repeat(20_000) + "-end"
+      const bounded = SubagentCompletion.boundReport(body, recovery.childSessionID)
+      expect(Buffer.byteLength(bounded)).toBeLessThanOrEqual(SubagentCompletion.MAX_REPORT_BYTES)
+      expect(bounded).toStartWith("start-")
+      expect(bounded).toEndWith("-end")
+      expect(bounded).toContain('quati.session.read({ sessionID: "ses_deliver_child" })')
+      expect(SubagentCompletion.boundReport("short", recovery.childSessionID)).toBe("short")
+    }),
+  )
 })

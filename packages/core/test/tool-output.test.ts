@@ -1,13 +1,19 @@
 import { describe, expect } from "bun:test"
 import path from "path"
-import { Clock, Effect } from "effect"
+import { Clock, Effect, Layer } from "effect"
 import { TestClock } from "effect/testing"
 import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
 import { LayerNode } from "@quati/util/effect/layer-node"
+import { ContextIndex } from "@quati/core/context-index/service"
+import { ContextIndexOutput } from "@quati/core/context-index/output"
+import { Flag } from "@quati/core/flag"
+import { Location } from "@quati/core/location"
+import { AbsolutePath } from "@quati/core/schema"
 import { ToolOutput } from "@quati/core/tool-output"
 import type { Tool } from "@quati/core/tool"
 import { FSUtil } from "@quati/util/fs-util"
 import { Global } from "@quati/util/global"
+import { location } from "./fixture/location"
 import { withTempDir } from "./fixture/tmpdir"
 import { drain, trackSleeps } from "./lib/clock"
 import { it } from "./lib/effect"
@@ -322,5 +328,35 @@ describe("ToolOutput", () => {
         }).pipe(Effect.provide(layer), Effect.provideService(Clock.Clock, sleeps.clock))
       }),
     ),
+  )
+})
+
+describe("ToolOutput context index", () => {
+  it.live("indexes a truncated output and returns the search hint", () =>
+    withTempDir((tmp) => {
+      const where = location(Location.Ref.make({ directory: AbsolutePath.make("/project-tool-output-index") }))
+      const layer = AppNodeBuilder.build(LayerNode.group([ToolOutput.node, ContextIndex.node]), [
+        Global.node.replace(Global.layerWith({ data: tmp.path })),
+        Location.node.replace(Layer.succeed(Location.Service, Location.Service.of(where))),
+        Flag.node.replace(Flag.testLayer([], { overrides: "context_index" })),
+      ])
+      return Effect.gen(function* () {
+        const output = yield* ToolOutput.Service
+        const index = yield* ContextIndex.Service
+        const lines = Array.from({ length: 150 }, (_, index) =>
+          index + 1 === 77 ? "const needle = 'unique_needle_here'" : `line ${index + 1} ${"x".repeat(60)}`,
+        )
+        const result = yield* output.truncate({ content: [{ type: "text", text: lines.join("\n") }] })
+        const outputPath = result.metadata?.outputPath
+        if (typeof outputPath !== "string") throw new Error("expected an output path")
+        expect(result.metadata).toEqual({ truncated: true, outputPath })
+        expect(textOf(result)).toContain(ContextIndexOutput.SearchHint)
+        const hits = yield* index.search({ query: "unique_needle_here" })
+        expect(hits).toHaveLength(1)
+        expect(hits[0]?.source).toBe(ContextIndexOutput.source(outputPath))
+        expect(hits[0]?.pointer).toEqual({ path: outputPath, startLine: 77, endLine: 77 })
+        expect(hits[0]?.stale).toBeUndefined()
+      }).pipe(Effect.provide(layer))
+    }),
   )
 })
