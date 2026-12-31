@@ -56,7 +56,7 @@ export type {
 /** Signature-construction helpers for host-owned catalog instructions. */
 export { searchSignature, toolExpression } from "./tool-runtime.js"
 /** The tool search scoring for other host-owned lists. */
-export { rankByText } from "./tool-runtime.js"
+export { rankByText, type RankByTextOptions } from "./tool-runtime.js"
 
 /** Resource budgets enforced independently during each CodeMode program execution. */
 export type ExecutionLimits = {

@@ -266,10 +266,32 @@ const stem = (word: string) => {
 }
 
 /** Searchable words of a text: its split words, plus each camelCase word whole (`CronJob` → cron, job, cronjob). */
-const searchWords = (text: string) =>
-  splitWords(text)
-    .concat((text.match(/[A-Za-z0-9]*[a-z0-9][A-Z][A-Za-z0-9]*/g) ?? []).map((word) => word.toLowerCase()))
+const rawWords = (text: string) =>
+  splitWords(text).concat(
+    (text.match(/[A-Za-z0-9]*[a-z0-9][A-Z][A-Za-z0-9]*/g) ?? []).map((word) => word.toLowerCase()),
+  )
+
+const searchWords = (text: string) => rawWords(text).map(stem)
+
+/** Query options for looser matching across languages and typos. */
+export type RankByTextOptions = {
+  /** Words ignored in the query, checked before stemming. */
+  readonly stopwords?: ReadonlySet<string>
+  /** Query words shorter than this are ignored. */
+  readonly minWordLength?: number
+  /**
+   * Also match an indexed word that is a prefix of a query word, and fuzzy 4-gram matches. Meant for small
+   * catalogues whose descriptions are in another language than the request.
+   */
+  readonly crossLanguage?: boolean
+}
+
+const queryWords = (text: string, options?: RankByTextOptions) => {
+  const minWordLength = options?.minWordLength ?? 1
+  return rawWords(text)
+    .filter((word) => word.length >= minWordLength && options?.stopwords?.has(word) !== true)
     .map(stem)
+}
 
 const fieldWords = (text: string, cache: Map<string, ReadonlyArray<string>>) => {
   const cached = cache.get(text)
@@ -394,9 +416,19 @@ const buildWordIndex = (texts: ReadonlyArray<Readonly<Record<SearchField, Readon
   return { postings, documents: texts.length, words: [...postings.keys()].sort() }
 }
 
-/** Indexed words longer than a 4+ letter query word that start with it. */
-const prefixMatches = (words: WordIndex, term: string): Array<readonly [string, number]> => {
+const crossPrefixWeight = 0.8
+const fuzzyThreshold = 0.35
+/** A 4-gram Dice score of 0.5 contributes 0.7, between a prefix (0.8) and an exact word (1). */
+const fuzzyScale = 1.4
+
+/** Indexed words longer than a 4+ letter query word that start with it; with crossLanguage, also prefixes of it. */
+const prefixMatches = (
+  words: WordIndex,
+  term: string,
+  options?: RankByTextOptions,
+): Array<readonly [string, number]> => {
   if (term.length < 4) return []
+  const weight = options?.crossLanguage === true ? crossPrefixWeight : prefixWeight
   let low = 0
   let high = words.words.length
   while (low < high) {
@@ -406,7 +438,68 @@ const prefixMatches = (words: WordIndex, term: string): Array<readonly [string, 
   }
   const matches: Array<readonly [string, number]> = []
   for (let i = low; i < words.words.length && words.words[i]!.startsWith(term); i++)
-    if (words.words[i] !== term) matches.push([words.words[i]!, prefixWeight])
+    if (words.words[i] !== term) matches.push([words.words[i]!, weight])
+  if (options?.crossLanguage === true) {
+    for (let end = term.length - 1; end >= 4; end--) {
+      const prefix = term.slice(0, end)
+      if (words.postings.has(prefix)) matches.push([prefix, weight])
+    }
+  }
+  return matches
+}
+
+const grams = (word: string) => {
+  const text = `^${word}$`
+  const result = new Set<string>()
+  for (let index = 0; index + 4 <= text.length; index++) result.add(text.slice(index, index + 4))
+  return result
+}
+
+type GramIndex = {
+  readonly grams: ReadonlyMap<string, ReadonlySet<string>>
+  readonly byFirst: ReadonlyMap<string, ReadonlyArray<string>>
+}
+
+const gramIndexes = new WeakMap<WordIndex, GramIndex>()
+
+const gramIndexFor = (words: WordIndex): GramIndex => {
+  const cached = gramIndexes.get(words)
+  if (cached !== undefined) return cached
+  const wordGrams = new Map<string, ReadonlySet<string>>()
+  const byFirst = new Map<string, Array<string>>()
+  for (const word of words.words) {
+    wordGrams.set(word, grams(word))
+    const bucket = byFirst.get(word[0] ?? "")
+    if (bucket === undefined) byFirst.set(word[0] ?? "", [word])
+    else bucket.push(word)
+  }
+  const built = { grams: wordGrams, byFirst }
+  gramIndexes.set(words, built)
+  return built
+}
+
+const dice = (left: ReadonlySet<string>, right: ReadonlySet<string>) => {
+  let common = 0
+  for (const gram of left) if (right.has(gram)) common++
+  return (2 * common) / (left.size + right.size)
+}
+
+/** Indexed words with a close 4-gram shape to a 5+ letter query word, at a lower weight than an exact match. */
+const fuzzyMatches = (
+  words: WordIndex,
+  term: string,
+  options?: RankByTextOptions,
+): Array<readonly [string, number]> => {
+  if (options?.crossLanguage !== true || term.length < 5) return []
+  const index = gramIndexFor(words)
+  const termGrams = grams(term)
+  const matches: Array<readonly [string, number]> = []
+  for (const word of index.byFirst.get(term[0] ?? "") ?? []) {
+    if (word === term || word.length < 4 || Math.abs(word.length - term.length) > 4) continue
+    if (word.startsWith(term) || term.startsWith(word)) continue
+    const score = dice(termGrams, index.grams.get(word)!)
+    if (score >= fuzzyThreshold) matches.push([word, Math.min(1, fuzzyScale * score)])
+  }
   return matches
 }
 
@@ -414,8 +507,9 @@ const rank = <Entry extends RankEntry>(
   entries: ReadonlyArray<Entry>,
   query: string,
   index: ReadonlyArray<Entry>,
+  options?: RankByTextOptions,
 ): Array<Entry> => {
-  const terms = searchWords(query)
+  const terms = queryWords(query, options)
   if (terms.length === 0)
     return [...entries].sort((left, right) => compareText(left.description.path, right.description.path))
   const words = wordIndexFor(index)
@@ -424,7 +518,11 @@ const rank = <Entry extends RankEntry>(
   for (const term of terms) {
     // Each tool counts a query word once, through its best-scoring match.
     const best = new Map<number, number>()
-    for (const [word, factor] of [[term, 1] as const, ...prefixMatches(words, term)]) {
+    for (const [word, factor] of [
+      [term, 1] as const,
+      ...prefixMatches(words, term, options),
+      ...fuzzyMatches(words, term, options),
+    ]) {
       const posting = words.postings.get(word)
       if (!posting) continue
       const idf = Math.log(1 + (words.documents - posting.positions.length + 0.5) / (posting.positions.length + 0.5))
@@ -458,8 +556,9 @@ export const rankByText = <A>(
   items: ReadonlyArray<A>,
   query: string,
   text: (item: A) => { readonly id: string; readonly name: string; readonly description: string },
+  options?: RankByTextOptions,
 ): ReadonlyArray<A> => {
-  if (searchWords(query).length === 0) return []
+  if (queryWords(query, options).length === 0) return []
   const index = items.map((item, position) => {
     const fields = text(item)
     return {
@@ -478,7 +577,7 @@ export const rankByText = <A>(
   })
   const exact = query.trim().toLowerCase()
   const isExact = (entry: RankEntry) => Number(entry.description.path.toLowerCase() === exact)
-  return rank(index, query, index)
+  return rank(index, query, index, options)
     .toSorted((left, right) => isExact(right) - isExact(left))
     .map((entry) => entry.item)
 }
