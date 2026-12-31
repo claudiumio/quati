@@ -28,6 +28,7 @@ import { SessionEvent } from "../../session/event.js"
 import type { SessionMessage } from "../../session/message.js"
 import { SessionSchema } from "../../session/schema.js"
 import { SessionMessageTable } from "../../session/sql.js"
+import { SubagentAutonomy } from "../../session/subagent-autonomy.js"
 import { SubagentCompletion } from "../../session/subagent-completion.js"
 import { SubagentDepth } from "../../session/subagent-depth.js"
 import { SessionStore } from "../../session/store.js"
@@ -384,6 +385,8 @@ export const Plugin = {
       execution: Execution,
     ) =>
       Effect.gen(function* () {
+        if ((yield* SubagentAutonomy.current(config, flags)) === "off")
+          return yield* fail('Subagents are disabled by configuration (subagents.autonomy = "off").')
         const parent = yield* sessions.get(execution.sessionID)
         const depth = yield* SubagentDepth.reached(parent, sessions, config)
         if (depth !== undefined)

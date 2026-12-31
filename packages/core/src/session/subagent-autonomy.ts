@@ -1,0 +1,114 @@
+export * as SubagentAutonomy from "./subagent-autonomy.js"
+
+import { ConfigSubagents } from "@quati/schema/config/subagents"
+import type { Generate } from "@quati/schema/generate"
+import type { Model } from "@quati/schema/model"
+import type { TokenUsage } from "@quati/schema/token-usage"
+import { Effect, Schema } from "effect"
+import { Config } from "../config.js"
+import { Flag } from "../flag.js"
+import { Instructions } from "../instructions/index.js"
+import { SessionUsage } from "./usage.js"
+
+export const DEFAULT: ConfigSubagents.Autonomy = "auto"
+
+/** The configured subagent autonomy, or "auto" while the flag is off or nothing is set. */
+export const current = Effect.fn("SubagentAutonomy.current")(function* (
+  config: Config.Interface,
+  flags: Pick<Flag.Interface, "current">,
+) {
+  if (!flags.current().subagent_autonomy.enabled) return DEFAULT
+  return Config.latest(yield* config.entries(), "subagents")?.autonomy ?? DEFAULT
+})
+
+const instructionsKey = Instructions.Key.make("core/subagent-autonomy")
+const instructionsCodec = Schema.toCodecJson(ConfigSubagents.Autonomy)
+
+const ON_REQUEST = `## Subagents
+
+Only start a subagent when the user explicitly asks you to delegate or to use a subagent. Otherwise do the work yourself.`
+
+const ALWAYS = `## Subagents
+
+Default to delegating: split the work into smaller parts and use subagents for separable or parallelizable parts, then combine and verify their results. Skip delegation only when the task is a single small step.`
+
+const guidance = (autonomy: ConfigSubagents.Autonomy) => (autonomy === "on-request" ? ON_REQUEST : ALWAYS)
+
+const REQUEST_SOURCE = [
+  String.raw`\bsub-?agents?\b`,
+  String.raw`\bsubagentes?\b`,
+  String.raw`\bdelegat(?:e|es|ed|ing|ion)\b`,
+  String.raw`\bdeleg(?:ar|ue|a|am|ando|ação|acao)\b`,
+  String.raw`\b(?:spawn|start|use|run|launch|create|invoke)\s+(?:an?\s+|some\s+|multiple\s+)?(?:sub)?agents?\b`,
+  String.raw`\b(?:parallel|concurrent)\s+(?:sub)?agents?\b`,
+  String.raw`\b(?:sub)?agents?\s+(?:in\s+parallel|em\s+paralelo)\b`,
+  String.raw`\b(?:parallelize|paralelizar|paralelize)\b`,
+  String.raw`\b(?:split|divide|dividir|divida)\s+(?:the\s+)?(?:work|trabalho|tarefa|task)\b`,
+].join("|")
+const NEGATION = /\b(?:não|nao|never|without|sem|not|dont|don'?t)\b/i
+const NO_BEFORE = /\bno\s*$/i
+
+const REQUEST_PATTERN = new RegExp(REQUEST_SOURCE, "gi")
+
+/**
+ * Whether a user message explicitly asks for subagent delegation. Deterministic keyword check for the on-request
+ * gate: subagent/subagente, delegate/delegar, explicit agent spawning, and parallel work requests; matches negated
+ * just before them do not count.
+ */
+export function explicitlyRequested(text: string) {
+  for (const match of text.matchAll(REQUEST_PATTERN)) {
+    const index = match.index ?? 0
+    const before = text.slice(Math.max(0, index - 32), index)
+    if (NEGATION.test(before) || NO_BEFORE.test(before)) continue
+    return true
+  }
+  return false
+}
+
+/** The single predicate asked of the decision model when keywords find no explicit request. */
+export const delegationQuestion: Generate.DecisionQuestion = {
+  type: "predicate",
+  name: "delegation",
+  instructions:
+    "The user explicitly asks the assistant to delegate work to subagents or to use agents in parallel. Asking for the task itself without mentioning delegation is false.",
+  criteria: {
+    true: "The user asks for subagents, delegation, or parallel agents, in any language.",
+    false: "The user gives a task without asking for delegation, or tells the assistant not to delegate.",
+  },
+}
+
+/** Conservative: a false negative only asks the user, while a false positive would bypass the on-request gate. */
+export const CLASSIFY_THRESHOLD = 0.7
+
+export function classifiedRequest(result: Generate.DecisionResult | undefined) {
+  const answer = result?.answers.find((item) => item.name === "delegation")
+  return answer?.type === "predicate" && answer.probability >= CLASSIFY_THRESHOLD
+}
+
+/** Tokens and cost of one classifier call, for recording on the session like any other generation. */
+export function classifierUsage(result: Generate.DecisionResult, costs: Model.Info["cost"]): SessionUsage.Recorded {
+  const tokens: TokenUsage.Info = {
+    input: Math.max(0, result.tokens?.input ?? 0),
+    output: Math.max(0, result.tokens?.output ?? 0),
+    reasoning: 0,
+    cache: { read: 0, write: 0 },
+  }
+  return { tokens, cost: result.cost ?? SessionUsage.calculateCost(costs, tokens) }
+}
+
+/** Prompt guidance for the levels that change how freely the model delegates; auto and off add no text. */
+export const instructions = (autonomy: ConfigSubagents.Autonomy): Instructions.List =>
+  Instructions.make({
+    key: instructionsKey,
+    codec: instructionsCodec,
+    read: Effect.succeed(autonomy === "on-request" || autonomy === "always" ? autonomy : Instructions.removed),
+    render: {
+      initial: (value) => guidance(value),
+      changed: (previous, current) =>
+        previous === current ? undefined : `Subagent delegation guidance changed:\n\n${guidance(current)}`,
+      removed: (previous) =>
+        previous === "on-request" || previous === "always"
+          ? "The earlier subagent delegation guidance no longer applies."
+          : undefined,
+    },
+  })

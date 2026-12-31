@@ -2452,6 +2452,7 @@ export function make(options: ClientOptions) {
               body: {
                 shell: input?.["shell"],
                 agents: input?.["agents"],
+                subagents: input?.["subagents"],
                 compaction: input?.["compaction"],
                 experimental: input?.["experimental"],
               },

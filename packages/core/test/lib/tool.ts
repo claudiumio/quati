@@ -79,6 +79,13 @@ export const registerToolPlugin = <R>(
     const tools = yield* Tool.Service
     const context = host({
       ...overrides,
+      permission: overrides.permission ?? {
+        hook: () => Effect.succeed({ dispose: Effect.void }),
+        list: () => Effect.die("unused permission.list"),
+        get: () => Effect.die("unused permission.get"),
+        reply: () => Effect.die("unused permission.reply"),
+        assert: () => Effect.die("unused permission.assert"),
+      },
       session: {
         ...overrides.session,
         hook: overrides.session?.hook ?? (() => Effect.succeed({ dispose: Effect.void })),
