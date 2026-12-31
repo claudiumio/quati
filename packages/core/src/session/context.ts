@@ -206,20 +206,30 @@ const layer = Layer.effect(
       const agent = yield* selectAgent(session)
       // Session permissions narrow discovery the same way they narrow the tool snapshot.
       const policy = Permission.Policy.fromRules(agent.info.permissions, session.permissions ?? [])
-      const [selected, hasWebSearch, fullCodeMode, replFlag, quatiApi, agentsFlag, agentsImplementation, lazySkillsFlag] =
-        yield* Effect.all(
-          [
-            models.select(session, model.available).pipe(Effect.orElseSucceed(() => undefined)),
-            websearch.available(),
-            flags.enabled("full_codemode"),
-            flags.enabled("codemode_repl"),
-            flags.enabled("quati_api"),
-            flags.enabled("codemode_agents"),
-            agentRunner.current,
-            flags.enabled("skill_lazy"),
-          ],
-          { concurrency: "unbounded" },
-        )
+      const [
+        selected,
+        hasWebSearch,
+        fullCodeMode,
+        codeModeFlag,
+        replFlag,
+        quatiApi,
+        agentsFlag,
+        agentsImplementation,
+        lazySkillsFlag,
+      ] = yield* Effect.all(
+        [
+          models.select(session, model.available).pipe(Effect.orElseSucceed(() => undefined)),
+          websearch.available(),
+          flags.enabled("full_codemode"),
+          flags.enabled("codemode"),
+          flags.enabled("codemode_repl"),
+          flags.enabled("quati_api"),
+          flags.enabled("codemode_agents"),
+          agentRunner.current,
+          flags.enabled("skill_lazy"),
+        ],
+        { concurrency: "unbounded" },
+      )
       // The flag alone isn't enough: the plugin that runs agent() and llm() registers only if it was on at startup.
       const codeModeAgents = agentsFlag && agentsImplementation !== undefined
       const fallbackRef = session.model ?? agent.info.model
@@ -235,7 +245,9 @@ const layer = Layer.effect(
       const delegate =
         !Permission.Policy.isActionDenied(policy, "subagent") &&
         (yield* SubagentDepth.reached(session, store, config)) === undefined
-      if (!delegate) available.hidden.add("subagent")
+      // One model-facing way to delegate: when Code Mode agents are available, agent() replaces the direct tool.
+      const codeMode = codeModeFlag && Tool.codeModeAvailable(policy)
+      if (!delegate || (codeModeAgents && codeMode)) available.hidden.add("subagent")
       const tools = yield* registry.snapshot(policy, {
         mode,
         services,

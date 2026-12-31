@@ -90,7 +90,7 @@ export const Plugin = {
         editor.add({
           name: "create",
           description:
-            "Create independent sessions in existing directories only when explicitly requested by the user. Use the built-in subagent tool for ordinary delegation; subagents return results through their normal final response, not session prompting tools.",
+            "Create independent sessions in existing directories only when explicitly requested by the user. Use subagent delegation (Code Mode agent() or the subagent tool) for ordinary delegation; subagents return results through their normal final response, not session prompting tools.",
           input: CreateInput,
           output: Schema.Struct({ sessionID: Session.ID, directory: AbsolutePath }),
           options: { namespace: "quati.session", codemode: { pinned: true } },
