@@ -251,6 +251,13 @@ impl svc_bindings::layout::Service for LayoutHost {
         })
     }
 
+    fn panel_strip(&self, _ctx: &mut HostCtx<'_>, session_id: Option<String>) -> JsResult<Encoded<String>> {
+        with_app("Layout.PanelStrip", |app| {
+            let sid = session_id.as_deref().or(app.active_session_id()).unwrap_or_default().to_owned();
+            Ok(app.panel_strip(&sid).to_owned().into())
+        })
+    }
+
     fn side_width(&self, _ctx: &mut HostCtx<'_>) -> JsResult<f64> {
         cx::read(Dep::SideWidth);
         with_app("Layout.SideWidth", |app| Ok(f64::from(crate::plugin_host::ui::panels::side_width_for_plugin(app))))

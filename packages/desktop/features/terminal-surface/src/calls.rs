@@ -494,9 +494,21 @@ pub async fn create_now(srv: &Server, ws: String, session: &str, create: Termina
     TerminalReply::Created { ws, plain, shell, after, result }
 }
 
+/// Where a reply for `ws_key` belongs now: a split transition may have moved the workspace
+/// under a new key while the server request was in flight.
+fn reply_workspace(host: &dyn TerminalSurfaceHost, ws_key: &str) -> String {
+    let pane = host.terminal_untracked();
+    if pane.workspaces.contains_key(ws_key) {
+        return ws_key.to_owned();
+    }
+    pane.moved.get(ws_key).cloned().unwrap_or_else(|| ws_key.to_owned())
+}
+
 /// The session's terminals as the server listed them, in the saved order; one that arrived
 /// meanwhile (another client's, a plugin's) stays.
 pub fn listed(host: &mut dyn TerminalSurfaceHost, ws_key: &str, order: &[String], active: Option<String>, result: Result<Vec<PersistentPtyInfo>, String>, tx: &mut Tx) {
+    let moved = reply_workspace(host, ws_key);
+    let ws_key = moved.as_str();
     let srv = ops::live_terminals(host)
         .map(|(srv, _)| srv)
         .filter(|srv| ws_key.split_once('\0').is_some_and(|(s, _)| s == srv.base));
@@ -531,6 +543,8 @@ pub fn listed(host: &mut dyn TerminalSurfaceHost, ws_key: &str, order: &[String]
 /// The terminal the server started joins its session's terminals, active, and shows as `after`
 /// says; a failed start shows in the panel when the session has no other terminal.
 pub fn created(host: &mut dyn TerminalSurfaceHost, ws_key: &str, plain: bool, shell: Option<Option<String>>, after: After, result: Result<PersistentPtyInfo, String>, tx: &mut Tx) {
+    let moved = reply_workspace(host, ws_key);
+    let ws_key = moved.as_str();
     if let Some(ws) = host.terminal_mut().workspaces.get_mut(ws_key) {
         ws.call = Call::Idle;
     }

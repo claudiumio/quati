@@ -100,6 +100,13 @@ impl TerminalSurfaceHost for App {
     }
     crate::kernel::impl_app_spawn_reply_job!(TerminalJob, execute_job, apply_reply);
 
+    fn session_for_strip(&self, strip: &str) -> String {
+        if strip == crate::panels::SPLIT_STRIP {
+            return self.active_session_id().map(|sid| self.panel_root(sid)).unwrap_or("").to_owned();
+        }
+        strip.to_owned()
+    }
+
     fn terminal_palette(
         &self,
         system_dark: bool,

@@ -26,6 +26,7 @@ function desktop() {
     const focus = signal();
     let clock = Date.now();
     let panelState = "closed";
+    let sharedStrip = false;
     let held: Promise<void> | null = null;
     let enabled = true;
     const session = { id: "s1", serverId: "local", directory: "/project", projectId: "p1" };
@@ -75,6 +76,7 @@ function desktop() {
         Layout: {
             OpenPanel: (id: string, options: any) => opened.push([id, options?.instance ?? null, options?.background === true]),
             PanelState: () => panelState,
+            PanelStrip: (sessionId?: string) => (sharedStrip ? "@split" : (sessionId ?? routed.id)),
         },
         Process: {
             RunAsync: async ({ program, args, cwd }: { program: string; args: string[]; cwd?: string }) => {
@@ -220,6 +222,9 @@ function desktop() {
         show(state: string) {
             panelState = state;
         },
+        split(shared: boolean) {
+            sharedStrip = shared;
+        },
         focus(value: boolean) {
             focus.Fire(value);
         },
@@ -271,7 +276,7 @@ function desktop() {
             panel.render({}, { sessionId: routed.id, instance, directory: routed.directory, width: 480 });
         },
         list() {
-            return panel.list(routed.id, ["main", "pr-42"]).map((tab: any) => [tab.instance, tab.title]);
+            return panel.list(routed.id, ["main", "pr-42@acme/a"]).map((tab: any) => [tab.instance, tab.title]);
         },
         async drain() {
             while (jobs.length > 0) {
@@ -294,11 +299,11 @@ test("falha do gh aparece no cabeçalho no lugar do PR", async () => {
 test("mover a sessão de pasta esquece as abas da pasta antiga", async () => {
     const app = desktop();
     app.links[0].open({ href: "https://github.com/acme/a/pull/42" });
-    app.render("pr-42");
+    app.render("pr-42@acme/a");
     await app.drain();
-    expect(app.list()).toEqual([["main", "panelTitle"], ["pr-42", "#42 PR do repositório a"]]);
+    expect(app.list()).toEqual([["main", "panelTitle"], ["pr-42@acme/a", "#42 PR do repositório a"]]);
     app.move("/project-b");
-    expect(app.list()).toEqual([["main", "panelTitle"], ["pr-42", "#42"]]);
+    expect(app.list()).toEqual([["main", "panelTitle"], ["pr-42@acme/a", "#42"]]);
 });
 
 test("desvincular durante a consulta do PR não traz o PR de volta", async () => {
@@ -344,10 +349,10 @@ test("a conversa intercala commits e comentários do mais atual para o mais anti
         ],
     });
     app.links[0].open({ href: "https://github.com/acme/a/pull/42" });
-    app.render("pr-42");
+    app.render("pr-42@acme/a");
     await app.drain();
     app.rendered.length = 0;
-    app.render("pr-42");
+    app.render("pr-42@acme/a");
     const marks = app.rendered
         .map((node: any) => (node.kind === "markdown" ? node.props.source : node.kind === "text" ? node.props : null))
         .filter((text: any) => typeof text === "string");
@@ -369,15 +374,15 @@ test("comentários inline mostram o estado da thread e vêm do mais atual para o
         { isResolved: false, isOutdated: true, comments: { nodes: [{ databaseId: 2 }] } },
     ]);
     app.links[0].open({ href: "https://github.com/acme/a/pull/42" });
-    app.render("pr-42");
+    app.render("pr-42@acme/a");
     await app.drain();
     app.rendered.length = 0;
-    app.render("pr-42");
+    app.render("pr-42@acme/a");
     const tabs = app.rendered.find((node: any) => node.kind === "tabs" && node.props?.key === "detail");
     tabs.props.onChange({ value: "comments" });
     await app.drain();
     app.rendered.length = 0;
-    app.render("pr-42");
+    app.render("pr-42@acme/a");
     const marks = app.rendered
         .map((node: any) => (node.kind === "markdown" ? node.props.source : node.kind === "text" ? node.props : null))
         .filter((text: any) => typeof text === "string");
@@ -415,10 +420,10 @@ test("comentários mostram avatar, alerta, emoji e imagens do corpo", async () =
         { id: 1, author: "bia", avatar: "https://avatars.githubusercontent.com/u/1?v=4", path: "src/a.js", line: 10, original_line: 10, body: "linha", created_at: "2026-12-28T12:00:00Z" },
     ]);
     app.links[0].open({ href: "https://github.com/acme/a/pull/42" });
-    app.render("pr-42");
+    app.render("pr-42@acme/a");
     await app.drain();
     app.rendered.length = 0;
-    app.render("pr-42");
+    app.render("pr-42@acme/a");
     const images = app.rendered.filter((node: any) => node.kind === "image").map((node: any) => node.args[1]);
     expect(images.some((props: any) => props?.src === "https://github.com/ana.png?size=64")).toBe(true);
     expect(images.some((props: any) => props?.src === "https://github.com/duda.png?size=64")).toBe(true);
@@ -442,24 +447,28 @@ test("comentários mostram avatar, alerta, emoji e imagens do corpo", async () =
     tabs.props.onChange({ value: "comments" });
     await app.drain();
     app.rendered.length = 0;
-    app.render("pr-42");
+    app.render("pr-42@acme/a");
     const inlineImages = app.rendered.filter((node: any) => node.kind === "image").map((node: any) => node.args[1]);
     expect(inlineImages.some((props: any) => props?.src === "https://avatars.githubusercontent.com/u/1?v=4")).toBe(true);
 });
 
-test("abrir o mesmo número em outro repositório recomeça a aba daquele PR", async () => {
+test("abrir o mesmo número em outro repositório abre outra aba daquele PR", async () => {
     const app = desktop();
     const mine = "https://github.com/acme/a/pull/42";
     const other = "https://github.com/acme/b/pull/42";
     app.links[0].open({ href: mine });
-    app.render("pr-42");
+    app.render("pr-42@acme/a");
     await app.drain();
-    expect(app.list()).toEqual([["main", "panelTitle"], ["pr-42", "#42 PR do repositório a"]]);
+    expect(app.list()).toEqual([["main", "panelTitle"], ["pr-42@acme/a", "#42 PR do repositório a"]]);
     app.links[0].open({ href: other });
-    expect(app.list()).toEqual([["main", "panelTitle"], ["pr-42", "#42"]]);
-    app.render("pr-42");
+    app.render("pr-42@acme/b");
     await app.drain();
-    expect(app.list()).toEqual([["main", "panelTitle"], ["pr-42", "#42 PR do repositório b"]]);
+    const both = app.panels[0].list("s1", ["main", "pr-42@acme/a", "pr-42@acme/b"]).map((tab: any) => [tab.instance, tab.title]);
+    expect(both).toEqual([
+        ["main", "panelTitle"],
+        ["pr-42@acme/a", "#42 PR do repositório a"],
+        ["pr-42@acme/b", "#42 PR do repositório b"],
+    ]);
     expect(app.calls).toEqual([mine, other]);
 });
 
@@ -467,10 +476,10 @@ const thread = (login: string, isResolved = false) => ({ isResolved, comments: {
 
 async function opened(app: ReturnType<typeof desktop>) {
     app.links[0].open({ href: "https://github.com/acme/a/pull/42" });
-    app.render("pr-42");
+    app.render("pr-42@acme/a");
     await app.drain();
     app.rendered.length = 0;
-    app.render("pr-42");
+    app.render("pr-42@acme/a");
     return {
         keys: app.rendered.map((node: any) => node.props?.key).filter(Boolean),
         texts: app.rendered.filter((node: any) => node.kind === "text").map((node: any) => node.props),
@@ -495,7 +504,7 @@ test("o cartão começa pelo que falta e leva à aba que responde", async () => 
     view.need.onPress();
     await app.drain();
     app.rendered.length = 0;
-    app.render("pr-42");
+    app.render("pr-42@acme/a");
     const tabs = app.rendered.find((node: any) => node.kind === "tabs").props;
     expect(tabs.value).toBe("comments");
     expect(tabs.items[1].badge).toBe("1");
@@ -510,7 +519,7 @@ test("verificação com falha abre a lista sozinha e o clique recolhe", async ()
     expect(view.texts).toContain("linux-x64");
     app.rendered.findLast((node: any) => node.props?.key === "checks").props.onPress();
     app.rendered.length = 0;
-    app.render("pr-42");
+    app.render("pr-42@acme/a");
     expect(app.rendered.some((node: any) => node.props === "linux-x64")).toBe(false);
 });
 
@@ -529,23 +538,23 @@ test("descrição longa recolhe e abre inteira", async () => {
     const description = () => app.rendered.findLast((node: any) => node.props?.key === "description").props;
     expect(description().clip).toBe(true);
     app.rendered.findLast((node: any) => node.props?.key === "describe").props.onPress();
-    app.render("pr-42");
+    app.render("pr-42@acme/a");
     expect(description().clip).toBeUndefined();
 });
 
 test("a aba do PR mede pelo número e mostra o título só quando ativa", async () => {
     const app = desktop();
     app.links[0].open({ href: "https://github.com/acme/a/pull/42" });
-    app.render("pr-42");
+    app.render("pr-42@acme/a");
     await app.drain();
-    const tabs = app.panels[0].list("s1", ["main", "pr-42"]);
+    const tabs = app.panels[0].list("s1", ["main", "pr-42@acme/a"]);
     expect(tabs.map((tab: any) => [tab.instance, tab.title, tab.short])).toEqual([
         ["main", "panelTitle", undefined],
-        ["pr-42", "#42 PR do repositório a", "#42"],
+        ["pr-42@acme/a", "#42 PR do repositório a", "#42"],
     ]);
     const drawn = (active: boolean) => {
         app.rendered.length = 0;
-        app.panels[0].label({}, { sessionId: "s1", instance: "pr-42", active });
+        app.panels[0].label({}, { sessionId: "s1", instance: "pr-42@acme/a", active });
         return app.rendered.filter((node: any) => node.kind === "text").map((node: any) => node.props);
     };
     expect(drawn(true)).toEqual(["#42", "PR do repositório a"]);
@@ -554,7 +563,7 @@ test("a aba do PR mede pelo número e mostra o título só quando ativa", async 
 
 function drawn(app: ReturnType<typeof desktop>) {
     app.rendered.length = 0;
-    app.render("pr-42");
+    app.render("pr-42@acme/a");
     return app.rendered.map((node: any) => (node.kind === "markdown" ? node.props.source : node.props));
 }
 
@@ -696,28 +705,30 @@ test("diff aberto não troca de lugar enquanto a pessoa lê", async () => {
 test("aba de PR carrega do repositório onde foi aberta e continua independente do foco", async () => {
     const app = desktop();
     app.session("s2", "/project-b");
+    app.split(true);
     app.links[0].open({ href: "https://github.com/acme/a/pull/42" });
     app.focusSession("s2");
     app.requests.length = 0;
-    app.render("pr-42");
+    app.render("pr-42@acme/a");
     await app.drain();
     const loaded = app.requests.filter((r) => r.program === "gh" && r.args[0] === "pr" && r.args[1] === "view");
     expect(loaded.map((r) => r.cwd)).toEqual(["/project"]);
-    expect(app.list()).toEqual([["main", "panelTitle"], ["pr-42", "#42 PR do repositório a"]]);
+    expect(app.list()).toEqual([["main", "panelTitle"], ["pr-42@acme/a", "#42 PR do repositório a"]]);
     app.focusSession("s1");
-    expect(app.list()).toEqual([["main", "panelTitle"], ["pr-42", "#42 PR do repositório a"]]);
+    expect(app.list()).toEqual([["main", "panelTitle"], ["pr-42@acme/a", "#42 PR do repositório a"]]);
 });
 
 test("enviar o PR para o chat usa o composer da thread focada", async () => {
     const app = desktop();
     app.session("s2", "/project-b");
+    app.split(true);
     app.links[0].open({ href: "https://github.com/acme/a/pull/42" });
-    app.render("pr-42");
+    app.render("pr-42@acme/a");
     await app.drain();
     app.focusSession("s2");
     app.composer(true, "/project-b");
     app.rendered.length = 0;
-    app.render("pr-42");
+    app.render("pr-42@acme/a");
     const chat = app.rendered.find((node: any) => node.props?.key === "chat");
     expect(chat).toBeDefined();
     chat.props.onPress();
@@ -750,4 +761,60 @@ test("a lista marca como atual o PR vinculado da thread focada", async () => {
     app.render("main");
     expect(fill(42)).toBeUndefined();
     expect(fill(43)).toBeUndefined();
+});
+
+test("PRs do mesmo número em repositórios independentes não se sobrescrevem", async () => {
+    const app = desktop();
+    app.session("s2", "/project-b");
+    const mine = "https://github.com/acme/a/pull/42";
+    const other = "https://github.com/acme/b/pull/42";
+    app.links[0].open({ href: mine });
+    app.render("pr-42@acme/a");
+    await app.drain();
+    app.focusSession("s2");
+    app.links[0].open({ href: other });
+    app.render("pr-42@acme/b");
+    await app.drain();
+    const title = (sid: string, instance: string) => app.panels[0].list(sid, [instance]).find((tab: any) => tab.instance === instance)?.title;
+    expect(title("s1", "pr-42@acme/a")).toBe("#42 PR do repositório a");
+    expect(title("s2", "pr-42@acme/b")).toBe("#42 PR do repositório b");
+    app.panels[0].onClose({ sessionId: "s1", instance: "pr-42@acme/a" });
+    expect(title("s2", "pr-42@acme/b")).toBe("#42 PR do repositório b");
+});
+
+test("a mesma aba de PR em strips independentes mantém estado próprio", async () => {
+    const app = desktop();
+    app.session("s2", "/project");
+    const mine = "https://github.com/acme/a/pull/42";
+    app.links[0].open({ href: mine });
+    app.render("pr-42@acme/a");
+    await app.drain();
+    app.focusSession("s2");
+    app.links[0].open({ href: mine });
+    app.render("pr-42@acme/a");
+    await app.drain();
+    const title = (sid: string) => app.panels[0].list(sid, ["pr-42@acme/a"]).find((tab: any) => tab.instance === "pr-42@acme/a")?.title;
+    app.panels[0].onClose({ sessionId: "s1", instance: "pr-42@acme/a" });
+    expect(title("s2")).toBe("#42 PR do repositório a");
+});
+
+test("no split, as threads compartilham a aba de PR e o fechamento a remove", async () => {
+    const app = desktop();
+    app.session("s2", "/project-b");
+    app.split(true);
+    const mine = "https://github.com/acme/a/pull/42";
+    const other = "https://github.com/acme/b/pull/42";
+    app.links[0].open({ href: mine });
+    app.render("pr-42@acme/a");
+    await app.drain();
+    app.focusSession("s2");
+    app.links[0].open({ href: other });
+    app.render("pr-42@acme/b");
+    await app.drain();
+    const title = (sid: string, instance: string) => app.panels[0].list(sid, [instance]).find((tab: any) => tab.instance === instance)?.title;
+    expect(title("s2", "pr-42@acme/a")).toBe("#42 PR do repositório a");
+    expect(title("s2", "pr-42@acme/b")).toBe("#42 PR do repositório b");
+    app.panels[0].onClose({ sessionId: "s2", instance: "pr-42@acme/a" });
+    expect(title("s2", "pr-42@acme/a")).toBe("#42");
+    expect(title("s2", "pr-42@acme/b")).toBe("#42 PR do repositório b");
 });

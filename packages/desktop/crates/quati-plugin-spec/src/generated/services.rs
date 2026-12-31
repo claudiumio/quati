@@ -219,6 +219,7 @@ pub static LAYOUT_SERVICE: ServiceSpec = ServiceSpec {
         MethodSpec { name: "ClosePanel", yields: false, halves: &[], params: &[ParamSpec { name: "panelId", ty: "string", optional: false }, ParamSpec { name: "options", ty: "OpenPanelOptions", optional: true }], ret: "()" },
         MethodSpec { name: "HidePanel", yields: false, halves: &[], params: &[ParamSpec { name: "panelId", ty: "string", optional: false }, ParamSpec { name: "options", ty: "OpenPanelOptions", optional: true }], ret: "()" },
         MethodSpec { name: "PanelState", yields: false, halves: &[], params: &[ParamSpec { name: "panelId", ty: "string", optional: false }, ParamSpec { name: "sessionId", ty: "string", optional: true }], ret: "PanelState" },
+        MethodSpec { name: "PanelStrip", yields: false, halves: &[], params: &[ParamSpec { name: "sessionId", ty: "string", optional: true }], ret: "string" },
         MethodSpec { name: "SideWidth", yields: false, halves: &[], params: &[], ret: "number" },
         MethodSpec { name: "ResizeSide", yields: false, halves: &[], params: &[ParamSpec { name: "width", ty: "number", optional: false }], ret: "()" },
         MethodSpec { name: "SetPanelCompact", yields: false, halves: &[], params: &[ParamSpec { name: "panelId", ty: "string", optional: false }, ParamSpec { name: "compact", ty: "boolean", optional: false }], ret: "()" },

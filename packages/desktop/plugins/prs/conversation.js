@@ -15,12 +15,19 @@ const TAB_TTL_MS = 30_000;
 const TAB_LIMIT = 8;
 const TAB_BYTES = 6 * 1024 * 1024;
 
-// The list keeps a tab of its own; a pull request's tab is `pr-<number>`.
+// The list keeps a tab of its own; a pull request's tab is `pr-<number>@<owner>/<repo>`.
 const HOME = "main";
 const PR = "pr-";
+const PR_URL = /^https:\/\/github\.com\/([A-Za-z0-9-]+\/[A-Za-z0-9_.-]+)\/pull\/[1-9]\d{0,9}(?:[/?#]|$)/;
 
-function prTab(number) {
-    return `${PR}${number}`;
+function prRepo(pr) {
+    const match = pr?.url ? PR_URL.exec(pr.url) : null;
+    return match ? match[1] : "";
+}
+
+function prTab(pr) {
+    const repo = prRepo(pr);
+    return repo ? `${PR}${pr.number}@${repo}` : `${PR}${pr.number}`;
 }
 
 // The words a pull request's tab carries: its number, then the title once one is known.
@@ -32,8 +39,8 @@ function tabNumber(tab) {
     if (!tab.startsWith(PR)) {
         return null;
     }
-    const digits = tab.slice(PR.length);
-    return /^[1-9][0-9]{0,9}$/.test(digits) ? Number(digits) : null;
+    const match = /^([1-9][0-9]{0,9})(?:@|$)/.exec(tab.slice(PR.length));
+    return match ? Number(match[1]) : null;
 }
 
 module.exports = function conversation(ctx, env) {
@@ -60,9 +67,9 @@ module.exports = function conversation(ctx, env) {
         changed.Fire();
         refreshBadges();
     });
-    // One view per tab, `<sessionId>\n<tab>`, holding the folder it was read in: its route,
-    // loading state and diff.
+    // One view per tab, holding the folder it was read in: its route, loading state and diff.
     const tabs = new Map();
+    let nextKey = 0;
     // The session whose query the filter editor holds.
     let querySession = null;
     const badgeDirs = new Map(); // checkout directory -> { loading, pr, at }
@@ -236,7 +243,7 @@ module.exports = function conversation(ctx, env) {
     function forgetMovedTabs() {
         let dropped = false;
         for (const [key, tab] of tabs) {
-            const session = Sessions.Get(tab.sessionId);
+            const session = Sessions.Get(tab.openedBy ?? tab.sessionId);
             if (session != null && session.directory === tab.directory) continue;
             tabs.delete(key);
             dropped = true;
@@ -244,18 +251,25 @@ module.exports = function conversation(ctx, env) {
         if (dropped) changed.Fire();
     }
 
-    // A pull request's tab is shared by the strip that shows it: find its state among the
-    // sessions that opened it, preferring what is visible on the page and then the most recent.
+    function stripOf(sessionId) {
+        return typeof Layout.PanelStrip === "function" ? Layout.PanelStrip(sessionId) : sessionId;
+    }
+
+    // A pull request's tab belongs to the strip that shows it: split threads share one record,
+    // independent strips keep their own. The list (`HOME`) stays per focused session.
     function findPR(sessionId, tab) {
+        const strip = stripOf(sessionId);
         const candidates = [];
         for (const held of tabs.values()) {
-            if (held.tab === tab) candidates.push(held);
+            if (held.tab === tab && stripOf(held.sessionId) === strip) candidates.push(held);
         }
         if (!candidates.length) return null;
         const visible = candidates.filter((held) => Layout.PanelState(tab, held.sessionId) === "visible");
         const pool = visible.length ? visible : candidates;
         const own = pool.find((held) => held.sessionId === sessionId);
-        return own || pool.reduce((a, b) => ((b.at || 0) > (a.at || 0) ? b : a));
+        const chosen = own || pool.reduce((a, b) => ((b.at || 0) > (a.at || 0) ? b : a));
+        chosen.sessionId = sessionId;
+        return chosen;
     }
 
     function record(sessionId, directory, tab) {
@@ -267,14 +281,14 @@ module.exports = function conversation(ctx, env) {
                 return found;
             }
         }
-        const key = `${sessionId}\n${tab}`;
+        const key = tab === HOME ? `${sessionId}\n${HOME}` : `${tab}\n${++nextKey}`;
         const held = tabs.get(key);
-        if (held && held.directory === directory) {
+        if (held && (tab !== HOME || held.directory === directory)) {
             tabs.delete(key);
             tabs.set(key, held);
             return held;
         }
-        const fresh = { key, sessionId, directory, tab, ref: null, state: null, diff: null, query: "", at: 0, refreshing: null, below: false, fresh: null };
+        const fresh = { key, sessionId, openedBy: sessionId, directory, tab, ref: null, state: null, diff: null, query: "", at: 0, refreshing: null, below: false, fresh: null };
         tabs.set(key, fresh);
         trim(key);
         return fresh;
@@ -392,7 +406,7 @@ module.exports = function conversation(ctx, env) {
 
     function openPRTab(session, pr) {
         if (!localSession(session) || pr == null || pr.number == null) return;
-        const tab = prTab(pr.number);
+        const tab = prTab(pr);
         const held = record(session.id, session.directory, tab);
         const before = held.ref?.url;
         remember(held, pr);

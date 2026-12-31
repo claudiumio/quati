@@ -93,6 +93,7 @@ fn move_terminal_workspaces(s: &mut App, from: &str, to: &str) {
         .keys()
         .filter_map(|key| rename(key).map(|new| (key.clone(), new)))
         .collect();
+    let mut moved = Vec::new();
     for (old, new) in live {
         if let Some(ws) = pane.workspaces.remove(&old) {
             pane.workspaces.insert(new.clone(), ws);
@@ -105,6 +106,7 @@ fn move_terminal_workspaces(s: &mut App, from: &str, to: &str) {
                 *key = new.clone();
             }
         }
+        moved.push((old, new));
     }
     let stored: Vec<(String, String)> = pane
         .stored
@@ -113,9 +115,20 @@ fn move_terminal_workspaces(s: &mut App, from: &str, to: &str) {
         .collect();
     for (old, new) in stored {
         if let Some(st) = pane.stored.remove(&old) {
-            pane.stored.insert(new, st);
+            pane.stored.insert(new.clone(), st);
         }
+        moved.push((old, new));
     }
+    // Redirect replies for requests that were in flight under the old key.
+    for (old, new) in moved {
+        for target in pane.moved.values_mut() {
+            if *target == old {
+                *target = new.clone();
+            }
+        }
+        pane.moved.insert(old, new);
+    }
+    pane.moved.retain(|old, new| old != new);
     let mut seen = std::collections::HashSet::new();
     pane.lru_order.retain(|key| seen.insert(key.clone()));
 }

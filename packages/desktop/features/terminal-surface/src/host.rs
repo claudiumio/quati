@@ -56,6 +56,11 @@ pub trait TerminalSurfaceHost: quati_kernel::AppEnv + quati_kernel::AppFeedback 
 
     /// Working directory of session `sid`, if loaded.
     fn session_directory(&self, sid: &str) -> Option<&str>;
+    /// The real session whose terminals a strip key belongs to. A shared split strip is not a
+    /// session: its terminals use the routed session's root. Every other strip key is a root.
+    fn session_for_strip(&self, strip: &str) -> String {
+        strip.to_owned()
+    }
     /// Working directory of the active draft when no session directory is available.
     fn draft_directory(&self) -> &str {
         ""
