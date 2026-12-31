@@ -18,6 +18,7 @@ import { ConfigPlugin } from "./config/plugin.js"
 import { ConfigPolicy } from "./config/policy.js"
 import { ConfigProvider } from "./config/provider.js"
 import { ConfigReference } from "./config/reference.js"
+import { ConfigSubagents } from "./config/subagents.js"
 import { ConfigWebSearch } from "./config/websearch.js"
 import { ConfigToolOutput } from "./config/tool-output.js"
 import { ConfigWatcher } from "./config/watcher.js"
@@ -68,6 +69,9 @@ export class Info extends Schema.Class<Info>("Config.Info")({
   }),
   agents: Schema.Record(Schema.String, ConfigAgent.Info).pipe(optional).annotate({
     description: "Named built-in agent overrides and custom agent definitions",
+  }),
+  subagents: ConfigSubagents.Info.pipe(optional).annotate({
+    description: "Subagent delegation settings",
   }),
   snapshots: Schema.Boolean.pipe(optional).annotate({
     description: "Enable snapshots used for undo and revert behavior",
@@ -132,6 +136,9 @@ const AgentPatch = Schema.Struct({
 export const Patch = Schema.Struct({
   shell: Schema.NullOr(Schema.String).pipe(optional),
   agents: Schema.Record(Schema.NonEmptyString, AgentPatch).pipe(optional),
+  subagents: Schema.Struct({
+    autonomy: Schema.NullOr(ConfigSubagents.Autonomy).pipe(optional),
+  }).pipe(optional),
   compaction: Schema.Struct({
     limit: Schema.NullOr(ConfigCompaction.Limit).pipe(optional),
   }).pipe(optional),

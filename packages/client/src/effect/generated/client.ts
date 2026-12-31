@@ -2531,6 +2531,7 @@ const EndpointExperimentalConfigUpdate = (raw: RawClient["server.config"]) => (i
       payload: {
         shell: input?.["shell"],
         agents: input?.["agents"],
+        subagents: input?.["subagents"],
         compaction: input?.["compaction"],
         experimental: input?.["experimental"],
       },

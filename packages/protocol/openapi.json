@@ -21281,6 +21281,10 @@
         "minimum": 20000,
         "maximum": 9007199254740991
       },
+      "Config.Compaction.Mode": {
+        "type": "string",
+        "enum": ["standard", "searchable"]
+      },
       "Config.Compaction.Percent": {
         "type": "string",
         "pattern": "^([1-9]\\d?(\\.\\d+)?)%$"
@@ -21526,6 +21530,15 @@
               "$ref": "#/components/schemas/Config.AgentEncoded"
             }
           },
+          "subagents": {
+            "type": "object",
+            "properties": {
+              "autonomy": {
+                "$ref": "#/components/schemas/Config.SubagentAutonomy"
+              }
+            },
+            "additionalProperties": false
+          },
           "snapshots": {
             "type": "boolean"
           },
@@ -21688,6 +21701,9 @@
                 },
                 "additionalProperties": false
               },
+              "mode": {
+                "$ref": "#/components/schemas/Config.Compaction.Mode"
+              },
               "limit": {
                 "$ref": "#/components/schemas/Config.Compaction.Limit"
               },
@@ -21817,6 +21833,9 @@
               "media_blob": {
                 "type": "boolean"
               },
+              "context_index": {
+                "type": "boolean"
+              },
               "session_asset": {
                 "type": "boolean"
               },
@@ -21839,6 +21858,9 @@
                 "type": "boolean"
               },
               "subagent_join": {
+                "type": "boolean"
+              },
+              "subagent_autonomy": {
                 "type": "boolean"
               },
               "codemode_repl": {
@@ -22415,6 +22437,22 @@
               "additionalProperties": false
             }
           },
+          "subagents": {
+            "type": "object",
+            "properties": {
+              "autonomy": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Config.SubagentAutonomy"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
           "compaction": {
             "type": "object",
             "properties": {
@@ -22435,6 +22473,16 @@
             "type": "object",
             "properties": {
               "mcp_apps": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "skill_lazy": {
                 "anyOf": [
                   {
                     "type": "boolean"
@@ -22648,6 +22696,10 @@
         },
         "required": ["path"],
         "additionalProperties": false
+      },
+      "Config.SubagentAutonomy": {
+        "type": "string",
+        "enum": ["off", "on-request", "auto", "always"]
       },
       "Config.WarmingEncoded": {
         "type": "object",

@@ -3,12 +3,14 @@ export * as Subagent from "./subagent.js"
 import { Effect, Schema } from "effect"
 import { Agent } from "../agent.js"
 import { Config } from "../config.js"
+import { Flag } from "../flag.js"
 import { Job } from "../job.js"
 import { Model } from "../model.js"
 import { Permission } from "../permission.js"
 import { Session } from "../session.js"
 import type { Tool } from "../tool.js"
 import type { SessionSchema } from "./schema.js"
+import { SubagentAutonomy } from "./subagent-autonomy.js"
 import { SubagentDepth } from "./subagent-depth.js"
 import { SubagentJob } from "./subagent-job.js"
 
@@ -26,6 +28,7 @@ export type Deps = {
   readonly models: Model.Interface
   readonly jobs: Job.Interface
   readonly subagents: SubagentJob.Interface
+  readonly flags: Pick<Flag.Interface, "current">
 }
 
 type Invocation = Pick<Tool.Context, "sessionID" | "agent" | "messageID" | "id">
@@ -58,6 +61,9 @@ export const prepare = Effect.fn("Subagent.prepare")(function* (
     readonly invocation: Invocation
   },
 ): Effect.fn.Return<Prepared, Failure> {
+  // Autonomy wraps every subagent path, including background children, continuation and workers.
+  if ((yield* SubagentAutonomy.current(deps.config, deps.flags)) === "off")
+    return yield* new Failure({ message: 'Subagents are disabled by configuration (subagents.autonomy = "off").' })
   const parent = yield* deps.sessions.get(input.sessionID).pipe(
     Effect.mapError((error) => new Failure({ message: `Parent session not found: ${input.sessionID}`, cause: error })),
   )
@@ -90,7 +96,21 @@ export const prepare = Effect.fn("Subagent.prepare")(function* (
       save: [agent.id],
       ...Permission.invocation(input.invocation),
     })
-    .pipe(Effect.mapError((error) => new Failure({ message: `Subagent denied: ${agent.id}`, cause: error })))
+    .pipe(
+      Effect.mapError(
+        (error) =>
+          new Failure({
+            // Keep the user's feedback or policy reason when the permission system supplied one.
+            message:
+              error instanceof Permission.BlockedError
+                ? error.message
+                : error instanceof Permission.CorrectedError
+                  ? error.feedback
+                  : `Subagent denied: ${agent.id}`,
+            cause: error,
+          }),
+      ),
+    )
   const override =
     input.model === undefined
       ? undefined

@@ -735,10 +735,14 @@ function applyPatch(text: string, patch: Patch) {
         withShell,
       )
     : withShell
+  const withSubagents =
+    patch.subagents?.autonomy !== undefined
+      ? editConfigJson(withAgents, ["subagents", "autonomy"], patch.subagents.autonomy ?? undefined)
+      : withAgents
   const withCompaction =
     patch.compaction?.limit !== undefined
-      ? editConfigJson(withAgents, ["compaction", "limit"], patch.compaction.limit ?? undefined)
-      : withAgents
+      ? editConfigJson(withSubagents, ["compaction", "limit"], patch.compaction.limit ?? undefined)
+      : withSubagents
   return (["mcp_apps", "skill_lazy", "codemode", "full_codemode"] as const).reduce((result, key) => {
     const value = patch.experimental?.[key]
     return value === undefined ? result : editConfigJson(result, ["experimental", key], value ?? undefined)

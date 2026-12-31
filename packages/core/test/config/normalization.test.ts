@@ -884,6 +884,14 @@ describe("ConfigNormalize", () => {
     ])
   })
 
+  test("keeps valid subagent autonomy and reports invalid levels", () => {
+    for (const autonomy of ["off", "on-request", "auto", "always"] as const)
+      expect(normalized({ subagents: { autonomy } }).encoded.subagents).toEqual({ autonomy })
+    const invalid = normalized({ subagents: { autonomy: "sometimes" } })
+    expect(invalid.encoded.subagents).toBeUndefined()
+    expect(invalid.diagnostics.map((item) => [item.kind, item.path])).toEqual([["invalid", ["subagents"]]])
+  })
+
   test("preserves explicit false, zero, empty list, and empty map presence", () => {
     const result = normalized({
       snapshot: false,
