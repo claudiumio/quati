@@ -35,7 +35,7 @@ const skillToolNode = makeLocationNode({
 })
 
 const sessionID = Session.ID.make("ses_skill_tool_test")
-const lazy = Flag.node.replace(Flag.testLayer([], { overrides: "skill_lazy" }))
+const lazy = Flag.node.replace(Flag.testLayer([], { overrides: "skill_lazy,-full_codemode" }))
 const eager = Flag.node.replace(Flag.testLayer([], { overrides: "-skill_lazy" }))
 
 const virtual = (id: string, description?: string, extra?: { readonly name?: string; readonly autoinvoke?: boolean }) =>
