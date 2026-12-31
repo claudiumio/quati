@@ -363,7 +363,7 @@ impl App {
     fn load_fixture_parsed(&mut self, (v, transcripts): (serde_json::Value, Vec<(String, Vec<quati_kit::model::Message>)>)) {
         self.composer_ext.pickers.load(&v);
         self.kernel.slots.get_mut(&crate::mentions::MENTIONS).load(&v);
-        self.kernel.slots.get_mut(&crate::add_menu::ADD_MENU).slash.load_fixture(crate::slash::commands(&v["commands"]));
+        self.kernel.slots.get_mut(&crate::add_menu::ADD_MENU).slash.load_fixture(crate::slash::commands(&v["commands"]), quati_kit::model::parse_skills(&v["skills"]));
         *self.fixture_run.base_ms = v["now"].as_i64().unwrap_or(0);
         *self.now_ms = *self.fixture_run.base_ms;
         *self.projects = quati_kit::model::parse_projects(&v["projects"]);

@@ -4,6 +4,8 @@
 pub use quati_feature_composer_input::slash::{
     BuiltinSlashCommand, Command, CommandRead, Item, Slash, SlashHost, commands, parse_slash,
 };
+#[cfg(all(target_arch = "wasm32", rune_wasm_split))]
+pub use quati_feature_composer_input::slash::skill_trigger;
 
 use quati_kit::client::Server;
 use quati_kit::model::{SessionInfo, Transcript};
@@ -141,6 +143,10 @@ impl SlashHost for App {
 
     fn slash_suggest(&self) -> &Suggest {
         self.kernel.slots.get(&crate::suggestions::SUGGEST)
+    }
+
+    fn slash_composer(&self) -> &TextEdit {
+        &self.composer
     }
 
     fn slash_composer_mut(&mut self) -> &mut TextEdit {
@@ -407,6 +413,16 @@ impl App {
         #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
         if let Some(m) = crate::attachments::split::ready_module(self) {
             crate::attachments::split::actions::pick_command_ready(self, m, id, menu, tx);
+        }
+    }
+
+    /// Turns a leading `/skill` typed or pasted, not picked, into its pill before a send.
+    pub(crate) fn pin_typed_skill(&mut self) {
+        #[cfg(not(all(target_arch = "wasm32", rune_wasm_split)))]
+        (crate::attachments::split::eager_module().pin_typed_skill)(self);
+        #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
+        if let Some(m) = crate::attachments::split::ready_module(self) {
+            (m.pin_typed_skill)(self);
         }
     }
 

@@ -1,7 +1,7 @@
 //! `@` in the composer: Desktop's context popover (`composer/editor/interaction.ts`,
 //! `suggestions/machine.ts`, `composer/model.ts`). Typing `@` after a space or at the start
-//! opens a list of skills, subagents, sessions and the server's file search; picking one puts
-//! an atomic pill in the text, and sending turns the pills into the prompt's `agents`, `skills`
+//! opens a list of subagents, sessions and the server's file search (skills are in the `/`
+//! list); picking one puts an atomic pill in the text, and sending turns the pills into the prompt's `agents`, `skills`
 //! and `files` and session tokens (`composer/request.ts`, `prompt-parts.ts`). Whether the list
 //! is open, and its query and highlight, are owned by the host's suggestion machine; the server's
 //! searches for it are [`search`]'s.
@@ -57,7 +57,6 @@ const MAINTENANCE_CLOSED_FOUND: usize = 32;
 pub enum Kind {
     /// A prompt attachment (image, PDF, or path-referenced file) ready for inline `@` mention.
     Attachment,
-    Skill,
     Agent,
     Session,
     /// A project reference (`/api/reference`), mentioned as its folder.
@@ -67,7 +66,7 @@ pub enum Kind {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Item {
-    /// `kind:value`, also the pill's id: `skill:<id>`, `agent:<name>`, `session:<id>`,
+    /// `kind:value`, also the pill's id: `agent:<name>`, `session:<id>`,
     /// `file:<path>`.
     pub key: String,
     pub kind: Kind,

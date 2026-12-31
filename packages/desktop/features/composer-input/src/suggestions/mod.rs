@@ -410,6 +410,11 @@ impl SmallStr {
     }
 }
 
+/// The open `/` list is for a `/` inside the text, where no command goes.
+pub fn skills_only(state: &Popover, composer: &TextEdit) -> bool {
+    matches!(state, Popover::CommandInline(_)) && !composer.text.starts_with('/')
+}
+
 /// The composer's text changed by typing (`input.changed`).
 pub fn suggest_input(host: &mut dyn SuggestionsHost, tx: &mut Tx) {
     let is_context_open = matches!(host.suggest().state, Popover::Context(_));
@@ -426,6 +431,8 @@ pub fn suggest_input(host: &mut dyn SuggestionsHost, tx: &mut Tx) {
             } else {
                 (Some(rest), None)
             }
+        } else if !host.shell_mode() {
+            (crate::slash::skill_trigger(composer).map(|(_, q)| q), None)
         } else {
             (None, None)
         };
@@ -523,7 +530,9 @@ impl ListIdentity {
 /// lists don't page, stay with them. Short-circuits when closed so Backspace/Escape never
 /// dirty the host's `Tracked` suggestion slot.
 pub fn suggest_key(host: &mut dyn SuggestionsHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
-    if !host.suggest().state.is_open() {
+    let state = &host.suggest().state;
+    // A `/` inside the text that finds no skill shows nothing, so its keys are the draft's.
+    if !state.is_open() || (state.active().is_none() && skills_only(state, host.composer())) {
         return false;
     }
     let key = keys(ev, tx);

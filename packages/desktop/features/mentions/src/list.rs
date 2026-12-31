@@ -1,6 +1,8 @@
 //! What the popovers and palettes share: the list popover, the highlight that follows a query,
 //! arrow-key stepping, and the server's `{ data: [..] }` lists.
 
+use std::ops::Range;
+
 use quati_kit::model::SessionInfo;
 use quati_search::query::upsert_latest;
 use quati_ui::palette::Pal;
@@ -44,9 +46,8 @@ pub struct Spec {
     pub boundary: Option<f32>,
     /// The commands menu's own search field, over its rows and scrolling with them.
     pub search: Option<El>,
-    /// Optional leading section header and divider after the first `count` rows (used for the
-    /// `Attached` section in the `@` mentions popover, `opencode#68157`).
-    pub section: Option<(String, usize)>,
+    /// The `Attached` rows' header and divider (`opencode#68157`).
+    pub section: Option<(String, Range<usize>)>,
 }
 
 /// The popover over the composer via [`composer_popup_with`]: evaluates `row` only for active rows

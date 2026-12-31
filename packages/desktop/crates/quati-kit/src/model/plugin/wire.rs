@@ -159,6 +159,7 @@ impl SeqItem for WireSkill {
 strict_map!('de, WireSkill, WireSkill(None), |map| {
     let mut id: Option<String> = None;
     let mut name: Option<String> = None;
+    let mut description: Option<String> = None;
     let mut path: Option<String> = None;
     let mut location: Option<String> = None;
 
@@ -166,6 +167,7 @@ strict_map!('de, WireSkill, WireSkill(None), |map| {
         match &*k {
             "id" => id = map.next_value::<StrictLenientString>()?.0,
             "name" => name = map.next_value::<StrictLenientString>()?.0,
+            "description" => description = map.next_value::<StrictLenientString>()?.0,
             "path" => path = map.next_value::<StrictLenientString>()?.0,
             "location" => location = map.next_value::<StrictLenientString>()?.0,
             _ => {
@@ -179,7 +181,7 @@ strict_map!('de, WireSkill, WireSkill(None), |map| {
     };
     let id = id.unwrap_or_default();
     let path = path.or(location).unwrap_or_default();
-    Ok(WireSkill(Some(SkillInfo { id, name, path })))
+    Ok(WireSkill(Some(SkillInfo { id, name, description: description.unwrap_or_default(), path })))
 });
 
 pub(super) fn parse_skills_bytes(bytes: &[u8]) -> Result<Vec<SkillInfo>, String> {

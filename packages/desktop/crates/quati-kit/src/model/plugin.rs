@@ -117,6 +117,7 @@ pub struct PluginGuiDescriptor {
 pub struct SkillInfo {
     pub id: String,
     pub name: String,
+    pub description: String,
     pub path: String,
 }
 
@@ -239,8 +240,9 @@ pub fn parse_plugin_gui(v: &Value) -> Option<PluginGuiDescriptor> {
 pub fn parse_skill(v: &Value) -> Option<SkillInfo> {
     let name = str_field(v, "name").filter(|s| !s.is_empty())?;
     let id = str_field(v, "id").unwrap_or_default();
+    let description = str_field(v, "description").unwrap_or_default();
     let path = str_field(v, "path").or_else(|| str_field(v, "location")).unwrap_or_default();
-    Some(SkillInfo { id, name, path })
+    Some(SkillInfo { id, name, description, path })
 }
 
 /// Parses a `GET /api/skill` response (`{ data: [...] }` or `[...]`).

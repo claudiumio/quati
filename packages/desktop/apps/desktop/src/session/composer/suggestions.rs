@@ -2,7 +2,7 @@
 //! (`features/composer-input`).
 
 pub use quati_feature_composer_input::suggestions::{
-    Suggest, SuggestionsHost, machine, mention_trigger, popover,
+    Suggest, SuggestionsHost, machine, mention_trigger, popover, skills_only,
 };
 
 use rune::{KeyEvent, TextEdit, Tx};

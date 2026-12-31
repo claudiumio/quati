@@ -612,7 +612,7 @@ pub fn plain_session_ids(src: &str) -> Vec<(Range<usize>, &str)> { scan_plain_se
 /// Every bare `ses_…` or `@session:ses_…` id in plain text `src`, ignoring Markdown fences and spans.
 pub fn plain_session_mentions(src: &str) -> Vec<(Range<usize>, &str)> { scan_plain_sessions(src, true) }
 
-/// The recorded mentions still on an `@` in `body`, minus any over an `@session:` token, and
+/// The recorded mentions still on an `@` in `body` (or a skill's `/`), minus any over an `@session:` token, and
 /// recorded session mentions once the text has tokens. Those come from a local echo of the
 /// text as typed (a session pill reading `@WORK`), so on the server's copy their offsets can
 /// land inside a token and cut it (p279); the token is the truth.
@@ -621,7 +621,7 @@ pub fn recorded_mentions<'a>(body: &'a str, mentions: &'a [UserMention]) -> impl
     mentions.iter().filter(move |m| {
         let stale = !tokens.is_empty() && m.kind == MentionKind::Session;
         let cuts = tokens.iter().any(|(r, _)| m.range.start < r.end && r.start < m.range.end);
-        !stale && !cuts && body.get(m.range.clone()).is_some_and(|t| t.starts_with('@'))
+        !stale && !cuts && body.get(m.range.clone()).is_some_and(|t| t.starts_with('@') || (m.kind == MentionKind::Skill && t.starts_with('/')))
     })
 }
 

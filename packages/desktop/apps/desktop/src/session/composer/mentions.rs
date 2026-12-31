@@ -695,9 +695,9 @@ impl App {
         self.open(id, tx);
     }
 
-    /// Message `id`'s rendered bubble text, borrowing `body` when it holds no `@` mentions.
+    /// Message `id`'s rendered bubble text, borrowing `body` when it holds no mentions.
     pub fn bubble_text<'a>(&self, id: &str, body: &'a str) -> Cow<'a, str> {
-        if !body.contains('@') && !body.contains("ses_") { return Cow::Borrowed(body); }
+        if !body.contains(['@', '/']) && !body.contains("ses_") { return Cow::Borrowed(body); }
         let marks = quati_kit::mention::user_mentions(id);
         Cow::Owned(quati_kit::mention::mention_bubble(body, &marks, |sid| self.mention_title(sid)).0)
     }

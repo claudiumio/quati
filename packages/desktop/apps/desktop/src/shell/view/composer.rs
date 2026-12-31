@@ -318,7 +318,7 @@ impl ComposerHost for App {
             && !crate::mentions::directory::paths(self).is_empty()
         {
             Some("directory")
-        } else if suggest.state.commands().is_some() {
+        } else if suggest.state.commands().is_some() && (suggest.state.active().is_some() || !crate::suggestions::skills_only(&suggest.state, &self.composer)) {
             Some("commands")
         } else {
             None
