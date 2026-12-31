@@ -69,6 +69,14 @@ async function mount(options?: {
           location: defaultLocation,
           data: [{ id: "model", providerID: "demo", name: "Demo Model", variants: [] }],
         })
+      if (url.pathname === "/api/skill")
+        return json({
+          location: defaultLocation,
+          data: [
+            { id: "tidy", name: "tidy", description: "Cleans up.", path: "/tidy/SKILL.md", content: "" },
+            { id: "cd", name: "cd", description: "Ships a release.", path: "/cd/SKILL.md", content: "" },
+          ],
+        })
       if (url.pathname === "/api/reference") {
         if (options?.referencesDelay) await options.referencesDelay
         referencesLoaded = true
@@ -347,4 +355,60 @@ test("respects hidden references, alias boundaries, error isolation, loading iso
   await late.waitFor(() => late.calls.some((call) => call.path === "/api/fs/find" && call.query === "home/"))
   delay.resolve()
   await late.waitForFrame((frame) => frame.includes("home/README.md"))
+})
+
+test("skills are picked from / at the start and inside the text, not from @ or a path", async () => {
+  await using setup = await mount()
+  const editor = setup.renderer.currentFocusedEditor!
+
+  await setup.mockInput.typeText("@tidy")
+  await setup.waitForFrame((frame) => frame.includes("src/homepage.tsx"))
+  expect(setup.captureCharFrame()).not.toContain("Cleans up.")
+  Array.from({ length: 5 }).forEach(() => setup.mockInput.pressBackspace())
+  await setup.waitForFrame((frame) => !frame.includes("src/homepage.tsx"))
+
+  await setup.mockInput.typeText("/tid")
+  await setup.waitForFrame((frame) => frame.includes("Cleans up."))
+  Array.from({ length: 4 }).forEach(() => setup.mockInput.pressBackspace())
+  await setup.waitForFrame((frame) => !frame.includes("Cleans up."))
+
+  await setup.mockInput.typeText("clean /tmp")
+  await setup.renderOnce()
+  expect(setup.captureCharFrame()).not.toContain("No matching commands")
+  await setup.mockInput.typeText(" with /ti")
+  await setup.waitForFrame((frame) => frame.includes("Cleans up."))
+  setup.mockInput.pressEnter()
+  await setup.waitFor(() => editor.plainText === "clean /tmp with /tidy ")
+
+  setup.mockInput.pressEnter()
+  expect((await setup.submitted).skills).toEqual([{ id: "tidy", mention: { start: 16, end: 21, text: "/tidy" } }])
+})
+
+test("a typed /skill with words after it is sent as the skill", async () => {
+  await using setup = await mount()
+
+  await setup.mockInput.typeText("/tidy the settings page")
+  await setup.renderOnce()
+  setup.mockInput.pressEnter()
+  const payload = await setup.submitted
+  expect(payload.text).toBe("/tidy the settings page")
+  expect(payload.skills).toEqual([{ id: "tidy", mention: { start: 0, end: 5, text: "/tidy" } }])
+})
+
+test("a picked skill named like a command does not complete that command's arguments", async () => {
+  await using setup = await mount()
+  const editor = setup.renderer.currentFocusedEditor!
+
+  await setup.mockInput.typeText("/cd")
+  await setup.waitForFrame((frame) => frame.includes("Ships a release."))
+  setup.mockInput.pressArrow("down")
+  await setup.renderOnce()
+  setup.mockInput.pressEnter()
+  await setup.waitFor(() => editor.plainText === "/cd ")
+  await setup.mockInput.typeText("the docs")
+  await setup.renderOnce()
+  setup.mockInput.pressEnter()
+  const payload = await setup.submitted
+  expect(payload.text).toBe("/cd the docs")
+  expect(payload.skills).toEqual([{ id: "cd", mention: { start: 0, end: 3, text: "/cd" } }])
 })
