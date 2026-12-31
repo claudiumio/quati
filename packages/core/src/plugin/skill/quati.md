@@ -35,7 +35,13 @@ override global config.
 
 Common fields: `model`, `default_agent`, `permissions`, `agents`,
 `commands`, `plugins`, `providers`, `mcp`, `skills`, `instructions`,
-`references`, `formatter`, `lsp`.
+`references`, `formatter`, `lsp`, `compaction`, `experimental`.
+
+`compaction.mode` chooses what compaction does with the excess:
+`"standard"` (default) summarizes and discards it; `"searchable"`
+(Compactação com memória pesquisável) also stores the discarded transcript
+in the context index so `quati.context.search` can retrieve it, and falls
+back to standard when the index is unavailable.
 
 Config changes apply live without a restart; Quati watches config files and
 reloads agents, commands, skills, MCP servers, and plugins on save (and the TUI
@@ -68,6 +74,28 @@ Covers hooks, transforms, tools, plugin context, and package entrypoints. Also
 see CLI plugins for TUI
 extensions and RPC for custom
 methods and events shared across plugins or clients.
+
+## Skills
+
+Skills live in configured skill directories as `<id>/SKILL.md` plus optional
+supporting files. Keep each `SKILL.md` at or under 8 KB: put `name` and
+`description` frontmatter there, explain the workflow, and move long examples,
+tables and reference material into files under the skill's `references/`
+folder. The skill output lists supporting files and they can be read as
+`skill://<id>/<path>`; relative paths resolve from the skill's base folder.
+`disable-model-invocation: true` and `metadata: { "quati/autoinvoke": false }`
+keep a skill out of the automatic list until called directly.
+
+## Context index
+
+When the experimental `context_index` flag is enabled (on in local and dev
+builds; set `experimental.context_index: true` or `QUATI_FLAGS=context_index`
+in a release), Quati keeps a disposable full-text index per project of
+oversized `shell` output, loaded skill sections, and searchable-compaction
+memory. Its Code Mode namespace is `quati.context.search`: pointer hits name
+`path`, `startLine` and `endLine` for an exact `read({ path, offset:
+startLine, limit })`, while stored-content hits return the exact text. The
+index lives in the app data directory, is bounded, and can be deleted safely.
 
 ## Service
 

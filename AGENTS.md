@@ -17,6 +17,11 @@
 - Read `packages/desktop/AGENTS.md` before making changes inside `packages/desktop`.
 - Compiling `packages/cli` (`bun run build` / `bun run build:node`) embeds the Rune Web bundle from `packages/desktop/target/web`: build it first with `cd packages/desktop && pwsh scripts/web.ps1 -NoServe`, set `QUATI_WEB_DIR` to a prebuilt bundle, or pass `--skip-web-ui` for a headless CLI build.
 
+## Skills
+
+- A skill's `SKILL.md` is its entry point: keep it at or below 8 KB (8,192 bytes) and put long examples, tables, or reference material in files under the skill's `references/` folder, referenced by relative path.
+- Built-in skills follow the same limit; `packages/core/test/skill-authoring.test.ts` enforces the shipped ones.
+
 ## TUI Stories
 
 - When a user asks for a TUI story, add a fixture-driven story under `packages/tui/src/feature-plugins/system/storybook` and register it in `index.tsx`.
