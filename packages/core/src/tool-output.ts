@@ -35,8 +35,6 @@ export interface Interface extends State.Transformable<Editor> {
   readonly truncate: (result: Result) => Effect.Effect<Result>
   /** Writes bytes the model cannot receive inline to a retained file and returns its path. */
   readonly save: (bytes: Uint8Array, extension: string) => Effect.Effect<string>
-  /** Saves bytes like `save` and captures them in the Location's context index when one is installed. */
-  readonly archive: (bytes: Uint8Array, extension: string) => Effect.Effect<string>
   readonly cleanup: () => Effect.Effect<void>
 }
 
@@ -183,18 +181,11 @@ const layer = Layer.effect(
       return file
     })
 
-    const archive = Effect.fnUntraced(function* (bytes: Uint8Array, extension: string) {
-      const file = yield* save(bytes, extension)
-      yield* indexText(file, new TextDecoder().decode(bytes))
-      return file
-    })
-
     return Service.of({
       transform: state.transform,
       reload: state.reload,
       truncate,
       save,
-      archive,
       cleanup: () => cleanup(fs, directory).pipe(Effect.asVoid),
     })
   }),

@@ -359,27 +359,4 @@ describe("ToolOutput context index", () => {
       }).pipe(Effect.provide(layer))
     }),
   )
-
-  it.live("archives bytes to a retained file and indexes the exact text", () =>
-    withTempDir((tmp) => {
-      const where = location(Location.Ref.make({ directory: AbsolutePath.make("/project-tool-output-archive") }))
-      const layer = AppNodeBuilder.build(LayerNode.group([ToolOutput.node, ContextIndex.node]), [
-        Global.node.replace(Global.layerWith({ data: tmp.path })),
-        Location.node.replace(Layer.succeed(Location.Service, Location.Service.of(where))),
-        Flag.node.replace(Flag.testLayer([], { overrides: "context_index" })),
-      ])
-      return Effect.gen(function* () {
-        const output = yield* ToolOutput.Service
-        const index = yield* ContextIndex.Service
-        const text = "Report header\n" + "filler\n".repeat(50) + "unique_archive_needle\nReport footer\n"
-        const file = yield* output.archive(new TextEncoder().encode(text), ".md")
-        expect(file).toEndWith(".md")
-        expect(yield* Effect.promise(() => Bun.file(file).text())).toBe(text)
-        const hits = yield* index.search({ query: "unique_archive_needle" })
-        expect(hits).toHaveLength(1)
-        expect(hits[0]?.source).toBe(ContextIndexOutput.source(file))
-        expect(hits[0]?.pointer).toEqual({ path: file, startLine: 52, endLine: 52 })
-      }).pipe(Effect.provide(layer))
-    }),
-  )
 })
