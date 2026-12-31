@@ -103,11 +103,10 @@ const renderLazy = (skills: ReadonlyArray<Line>) =>
     "- When a skill below may fit, pass its ID to load it.",
     '- When none clearly fits, pass a query with what the request needs. Use English keywords, such as "review contract", and search again in the user\'s language if nothing fits. Load the result that fits.',
     "The list is shortened, so a skill can cover more than its line says. Continue without a skill only after a search finds nothing that fits.",
-    "Do not be lazy about this. Already knowing how to do the task, the task looking simple, or saving a step is never a reason to skip it: the skill may hold rules of this user or project that you cannot guess.",
     "Only small talk, a follow-up that continues the same work, and a skill already loaded in this conversation need no skill call.",
     userInvoked,
     ...(skills.some((skill) => skill.id.includes(":")) ? [Skill.sharedNames] : []),
-    "Available skills:",
+    listHeading,
     ...lazyEntries(skills),
     "",
     "Reminder: on each new request, the skill tool comes first. Load the skill above that fits, or search with a query, before any other tool.",
@@ -122,6 +121,9 @@ const updateLazy = Instructions.listUpdate<Line>({
 })
 
 const guidanceKey = Instructions.Key.make("core/skill-guidance")
+
+/** Heading of a rendered skill list; the skill tool looks for it to avoid adding per-request suggestions over it. */
+export const listHeading = "Available skills:"
 
 /** The rule and the search, without any skills: for sessions that suggest skills per request instead of listing them. */
 export const lazyGuidance = [
@@ -185,7 +187,7 @@ const layer = Layer.effect(
         // Each format has its own codec under one key, so a session that changes format gets the whole list again.
         if (yield* flags.enabled("skill_lazy")) {
           if (options?.lazyCodeMode === true) {
-            if (available.length === 0) return guidance()
+            if (available.length === 0) return lazyList(Instructions.removed)
             if (Token.estimate(lazyEntries(lines).join("\n")) > SMALL_LIST_TOKENS) return guidance()
             return lazyList(lines)
           }

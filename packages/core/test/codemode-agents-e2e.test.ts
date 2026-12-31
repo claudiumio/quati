@@ -162,6 +162,7 @@ const harness = Effect.fnUntraced(function* (
         readonly fullCodemode?: boolean
         readonly lazySkills?: boolean
         readonly denySkills?: boolean
+        readonly denySkillIDs?: ReadonlyArray<string>
       },
 ) {
   const opts = typeof options === "number" ? { depth: options } : (options ?? {})
@@ -207,6 +208,8 @@ const harness = Effect.fnUntraced(function* (
       editor.update(Agent.ID.make("build"), (agent) => {
         agent.permissions.push({ action: "*", resource: "*", effect: "allow" })
         if (opts.denySkills === true) agent.permissions.push({ action: "skill", resource: "*", effect: "deny" })
+        for (const resource of opts.denySkillIDs ?? [])
+          agent.permissions.push({ action: "skill", resource, effect: "deny" })
       })
       editor.update(Agent.ID.make("reviewer"), (agent) => {
         agent.mode = "subagent"
@@ -2028,6 +2031,21 @@ describe("lazy skill discovery in full Code Mode", () => {
       const reloadedSystem = systemOf((yield* h.llm.requests()).at(-1)!)
       expect(reloadedSystem).not.toContain("Skills that may fit this new request")
       expect(reloadedSystem).not.toContain("No skill matched this new request automatically")
+    }),
+  )
+
+  e2e.live("hides denied skills from suggestions and falls back to search when only they match", () =>
+    Effect.gen(function* () {
+      const h = yield* harness({ fullCodemode: true, lazySkills: true, denySkillIDs: ["docs"] })
+      yield* addSkills(h.skills, [...small, ...filler])
+      yield* h.llm.serve(() => TestLLM.text("done", "done"))
+      yield* h.sessions.prompt({ sessionID: h.parent.id, text: "Write documentation" })
+      yield* h.sessions.wait(h.parent.id)
+      const system = systemOf((yield* h.llm.requests()).at(-1)!)
+      expect(system).not.toContain("- docs:")
+      expect(system).not.toContain("Write documentation and guides for users")
+      expect(system).toContain("No skill matched this new request automatically")
+      expect(system).toContain("Your first tool call on this new request MUST be the skill tool.")
     }),
   )
 

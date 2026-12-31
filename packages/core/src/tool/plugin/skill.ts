@@ -1,7 +1,7 @@
 export * as SkillTool from "./skill.js"
 
 import type { Context } from "@quati/plugin/effect/plugin"
-import type { SessionHooks, SessionRequestMessage } from "@quati/plugin/effect/session"
+import type { SessionRequestMessage } from "@quati/plugin/effect/session"
 import { SystemPart, ToolFailure } from "@quati/ai/effect"
 import { Effect, Schema, Stream } from "effect"
 import { FSUtil } from "@quati/util/fs-util"
@@ -10,7 +10,7 @@ import { ContextIndex } from "../../context-index/service.js"
 import { ContextIndexSkill } from "../../context-index/skill.js"
 import { Flag } from "../../flag.js"
 import { Skill } from "../../skill.js"
-import { shortenDescription } from "../../skill/instructions.js"
+import { listHeading, shortenDescription } from "../../skill/instructions.js"
 import { SkillSearch } from "../../skill/search.js"
 import { Permission } from "../../permission.js"
 import type { Tool } from "../../tool.js"
@@ -62,20 +62,15 @@ const unableToLoad = (name: string, error?: unknown) =>
 
 const FIRST_CALL = "Your first tool call on this new request MUST be the skill tool."
 
-type HookMessage = SessionHooks["context"]["messages"][number]
-
-const messageText = (message: HookMessage) =>
-  message.content
-    .flatMap((part) => (part.type === "text" ? [part.text] : []))
-    .join("\n")
-
 /** The last contiguous user messages of a request, without inline skill bodies; empty on continuation steps. */
 const freshRequestText = (messages: ReadonlyArray<SessionRequestMessage>) => {
   const texts: string[] = []
   for (let index = messages.length - 1; index >= 0; index--) {
     const message = messages[index]!
     if (message.role !== "user") break
-    const text = messageText(message)
+    const text = message.content
+      .flatMap((part) => (part.type === "text" ? [part.text] : []))
+      .join("\n")
       .replace(/<skill_content\b[^>]*>[\s\S]*?<\/skill_content>/g, "")
       .trim()
     if (text.length > 0) texts.unshift(text)
@@ -91,8 +86,7 @@ const loadedSkillNames = (messages: ReadonlyArray<SessionRequestMessage>) => {
   const collect = (text: string) => {
     for (const match of text.matchAll(regex)) names.add(match[1]!)
   }
-  let scanned = 0
-  for (let index = messages.length - 1; index >= 0 && scanned < 48; index--, scanned++) {
+  for (let index = messages.length - 1; index >= 0; index--) {
     for (const part of messages[index]!.content) {
       if (part.type === "text") {
         collect(part.text)
@@ -220,7 +214,7 @@ export const Plugin = {
         if (!flags.current().skill_lazy.enabled) return
         if (event.tools.execute === undefined || event.tools.skill !== undefined) return
         // A listed catalogue already names the skills; suggestions would only repeat it.
-        if (event.system.some((part) => part.text.includes("Available skills:"))) return
+        if (event.system.some((part) => part.text.includes(listHeading))) return
         const text = freshRequestText(event.messages)
         if (text.trim().length === 0) return
         const loaded = loadedSkillNames(event.messages)
@@ -235,7 +229,8 @@ export const Plugin = {
           Stream.runCollect,
         )
         if (matched.length === 0) {
-          if (suggestions.length > 0) return
+          // Every match is already loaded, so there is nothing new to suggest.
+          if (candidates.length === 0 && suggestions.length > 0) return
           const available = yield* Stream.fromIterable(SkillSearch.eligible(all), { chunkSize: 1 }).pipe(
             Stream.filterEffect((skill) =>
               visible(skill, { sessionID: event.sessionID, agent: event.agent }).pipe(

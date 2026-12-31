@@ -47,7 +47,7 @@ export function classifyToolCall(
   const inp = isRecord(input) ? input : undefined
   if (name === "execute") {
     const calls = isRecord(metadata) && Array.isArray(metadata.toolCalls) ? metadata.toolCalls : []
-    const kinds = new Set<"files" | "shell" | "skill" | "other">()
+    const kinds = new Set<"files" | "shell" | "skills" | "other">()
     let path = "",
       cmd = "",
       tool = "",
@@ -66,13 +66,13 @@ export function classifyToolCall(
           : SHELL_TOOLS.has(inner)
             ? "shell"
             : inner === "skill"
-              ? "skill"
+              ? "skills"
               : "other",
       )
     }
     if (kinds.size === 1 && kinds.has("files")) return { cat: "files", label: path || "execute", isCm: false }
     if (kinds.size === 1 && kinds.has("shell")) return { cat: "shell", label: compact(cmd) || "shell", isCm: false }
-    if (kinds.size === 1 && kinds.has("skill")) return { cat: "skills", label: skill || "skill", isCm: false }
+    if (kinds.size === 1 && kinds.has("skills")) return { cat: "skills", label: skill || "skill", isCm: false }
     return { cat: "codemode", label: tool ? `execute (${tool})` : "execute", isCm: true }
   }
   if (name === "skill") return { cat: "skills", label: str(inp?.id) || "skill", isCm: false }
