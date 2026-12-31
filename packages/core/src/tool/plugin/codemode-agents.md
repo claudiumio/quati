@@ -24,6 +24,8 @@ Options (anything else is an error):
 - `model`: `"providerID/modelID"`, or `"providerID/modelID#variant"` to pick a variant (for example `#low` for fast mechanical workers). Look ids and variants up with `tools.quati.models`. Omit it to use the agent's or the session's model.
 - `label`: a short title for the child session and the progress row, not part of the prompt.
 - `retries`: 0 to 3 extra attempts after a failure that is not a usage or rate limit. Default 0.
+- `sessionID`: continue an existing child session (for example a worker id or a background subagent session) instead of starting a new one.
+- `background`: start the child as a background subagent and return `{ sessionID, status: "running" }` at once. Its final text arrives later as a `<background-result kind="subagent">` message in the session. Do not sleep or poll: keep working on other things or tell the user what you launched. Send follow-ups to a background child with `agent(prompt, { sessionID, background: true })`. Background cannot be used with `schema`.
 
 The child starts with no context: put everything it needs in the prompt (paths, what to look for, what to return). It gets the project's instructions files itself. Its result goes to your script, not to a person, so ask for data, not prose.
 
@@ -55,7 +57,7 @@ try {
 }
 ```
 
-Start options (anything else is an error): `agent`, `model`, `label`.
+Start options (anything else is an error): `agent`, `model`, `label`, `sessionID` (reopen an existing child as the worker).
 
 Handle properties and methods:
 

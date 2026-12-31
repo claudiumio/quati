@@ -1906,10 +1906,10 @@ describe("Code Mode scripts across a graceful restart", () => {
     30_000,
   )
 
-  // A durable agent() child that delegated through SubagentTool to a grandchild must keep that grandchild and wait
-  // for it after a restart: its job is registered before the resumed script waits, and the sweep does not kill it.
+  // A durable agent() child that started a background grandchild must keep that grandchild and wait for it after a
+  // restart: its job is registered before the resumed script waits, and the sweep does not kill it.
   it.live(
-    "keeps a SubagentTool grandchild of a kept agent() child alive across restart and waits for it",
+    "keeps a background grandchild of a kept agent() child alive across restart and waits for it",
     () =>
       Effect.gen(function* () {
         const built = yield* world
@@ -1935,10 +1935,8 @@ describe("Code Mode scripts across a graceful restart", () => {
           if (body.includes("You are a subagent started by a Code Mode script") && body.includes("Check the draft")) {
             childTurns += 1
             if (childTurns === 1)
-              return TestLLM.toolCall("call-subagent", "subagent", {
-                agent: "general",
-                description: "slow grandchild",
-                prompt: "Run the slow grandchild",
+              return TestLLM.toolCall("call-execute", "execute", {
+                code: 'return await agent("Run the slow grandchild", { agent: "general", label: "slow grandchild", background: true })',
               })
             if (childTurns === 2) return TestLLM.text("child interim", "child-interim")
             return TestLLM.text("child final", "child-final")

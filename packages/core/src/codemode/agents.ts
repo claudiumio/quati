@@ -17,6 +17,7 @@ import {
   Scope,
 } from "effect"
 import { Instructions } from "../instructions/index.js"
+import { SessionSchema } from "../session/schema.js"
 import { CodeModeExecution } from "./execution.js"
 
 /** Key stored in a child session's metadata when started by Code Mode's `agent()` or `agent.start()`. */
@@ -140,6 +141,10 @@ export interface AgentInput {
   readonly output?: Output
   /** Extra attempts after a failure that is not a usage or rate limit. */
   readonly retries?: number
+  /** Continue an existing child session instead of starting a new one. */
+  readonly sessionID?: SessionSchema.ID
+  /** Start the child as a background subagent and return its session ID at once; its report arrives later. */
+  readonly background?: boolean
 }
 
 /**
@@ -157,6 +162,8 @@ export interface StartInput {
   readonly agent?: string
   readonly model?: string
   readonly label?: string
+  /** Reopen an existing child session as this worker. */
+  readonly sessionID?: SessionSchema.ID
   readonly gate: TurnGate
   readonly onStart?: (worker: Worker) => Effect.Effect<void>
 }
@@ -246,8 +253,8 @@ export const unavailable = Service.of({ register: () => Effect.void, current: Ef
 const guide = `## agent(), agent.start() and llm() in Code Mode
 
 Inside \`execute\`, these globals accept an optional options object. Unknown keys are errors.
-- \`await agent(prompt, { schema?, agent?, model?, label?, retries? })\` runs one child with tools and no parent history, waits for it, and returns its final text or a value checked against \`schema\` (a JSON Schema object). The child is a full subagent run; \`agent()\` stops anything it left running when the call ends.
-- \`const w = await agent.start({ agent?, model?, label? })\` starts a reusable worker that keeps its history for this script. \`await w.ask(message, { schema?, retries? })\` runs one turn and returns its reply, or a value checked against \`schema\`. \`w.id\` is its transcript ID. \`await w.jobs()\` lists its running background jobs as \`{ id, kind: "shell" | "codemode", title, command?, status: "running", startedAt }\`. \`await w.stop()\` interrupts active and queued work but leaves the handle open; \`await w.close()\` disposes of it.
+- \`await agent(prompt, { schema?, agent?, model?, label?, retries?, sessionID?, background? })\` runs one child with tools and no parent history, waits for it, and returns its final text or a value checked against \`schema\` (a JSON Schema object). The child is a full subagent run; \`agent()\` stops anything it left running when the call ends. Pass \`sessionID\` to continue an existing child instead of starting a new one. With \`background: true\` the child runs as a background subagent and the call returns \`{ sessionID, status: "running" }\` at once; its final text arrives later as a \`<background-result kind="subagent">\` message in the session (background cannot use \`schema\`). Do not sleep or poll: keep working on other things or tell the user what you launched. Send follow-ups to a background child with \`agent(prompt, { sessionID, background: true })\`.
+- \`const w = await agent.start({ agent?, model?, label?, sessionID? })\` starts a reusable worker that keeps its history for this script; pass \`sessionID\` to reopen an existing child as the worker. \`await w.ask(message, { schema?, retries? })\` runs one turn and returns its reply, or a value checked against \`schema\`. \`w.id\` is its transcript ID. \`await w.jobs()\` lists its running background jobs as \`{ id, kind: "shell" | "codemode", title, command?, status: "running", startedAt }\`. \`await w.stop()\` interrupts active and queued work but leaves the handle open; \`await w.close()\` disposes of it.
 - \`await llm(prompt, { schema?, system?, model?, label?, retries? })\` makes one stateless model call with no tools or history. Without \`schema\` it returns text; with \`schema\` it returns the checked value, so do not parse it. Use it to classify, extract, summarize or judge text the script already has.
 
 \`agent\` is the subagent role (\`"general"\` by default, \`"explore"\` for read-only work). \`model\` is \`"providerID/modelID"\` or \`"providerID/modelID#variant"\`; omit it to inherit, and find ids and variants with \`tools.quati.models\`. \`label\` titles the call's progress row and any child session, not the prompt. \`system\` is an instruction separate from \`prompt\`. \`retries\` allows 0–3 extra attempts on failure. Use it instead of a manual retry loop. After any usage or rate limit, no more calls start. Read a small shared file once and include it in worker prompts instead of having each worker read it.
@@ -360,6 +367,7 @@ export const extension = Extension.make({
                           ...(parsed?.agent === undefined ? {} : { agent: parsed.agent }),
                           ...(parsed?.model === undefined ? {} : { model: parsed.model }),
                           ...(parsed?.label === undefined ? {} : { label: parsed.label }),
+                          ...(parsed?.sessionID === undefined ? {} : { sessionID: parsed.sessionID }),
                           gate: (effect, retries = 0) => gateCall(run, "agent", retries, effect),
                           ...(register === undefined ? {} : { onStart: register }),
                         },
@@ -585,6 +593,7 @@ const StartOptions = Schema.Struct({
   agent: Schema.optional(Schema.String),
   model: Schema.optional(Schema.String),
   label: Schema.optional(Schema.String),
+  sessionID: Schema.optional(SessionSchema.ID),
 })
 
 const AskOptions = Schema.Struct({
@@ -592,7 +601,11 @@ const AskOptions = Schema.Struct({
   retries: Schema.optional(Retries),
 })
 
-const AgentOptions = Schema.Struct({ ...StartOptions.fields, ...AskOptions.fields })
+const AgentOptions = Schema.Struct({
+  ...StartOptions.fields,
+  ...AskOptions.fields,
+  background: Schema.optional(Schema.Boolean),
+})
 
 const LlmOptions = Schema.Struct({
   model: Schema.optional(Schema.String),
@@ -646,6 +659,8 @@ const parseAgent = (args: ReadonlyArray<unknown>) =>
       ...(input.options?.agent === undefined ? {} : { agent: input.options.agent }),
       ...(input.options?.model === undefined ? {} : { model: input.options.model }),
       ...(input.options?.label === undefined ? {} : { label: input.options.label }),
+      ...(input.options?.sessionID === undefined ? {} : { sessionID: input.options.sessionID }),
+      ...(input.options?.background === true ? { background: true } : {}),
       ...(output === undefined ? {} : { output }),
       retries: input.options?.retries ?? 0,
     } satisfies AgentInput

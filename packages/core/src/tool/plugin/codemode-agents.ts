@@ -28,8 +28,10 @@ import { SessionEvent } from "../../session/event.js"
 import type { SessionMessage } from "../../session/message.js"
 import { SessionSchema } from "../../session/schema.js"
 import { SessionMessageTable } from "../../session/sql.js"
+import { Subagent } from "../../session/subagent.js"
 import { SubagentCompletion } from "../../session/subagent-completion.js"
 import { SubagentDepth } from "../../session/subagent-depth.js"
+import { SubagentJob } from "../../session/subagent-job.js"
 import { SessionStore } from "../../session/store.js"
 import { SessionStopTree } from "../../session/stop-tree.js"
 import { SessionUsage } from "../../session/usage.js"
@@ -81,8 +83,10 @@ export const Plugin = {
     const registry = yield* CodeModeAgents.Service
     const skills = yield* Skill.Service
     const jobs = yield* Job.Service
+    const subagents = yield* SubagentJob.Service
     const repl = yield* CodeModeRepl.Service
     const pluginScope = yield* Effect.scope
+    const subagentDeps: Subagent.Deps = { sessions, agents, config, permission, models, jobs, subagents }
 
     const expectedOutput = (sessionID: SessionSchema.ID) =>
       sessions.get(sessionID).pipe(
@@ -147,6 +151,41 @@ export const Plugin = {
     yield* ctx.session.hook("context", shape)
     yield* ctx.session.hook("compaction", shape)
     yield* ctx.session.hook("generate", shape)
+
+    // agent() is the only subagent entry point in Code Mode, so its available roles ride on the execute tool.
+    const describeSubagents = (event: SessionHooks["context"]) =>
+      Effect.gen(function* () {
+        const tool = event.tools.execute
+        if (tool === undefined) return
+        const selected = yield* agents.resolve(event.agent)
+        if (!selected) return
+        const session = yield* sessions.get(event.sessionID).pipe(Effect.orElseSucceed(() => undefined))
+        if (session === undefined) return
+        if ((yield* SubagentDepth.reached(session, sessions, config).pipe(Effect.orElseSucceed(() => 0))) !== undefined)
+          return
+        const available = (yield* agents.list())
+          .filter(
+            (agent) =>
+              agent.mode !== "primary" &&
+              !agent.hidden &&
+              Permission.evaluate("subagent", agent.id, selected.permissions, session.permissions ?? []).effect !==
+                "deny",
+          )
+          .toSorted((left, right) => left.id.localeCompare(right.id))
+        if (available.length === 0) return
+        tool.description = [
+          tool.description,
+          "",
+          "Available subagents (agent(prompt, { agent })):",
+          ...available.map(
+            (agent) =>
+              `- ${agent.id}: ${agent.description ?? "This subagent should only be called when explicitly requested."}`,
+          ),
+        ].join("\n")
+      })
+    yield* ctx.session.hook("context", describeSubagents)
+    yield* ctx.session.hook("compaction", describeSubagents)
+    yield* ctx.session.hook("generate", describeSubagents)
 
     const { cancelPendingInbox, stopTree } = SessionStopTree.make(sessions, jobs)
 
@@ -380,28 +419,17 @@ export const Plugin = {
       input: {
         readonly agent?: string
         readonly model?: string
+        readonly sessionID?: SessionSchema.ID
       },
       execution: Execution,
     ) =>
-      Effect.gen(function* () {
-        const parent = yield* sessions.get(execution.sessionID)
-        const depth = yield* SubagentDepth.reached(parent, sessions, config)
-        if (depth !== undefined)
-          return yield* fail(
-            `agent() cannot start agents this deep (limit ${depth}). Increase "experimental.subagent_depth" to allow nested agents.`,
-          )
-        const info = yield* agents.resolve(input.agent ?? DEFAULT_AGENT)
-        if (info === undefined) return yield* fail(`Unknown agent: ${input.agent ?? DEFAULT_AGENT}`)
-        if (info.mode === "primary") return yield* fail(`Agent ${info.id} cannot run as a subagent`)
-        yield* permission.assert({
-          action: "subagent",
-          resources: [info.id],
-          save: [info.id],
-          ...Permission.invocation(execution),
-        })
-        const model =
-          input.model === undefined ? (info.model ?? parent.model) : yield* resolveModelRef(models, input.model)
-        return { parent, info, model }
+      Subagent.prepare(subagentDeps, {
+        sessionID: execution.sessionID,
+        agent: input.agent,
+        model: input.model,
+        defaultAgent: DEFAULT_AGENT,
+        existing: input.sessionID,
+        invocation: execution,
       })
 
     // Creates the child and wakes it, then returns the handle a resumed wait reconnects to.
@@ -409,9 +437,42 @@ export const Plugin = {
       input: CodeModeAgents.AgentInput,
       execution: Execution,
     ): Effect.fn.Return<CodeModeAgents.AgentData, unknown> {
-      const { parent, info, model } = yield* prepareChild(input, execution)
+      if (input.background === true) {
+        if (input.output !== undefined)
+          return yield* fail(
+            "agent() with background cannot use schema; the child's final text is delivered as a report.",
+          )
+        const prepared = yield* prepareChild(input, execution)
+        const child =
+          prepared.existing ??
+          (yield* Subagent.createChild(subagentDeps, {
+            parent: prepared.parent,
+            agent: prepared.agent,
+            model: prepared.model,
+            title: input.label ?? title(input.prompt),
+          }))
+        // A background child is a regular subagent session owned by its subagent job; drop any Code Mode worker marker.
+        if (prepared.existing?.metadata?.[CodeModeAgents.METADATA_KEY] !== undefined) {
+          const metadata = { ...(prepared.existing.metadata ?? {}) }
+          delete metadata[CodeModeAgents.METADATA_KEY]
+          yield* sessions.setMetadata({ sessionID: child.id, metadata }).pipe(Effect.ignore)
+        }
+        yield* execution.progress({ sessionID: child.id, status: "running" })
+        yield* Subagent.startBackground(subagentDeps, {
+          parent: prepared.parent,
+          child,
+          agent: prepared.agent,
+          prompt:
+            prepared.existing === undefined
+              ? ["You are a subagent spawned by another session.", input.prompt].join("\n")
+              : input.prompt,
+          description: input.label ?? title(input.prompt),
+        })
+        return { childSessionID: child.id }
+      }
+      const { parent, agent, model, existing } = yield* prepareChild(input, execution)
       const output = input.output
-      const id = SessionSchema.ID.create()
+      const id = existing?.id ?? SessionSchema.ID.create()
       // Stored durably on the child so schema validation and restart handling never depend on process memory.
       // `kind: "agent"` marks a child whose script waits on it durably, and `runID` names the exact run whose wait
       // reconnects to it: a restart keeps it only when that run resumes.
@@ -427,20 +488,34 @@ export const Plugin = {
               wrapped: output.wrapped,
             }),
       }
-      const child = yield* sessions.create({
-        id,
-        parentID: parent.id,
-        title: input.label ?? title(input.prompt),
-        agent: info.id,
-        model,
-        metadata: { ...(parent.metadata ?? {}), [CodeModeAgents.METADATA_KEY]: marker },
-        // Deny-by-default subagents such as `explore` strip tools outside their allowlist; let them return their
-        // structured answer.
-        permissions: [
-          ...(parent.permissions ?? []),
-          ...(output === undefined ? [] : [{ action: OUTPUT_TOOL, resource: "*", effect: "allow" as const }]),
-        ],
-      })
+      // Deny-by-default subagents such as `explore` strip tools outside their allowlist; let them return their
+      // structured answer.
+      const extraPermissions =
+        output === undefined ? [] : [{ action: OUTPUT_TOOL, resource: "*", effect: "allow" as const }]
+      const child =
+        existing === undefined
+          ? yield* Subagent.createChild(subagentDeps, {
+              id,
+              parent,
+              agent,
+              model,
+              title: input.label ?? title(input.prompt),
+              metadata: { ...(parent.metadata ?? {}), [CodeModeAgents.METADATA_KEY]: marker },
+              permissions: [...(parent.permissions ?? []), ...extraPermissions],
+            })
+          : yield* Effect.gen(function* () {
+              // Reopen an existing child for this call: its marker and structured output permission follow this call.
+              yield* sessions.setMetadata({
+                sessionID: id,
+                metadata: { ...(existing.metadata ?? {}), [CodeModeAgents.METADATA_KEY]: marker },
+              })
+              if (output !== undefined)
+                yield* sessions.setPermissions({
+                  sessionID: id,
+                  permissions: [...(existing.permissions ?? parent.permissions ?? []), ...extraPermissions],
+                })
+              return existing
+            })
       // Wake it now, so it keeps running while the script waits, and across a suspend.
       const join = subagentJoin()
       yield* sessions.prompt({ sessionID: child.id, text: frame(input.prompt, output !== undefined, join) })
@@ -455,6 +530,8 @@ export const Plugin = {
       _execution: Execution,
     ): Effect.fn.Return<unknown, unknown> {
       const childID = SessionSchema.ID.make(data.childSessionID)
+      // A background child keeps running as its own subagent job, which delivers its report to the parent session.
+      if (input.background === true) return { sessionID: data.childSessionID, status: "running" }
       const output = input.output
       const retries = input.retries ?? 0
       const join = subagentJoin()
@@ -619,15 +696,19 @@ export const Plugin = {
       data: CodeModeAgents.AgentData,
       _execution: Execution,
     ) {
-      yield* closeAgent(SessionSchema.ID.make(data.childSessionID))
+      const childID = SessionSchema.ID.make(data.childSessionID)
+      // A background child is its own subagent job, so aborting the script does not cancel it.
+      const current = yield* sessions.get(childID).pipe(Effect.orElseSucceed(() => undefined))
+      if (current !== undefined && current.metadata?.[CodeModeAgents.METADATA_KEY] === undefined) return
+      yield* closeAgent(childID)
     })
 
     const start = Effect.fn("CodeModeAgents.start")(function* (
       input: CodeModeAgents.StartInput,
       execution: Execution,
     ): Effect.fn.Return<CodeModeAgents.Worker, unknown> {
-      const { parent, info, model } = yield* prepareChild(input, execution)
-      const id = SessionSchema.ID.create()
+      const { parent, agent, model, existing } = yield* prepareChild(input, execution)
+      const id = existing?.id ?? SessionSchema.ID.create()
       const markerFor = (output?: CodeModeAgents.Output, closed?: boolean): Record<string, Schema.Json> => ({
         childID: id,
         structured: output !== undefined,
@@ -635,22 +716,39 @@ export const Plugin = {
         ...(output === undefined ? {} : { schema: output.json as Schema.Json, wrapped: output.wrapped }),
         ...(closed === true ? { closed: true } : {}),
       })
+      // Deny-by-default subagents such as `explore` strip tools outside their allowlist; let workers return
+      // structured answers on any ask() turn.
+      const outputPermission = { action: OUTPUT_TOOL, resource: "*", effect: "allow" as const }
+      const workerPermissions = [...(parent.permissions ?? []), outputPermission]
       // Uninterruptible once validation and permissions pass so session creation, live registration, mailbox startup,
       // and caller scope cleanup happen with no interruption boundary in between.
       return yield* Effect.uninterruptible(
         Effect.gen(function* () {
-          const child = yield* sessions.create({
-            id,
-            parentID: parent.id,
-            title: input.label ?? info.id,
-            agent: info.id,
-            model,
-            // Stored permanently on the child so schema validation, read-only guards, and restart cleanup never lose it.
-            metadata: { ...(parent.metadata ?? {}), [CodeModeAgents.METADATA_KEY]: markerFor(undefined) },
-            // Deny-by-default subagents such as `explore` strip tools outside their allowlist; let workers return
-            // structured answers on any ask() turn.
-            permissions: [...(parent.permissions ?? []), { action: OUTPUT_TOOL, resource: "*", effect: "allow" }],
-          })
+          const child =
+            existing === undefined
+              ? yield* Subagent.createChild(subagentDeps, {
+                  id,
+                  parent,
+                  agent,
+                  model,
+                  title: input.label ?? agent.id,
+                  // Stored permanently on the child so schema validation, read-only guards, and restart cleanup never
+                  // lose it.
+                  metadata: { ...(parent.metadata ?? {}), [CodeModeAgents.METADATA_KEY]: markerFor(undefined) },
+                  permissions: workerPermissions,
+                })
+              : yield* Effect.gen(function* () {
+                  // Reopen an existing child as this worker, restoring its marker and structured output permission.
+                  yield* sessions.setMetadata({
+                    sessionID: id,
+                    metadata: { ...(existing.metadata ?? {}), [CodeModeAgents.METADATA_KEY]: markerFor(undefined) },
+                  })
+                  yield* sessions.setPermissions({
+                    sessionID: id,
+                    permissions: [...(existing.permissions ?? parent.permissions ?? []), outputPermission],
+                  })
+                  return existing
+                })
           const workerScope = yield* Scope.fork(pluginScope)
           CodeModeAgents.openWorker(child.id)
           yield* Scope.addFinalizer(
@@ -943,6 +1041,7 @@ const isLimit = (type: string) => /rate-limit|quota|-limit$/.test(type)
 
 const callError = (error: unknown) => {
   if (error instanceof CodeModeAgents.CallError) return error
+  if (error instanceof Subagent.Failure) return new CodeModeAgents.CallError({ message: error.message, limit: false })
   const session = toSessionError(error)
   return new CodeModeAgents.CallError({ message: session.message, limit: isLimit(session.type) })
 }

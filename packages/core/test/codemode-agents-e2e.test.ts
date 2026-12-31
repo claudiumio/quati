@@ -30,6 +30,7 @@ import { Provider } from "@quati/core/provider"
 import { AbsolutePath } from "@quati/core/schema"
 import { Session } from "@quati/core/session"
 import { NotFoundError as SessionNotFoundError } from "@quati/core/session/error"
+import { SessionSchema } from "@quati/core/session/schema"
 import { SessionContext } from "@quati/core/session/context"
 import { SessionExecution } from "@quati/core/session/execution"
 import { SessionMessage } from "@quati/core/session/message"
@@ -163,6 +164,7 @@ const harness = Effect.fnUntraced(function* (
         readonly lazySkills?: boolean
         readonly denySkills?: boolean
         readonly denySkillIDs?: ReadonlyArray<string>
+        readonly codeModeAgents?: boolean
       },
 ) {
   const opts = typeof options === "number" ? { depth: options } : (options ?? {})
@@ -172,7 +174,7 @@ const harness = Effect.fnUntraced(function* (
       path.join(dir.path, "quati.json"),
       JSON.stringify({
         experimental: {
-          codemode_agents: true,
+          codemode_agents: opts.codeModeAgents !== false,
           subagent_depth: opts.depth,
           ...(opts.join === true ? { subagent_join: true } : {}),
           ...(opts.fullCodemode === undefined ? {} : { full_codemode: opts.fullCodemode }),
@@ -246,7 +248,7 @@ const harness = Effect.fnUntraced(function* (
       yield* sessions.wait(parent.id)
       const part = (yield* sessions.context(parent.id))
         .flatMap((message) => (message.type === "assistant" ? message.content : []))
-        .find((item) => item.type === "tool" && item.id === "call-execute")
+        .findLast((item) => item.type === "tool" && item.id === "call-execute")
       if (part?.type !== "tool" || part.state.status !== "completed")
         throw new Error(`execute did not complete: ${JSON.stringify(part)}`)
       return part.state.content.flatMap((item) => (item.type === "text" ? [item.text] : [])).join("\n")
@@ -488,6 +490,151 @@ describe("agent()", () => {
     }),
   )
 
+  e2e.live("offers agent() as the only subagent entry point and lists the available roles", () =>
+    Effect.gen(function* () {
+      const h = yield* harness()
+      yield* h.run("return 1", {})
+      const parent = (yield* h.llm.requests()).find((request) => request.model.id === "build")
+      expect(parent).toBeDefined()
+      expect(toolNames(parent!)).toContain("execute")
+      expect(toolNames(parent!)).not.toContain("subagent")
+      const execute = parent!.tools.find((tool) => tool.name === "execute")
+      expect(execute?.description).toContain("Available subagents (agent(prompt, { agent })):")
+      expect(execute?.description).toContain("reviewer")
+    }),
+  )
+
+  e2e.live("keeps the direct subagent tool when Code Mode agents are off", () =>
+    Effect.gen(function* () {
+      const h = yield* harness({ codeModeAgents: false })
+      yield* h.run("return 1", {})
+      const parent = (yield* h.llm.requests()).find((request) => request.model.id === "build")
+      expect(parent).toBeDefined()
+      expect(toolNames(parent!)).toContain("subagent")
+      const execute = parent!.tools.find((tool) => tool.name === "execute")
+      expect(execute?.description ?? "").not.toContain("Available subagents")
+    }),
+  )
+
+  e2e.live("hides subagents denied by session permissions from the execute description", () =>
+    Effect.gen(function* () {
+      const h = yield* harness()
+      yield* h.sessions.setPermissions({
+        sessionID: h.parent.id,
+        permissions: [{ action: "subagent", resource: "reviewer", effect: "deny" }],
+      })
+      yield* h.run("return 1", {})
+      const parent = (yield* h.llm.requests()).find((request) => request.model.id === "build")
+      expect(parent).toBeDefined()
+      const execute = parent!.tools.find((tool) => tool.name === "execute")
+      expect(execute?.description ?? "").not.toContain("- reviewer:")
+    }),
+  )
+
+  e2e.live("agent() with background starts a subagent job and delivers the whole report to the parent", () =>
+    Effect.gen(function* () {
+      const h = yield* harness()
+      const report = ["# Report", "h".repeat(9000), "unique_background_report_marker", "t".repeat(9000), "End"].join(
+        "\n",
+      )
+      const result = yield* h.run(
+        'return await agent("Do the work", { agent: "reviewer", label: "background work", background: true })',
+        { reviewer: [TestLLM.text(report, "report")] },
+      )
+      const value = JSON.parse(result)
+      expect(value).toEqual({ sessionID: expect.any(String), status: "running" })
+      const childID = SessionSchema.ID.make(value.sessionID)
+      yield* h.execution.awaitIdle(childID)
+      yield* h.execution.awaitIdle(h.parent.id)
+      const reports = (yield* h.sessions.messages({ sessionID: h.parent.id })).flatMap((message) =>
+        message.type === "synthetic" && message.text.includes('<background-result kind="subagent"') ? [message] : [],
+      )
+      expect(reports).toHaveLength(1)
+      expect(reports[0]?.text).toContain(report)
+      expect(reports[0]?.text).toContain("unique_background_report_marker")
+
+      const followUp = yield* h.run(
+        `return await agent("Follow up", { agent: "reviewer", sessionID: ${JSON.stringify(value.sessionID)} })`,
+        { reviewer: [TestLLM.text("follow-up answer", "follow")] },
+      )
+      expect(followUp).toBe("follow-up answer")
+      const children = (yield* h.sessions.list({ parentID: h.parent.id })).data
+      expect(children.map((child) => child.id)).toEqual([childID])
+    }),
+  )
+
+  e2e.live("agent() with background keeps its child running when the script aborts", () =>
+    Effect.gen(function* () {
+      const h = yield* harness()
+      const implementation = h.implementation
+      if (implementation === undefined) throw new Error("agent() is not registered")
+      const execution: Parameters<CodeModeAgents.Implementation["llm"]>[1] = {
+        sessionID: h.parent.id,
+        agent: Agent.ID.make("build"),
+        messageID: SessionMessage.ID.make("msg_background_cancel"),
+        id: CallID.make("call_background_cancel"),
+        progress: () => Effect.void,
+        tool: noToolCalls,
+        signal: new AbortController().signal,
+      }
+      const started = yield* Deferred.make<void>()
+      const release = yield* Deferred.make<void>()
+      yield* h.llm.push(
+        Stream.fromEffect(Deferred.succeed(started, undefined).pipe(Effect.andThen(Deferred.await(release)))).pipe(
+          Stream.flatMap(() => Stream.fromIterable(TestLLM.text("background answer", "bg-answer"))),
+        ),
+      )
+      const input = { prompt: "Work in the background", agent: "reviewer", background: true }
+      const data = yield* implementation.agent.start(input, execution)
+      const childID = Session.ID.make(data.childSessionID)
+      yield* Deferred.await(started)
+      yield* implementation.agent.cancel(data, execution)
+      const child = yield* h.sessions.get(childID)
+      expect((yield* h.sessions.active).has(childID)).toBe(true)
+      expect(CodeModeAgents.isClosedWorker(childID, child.metadata)).toBe(false)
+      yield* Deferred.succeed(release, undefined)
+      yield* h.execution.awaitIdle(childID)
+      yield* h.execution.awaitIdle(h.parent.id)
+      const reports = (yield* h.sessions.messages({ sessionID: h.parent.id })).flatMap((message) =>
+        message.type === "synthetic" && message.text.includes('<background-result kind="subagent"') ? [message] : [],
+      )
+      expect(reports).toHaveLength(1)
+      expect(reports[0]?.text).toContain("background answer")
+    }),
+  )
+
+  e2e.live("agent() rejects background together with schema", () =>
+    Effect.gen(function* () {
+      const h = yield* harness()
+      const message = yield* h.run(
+        'return await agent("x", { agent: "reviewer", background: true, schema: { type: "string" } }).then(() => "ok", (error) => error.message)',
+        {},
+      )
+      expect(message).toContain("background cannot use schema")
+    }),
+  )
+
+  e2e.live("agent.start({ sessionID }) reopens a closed worker and keeps its history", () =>
+    Effect.gen(function* () {
+      const h = yield* harness()
+      const first = yield* h.run(
+        'const w = await agent.start({ agent: "reviewer", label: "reuse" }); const answer = await w.ask("First"); const id = w.id; await w.close(); return { id, answer }',
+        { reviewer: [TestLLM.text("one", "one")] },
+      )
+      const parsed = JSON.parse(first)
+      expect(parsed.answer).toBe("one")
+      const second = yield* h.run(
+        `const w = await agent.start({ agent: "reviewer", sessionID: ${JSON.stringify(parsed.id)} }); try { return await w.ask("Second") } finally { await w.close() }`,
+        { reviewer: [TestLLM.text("two", "two")] },
+      )
+      expect(second).toBe("two")
+      const children = (yield* h.sessions.list({ parentID: h.parent.id })).data
+      expect(children).toHaveLength(1)
+      const requests = (yield* h.llm.requests()).filter((request) => request.model.id === "reviewer")
+      expect(JSON.stringify(requests.at(-1)?.messages)).toContain("First")
+    }),
+  )
+
   e2e.live("releases a durable agent() child on restart when no script resumes to wait on it", () =>
     Effect.gen(function* () {
       const h = yield* harness()
@@ -537,7 +684,8 @@ describe("agent()", () => {
       const requests = yield* h.llm.requests()
       const parent = requests.find((request) => request.model.id === "build")!
       const child = requests.find((request) => request.model.id === "reviewer")!
-      expect(toolNames(parent)).toContain("subagent")
+      expect(toolNames(parent)).toContain("execute")
+      expect(toolNames(parent)).not.toContain("subagent")
       expect(toolNames(child)).not.toContain("subagent")
       expect(JSON.stringify(parent.system)).toContain("await agent(")
       expect(JSON.stringify(child.system)).toContain("## llm() in Code Mode")
