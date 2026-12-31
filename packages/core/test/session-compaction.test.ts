@@ -45,6 +45,7 @@ import { Provider } from "@quati/core/provider"
 import { AbsolutePath } from "@quati/core/schema"
 import { Money } from "@quati/schema/money"
 import { Skill } from "@quati/schema/skill"
+import { SkillLoaded } from "@quati/core/skill/loaded"
 import { Shell } from "@quati/schema/shell"
 import { DateTime, Deferred, Effect, Fiber, Layer, Schema, Stream, Tracer } from "effect"
 import { TestClock } from "effect/testing"
@@ -137,6 +138,7 @@ const layer = AppNodeBuilder.build(
 const it = testEffect(layer)
 const flagged = testEffect(layer.pipe(Layer.provide(Layer.succeed(Flag.Overrides, "compaction_jobs"))))
 const searchable = testEffect(layer.pipe(Layer.provide(Layer.succeed(Flag.Overrides, "context_index"))))
+const reload = testEffect(layer.pipe(Layer.provide(Layer.succeed(Flag.Overrides, "skill_compact_reload"))))
 
 it.effect("compaction describes tool media without embedding base64", () =>
   Effect.gen(function* () {
@@ -2150,6 +2152,138 @@ searchable.effect("repeated searchable compaction also indexes the tail the prev
       (yield* index.search({ query: "walrus_migration" })).map((hit) => hit.source),
     ).toEqual([ContextIndexMemory.source(session.id, first[0]!.id)])
     expect(yield* index.search({ query: "narwhal_goal" })).toEqual([])
+  }),
+)
+
+/** An assistant step whose tool result loaded a skill through Code Mode. */
+const skillToolStep = (name: string) =>
+  Schema.decodeUnknownSync(SessionMessage.Assistant)({
+    id: SessionMessage.ID.create(),
+    type: "assistant",
+    agent: Agent.defaultID,
+    model: { id: "summary-model", providerID: "test" },
+    content: [
+      {
+        type: "tool",
+        id: "call_skill",
+        name: "execute",
+        state: {
+          status: "completed",
+          input: {},
+          content: [{ type: "text", text: JSON.stringify({ content: `<skill_content name="${name}">…` }) }],
+        },
+        time: { created: 0 },
+      },
+    ],
+    time: { created: 0, completed: 0 },
+  })
+
+const slashSkill = (id: string, name: string) =>
+  SessionMessage.Skill.make({
+    id: SessionMessage.ID.create(),
+    type: "skill",
+    skill: Skill.ID.make(id),
+    name: Skill.Name.make(name),
+    text: `${id} guidance`,
+    time: { created: DateTime.makeUnsafe(0) },
+  })
+
+reload.effect("names the skills a compaction discarded so they can be reloaded", () =>
+  Effect.gen(function* () {
+    requests = []
+    const session = yield* insertSession(Session.ID.make("ses_compaction_skills"))
+    const messages = [
+      textUser("Old question about documentation."),
+      slashSkill("docs", "Docs"),
+      skillToolStep("Quati"),
+      textUser("Latest request should stay recent."),
+    ]
+    yield* storeMessages(session.id, messages)
+    expect(yield* compactManually(session, messages)).toEqual({ status: "completed" })
+
+    const store = yield* SessionStore.Service
+    const context = yield* store.context(session.id)
+    const [stored] = context
+    expect(stored).toMatchObject({ type: "compaction", status: "completed" })
+    const summary = stored?.type === "compaction" && stored.status === "completed" ? stored.summary : ""
+    expect(summary).toContain("compacted out of the conversation: Quati, Docs.")
+    expect(summary).toContain("Reload one with tools.skill({ id })")
+    // The skill messages were discarded, so the skill tool no longer counts them as loaded.
+    expect(context.map((message) => message.id)).toEqual([stored!.id])
+    expect(SkillLoaded.names(context)).toEqual([])
+  }),
+)
+
+reload.effect("names a skill the previous summary kept once a later compaction discards it", () =>
+  Effect.gen(function* () {
+    requests = []
+    const session = yield* insertSession(Session.ID.make("ses_compaction_skills_kept"))
+    const step = skillToolStep("Quati")
+    const first = [textUser("Earlier question"), textUser("Use the Quati skill"), step]
+    yield* storeMessages(session.id, first)
+    expect(yield* compactManually(session, first)).toEqual({ status: "completed" })
+    const store = yield* SessionStore.Service
+    const [checkpoint] = yield* store.context(session.id)
+    expect(checkpoint).toMatchObject({ type: "compaction", metadata: { keepID: first[1]!.id } })
+    expect(
+      checkpoint?.type === "compaction" && checkpoint.status === "completed" ? checkpoint.summary : "",
+    ).not.toContain("compacted out of the conversation")
+
+    const later = textUser("Compact again with the new request.")
+    yield* storeMessages(session.id, [later])
+    const context = yield* store.context(session.id)
+    expect(context.map((message) => message.id)).toEqual([checkpoint!.id, later.id])
+    expect(yield* compactManually(session, context)).toEqual({ status: "completed" })
+    const [next] = yield* store.context(session.id)
+    expect(next?.type === "compaction" && next.status === "completed" ? next.summary : "").toContain(
+      "compacted out of the conversation: Quati.",
+    )
+  }),
+)
+
+reload.effect("keeps naming a compacted skill across later compactions until it is reloaded", () =>
+  Effect.gen(function* () {
+    requests = []
+    const session = yield* insertSession(Session.ID.make("ses_compaction_skills_carry"))
+    const first = [
+      textUser("Old question about documentation."),
+      slashSkill("docs", "Docs"),
+      textUser("Latest request stays recent."),
+    ]
+    yield* storeMessages(session.id, first)
+    expect(yield* compactManually(session, first)).toEqual({ status: "completed" })
+    const store = yield* SessionStore.Service
+    const [checkpoint] = yield* store.context(session.id)
+    expect(checkpoint).toMatchObject({ type: "compaction", metadata: { skills: ["Docs"] } })
+    expect(
+      checkpoint?.type === "compaction" && checkpoint.status === "completed" ? checkpoint.summary : "",
+    ).toContain("compacted out of the conversation: Docs.")
+
+    const later = textUser("Compact again with the new request.")
+    yield* storeMessages(session.id, [later])
+    const context = yield* store.context(session.id)
+    expect(context.map((message) => message.id)).toEqual([checkpoint!.id, later.id])
+    expect(yield* compactManually(session, context)).toEqual({ status: "completed" })
+    const [next] = yield* store.context(session.id)
+    expect(next?.type === "compaction" && next.status === "completed" ? next.summary : "").toContain(
+      "compacted out of the conversation: Docs.",
+    )
+  }),
+)
+
+it.effect("leaves compacted skills out of the summary while the flag is off", () =>
+  Effect.gen(function* () {
+    requests = []
+    const session = yield* insertSession(Session.ID.make("ses_compaction_skills_off"))
+    const messages = [
+      textUser("Old question about documentation."),
+      slashSkill("docs", "Docs"),
+      textUser("Latest request should stay recent."),
+    ]
+    yield* storeMessages(session.id, messages)
+    expect(yield* compactManually(session, messages)).toEqual({ status: "completed" })
+    const [stored] = yield* SessionStore.Service.use((store) => store.context(session.id))
+    expect(stored).toMatchObject({ type: "compaction", summary: "## Objective\n- manual summary" })
   }),
 )
 
