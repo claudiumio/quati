@@ -130,6 +130,8 @@ pub mod image_state {
     pub const KEY_STATUS: Key = Key::new("status");
     pub const KEY_WIDTH: Key = Key::new("width");
     pub const KEY_HEIGHT: Key = Key::new("height");
+    pub const KEY_INTRINSIC_WIDTH: Key = Key::new("intrinsicWidth");
+    pub const KEY_INTRINSIC_HEIGHT: Key = Key::new("intrinsicHeight");
     pub const KEY_ERROR: Key = Key::new("error");
 }
 
@@ -138,11 +140,15 @@ impl EncodeVal for spec::ImageState {
         let v_status = self.status.encode_val(ctx);
         let v_width = self.width.map(|v| v.encode_val(ctx));
         let v_height = self.height.map(|v| v.encode_val(ctx));
+        let v_intrinsic_width = self.intrinsic_width.map(|v| v.encode_val(ctx));
+        let v_intrinsic_height = self.intrinsic_height.map(|v| v.encode_val(ctx));
         let v_error = self.error.map(|v| v.encode_val(ctx));
-        record(ctx, 4, |out| {
+        record(ctx, 6, |out| {
             out.key_val(image_state::KEY_STATUS, v_status);
             if let Some(v) = v_width { out.key_val(image_state::KEY_WIDTH, v); }
             if let Some(v) = v_height { out.key_val(image_state::KEY_HEIGHT, v); }
+            if let Some(v) = v_intrinsic_width { out.key_val(image_state::KEY_INTRINSIC_WIDTH, v); }
+            if let Some(v) = v_intrinsic_height { out.key_val(image_state::KEY_INTRINSIC_HEIGHT, v); }
             if let Some(v) = v_error { out.key_val(image_state::KEY_ERROR, v); }
         })
     }
@@ -422,26 +428,5 @@ impl EncodeData for spec::ProcessOutput {
         if let Some(v) = self.error { out.insert(process_output::KEY_ERROR.as_str().to_owned(), v.encode_data()); }
         out.insert(process_output::KEY_TIMED_OUT.as_str().to_owned(), self.timed_out.encode_data());
         Data::Map(out)
-    }
-}
-
-/// Static property keys for `QrCode` (zero dynamic key interning).
-pub mod qr_code {
-    use rune_psychoscript::bridge::Key;
-    pub const KEY_SIZE: Key = Key::new("size");
-    pub const KEY_MODULES: Key = Key::new("modules");
-    pub const KEY_ICON: Key = Key::new("icon");
-}
-
-impl EncodeVal for spec::QrCode {
-    fn encode_val(self, ctx: &mut HostCtx<'_>) -> Val {
-        let v_size = self.size.encode_val(ctx);
-        let v_modules = self.modules.encode_val(ctx);
-        let v_icon = self.icon.encode_val(ctx);
-        record(ctx, 3, |out| {
-            out.key_val(qr_code::KEY_SIZE, v_size);
-            out.key_val(qr_code::KEY_MODULES, v_modules);
-            out.key_val(qr_code::KEY_ICON, v_icon);
-        })
     }
 }

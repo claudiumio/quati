@@ -2,7 +2,7 @@
 id = "prs"
 name = "Pull requests"
 version = "0.1.0"
-contract = "1.23"
+contract = "1.24"
 capabilities = ["process"]
 description = "The project's pull requests in the right sidebar's Pull requests tab, each one in a tab of its own, read with the GitHub CLI"
 
