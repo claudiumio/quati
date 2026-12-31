@@ -723,9 +723,19 @@ export function Autocomplete(props: {
           const displayResult = objResults[0]
           let score = objResults.score
           const prefix = store.visible === "reference" ? "@" : store.visible === "command" ? "/" : ""
+          const item = objResults.obj
+          // A skill named like a command would tie with it, and the command has to stay first.
+          const shadowed =
+            item.kind === "skill" &&
+            commandsValue.some(
+              (other) =>
+                other.kind !== "skill" &&
+                (other.display.trimEnd() === item.display.trimEnd() ||
+                  other.aliases?.includes(item.display.trimEnd().slice(1))),
+            )
           if (
-            (displayResult && displayResult.target.startsWith(prefix + searchValue)) ||
-            matchedAlias(objResults.obj, searchValue)
+            !shadowed &&
+            ((displayResult && displayResult.target.startsWith(prefix + searchValue)) || matchedAlias(item, searchValue))
           ) {
             score *= 2
           }

@@ -72,7 +72,10 @@ async function mount(options?: {
       if (url.pathname === "/api/skill")
         return json({
           location: defaultLocation,
-          data: [{ id: "tidy", name: "tidy", description: "Cleans up.", path: "/tidy/SKILL.md", content: "" }],
+          data: [
+            { id: "tidy", name: "tidy", description: "Cleans up.", path: "/tidy/SKILL.md", content: "" },
+            { id: "cd", name: "cd", description: "Ships a release.", path: "/cd/SKILL.md", content: "" },
+          ],
         })
       if (url.pathname === "/api/reference") {
         if (options?.referencesDelay) await options.referencesDelay
@@ -390,4 +393,22 @@ test("a typed /skill with words after it is sent as the skill", async () => {
   const payload = await setup.submitted
   expect(payload.text).toBe("/tidy the settings page")
   expect(payload.skills).toEqual([{ id: "tidy", mention: { start: 0, end: 5, text: "/tidy" } }])
+})
+
+test("a picked skill named like a command does not complete that command's arguments", async () => {
+  await using setup = await mount()
+  const editor = setup.renderer.currentFocusedEditor!
+
+  await setup.mockInput.typeText("/cd")
+  await setup.waitForFrame((frame) => frame.includes("Ships a release."))
+  setup.mockInput.pressArrow("down")
+  await setup.renderOnce()
+  setup.mockInput.pressEnter()
+  await setup.waitFor(() => editor.plainText === "/cd ")
+  await setup.mockInput.typeText("the docs")
+  await setup.renderOnce()
+  setup.mockInput.pressEnter()
+  const payload = await setup.submitted
+  expect(payload.text).toBe("/cd the docs")
+  expect(payload.skills).toEqual([{ id: "cd", mention: { start: 0, end: 3, text: "/cd" } }])
 })

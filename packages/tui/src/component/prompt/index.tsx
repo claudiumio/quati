@@ -959,6 +959,11 @@ export function Prompt(props: PromptProps) {
     if (data?.skill) return { type: "skill", index: (prompt.skills ??= []).push(copy(data.skill)) - 1 }
   }
 
+  // A prompt that starts with a picked skill reads `/name` too, but names no command.
+  function startsWithSkill() {
+    return store.prompt.skills?.some((skill) => skill.mention?.start === 0) ?? false
+  }
+
   function syncExtmarksWithPromptParts() {
     const allExtmarks = input.extmarks.getAllForTypeId(promptPartTypeId)
     setStore(
@@ -1307,8 +1312,7 @@ export function Prompt(props: PromptProps) {
       }),
       renderer.widthMethod,
     )
-    // A prompt that starts with a picked skill reads `/name` too, but names no command.
-    const leadingSkill = store.prompt.skills?.some((skill) => skill.mention?.start === 0) ?? false
+    const leadingSkill = startsWithSkill()
     const slash = leadingSkill ? undefined : argumentSlash(inputText, keymapCommands())
     if (delivery === "queue" && (store.mode === "shell" || exitWord || slash)) {
       toast.show({ message: "This prompt cannot be queued", variant: "warning" })
@@ -2213,7 +2217,9 @@ export function Prompt(props: PromptProps) {
       <Autocomplete
         sessionID={props.sessionID}
         shell={store.mode === "shell"}
-        argumentAutocomplete={(command) => (command.id === "session.cd" ? "directory" : undefined)}
+        argumentAutocomplete={(command) =>
+          command.id === "session.cd" && !startsWithSkill() ? "directory" : undefined
+        }
         directoryOptions={(query): AutocompleteOption[] => {
           if (query !== "") return []
           const projectID =
