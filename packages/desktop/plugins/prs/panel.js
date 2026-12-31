@@ -426,15 +426,55 @@ function summary(panel, pr) {
             onPress: () => panel.toggle("description"),
         }));
     }
-    const events = client.timeline(pr);
+    const events = prepared(panel, pr, client.timeline);
     nodes.push(line(), section(`${t("discussion")} · ${events.length}`));
-    events.forEach((item, index) => {
-        if (index) nodes.push(line());
-        if (item.kind === "commit") nodes.push(commitNote(panel, item, t));
-        else if (item.kind === "review") nodes.push(reviewNote(panel, item, t));
-        else nodes.push(note(panel, item.author, null, item.body, { t, at: item.at, login: item.login }));
-    });
+    nodes.push(...notes(panel, events, (item) => {
+        if (item.kind === "commit") return commitNote(panel, item, t);
+        if (item.kind === "review") return reviewNote(panel, item, t);
+        return note(panel, item.author, null, item.body, { t, at: item.at, login: item.login });
+    }));
     return nodes;
+}
+
+// The notes of an answer with what tells whether each one changed, worked out once per answer. A
+// note that came the same in the last answer is not read again.
+function prepared(panel, data, read) {
+    const { kept } = panel;
+    if (kept.data !== data) {
+        const known = new Map(kept.events?.map((event) => [event.content, event]));
+        kept.data = data;
+        kept.events = read(data).map((item) => {
+            const content = JSON.stringify(item);
+            return known.get(content) ?? { item, key: `${item.kind || "inline"}-${item.id}`, content, images: imagesOf(item) };
+        });
+    }
+    return kept.events;
+}
+
+// Every image a note draws: its authors' avatars and the ones in its body.
+function imagesOf(item) {
+    const avatars = item.avatar ? [item.avatar] : (item.authors || [item]).map((author) => markup.avatarURL(author.login ?? author.author));
+    const inside = (blocks) => blocks.flatMap((block) => block.kind === "images" ? block.items.map((image) => image.src)
+        : block.kind === "alert" ? inside(block.blocks) : []);
+    return [...avatars, ...inside(markup.blocks(item.body))].filter(Boolean);
+}
+
+// Notes one under the other. A note already drawn is reused until something it shows changes, so
+// a refresh costs what is new and not the whole conversation. Images are asked for here too: a
+// reused note does not ask, and the page would not hear of one that lands later.
+function notes(panel, events, draw) {
+    const states = new Map();
+    const stateOf = (src) => {
+        if (!states.has(src)) {
+            const { status, width, height } = panel.images.State(panel.images.Load(src));
+            states.set(src, `${status}:${width}:${height}`);
+        }
+        return states.get(src);
+    };
+    const look = panel.look();
+    return ui.each(events, "key", ({ item, content, images }) =>
+        [look, ago(item.at || item.created_at, panel.t), ...images.map(stateOf), content].join("\n"),
+    ({ item }) => draw(item)).flatMap((node, index) => (index ? [line(), node] : [node]));
 }
 
 function page(panel, data) {
@@ -443,18 +483,17 @@ function page(panel, data) {
     const comments = route.tab === "comments";
     const nodes = [];
     if (!data.length) nodes.push(message(t(comments && route.page === 1 ? "noComments" : "emptyPage"), comments ? "comment" : "file-document"));
-    data.forEach((item, index) => {
+    if (comments) nodes.push(...notes(panel, prepared(panel, data, (list) => list), (item) => {
+        const lineNo = item.line ?? item.original_line;
+        const detail = `${item.path}${lineNo != null ? ":" + lineNo : ""}`;
+        const tags = [];
+        if (item.resolved === true) tags.push(["circle-check", "status-success", t("resolved")]);
+        else if (item.resolved === false) tags.push(["comment", "text-weak", t("unresolved")]);
+        if (item.outdated) tags.push(["clock", "text-weak", t("outdated")]);
+        return note(panel, item.author, detail, item.body, { t, at: item.created_at, tags, login: item.author, avatar: item.avatar });
+    }));
+    else data.forEach((item, index) => {
         if (index) nodes.push(line());
-        if (comments) {
-            const lineNo = item.line ?? item.original_line;
-            const detail = `${item.path}${lineNo != null ? ":" + lineNo : ""}`;
-            const tags = [];
-            if (item.resolved === true) tags.push(["circle-check", "status-success", t("resolved")]);
-            else if (item.resolved === false) tags.push(["comment", "text-weak", t("unresolved")]);
-            if (item.outdated) tags.push(["clock", "text-weak", t("outdated")]);
-            nodes.push(note(panel, item.author, detail, item.body, { t, at: item.created_at, tags, login: item.author, avatar: item.avatar }));
-            return;
-        }
         const expanded = state.expanded === index;
         const split = item.filename.lastIndexOf("/") + 1;
         const path = [ui.text(item.filename.slice(split), { size: 13, weight: "medium", lineHeight: 19, wrap: true })];
@@ -570,11 +609,17 @@ function render(panel, canChat, width, branchPr) {
         : route.tab === "summary" ? summary(panel, state.data)
         : page(panel, state.data);
     const prose = pr && route.tab !== "files";
+    // Tells whether the top of the page is on screen, only when that changes: `onScroll` would draw
+    // the whole page again on every step.
+    if (prose && ready) content.unshift(ui.virtualList({
+        key: "top", w: "full", scrollY: false, count: 1, estimatedRowHeight: 1, renderRow: () => ui.box({ h: 1 }),
+        onVisibleRows: (event) => panel.reachTop(event.last > event.first),
+    }));
     return ui.col({ w: "full", h: "full" }, [
         ui.col({ w: "full", gap: 10, px: inset, pt: 14, pb: pr ? 0 : 8 }, header),
         ui.col({
             key: `${panel.id}-${route.tab}-${pr?.number || 0}-${route.page || 1}`, w: "full", grow: 1, minH: 0, scrollY: true,
-            px: prose ? inset : inset - 8, pt: prose ? 16 : 4, pb: 20, gap: prose ? 14 : 0,
+            px: prose ? inset : inset - 8, pt: prose ? (ready ? 1 : 16) : 4, pb: 20, gap: prose ? 14 : 0,
         }, content),
     ]);
 }

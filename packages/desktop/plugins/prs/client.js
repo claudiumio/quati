@@ -49,14 +49,14 @@ function timeline(data) {
     const items = [];
     for (const comment of data.comments || []) {
         items.push({
-            kind: "comment", at: comment.createdAt,
+            kind: "comment", id: comment.id, at: comment.createdAt,
             author: comment.author?.login || comment.author?.name || "",
             login: comment.author?.login || "", body: comment.body,
         });
     }
     for (const review of data.reviews || []) {
         items.push({
-            kind: "review", at: review.submittedAt || review.createdAt,
+            kind: "review", id: review.id, at: review.submittedAt || review.createdAt,
             author: review.author?.login || review.author?.name || "",
             login: review.author?.login || "", state: review.state, body: review.body,
         });
@@ -67,7 +67,7 @@ function timeline(data) {
         }));
         const first = authors[0];
         items.push({
-            kind: "commit", at: commit.committedDate || commit.authoredDate,
+            kind: "commit", id: commit.oid, at: commit.committedDate || commit.authoredDate,
             author: first?.login || first?.name || "", login: first?.login || "",
             authors, oid: commit.oid, title: commit.messageHeadline,
         });

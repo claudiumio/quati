@@ -43,6 +43,7 @@ module.exports = function conversation(ctx, env) {
     const Layout = ctx.GetService("Layout");
     const Process = ctx.GetService("Process");
     const Images = ctx.GetService("Images");
+    const Theme = ctx.GetService("Theme");
     const Composer = ctx.GetService("Composer");
     const System = ctx.GetService("System");
     const Store = ctx.GetService("Store");
@@ -207,8 +208,7 @@ module.exports = function conversation(ctx, env) {
         if (!focused) return;
         const session = Sessions.Routed();
         for (const tab of tabs.values()) {
-            if (tab.sessionId !== session?.id || Layout.PanelState(tab.tab, tab.sessionId) !== "visible") continue;
-            pane(tab, session).refresh(force);
+            if (tab.sessionId === session?.id) pane(tab, session).refresh(force);
         }
         scheduleTabRefresh();
     }
@@ -247,7 +247,7 @@ module.exports = function conversation(ctx, env) {
             tabs.set(key, held);
             return held;
         }
-        const fresh = { key, sessionId, directory, tab, ref: null, state: null, diff: null, query: "", at: 0, refreshing: null };
+        const fresh = { key, sessionId, directory, tab, ref: null, state: null, diff: null, query: "", at: 0, refreshing: null, below: false, fresh: null };
         tabs.set(key, fresh);
         trim(key);
         return fresh;
@@ -396,6 +396,8 @@ module.exports = function conversation(ctx, env) {
             tab.state = request;
             tab.at = Date.now();
             tab.refreshing = null;
+            tab.below = false;
+            tab.fresh = null;
             task.defer(async () => {
                 if (tab.state !== request || !current()) return;
                 try {
@@ -418,8 +420,11 @@ module.exports = function conversation(ctx, env) {
             return state?.kind === "ready" && !(state.route.tab === "files" && state.expanded != null);
         }
         // Reads the same route again behind what is on screen: no loading state, what the reader
-        // opened stays open, and a failure keeps the last answer.
+        // opened stays open, and a failure keeps the last answer. What is new goes on top and would
+        // push down the lines being read, so a reader further down gets it on the way back up.
         function refresh(force) {
+            // A collapsed panel still draws its tab, so being drawn does not mean being seen.
+            if (!focused || Layout.PanelState(tab.tab, tab.sessionId) !== "visible") return;
             if (!current() || !refreshable() || tab.refreshing) return;
             if (!force && Date.now() - tab.at < TAB_TTL_MS) return;
             const route = tab.state.route;
@@ -432,8 +437,9 @@ module.exports = function conversation(ctx, env) {
                 if (tab.refreshing !== request) return;
                 tab.refreshing = null;
                 if (data == null || !refreshable()) return;
-                const { expanded, described } = tab.state;
-                tab.state = { ...client.step(request, { type: "loaded", request, data }), expanded, described };
+                const { data: shown, expanded, described } = tab.state;
+                tab.fresh = tab.below ? data : null;
+                tab.state = { ...client.step(request, { type: "loaded", request, data }), data: tab.below ? shown : data, expanded, described };
                 if (route.pr && route.tab === "summary") remember(tab, client.reference(data));
                 trim(tab.key);
                 changed.Fire();
@@ -446,6 +452,8 @@ module.exports = function conversation(ctx, env) {
             search,
             changed,
             t: (key, variables) => I18n.T(key, variables),
+            // What every drawn row depends on besides its own content.
+            look: () => `${Theme.Current().id}:${Theme.IsDark()}:${I18n.Locale().id}`,
             linkedTo(pr) {
                 return followed(session)?.url === pr.url;
             },
@@ -465,6 +473,13 @@ module.exports = function conversation(ctx, env) {
             },
             open,
             refresh,
+            reachTop(reached) {
+                tab.below = !reached;
+                if (tab.below || tab.fresh == null) return;
+                tab.state = { ...tab.state, data: tab.fresh };
+                tab.fresh = null;
+                changed.Fire();
+            },
             toggle(index, first) {
                 tab.state = client.step(tab.state, { type: "toggle", index });
                 const file = tab.state.route.tab === "files" && tab.state.data?.[tab.state.expanded];
@@ -472,6 +487,8 @@ module.exports = function conversation(ctx, env) {
                 changed.Fire();
             },
             images: Images,
+            // The answer's notes made ready to draw, kept with the tab: a view lasts one render.
+            kept: (tab.kept ??= {}),
             chat(pr) {
                 if (!current() || !Composer.Active() || Composer.Directory() !== session.directory) return;
                 Composer.InsertText(`\n${I18n.T("prompt")} ${pr.url}\n`);

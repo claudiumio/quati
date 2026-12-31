@@ -53,10 +53,13 @@ function desktop() {
     let apiComments: any[] = [];
     let threads: any[] = [];
     let viewer: any = null;
+    let imageStatus = "loaded";
+    let locale = "br";
     const rendered: any[] = [];
     const services: Record<string, any> = {
         App: { Platform: "macos" },
-        I18n: { T: (key: string) => key },
+        I18n: { T: (key: string, variables?: any) => (key.startsWith("time.") ? `${key} ${variables?.count}` : key), Locale: () => ({ id: locale }) },
+        Theme: { Current: () => ({ id: "quati" }), IsDark: () => false },
         Store: { Value: () => ligado, SessionValue: () => linked },
         Sessions: { Routed: () => session, Get: () => session, Changed: signal(), RoutedChanged: routedChanged },
         Server: { IsLocal: () => true },
@@ -99,11 +102,16 @@ function desktop() {
         System: { OpenExternal() {} },
         Images: {
             Load: (src: string) => src,
-            State: (src: string) => ({ status: "loaded", width: 85, height: 24, src }),
+            State: (src: string) => ({ status: imageStatus, width: 85, height: 24, src }),
         },
     };
     const ui = new Proxy({}, {
         get: (_target, key) => (...args: any[]) => {
+            if (key === "each") {
+                const [items, id, version, build] = args;
+                rendered.push({ kind: "each", versions: new Map(items.map((item: any) => [item[id], version(item)])) });
+                return items.map(build);
+            }
             rendered.push({ kind: String(key), props: args[0], args });
             return { ui: String(key) };
         },
@@ -183,6 +191,12 @@ function desktop() {
         },
         signedInAs(login: string) {
             viewer = { login };
+        },
+        images(status: string) {
+            imageStatus = status;
+        },
+        language(id: string) {
+            locale = id;
         },
         show(state: string) {
             panelState = state;
@@ -511,6 +525,52 @@ test("a aba na tela mostra a revisão nova sozinha, sem voltar a carregar nem re
     expect(app.calls.length).toBe(3);
 });
 
+test("quem está lendo mais abaixo só recebe a novidade ao voltar para o topo", async () => {
+    const app = desktop();
+    app.show("visible");
+    await opened(app);
+    const top = (last: number) => {
+        drawn(app);
+        app.rendered.findLast((node: any) => node.props?.key === "top").props.onVisibleRows({ first: 0, last });
+    };
+    top(0);
+    app.detail({ ...approval, state: "MERGED" });
+    await app.pass(30);
+    expect(drawn(app)).not.toContain("Aprovado");
+    expect(app.rendered.some((node: any) => node.args[0] === "mergedState")).toBe(true);
+    top(1);
+    expect(drawn(app)).toContain("Aprovado");
+});
+
+test("atualizar refaz só o comentário que mudou, e uma imagem que chega refaz o dela", async () => {
+    const app = desktop();
+    const comment = (id: string, body: string) => ({ id, author: { login: "" }, createdAt: "2020-01-01T10:00:00Z", body });
+    const versions = () => {
+        drawn(app);
+        return app.rendered.findLast((node: any) => node.kind === "each").versions;
+    };
+    const changedKeys = (before: Map<string, string>, after: Map<string, string>) =>
+        [...after].filter(([key, version]) => before.get(key) !== version).map(([key]) => key);
+    app.show("visible");
+    app.images("loading");
+    app.detail({ comments: [comment("a", "oi"), comment("b", "tchau"), comment("c", "![foto](https://example.com/foto.png)")] });
+    await opened(app);
+    const first = versions();
+    expect([...first.keys()]).toEqual(["comment-a", "comment-b", "comment-c"]);
+
+    app.detail({ comments: [comment("a", "oi"), comment("b", "editado"), comment("c", "![foto](https://example.com/foto.png)"), comment("d", "novo")] });
+    await app.pass(30);
+    const second = versions();
+    expect(changedKeys(first, second)).toEqual(["comment-b", "comment-d"]);
+
+    app.images("loaded");
+    const third = versions();
+    expect(changedKeys(second, third)).toEqual(["comment-c"]);
+
+    app.language("en");
+    expect(changedKeys(third, versions())).toEqual([...third.keys()]);
+});
+
 test("falha ao atualizar sozinha mantém o que a aba mostrava", async () => {
     const app = desktop();
     app.show("visible");
@@ -527,9 +587,11 @@ test("falha ao atualizar sozinha mantém o que a aba mostrava", async () => {
 
 test("aba escondida ou janela sem foco não consulta o GitHub, e a volta do foco atualiza", async () => {
     const app = desktop();
-    app.show("listed");
+    app.show("selected");
     await opened(app);
     await app.pass(30);
+    drawn(app);
+    await app.drain();
     expect(app.calls.length).toBe(1);
     app.show("visible");
     app.focus(false);
