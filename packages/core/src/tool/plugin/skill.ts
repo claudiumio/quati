@@ -49,9 +49,9 @@ export const Match = Schema.Struct({
 })
 export const LazyOutput = Schema.Union([Output, Schema.Struct({ matches: Schema.Array(Match) })])
 export const lazyDescription = [
-  "Find and load skills: This MUST be your first tool call on each new request from the user, even if you already know how to do the task; load a listed or suggested skill that may fit by its ID, otherwise search with a query.",
+  "Find and load skills: This MUST be your first tool call on each new request from the user, even if you already know how to do the task; load every listed or suggested skill that may fit by its ID (several may apply), otherwise search with a query.",
   `- id: loads that skill's instructions and resources into the conversation. It must be an available skill or one the user explicitly referenced. ${Skill.sharedNames}`,
-  `- query: returns up to ${SkillSearch.limit} skills with their descriptions, most relevant first, without loading any. Say what the request needs in English keywords, such as "review contract". If nothing fits, search again in the user's language.`,
+  `- query: returns up to ${SkillSearch.limit} skills with their descriptions, most relevant first, without loading any. Say what the request needs in English keywords, such as "review contract". If nothing fits, search again in the user's language. Load every match that fits by its ID.`,
   "Pass one of them, not both.",
 ].join("\n")
 
@@ -262,7 +262,7 @@ export const Plugin = {
           if (available.length === 0) return
           addHint(
             event.messages,
-            `No skill matched this new request automatically. If a skill might help, call tools.skill({ query }) in Code Mode with English keywords before starting. ${FIRST_CALL}`,
+            `No skill matched this new request automatically. If a skill might help, call tools.skill({ query }) in Code Mode with English keywords, then load every match that fits, before starting. ${FIRST_CALL}`,
           )
           return
         }

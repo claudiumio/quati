@@ -102,15 +102,15 @@ describe("SkillInstructions", () => {
     const intro = [
       "Skills provide specialized instructions and workflows for specific tasks, often written for this user or project.",
       "On each new request from the user, your first tool call MUST be the skill tool, before you read, run or write anything:",
-      "- When a skill below may fit, pass its ID to load it.",
-      "- When none clearly fits, pass a query with what the request needs. Use English keywords, such as \"review contract\", and search again in the user's language if nothing fits. Load the result that fits.",
+      "- When a skill below may fit, pass its ID to load it. Several skills may apply; load each that fits and use them together.",
+      "- When none clearly fits, pass a query with what the request needs. Use English keywords, such as \"review contract\", and search again in the user's language if nothing fits. Load every result that fits.",
       "The list is shortened, so a skill can cover more than its line says. Continue without a skill only after a search finds nothing that fits.",
       "Only small talk, a follow-up that continues the same work, and a skill already loaded in this conversation need no skill call.",
       "The user may also invoke a skill directly. When that happens, its instructions appear in the conversation as a <skill_content> block, the same shape the skill tool returns. A skill that is already present this way does not need to be invoked again.",
       "Available skills:",
     ]
     const reminder =
-      "\n\nReminder: on each new request, the skill tool comes first. Load the skill above that fits, or search with a query, before any other tool."
+      "\n\nReminder: on each new request, the skill tool comes first. Load the skills above that fit, or search with a query, before any other tool."
     const described = (id: string, description = `Description of ${id}`) =>
       Skill.Info.make({
         id: Skill.ID.make(id),
