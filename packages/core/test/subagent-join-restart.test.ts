@@ -153,6 +153,7 @@ describe("subagent_join held subagent restart recovery", () => {
           reload: () => Effect.void,
           truncate: (result) => Effect.succeed(result),
           save: () => Effect.succeed("/tmp/unused"),
+          archive: () => Effect.succeed("/tmp/unused"),
           cleanup: () => Effect.void,
         }),
       )

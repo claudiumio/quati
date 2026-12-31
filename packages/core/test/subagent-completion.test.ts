@@ -244,4 +244,38 @@ describe("SubagentCompletion", () => {
       expect(SubagentCompletion.boundReport("short", recovery.childSessionID)).toBe("short")
     }),
   )
+
+  it.effect("archives an oversized report and points the note at both the file and the child session", () =>
+    Effect.gen(function* () {
+      const sent: SyntheticInput[] = []
+      const sessions: SubagentCompletion.SyntheticSession = {
+        synthetic: (input) =>
+          Effect.sync(() => {
+            sent.push(input)
+            return input
+          }),
+      }
+      const jobs = { completeBackground: () => Effect.void } satisfies Pick<Job.Interface, "completeBackground">
+      const archived: string[] = []
+      const archive = (body: string) =>
+        Effect.sync(() => {
+          archived.push(body)
+          return "/retained/report.md"
+        })
+
+      const body = "start-" + "x".repeat(20_000) + "-end"
+      yield* SubagentCompletion.deliver(sessions, jobs, { status: "completed", output: body, recovery }, { archive })
+      expect(archived).toEqual([body])
+      const text = sent[0]?.text ?? ""
+      expect(text).toContain("/retained/report.md")
+      expect(text).toContain("Full text also stays in session ses_deliver_child")
+      expect(text).toContain("start-")
+      expect(text).toContain("-end")
+
+      yield* SubagentCompletion.deliver(sessions, jobs, { status: "completed", output: "short", recovery }, { archive })
+      expect(archived).toEqual([body])
+      expect(sent[1]?.text).toContain("short")
+      expect(sent[1]?.text).not.toContain("/retained/report.md")
+    }),
+  )
 })

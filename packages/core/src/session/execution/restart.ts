@@ -145,6 +145,7 @@ export const layer = (options?: Options) =>
       })
 
       const subagentJoinFor = SubagentReport.subagentJoinEnabledFor(store, instances)
+      const archiveReport = SubagentReport.reportArchiver(instances, store)
 
       const prepareResume = Effect.fnUntraced(function* (sessionID: SessionSchema.ID) {
         // Durable before the resume runs, so a crash inside the resumed turn is
@@ -1000,7 +1001,7 @@ export const layer = (options?: Options) =>
               recovery,
               notificationID,
             },
-            { join },
+            { join, archive: (body) => archiveReport(body, recovery.parentSessionID) },
           )
         }).pipe(
           // A deleted parent owes nothing to the report; clear its row.

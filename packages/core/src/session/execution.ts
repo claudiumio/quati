@@ -187,6 +187,7 @@ export const layer = Layer.effect(
       // SessionExecution is Global-scoped while Flag.Service is Location-scoped; resolve the predicate
       // through the Session's Location. Tests without a Flag location default to the flag off.
       subagentJoinEnabled: SubagentReport.subagentJoinEnabledFor(store, instances),
+      archiveReport: SubagentReport.reportArchiver(instances, store),
       pending: (sessionID) => SessionBackground.pendingInbox(db, store, sessionID),
     })
     yield* Effect.acquireRelease(

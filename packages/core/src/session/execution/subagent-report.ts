@@ -4,6 +4,7 @@ import { Automation } from "@quati/schema/automation"
 import { CodeModeAgents } from "../../codemode/agents.js"
 import { Cause, Effect, Result } from "effect"
 import { Flag } from "../../flag.js"
+import { ToolOutput } from "../../tool-output.js"
 import type { Instance } from "../../instance/service.js"
 import type { Job } from "../../job.js"
 import { SessionBackground } from "../background.js"
@@ -48,6 +49,8 @@ export type Deps = {
   ) => Effect.Effect<boolean>
   /** Pending promotable inbox prompts in a Session's subtree; omitted in tests defaults to empty. */
   readonly pending?: (sessionID: SessionSchema.ID) => Effect.Effect<ReadonlyArray<SessionBackground.PendingInbox>>
+  /** Saves a report too large for the parent's message and returns the path that holds the exact text. */
+  readonly archiveReport?: (body: string, parentSessionID: SessionSchema.ID) => Effect.Effect<string | undefined>
 }
 
 /** Resolves the subagent_join flag through the Session's Location. */
@@ -69,6 +72,32 @@ export const subagentJoinEnabledFor = (
       instances.provide(session),
       Effect.catchTag("FileSystem.DirectoryNotFoundError", () => Effect.succeed(false)),
       Effect.catchDefect(() => Effect.succeed(false)),
+    )
+  })
+
+/**
+ * Saves a report too large for the parent's message under the parent Location's retained tool output, and indexes it
+ * when the context index is on. Returns the path, or undefined when the parent's Location cannot save it.
+ */
+export const reportArchiver = (
+  instances: Pick<Instance.Interface, "provide">,
+  store: Pick<SessionStore.Interface, "get">,
+) =>
+  Effect.fnUntraced(function* (body: string, parentSessionID: SessionSchema.ID) {
+    const parent = yield* store.get(parentSessionID)
+    if (!parent) return undefined
+    return yield* Effect.gen(function* () {
+      const output = yield* ToolOutput.Service
+      return yield* output.archive(new TextEncoder().encode(body), ".md")
+    }).pipe(
+      instances.provide(parent),
+      Effect.catchCause((cause) =>
+        Cause.hasInterruptsOnly(cause)
+          ? Effect.interrupt
+          : Effect.logWarning("failed to archive subagent report", { parentSessionID, cause }).pipe(
+              Effect.as(undefined),
+            ),
+      ),
     )
   })
 
@@ -219,7 +248,12 @@ export const make = (deps: Deps) => {
         },
         deps.jobs,
         report,
-        { join },
+        {
+          join,
+          ...(deps.archiveReport === undefined
+            ? {}
+            : { archive: (body: string) => deps.archiveReport!(body, parentID) }),
+        },
       ).pipe(
         Effect.as(true),
         // Retain the outbox row: the conflict proves the notification ID is already

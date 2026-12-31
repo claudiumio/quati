@@ -40,12 +40,15 @@ function tailBytes(text: string, budget: number) {
   return out.reverse().join("")
 }
 
-/** Keeps a large report's start and end and points at the child session that holds the exact text. */
-export function boundReport(body: string, childSessionID: SessionSchema.ID) {
+/** Keeps a large report's start and end and points at where the exact text lives. */
+export function boundReport(body: string, childSessionID: SessionSchema.ID, path?: string) {
   const bytes = Buffer.byteLength(body)
   if (bytes <= MAX_REPORT_BYTES) return body
-  const half = Math.floor((MAX_REPORT_BYTES - 200) / 2)
-  const note = `[Report cut (${size(bytes)} total); full text is in session ${childSessionID}. Read it with quati.session.read({ sessionID: "${childSessionID}" }).]`
+  const note =
+    path === undefined
+      ? `[Report cut (${size(bytes)} total); full text is in session ${childSessionID}. Read it with quati.session.read({ sessionID: "${childSessionID}" }).]`
+      : `[Report cut (${size(bytes)} total); full text saved to ${path}. Read it with read({ path }), or search it with quati.context.search. Full text also stays in session ${childSessionID}.]`
+  const half = Math.floor((MAX_REPORT_BYTES - Buffer.byteLength(note) - 4) / 2)
   return `${headBytes(body, half)}\n\n${note}\n\n${tailBytes(body, half)}`
 }
 
@@ -119,7 +122,11 @@ export const deliver = Effect.fnUntraced(function* <E>(
   input: Pick<Job.Info, "status" | "output" | "error" | "notificationID"> & {
     recovery: Extract<Job.Recovery, { kind: "subagent" }>
   },
-  options?: { readonly join?: boolean },
+  options?: {
+    readonly join?: boolean
+    /** Saves a report too large for the message and returns the path that holds the exact text. */
+    readonly archive?: (body: string) => Effect.Effect<string | undefined>
+  },
 ) {
   if (input.status === "running") return
   const recovery = input.recovery
@@ -133,7 +140,9 @@ export const deliver = Effect.fnUntraced(function* <E>(
   const outstanding = options?.join ? [] : recovery.outstanding
   // Older rows lack the snapshot. Replay their recorded job status and preserve the full report body.
   const state = input.status === "completed" && outstanding?.length ? "running" : input.status
-  const formatted = formatBody(boundReport(body, recovery.childSessionID), recovery.childSessionID, outstanding)
+  const path =
+    options?.archive !== undefined && Buffer.byteLength(body) > MAX_REPORT_BYTES ? yield* options.archive(body) : undefined
+  const formatted = formatBody(boundReport(body, recovery.childSessionID, path), recovery.childSessionID, outstanding)
   yield* sessions.synthetic({
     ...(input.notificationID ? { id: input.notificationID } : {}),
     sessionID: recovery.parentSessionID,
