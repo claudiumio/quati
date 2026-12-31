@@ -5,12 +5,15 @@ import type { Context } from "@quati/plugin/effect/plugin"
 import type { SessionHooks } from "@quati/plugin/effect/session"
 import { Effect, Predicate, Schema } from "effect"
 import { Agent } from "../../agent.js"
+import { Bus } from "../../bus.js"
 import { Config } from "../../config.js"
 import { Job } from "../../job.js"
 import { Model } from "../../model.js"
 import { Permission } from "../../permission.js"
 import { Session } from "../../session.js"
+import { SessionEvent } from "../../session/event.js"
 import { SessionSchema } from "../../session/schema.js"
+import { SubagentAutonomy } from "../../session/subagent-autonomy.js"
 import { SubagentDepth } from "../../session/subagent-depth.js"
 import { SubagentJob } from "../../session/subagent-job.js"
 import { Flag } from "../../flag.js"
@@ -73,8 +76,63 @@ export const Plugin = {
     const permission = yield* Permission.Service
     const models = yield* Model.Service
     const subagents = yield* SubagentJob.Service
+    const bus = yield* Bus.Service
 
     const resolveModel = (input: string) => resolveModelRef(models, input)
+
+    // Deterministic keywords cover Portuguese and English without a model call; other languages fall back to a
+    // decision model when one is available, and without one (or when it fails) the user is asked instead.
+    const requestCache = new Map<string, boolean>()
+    const classifyRequest = Effect.fnUntraced(function* (sessionID: SessionSchema.ID, text: string) {
+      const available = yield* models.available(["decision"])
+      if (available.length === 0) return false
+      const session = yield* sessions.get(sessionID).pipe(Effect.orElseSucceed(() => undefined))
+      const providerID = session?.model?.providerID
+      const model = available.find((item) => item.providerID === providerID) ?? available[0]!
+      const result = yield* ctx.experimental.generate
+        .decisions({
+          model: Model.Ref.make({ providerID: model.providerID, id: model.id }),
+          input: [{ type: "text", text }],
+          questions: [SubagentAutonomy.delegationQuestion],
+        })
+        .pipe(
+          Effect.orElseSucceed(() => undefined),
+          Effect.catchDefect(() => Effect.succeed(undefined)),
+        )
+      if (result !== undefined)
+        yield* bus.publish(SessionEvent.UsageRecorded, {
+          sessionID,
+          source: "generate",
+          ...SubagentAutonomy.classifierUsage(result, model.cost),
+        })
+      return SubagentAutonomy.classifiedRequest(result)
+    })
+    const requested = Effect.fnUntraced(function* (sessionID: SessionSchema.ID) {
+      const [latest] = yield* sessions
+        .messages({ sessionID, limit: 1, order: "desc", type: "user" })
+        .pipe(Effect.orElseSucceed(() => []))
+      if (latest?.type !== "user") return false
+      if (SubagentAutonomy.explicitlyRequested(latest.text)) return true
+      const cached = requestCache.get(latest.id)
+      if (cached !== undefined) return cached
+      const classified = yield* classifyRequest(sessionID, latest.text)
+      if (requestCache.size >= 256) requestCache.clear()
+      requestCache.set(latest.id, classified)
+      return classified
+    })
+
+    // On-request is enforced here, not only by prompt guidance: a delegation the user did not ask for becomes a
+    // permission request (and in unattended runs a denial), while an explicit request in the latest user message
+    // passes through. Both the subagent tool and Code Mode agent()/agent.start() assert the same "subagent" action.
+    yield* ctx.permission.hook("evaluate", (event) =>
+      Effect.gen(function* () {
+        if (event.action !== "subagent" || event.effect === "deny") return
+        if ((yield* SubagentAutonomy.current(config, flags)) !== "on-request") return
+        if (yield* requested(event.sessionID)) return
+        event.effect = "ask"
+        event.message = event.message ?? "Subagents are on request: the user did not ask to delegate. Allow this delegation?"
+      }),
+    )
 
     yield* ctx.tool
       .transform((editor) =>
@@ -93,6 +151,10 @@ export const Plugin = {
                     (error) => new ToolFailure({ message: `Parent session not found: ${context.sessionID}`, error }),
                   ),
                 )
+              if ((yield* SubagentAutonomy.current(config, flags)) === "off")
+                return yield* new ToolFailure({
+                  message: 'Subagents are disabled by configuration (subagents.autonomy = "off").',
+                })
               const limit = yield* SubagentDepth.reached(parent, sessions, config).pipe(
                 Effect.mapError(
                   (error) => new ToolFailure({ message: `Parent session not found: ${error.sessionID}`, error }),

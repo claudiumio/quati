@@ -28,6 +28,8 @@ export const registry = {
     "Run Quati's own tools, such as shell, read and edit, inside Code Mode scripts too. Turned off, only MCP and plugin tools go through scripts. On by default in every build. Requires codemode.",
   subagent_join:
     "Let subagent work join before it reports: mark a shell persistent to keep it running after its session reports.",
+  subagent_autonomy:
+    'Let the "subagents.autonomy" setting control how freely a thread delegates to subagents: off, on-request, auto (default) or always.',
   codemode_repl:
     "Keep Code Mode top-level declarations alive across execute calls within a session, persisted to SQLite with lazy unloading of cold bindings. Requires full_codemode.",
   codemode_shell_timeout:
