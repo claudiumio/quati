@@ -3,48 +3,48 @@
   "app": "quati",
   "artifact": "desktop-rune",
   "channel": "dev",
-  "sequence": 9301,
-  "commit": "a3cb10eb587f12379d9596a61fba39875a45859f",
+  "sequence": 9501,
+  "commit": "8b7cdc952cc3659f59b1715270897592f6add422",
   "release": {
-    "version": "0.0.0-dev-93",
+    "version": "0.0.0-dev-95",
     "rollout_percent": 100,
-    "notes": "## What changed\n\nAutomatic development build from `main` at `a3cb10e` — Merge pull request #122 from claudiumio/project-indicator.\n\n- **fix(core): wake the parent before acknowledging a subagent report** — fix(core): wake the parent before acknowledging a subagent report ([#52](https://github.com/claudiumio/quati/pull/52))\n- **feat(desktop): show project badge on sidebar thread rows** — feat(desktop): show project badge on sidebar thread rows ([#122](https://github.com/claudiumio/quati/pull/122))\n\n### Merged pull requests\n\n- [#52](https://github.com/claudiumio/quati/pull/52) — fix(core): wake the parent before acknowledging a subagent report (@claudiumio)\n- [#122](https://github.com/claudiumio/quati/pull/122) — feat(desktop): show project badge on sidebar thread rows (@claudiumio)\n",
+    "notes": "## What changed\n\nAutomatic development build from `main` at `8b7cdc9` — Merge pull request #101 from claudiumio/badge-image-size.\n\n- **fix(desktop): size PR images by intrinsic dimensions** — fix(desktop): size PR images by intrinsic dimensions ([#101](https://github.com/claudiumio/quati/pull/101))\n- **feat(tui): pick skills from the slash menu** — feat(tui): pick skills from the slash menu ([#127](https://github.com/claudiumio/quati/pull/127))\n\n### Merged pull requests\n\n- [#101](https://github.com/claudiumio/quati/pull/101) — fix(desktop): size PR images by intrinsic dimensions (@claudiumio)\n- [#127](https://github.com/claudiumio/quati/pull/127) — feat(tui): pick skills from the slash menu (@claudiumio)\n",
     "targets": {
       "macos-arm64": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-93-macos-arm64.zip",
-        "size": 190143967,
-        "sha256": "2ec51c7d7f68c76138274ee6f49b534c130d616ea5dbf05005545731761639d1",
-        "signature": "/rud+H7nJcvs7O5q12pd004HZmhXMWIqtx8rscJNTyJ9JMj/u1srr8Wl7w61ESDrBCETYVw78/1vmpv3xUPADw=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-95-macos-arm64.zip",
+        "size": 190156552,
+        "sha256": "963e5164c39506562450722355704d2a9e8a5ca179d581601f2b863b04dbdf6d",
+        "signature": "J1+NdM+0o0DYj29qGlQdQv1sgsN3HOGi7Pi64LZCdSX3dNviLxVtaXXCMQOHU1PCDM2thhC4C21UaSsYOtVTCg=="
       },
       "macos-arm64-dmg": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-93-macos-arm64.dmg",
-        "size": 142952551,
-        "sha256": "363daf0452a625c38a5304bb31b321972155d08aadcb2427eee1af7d2f034bc8",
-        "signature": "QmSG/DfcY9aDZREnZ+y1nyRN9fDd1wdffCBruUUfGPRMCADSEIG8RRdv80UYlGfT1PjiQgmZP76z3nckRmApDg=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-95-macos-arm64.dmg",
+        "size": 142970931,
+        "sha256": "7d3d57b251c1a6b9449bf2578ba7e91641bfa6b5c2cebba2c2ec9af20bb58ba8",
+        "signature": "U2PptiRDgOFI4S6tjqtl2ROuHfBmmso/oUxbW/+RQQYcDj7JZ9e4r1pnh6Ey/IBCqb38PbPqnbLA/AtY3GdBDw=="
       },
       "windows-x64": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-93-windows-x64.zip",
-        "size": 209468739,
-        "sha256": "1d182707c2c5326e93932a919af66e94e028e8668d93c08c4613eee1bb3f36b5",
-        "signature": "TbU3hdJBzmMCsAbpHgcOo0g587n9oHUC5dfKdfdQSXsLMkh2XcBosujxRmzy2NDUNIb97osdtKQ5+dx1UP4tBg=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-95-windows-x64.zip",
+        "size": 209463323,
+        "sha256": "743cc462fe5f0f89762b9dd6440a0d4a79a2d20904aca6be601edd159703b5be",
+        "signature": "xH4i0KfaMRdNj5EM09QEaiAk+7kmv54YPAmm8nBU5UHq8ABDyAz+J2t1Wtc6+sJNrevW9OcUsBcGAOii75cNAQ=="
       },
       "windows-x64-setup": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-93-windows-x64-setup.exe",
-        "size": 210523136,
-        "sha256": "2c4b109a14b4c87f9ff4060461e7826aa6123b340ada898a96fdbabc302ceee8",
-        "signature": "1i30RW+8DRLT3SnaMuEmKPqpMRqzlx1/rRvOu5Yrm0oEsXCxxWu9imbezBj2LKeT5LMfq0qge+Uh6Dp/M8+rCg=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-95-windows-x64-setup.exe",
+        "size": 210518016,
+        "sha256": "ddeabfa55031768c465cc003489e3a83812e9e6417b3a1b50aeb93da8fa2e14c",
+        "signature": "jFhOmzVFdB8RSuuntsmrexTNW6ogvzMUeIv1buUTzV4CL/tWWjtuRyrOAusNtNH4jwRM+p5lLRvZcBJoCBkwCw=="
       },
       "linux-x64-appimage": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-93-linux-x64.AppImage",
-        "size": 191339000,
-        "sha256": "1d4f6588159c639e47d771104d1a7a3c12efdfca6d413a35a5e7e247a213b31d",
-        "signature": "M8k1ixj2Se+6Zl3UyXaoT2eSTfeNQGyjp3B+aATEk+u0fllKugYBfMUwP/WZOf/0MdA7HesqyC2pUo1aBScsAA=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-95-linux-x64.AppImage",
+        "size": 191375864,
+        "sha256": "f87f88658c69f5fb7e898bb379946e4adb6fc0a9464703b4feea5adc05a28ae7",
+        "signature": "C3xUSz0Rys7vxqnJTr27+UqGt8ilm98GSsi5DJOdaZ4H3SiPjDDmtd9Fj95Jm7Nc0sQby50+ozkwyGUIacrnDw=="
       },
       "linux-x64-deb": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-93-linux-x64.deb",
-        "size": 151453764,
-        "sha256": "0d74e9852305a3dcde017e79fade7e5041d14170e1105f32d72baa0f7a6932da",
-        "signature": "yqGdJQXVgMQqT8yenG7Txllr/O6q+46or/FDmgrkN74JJK48KjgPa+AiP5Kw7K3xrkR5d1OdajMYfoGdSsJkBQ=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-95-linux-x64.deb",
+        "size": 151456676,
+        "sha256": "ddc20dcb76a4bfe1f9e92ea6435a47373af69f8fb6fa51b11d776b2477ec4edc",
+        "signature": "MkthjHBIUTBQqJfcdKrY799pDT1Q3F/+VqmSgXHJEanRSzWmZ2MnCRqUYmBmxbVaQlF1CwYYV/jLok9/qoyiAA=="
       }
     }
   }
