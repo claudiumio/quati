@@ -170,7 +170,8 @@ export const Plugin = {
             (agent) =>
               agent.mode !== "primary" &&
               !agent.hidden &&
-              Permission.evaluate("subagent", agent.id, selected.permissions).effect !== "deny",
+              Permission.evaluate("subagent", agent.id, selected.permissions, session.permissions ?? []).effect !==
+                "deny",
           )
           .toSorted((left, right) => left.id.localeCompare(right.id))
         if (available.length === 0) return

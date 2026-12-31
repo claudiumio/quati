@@ -532,6 +532,21 @@ describe("agent()", () => {
     }),
   )
 
+  e2e.live("hides subagents denied by session permissions from the execute description", () =>
+    Effect.gen(function* () {
+      const h = yield* harness()
+      yield* h.sessions.setPermissions({
+        sessionID: h.parent.id,
+        permissions: [{ action: "subagent", resource: "reviewer", effect: "deny" }],
+      })
+      yield* h.run("return 1", {})
+      const parent = (yield* h.llm.requests()).find((request) => request.model.id === "build")
+      expect(parent).toBeDefined()
+      const execute = parent!.tools.find((tool) => tool.name === "execute")
+      expect(execute?.description ?? "").not.toContain("- reviewer:")
+    }),
+  )
+
   e2e.live("agent() with background starts a subagent job and delivers the whole report to the parent", () =>
     Effect.gen(function* () {
       const h = yield* harness()
