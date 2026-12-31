@@ -467,7 +467,7 @@ fn render_session_row(
                     )
                     .children(
                         (!under_project && !info.project_name.is_empty())
-                            .then(|| design::project_mark(s, p, project_ref.as_deref(), &info.project_name)),
+                            .then(|| design::project_mark(s, p, project_ref.as_deref(), &info.project_name, false)),
                     )
                     .children(
                         info.worktree

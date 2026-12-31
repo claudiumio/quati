@@ -183,7 +183,7 @@ impl<'a> PinDetails<'a> {
             .h(super::design::META_H)
             .gap(6.0)
             .center_y()
-            .children(self.project.map(|pr| super::design::project_mark(s, p, Some(pr), pr.name.as_str())))
+            .children(self.project.map(|pr| super::design::project_mark(s, p, Some(pr), pr.name.as_str(), true)))
             .children(self.server.as_deref().map(|name| super::design::meta_text(name, meta)))
             .children(pull.map(|(e, _)| e))
             .child(el().key("space").grow(1.0).shrink().min_w(0.0).h(16.0))

@@ -358,19 +358,23 @@ pub(super) fn meta_text(s: &str, color: Color) -> El {
 /// The project a thread row belongs to when no project heading names it: its badge beside its
 /// name in one quiet capsule, so it reads as a project rather than as another checkout fact. The
 /// capsule keeps its width up to `HOST_MAX`, while the worktree and branch after it give way.
-pub(super) fn project_mark(s: &App, p: &Pal, project: Option<&Project>, name: &str) -> El {
-    row()
+/// Pinned rows pass `shrink` so a long name gives way to their age and status trail.
+pub(super) fn project_mark(s: &App, p: &Pal, project: Option<&Project>, name: &str, shrink: bool) -> El {
+    let capsule = row()
         .key("project")
         .h(16.0)
-        .shrink_by(0.0)
         .gap(4.0)
         .pl(1.0)
         .pr(5.0)
         .radius(5.0)
         .center_y()
-        .fill(p.layer2)
+        .fill(p.layer2);
+    let capsule = if shrink { capsule.shrink().min_w(0.0) } else { capsule.shrink_by(0.0) };
+    let label = fade(text(name.to_owned()).font(SUB_META).color(p.muted), SUB_META).max_w(HOST_MAX).dir(rune::Direction::Auto);
+    let label = if shrink { label.shrink().min_w(0.0) } else { label.shrink_by(0.0) };
+    capsule
         .child(el().key("badge").size(14.0, 14.0).center().a11y_hidden().child(crate::icons::badge_at(s, p, project, name, 14.0)))
-        .child(fade(text(name.to_owned()).font(SUB_META).color(p.muted), SUB_META).shrink_by(0.0).max_w(HOST_MAX).dir(rune::Direction::Auto))
+        .child(label)
 }
 
 #[cfg(test)]
