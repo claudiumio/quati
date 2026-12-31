@@ -2,17 +2,24 @@ export * as ContextSearchTools from "./context-search.js"
 
 import { ToolFailure } from "@quati/ai/effect"
 import type { Context } from "@quati/plugin/effect/plugin"
-import { Effect, Schema } from "effect"
+import { Effect, Schema, Stream } from "effect"
+import { Bus } from "../../bus.js"
 import { ContextIndex } from "../../context-index/service.js"
+import { ContextIndexMemory } from "../../context-index/memory.js"
 import { ContextIndexSkill } from "../../context-index/skill.js"
 import { Flag } from "../../flag.js"
+import { Location } from "../../location.js"
 import { Permission } from "../../permission.js"
+import { SessionEvent } from "../../session/event.js"
+import { SessionMessage } from "../../session/message.js"
+import { SessionStore } from "../../session/store.js"
 import { Skill } from "../../skill.js"
+import type { Tool } from "../../tool.js"
 
 export const SearchInput = Schema.Struct({
   query: Schema.String.annotate({
     description:
-      "Words or phrases to find in indexed output. Any word may match; rarer words rank first. Accents are ignored.",
+      "Words or phrases to find in indexed output, skill sections, or compacted session memory. Any word may match; rarer words rank first. Accents are ignored.",
   }),
   source: Schema.optionalKey(Schema.String).annotate({
     description: "Limit the search to one source ID, such as the one a previous hit returned.",
@@ -57,18 +64,61 @@ export const Plugin = {
     const skills = yield* Skill.Service
     const permission = yield* Permission.Service
     const flags = yield* Flag.Service
+    const bus = yield* Bus.Service
+    const store = yield* SessionStore.Service
+    const location = yield* Location.Service
+
+    // Compacted memory lives in the Location's own index file. The Bus routes session.moved to both the source and the
+    // destination; only the Location the session left holds memory to drop.
+    yield* bus.subscribe([SessionEvent.Deleted, SessionEvent.Moved]).pipe(
+      Stream.runForEach((event) =>
+        (event.type === SessionEvent.Moved.type &&
+        event.data.location.directory === location.directory &&
+        event.data.location.workspaceID === location.workspaceID
+          ? Effect.void
+          : index.purgePrefix(ContextIndexMemory.prefix(event.data.sessionID))
+        ).pipe(Effect.ignore),
+      ),
+      Effect.forkScoped({ startImmediately: true }),
+    )
+
+    /** Same policy as skill loading: a denied skill never surfaces through the index, in any source or mode. */
+    const allowed = Effect.fnUntraced(function* (
+      id: Skill.ID,
+      approval: {
+        readonly resources: readonly string[]
+        readonly save: readonly string[]
+        readonly aliases?: Permission.Aliases
+      },
+      context: Tool.Context,
+    ) {
+      const denied = yield* permission
+        .assertNotDenied(
+          { action: "skill", resources: approval.resources, save: approval.save, ...Permission.invocation(context) },
+          approval.aliases === undefined ? undefined : { aliases: approval.aliases },
+        )
+        .pipe(
+          Effect.as(false),
+          Effect.catchTag("Permission.BlockedError", () => Effect.succeed(true)),
+          Effect.mapError(
+            (error) => new ToolFailure({ message: "Unable to check the skill permission for " + id, error }),
+          ),
+        )
+      return !denied
+    })
+
     yield* ctx.tool
       .transform((editor) => {
         if (!flags.current().context_index.enabled) return
         editor.namespace({
           name: "quati.context",
           description:
-            "Search the project's context index of oversized tool output and skill sections. Pointer hits name the backing file and exact line range; skill hits return the stored section text.",
+            "Search the project's context index of oversized tool output, skill sections, and this session's compacted memory. Pointer hits name the backing file and exact line range; stored-content hits return the exact text.",
         })
         editor.add({
           name: "search",
           description:
-            "Search the project's index of oversized tool output and loaded skill sections. Matches words anywhere in the indexed skeleton and returns snippets with pointers to the full file, or the exact stored text of a skill section. A pointer gives path and startLine/endLine: read exact text with read({ path, offset: startLine, limit }). Use source to narrow to one item from a previous hit.",
+            "Search the project's index of oversized tool output, loaded skill sections, and this session's compacted memory. Matches words anywhere in the indexed skeleton and returns snippets with pointers to the full file, or the exact stored text of a skill section or compacted message. A pointer gives path and startLine/endLine: read exact text with read({ path, offset: startLine, limit }). Use source to narrow to one item from a previous hit.",
           input: SearchInput,
           output: SearchOutput,
           options: { namespace: "quati.context", codemode: { idempotent: true } },
@@ -78,6 +128,7 @@ export const Plugin = {
             return Effect.gen(function* () {
               const limit = input.limit ?? 8
               const results: ContextIndex.Hit[] = []
+              const prefix = ContextIndexMemory.prefix(context.sessionID)
               // Page past hits that policy, removal or a changed skill reject, so they cannot hide permitted results.
               for (let offset = 0; results.length < limit; offset += 32) {
                 const hits = yield* index.search({
@@ -89,40 +140,37 @@ export const Plugin = {
                 if (hits.length === 0) break
                 const checked = yield* Effect.forEach(hits, (hit) =>
                   Effect.gen(function* () {
-                    if (!hit.source.startsWith("skill:")) return hit
+                    const { stamp: _stamp, ...publicHit } = hit
+                    if (hit.source.startsWith("memory:")) {
+                      if (!hit.source.startsWith(prefix)) return undefined
+                      const messageID = SessionMessage.ID.make(hit.source.slice(prefix.length))
+                      const found = yield* store.message(messageID)
+                      if (found === undefined || found.sessionID !== context.sessionID) {
+                        return { ...publicHit, stale: true as const, snippet: "Stale: the session message was not found." }
+                      }
+                      // A skill body kept in the compacted transcript follows the same policy as a skill source.
+                      const skillIDs =
+                        found.message.type === "skill"
+                          ? [found.message.skill]
+                          : found.message.type === "user"
+                            ? (found.message.skills ?? []).flatMap((skill) =>
+                                skill.text === undefined ? [] : [skill.id],
+                              )
+                            : []
+                      const permitted = yield* Effect.forEach(skillIDs, (id) =>
+                        Effect.flatMap(skills.approval(id), (approval) => allowed(id, approval, context)),
+                      )
+                      if (!permitted.every(Boolean)) return undefined
+                      return { ...publicHit, content: ContextIndexMemory.text(found.message) }
+                    }
+                    if (!hit.source.startsWith("skill:")) return publicHit
                     const id = Skill.ID.make(hit.source.slice("skill:".length))
                     const skill = yield* skills.get(id)
                     if (skill === undefined) return undefined
-                    const approval: {
-                      readonly resources: string[]
-                      readonly save: string[]
-                      readonly aliases?: Permission.Aliases
-                    } = yield* skills.approval(id)
+                    const approval = yield* skills.approval(id)
                     const current = ContextIndexSkill.identity({ skill, approval })
                     if (current === undefined || hit.stamp !== current) return undefined
-                    const denied = yield* permission
-                      .assertNotDenied(
-                        {
-                          action: "skill",
-                          resources: approval.resources,
-                          save: approval.save,
-                          ...Permission.invocation(context),
-                        },
-                        approval.aliases === undefined ? undefined : { aliases: approval.aliases },
-                      )
-                      .pipe(
-                        Effect.as(false),
-                        Effect.catchTag("Permission.BlockedError", () => Effect.succeed(true)),
-                        Effect.mapError(
-                          (error) =>
-                            new ToolFailure({
-                              message: `Unable to check the skill permission for ${id}`,
-                              error,
-                            }),
-                        ),
-                      )
-                    if (denied) return undefined
-                    const { stamp: _stamp, ...publicHit } = hit
+                    if (!(yield* allowed(id, approval, context))) return undefined
                     return publicHit
                   }),
                 )

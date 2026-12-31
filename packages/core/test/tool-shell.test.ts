@@ -181,6 +181,8 @@ const shellPluginSupervisor = makeLocationNode({
     Flag.node,
     Permission.node,
     Session.node,
+    SessionStore.node,
+    Database.node,
     Skill.node,
     Job.node,
     Location.node,

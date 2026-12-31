@@ -132,6 +132,10 @@ impl NewWorktreeHost for App {
         self.sidebar_inbox.branches.get(crate::servers::runtime::active(self), dir)
     }
 
+    fn default_branch(&self, dir: &str) -> Option<&str> {
+        self.sidebar_inbox.branches.defaults.get(crate::servers::runtime::active(self), dir)
+    }
+
     fn enqueue_branch_dir(&mut self, directory: String) {
         let server = crate::servers::runtime::active(self).clone();
         self.sidebar_inbox.branches.enqueue(&server, [directory]);

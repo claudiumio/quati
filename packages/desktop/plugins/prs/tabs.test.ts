@@ -22,6 +22,11 @@ function desktop() {
     const opened: any[] = [];
     const calls: string[] = [];
     const jobs: Array<() => any> = [];
+    const timers: Array<() => void> = [];
+    const focus = signal();
+    let clock = Date.now();
+    let panelState = "closed";
+    let held: Promise<void> | null = null;
     let enabled = true;
     const session = { id: "s1", serverId: "local", directory: "/project", projectId: "p1" };
     const routedChanged = signal();
@@ -57,7 +62,7 @@ function desktop() {
         Server: { IsLocal: () => true },
         Layout: {
             OpenPanel: (id: string, options: any) => opened.push([id, options?.instance ?? null, options?.background === true]),
-            PanelState: () => "closed",
+            PanelState: () => panelState,
         },
         Process: {
             RunAsync: async ({ program, args }: { program: string; args: string[] }) => {
@@ -73,7 +78,7 @@ function desktop() {
                 const target = args[2] && !args[2].startsWith("--") ? args[2] : "";
                 calls.push(target);
                 const repo = /\/acme\/([a-z]+)\//.exec(target)?.[1] ?? "acme";
-                return {
+                const answer = {
                     ok: true,
                     stdout: JSON.stringify({
                         number: 42, title: `PR do repositório ${repo}`, url: target,
@@ -84,6 +89,10 @@ function desktop() {
                         ...(view || {}),
                     }),
                 };
+                const waiting = held;
+                held = null;
+                await waiting;
+                return answer;
             },
         },
         Composer: { Active: () => false },
@@ -103,6 +112,7 @@ function desktop() {
     const ctx = {
         GetService: (name: string) => services[name],
         CreateSignal: signal,
+        FocusChanged: focus,
         CreateEditor: editor,
         AddPanel: (spec: any) => contributions.panels.push(spec),
         AddSlot: (spec: any) => contributions.slots.push(spec),
@@ -128,11 +138,15 @@ function desktop() {
                 task: {
                     defer: (fn: () => void) => jobs.push(fn),
                     spawn: (fn: () => void) => jobs.push(fn),
-                    delay: (_seconds: number, _fn: () => void) => ({ cancel() {} }),
+                    delay: (_seconds: number, fn: () => void) => {
+                        timers.push(fn);
+                        return { cancel() {} };
+                    },
                     signal: {},
                 },
                 console,
                 Buffer,
+                Date: class extends Date { static now() { return clock; } },
                 setTimeout,
                 clearTimeout,
                 setInterval,
@@ -169,6 +183,23 @@ function desktop() {
         },
         signedInAs(login: string) {
             viewer = { login };
+        },
+        show(state: string) {
+            panelState = state;
+        },
+        focus(value: boolean) {
+            focus.Fire(value);
+        },
+        // Holds the next pull request answer until the returned function runs.
+        hold() {
+            let release = () => {};
+            held = new Promise<void>((resolve) => { release = resolve; });
+            return release;
+        },
+        async pass(seconds: number) {
+            clock += seconds * 1000;
+            for (const timer of timers.splice(0)) timer();
+            await this.drain();
         },
         header() {
             contributions.slots.find((slot: any) => slot.id === "pull").render({}, { sessionId: "s1", directory: "/project", compact: false });
@@ -454,4 +485,97 @@ test("a aba do PR mede pelo número e mostra o título só quando ativa", async 
     };
     expect(drawn(true)).toEqual(["#42", "PR do repositório a"]);
     expect(drawn(false)).toEqual(["#42"]);
+});
+
+function drawn(app: ReturnType<typeof desktop>) {
+    app.rendered.length = 0;
+    app.render("pr-42");
+    return app.rendered.map((node: any) => (node.kind === "markdown" ? node.props.source : node.props));
+}
+
+const approval = { reviews: [{ author: { login: "capy-ai" }, state: "APPROVED", body: "Aprovado", submittedAt: "2026-12-30T10:00:00Z" }] };
+
+test("a aba na tela mostra a revisão nova sozinha, sem voltar a carregar nem recolher a descrição", async () => {
+    const app = desktop();
+    app.show("visible");
+    app.detail({ body: "linha\n".repeat(30) });
+    await opened(app);
+    app.rendered.findLast((node: any) => node.props?.key === "describe").props.onPress();
+    app.detail({ body: "linha\n".repeat(30), ...approval });
+    const pending = app.pass(30);
+    expect(drawn(app)).not.toContain("loading");
+    await pending;
+    expect(drawn(app)).toContain("Aprovado");
+    expect(app.rendered.findLast((node: any) => node.props?.key === "description").props.clip).toBeUndefined();
+    await app.pass(30);
+    expect(app.calls.length).toBe(3);
+});
+
+test("falha ao atualizar sozinha mantém o que a aba mostrava", async () => {
+    const app = desktop();
+    app.show("visible");
+    app.detail(approval);
+    await opened(app);
+    app.fail("HTTP 502");
+    await app.pass(30);
+    expect(drawn(app)).toContain("Aprovado");
+    app.fail("");
+    app.detail({});
+    await app.pass(30);
+    expect(drawn(app)).not.toContain("Aprovado");
+});
+
+test("aba escondida ou janela sem foco não consulta o GitHub, e a volta do foco atualiza", async () => {
+    const app = desktop();
+    app.show("listed");
+    await opened(app);
+    await app.pass(30);
+    expect(app.calls.length).toBe(1);
+    app.show("visible");
+    app.focus(false);
+    await app.pass(30);
+    expect(app.calls.length).toBe(1);
+    app.focus(true);
+    await app.drain();
+    expect(app.calls.length).toBe(2);
+    app.focus(true);
+    await app.drain();
+    expect(app.calls.length).toBe(2);
+});
+
+test("resposta automática que chega depois do botão de atualizar é descartada", async () => {
+    const app = desktop();
+    app.show("visible");
+    await opened(app);
+    app.detail(approval);
+    const release = app.hold();
+    const late = app.pass(30);
+    await Promise.resolve();
+    drawn(app);
+    app.detail({});
+    app.rendered.findLast((node: any) => node.props?.key === "refresh").props.onPress();
+    await app.drain();
+    release();
+    await late;
+    expect(drawn(app)).not.toContain("Aprovado");
+});
+
+test("diff aberto não troca de lugar enquanto a pessoa lê", async () => {
+    const app = desktop();
+    app.show("visible");
+    app.comments([{ filename: "a.js", additions: 1, deletions: 0, patch: "@@ -0,0 +1 @@\n+a" }]);
+    await opened(app);
+    app.rendered.find((node: any) => node.kind === "tabs").props.onChange({ value: "files" });
+    await app.drain();
+    const file = () => {
+        drawn(app);
+        return app.rendered.find((node: any) => node.props?.key === "file-0")?.props;
+    };
+    file().onPress();
+    app.comments([]);
+    await app.pass(30);
+    expect(file().label).toBe("a.js");
+    file().onPress();
+    await app.pass(30);
+    expect(file()).toBeUndefined();
 });

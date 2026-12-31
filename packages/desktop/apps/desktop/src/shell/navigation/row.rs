@@ -363,7 +363,7 @@ fn render_session_row(
     // Read `PIN_DRAG` outside the row's `rune::memo` so the sidebar region subscribes to it; the
     // row's drag offset and lifted flag join `row_ver` so only rows whose place changes rebuild.
     let draggable = sr.pinned && thread_row && !sr.archived;
-    let dock_draggable = thread_row && !sr.pinned && !sr.archived && !selected;
+    let dock_draggable = thread_row && !sr.pinned && !sr.archived;
     let (drag_offset, drag_lifted) = if draggable {
         let drag = s.kernel.slots.get(&super::pin_drag::PIN_DRAG);
         (drag.offset(sr.uid()), drag.lifted(sr.uid()))

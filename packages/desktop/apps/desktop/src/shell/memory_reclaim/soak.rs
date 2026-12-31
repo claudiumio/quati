@@ -185,7 +185,7 @@ fn window_keeps_on_server(s: &App, server: &ServerKey, sid: &str) -> bool {
             o.id == sid || matches!(&o.from, Route::Session { server: srv, id } if same(srv) && id == sid)
         })
         || Tracked::untracked(&s.queue.starts).has_for(server, sid)
-        || crate::view::second_thread::docked_id_for(s, server) == Some(sid)
+        || crate::view::second_thread::docked_ids_for(s, server).any(|id| id == sid)
 }
 
 fn has_active_inbox_work(s: &App, server: &ServerKey, sid: &str) -> bool {

@@ -13,6 +13,12 @@ export const Percent = Schema.String.check(Schema.isPattern(/^([1-9]\d?(\.\d+)?)
 })
 export type Percent = typeof Percent.Type
 
+/** How compaction treats the conversation it discards. */
+export const Mode = Schema.Literals(["standard", "searchable"]).annotate({
+  identifier: "Config.Compaction.Mode",
+})
+export type Mode = typeof Mode.Type
+
 /** Below this the instructions, summary and recent messages alone could refill the context and compact on every step. */
 export const Limit = Schema.Int.check(Schema.isGreaterThanOrEqualTo(20_000)).annotate({
   identifier: "Config.Compaction.Limit",
@@ -25,6 +31,10 @@ export class Info extends Schema.Class<Info>("Config.Compaction")({
       "Write the summary in the background as the session nears automatic compaction, so it does not wait for one (default: true). A summary that is never used still costs tokens.",
   }),
   keep: Keep.pipe(optional),
+  mode: Mode.pipe(optional).annotate({
+    description:
+      'Compaction mode: "standard" summarizes and discards the excess; "searchable" (Compactação com memória pesquisável) also stores the discarded transcript in the local context index so the agent retrieves it by search. Opt-in; falls back to standard when the index is unavailable.',
+  }),
   limit: Limit.pipe(optional).annotate({
     description:
       "Context size, in tokens, at which automatic compaction runs, such as 300000. A model whose window is too small for it compacts at 70% full, or at `buffer` when set.",

@@ -5924,6 +5924,7 @@ export type ExperimentalConfigUpdateInput = {
   readonly experimental?:
     | {
         readonly mcp_apps?: boolean | null
+        readonly skill_lazy?: boolean | null
         readonly codemode?: boolean | null
         readonly full_codemode?: boolean | null
       }

@@ -43,6 +43,7 @@ function desktop() {
     const ctx = {
         GetService: (name: string) => services[name],
         CreateSignal: () => signal,
+        FocusChanged: signal,
         CreateEditor: () => ({ Changed: signal, Text: () => "", SetText() {} }),
         AddPanel: (spec: any) => contributions.panels.push(spec),
         AddSlot: (spec: any) => contributions.slots.push(spec),
