@@ -184,9 +184,13 @@ pub(crate) fn drafts_restore_stamp(s: &App) -> u64 {
     let (settings_open, slots) = (s.settings_open(), &s.kernel.slots);
     let r = slots.untracked(&crate::restore::RESTORE);
     let parked_ver = r.parked_drafts_version();
+    let open = match rune::Tracked::untracked(&s.route) {
+        Route::Draft(id) => Some(id.as_str()),
+        _ => None,
+    };
+    // The open draft is never listed, so its live composer never changes the sidebar.
     let read_live = settings_open
-        || matches!(rune::Tracked::untracked(&s.route), Route::Draft(_))
-        || r.shown.as_deref().is_some_and(|sh| sh.starts_with("draft_"));
+        || r.shown.as_deref().is_some_and(|sh| sh.starts_with("draft_") && open != Some(sh));
     let (live, mut composer_title) = if read_live {
         let attach = s.composer_ext.attach.queue_tracked();
         (
@@ -234,6 +238,9 @@ pub(crate) fn drafts_restore_stamp(s: &App) -> u64 {
         && composer_title.flatten().is_some();
     (parked_ver, settings_open, shown_session_draft).hash(&mut h);
     for t in rune::Tracked::untracked(&s.tabs).iter().filter(|t| t.is_draft()) {
+        if open == Some(t.id.as_str()) {
+            continue;
+        }
         let held = composer_holds_untracked(s, r, &t.id);
         let has_content = draft_has_content_with(s, r, &t.id, held, || {
             composer_title.get_or_insert_with(|| composer_first_line_hash(s)).is_some()
@@ -262,13 +269,24 @@ pub(crate) fn drafts_restore_stamp(s: &App) -> u64 {
     out
 }
 
-/// The Sidebar lists sessions, not tabs, so drafts get their own section (`inbox.tsx` `drafts`,
-/// opencode#65525): the open draft and every other draft tab still holding words, newest first.
+/// The Sidebar lists sessions, not tabs, so unsent drafts get their own section (`inbox.tsx`
+/// `drafts`, opencode#65525): every parked draft tab still holding words, newest first. The open
+/// draft never lists: a new session appears in the list only once its prompt is sent and it
+/// becomes a session, instead of showing an empty (then live-typed) draft row while composing.
 pub(crate) fn draft_ids(s: &App) -> Vec<String> {
+    let open = match &*s.route {
+        Route::Draft(id) => Some(id.as_str()),
+        _ => None,
+    };
     s.tabs
         .iter()
         .rev()
-        .filter(|t| t.is_draft() && s.tab_visible(t) && (matches!(&*s.route, Route::Draft(id) if *id == t.id) || draft_has_content_untracked(s, &t.id)))
+        .filter(|t| {
+            t.is_draft()
+                && s.tab_visible(t)
+                && open != Some(t.id.as_str())
+                && draft_has_content_untracked(s, &t.id)
+        })
         .map(|t| t.id.clone())
         .collect()
 }
