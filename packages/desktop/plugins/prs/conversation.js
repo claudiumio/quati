@@ -43,6 +43,7 @@ module.exports = function conversation(ctx, env) {
     const Layout = ctx.GetService("Layout");
     const Process = ctx.GetService("Process");
     const Images = ctx.GetService("Images");
+    const Theme = ctx.GetService("Theme");
     const Composer = ctx.GetService("Composer");
     const System = ctx.GetService("System");
     const Store = ctx.GetService("Store");
@@ -451,6 +452,8 @@ module.exports = function conversation(ctx, env) {
             search,
             changed,
             t: (key, variables) => I18n.T(key, variables),
+            // What every drawn row depends on besides its own content.
+            look: () => `${Theme.Current().id}:${Theme.IsDark()}:${I18n.Locale().id}`,
             linkedTo(pr) {
                 return followed(session)?.url === pr.url;
             },
@@ -484,6 +487,8 @@ module.exports = function conversation(ctx, env) {
                 changed.Fire();
             },
             images: Images,
+            // The answer's notes made ready to draw, kept with the tab: a view lasts one render.
+            kept: (tab.kept ??= {}),
             chat(pr) {
                 if (!current() || !Composer.Active() || Composer.Directory() !== session.directory) return;
                 Composer.InsertText(`\n${I18n.T("prompt")} ${pr.url}\n`);
