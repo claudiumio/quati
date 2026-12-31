@@ -2,7 +2,7 @@ export * as SkillTool from "./skill.js"
 
 import type { Context } from "@quati/plugin/effect/plugin"
 import type { SessionRequestMessage } from "@quati/plugin/effect/session"
-import { SystemPart, ToolFailure } from "@quati/ai/effect"
+import { Message, ToolFailure } from "@quati/ai/effect"
 import { Effect, Schema, Stream } from "effect"
 import { FSUtil } from "@quati/util/fs-util"
 import { isRecord } from "@quati/util/record"
@@ -49,9 +49,9 @@ export const Match = Schema.Struct({
 })
 export const LazyOutput = Schema.Union([Output, Schema.Struct({ matches: Schema.Array(Match) })])
 export const lazyDescription = [
-  "Find and load skills: This MUST be your first tool call on each new request from the user, even if you already know how to do the task; load a listed or suggested skill that may fit by its ID, otherwise search with a query.",
+  "Find and load skills: This MUST be your first tool call on each new request from the user, even if you already know how to do the task; load every listed or suggested skill that may fit by its ID (several may apply), otherwise search with a query.",
   `- id: loads that skill's instructions and resources into the conversation. It must be an available skill or one the user explicitly referenced. ${Skill.sharedNames}`,
-  `- query: returns up to ${SkillSearch.limit} skills with their descriptions, most relevant first, without loading any. Say what the request needs in English keywords, such as "review contract". If nothing fits, search again in the user's language.`,
+  `- query: returns up to ${SkillSearch.limit} skills with their descriptions, most relevant first, without loading any. Say what the request needs in English keywords, such as "review contract". If nothing fits, search again in the user's language. Load every match that fits by its ID.`,
   "Pass one of them, not both.",
 ].join("\n")
 
@@ -204,6 +204,13 @@ export const Plugin = {
       }
     })
 
+    const addHint = (messages: Array<SessionRequestMessage>, text: string) => {
+      const index = messages.findLastIndex((message) => message.role === "user")
+      const hint = Message.transient(text)
+      if (index === -1) messages.push(hint)
+      else messages.splice(index + 1, 0, hint)
+    }
+
     const hint = (skills: ReadonlyArray<Skill.Info & { description: string }>) =>
       [
         "Skills that may fit this new request (not loaded yet):",
@@ -253,14 +260,13 @@ export const Plugin = {
             Stream.runCollect,
           )
           if (available.length === 0) return
-          event.system.push(
-            SystemPart.make(
-              `No skill matched this new request automatically. If a skill might help, call tools.skill({ query }) in Code Mode with English keywords before starting. ${FIRST_CALL}`,
-            ),
+          addHint(
+            event.messages,
+            `No skill matched this new request automatically. If a skill might help, call tools.skill({ query }) in Code Mode with English keywords, then load every match that fits, before starting. ${FIRST_CALL}`,
           )
           return
         }
-        event.system.push(SystemPart.make(hint(matched)))
+        addHint(event.messages, hint(matched))
       }),
     )
 

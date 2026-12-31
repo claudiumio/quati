@@ -7,6 +7,7 @@ export { Host } from "psychoscript/effect"
 export {
   fromBytes,
   rankByText,
+  type RankByTextOptions,
   searchSignature,
   SnapshotError,
   SuspendError,
