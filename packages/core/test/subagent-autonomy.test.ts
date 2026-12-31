@@ -62,6 +62,11 @@ describe("SubagentAutonomy", () => {
         "paralelize a revisão",
         "split the work into smaller parts",
         "Use subagents, not the shell",
+        "use dois subagentes para revisar",
+        "crie subagentes para esta tarefa",
+        "rode dois agentes em paralelo",
+        "agentes em paralelo para esta tarefa",
+        "utilize subagentes para revisar",
       ])
         expect(SubagentAutonomy.explicitlyRequested(text)).toBe(true)
       for (const text of [
@@ -75,6 +80,10 @@ describe("SubagentAutonomy", () => {
         "What is a subagent?",
         "Use subagents? No, do it yourself",
         "Use subagents must not happen here",
+        "No need to use subagents for this",
+        "There is no reason to delegate this",
+        "não precisa usar subagentes",
+        "Explain what subagents are",
       ])
         expect(SubagentAutonomy.explicitlyRequested(text)).toBe(false)
     }),
