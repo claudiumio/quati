@@ -1,7 +1,10 @@
 //! Show on row's details and inline hover actions on pinned rows, which side tabs' pinned area
 //! draws in both sorts (`view/sidebar/pinned_area.rs`), so they match every other row.
 
+use std::hash::{Hash, Hasher};
+
 use quati_feature_settings::new_navigation::RowAction;
+use quati_kit::model::Project;
 use quati_kit::servers::ServerKey;
 use quati_ui::palette::Pal;
 use rune::{Color, El, col, el, row, text};
@@ -33,14 +36,26 @@ pub(crate) struct PinActions<'a> {
 
 /// One pinned row's details: its design under no project or server heading, what its second line
 /// shows, and the session facts needed by its Hide action when enabled in Recent.
-#[derive(Hash)]
 pub(crate) struct PinDetails<'a> {
     pub(crate) design: Design,
     pub(crate) age: Option<AgeBucket>,
-    pub(crate) project: &'a str,
+    pub(crate) project: Option<&'a Project>,
     pub(crate) server: Option<String>,
     pub(crate) activity: i64,
     pub(crate) hideable: bool,
+}
+
+impl Hash for PinDetails<'_> {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.design.hash(state);
+        self.age.hash(state);
+        self.project
+            .map(|pr| (pr.id.as_str(), pr.name.as_str(), pr.directory.as_str(), pr.icon.source(&pr.id), pr.icon.color.as_str()))
+            .hash(state);
+        self.server.hash(state);
+        self.activity.hash(state);
+        self.hideable.hash(state);
+    }
 }
 
 fn fade_for_actions(e: El, always_show: bool, hover_actions: bool) -> El {
@@ -58,7 +73,7 @@ impl<'a> PinDetails<'a> {
         s: &App,
         server: &ServerKey,
         id: &str,
-        project: Option<&'a str>,
+        project: Option<&'a Project>,
         recent: bool,
         has_hide: bool,
     ) -> Self {
@@ -74,7 +89,7 @@ impl<'a> PinDetails<'a> {
         Self {
             design,
             age: design.shows_time().then(|| AgeBucket::of(s.now_minute_ms(), activity)),
-            project: project.unwrap_or(""),
+            project,
             server: design.shows_server().then(|| crate::servers::registry::label_of(s, server)),
             activity: if wants_hide { activity } else { 0 },
             hideable: wants_hide && facts.is_some_and(|(_, archived)| !archived),
@@ -83,11 +98,13 @@ impl<'a> PinDetails<'a> {
 
     /// Lays out a pinned row `item` (its hint tile already in, when shortcuts show): the title
     /// over one metadata line as the list's rows (`navigation/row.rs`), the title up to two lines,
-    /// then project, pull request, age and status. Enabled `actions` pin over the metadata line's
-    /// end on hover or focus (or stay visible when `always_show`) without shifting layout.
+    /// then the project badge and name, pull request, age and status. Enabled `actions` pin over
+    /// the metadata line's end on hover or focus (or stay visible when `always_show`) without
+    /// shifting layout.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn lay_out(
         &self,
+        s: &App,
         p: &Pal,
         item: El,
         title: PinTitle<'_>,
@@ -166,7 +183,7 @@ impl<'a> PinDetails<'a> {
             .h(super::design::META_H)
             .gap(6.0)
             .center_y()
-            .children((!self.project.is_empty()).then(|| super::design::meta_text(self.project, meta)))
+            .children(self.project.map(|pr| super::design::project_mark(s, p, Some(pr), pr.name.as_str(), true)))
             .children(self.server.as_deref().map(|name| super::design::meta_text(name, meta)))
             .children(pull.map(|(e, _)| e))
             .child(el().key("space").grow(1.0).shrink().min_w(0.0).h(16.0))
