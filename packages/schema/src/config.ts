@@ -3,7 +3,7 @@ export * as Config from "./config.js"
 import { Schema } from "effect"
 import { ephemeral, inventory } from "./event.js"
 import { Permission } from "./permission.js"
-import { AbsolutePath, optional } from "./schema.js"
+import { AbsolutePath, PositiveInt, optional } from "./schema.js"
 import { ConfigAgent } from "./config/agent.js"
 import { ConfigMedia } from "./config/media.js"
 import { ConfigCompaction } from "./config/compaction.js"
@@ -138,6 +138,7 @@ export const Patch = Schema.Struct({
   agents: Schema.Record(Schema.NonEmptyString, AgentPatch).pipe(optional),
   subagents: Schema.Struct({
     autonomy: Schema.NullOr(ConfigSubagents.Autonomy).pipe(optional),
+    max_concurrent: Schema.NullOr(PositiveInt).pipe(optional),
   }).pipe(optional),
   compaction: Schema.Struct({
     limit: Schema.NullOr(ConfigCompaction.Limit).pipe(optional),

@@ -16,6 +16,7 @@ import { SessionSchema } from "../../session/schema.js"
 import { Subagent } from "../../session/subagent.js"
 import { SubagentAutonomy } from "../../session/subagent-autonomy.js"
 import { SubagentJob } from "../../session/subagent-job.js"
+import { SubagentLimit } from "../../session/subagent-limit.js"
 import { Flag } from "../../flag.js"
 
 export const name = "subagent"
@@ -223,6 +224,7 @@ export const Plugin = {
         tool.description = [
           tool.description,
           "",
+          `Up to ${yield* SubagentLimit.current(config)} subagents run at once per session; extra calls wait for a slot.`,
           "Available subagents:",
           ...available.map(
             (agent) =>

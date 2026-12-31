@@ -178,6 +178,7 @@ const harness = Effect.fnUntraced(function* (
         readonly denySkillIDs?: ReadonlyArray<string>
         readonly codeModeAgents?: boolean
         readonly autonomy?: "off" | "on-request" | "auto" | "always"
+        readonly maxConcurrent?: number
       },
 ) {
   const opts = typeof options === "number" ? { depth: options } : (options ?? {})
@@ -194,7 +195,14 @@ const harness = Effect.fnUntraced(function* (
           ...(opts.lazySkills === true ? { skill_lazy: true } : {}),
           ...(opts.autonomy === undefined ? {} : { subagent_autonomy: true }),
         },
-        ...(opts.autonomy === undefined ? {} : { subagents: { autonomy: opts.autonomy } }),
+        ...(opts.autonomy === undefined && opts.maxConcurrent === undefined
+          ? {}
+          : {
+              subagents: {
+                ...(opts.autonomy === undefined ? {} : { autonomy: opts.autonomy }),
+                ...(opts.maxConcurrent === undefined ? {} : { max_concurrent: opts.maxConcurrent }),
+              },
+            }),
       }),
     ),
   )
@@ -706,6 +714,34 @@ describe("agent()", () => {
       expect(JSON.stringify(parent.system)).toContain("await agent(")
       expect(JSON.stringify(child.system)).toContain("## llm() in Code Mode")
       expect(JSON.stringify(child.system)).not.toContain("await agent(")
+    }),
+  )
+
+  e2e.live("queues subagents past the per-parent concurrency limit", () =>
+    Effect.gen(function* () {
+      const h = yield* harness({ maxConcurrent: 1 })
+      const started = yield* Deferred.make<void>()
+      const release = yield* Deferred.make<void>()
+      const runFiber = yield* Effect.forkChild(
+        h.run(
+          `return await Promise.all([agent("A", { agent: "reviewer" }), agent("B", { agent: "reviewer" })])`,
+          {
+            reviewer: [
+              Stream.fromEffect(
+                Deferred.succeed(started, undefined).pipe(Effect.andThen(Deferred.await(release))),
+              ).pipe(Stream.flatMap(() => Stream.fromIterable(TestLLM.text("one", "one")))),
+              TestLLM.text("two", "two"),
+            ],
+          },
+        ),
+      )
+      yield* Deferred.await(started)
+      // Both calls started together; the second child must wait for the first to release its slot.
+      yield* Effect.sleep("50 millis")
+      expect((yield* h.llm.requests()).filter((request) => request.model.id === "reviewer")).toHaveLength(1)
+      yield* Deferred.succeed(release, undefined)
+      expect(JSON.parse(yield* Fiber.join(runFiber)).sort()).toEqual(["one", "two"])
+      expect((yield* h.llm.requests()).filter((request) => request.model.id === "reviewer")).toHaveLength(2)
     }),
   )
 

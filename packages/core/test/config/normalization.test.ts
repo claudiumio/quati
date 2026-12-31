@@ -892,6 +892,13 @@ describe("ConfigNormalize", () => {
     expect(invalid.diagnostics.map((item) => [item.kind, item.path])).toEqual([["invalid", ["subagents"]]])
   })
 
+  test("keeps a positive subagent max_concurrent and rejects zero", () => {
+    expect(normalized({ subagents: { max_concurrent: 6 } }).encoded.subagents).toEqual({ max_concurrent: 6 })
+    const invalid = normalized({ subagents: { max_concurrent: 0 } })
+    expect(invalid.encoded.subagents).toBeUndefined()
+    expect(invalid.diagnostics.map((item) => [item.kind, item.path])).toEqual([["invalid", ["subagents"]]])
+  })
+
   test("preserves explicit false, zero, empty list, and empty map presence", () => {
     const result = normalized({
       snapshot: false,

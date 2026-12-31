@@ -2992,7 +2992,7 @@ export type ConfigEntry =
             permissions?: PermissionRuleset
           }
         }
-        subagents?: { autonomy?: ConfigSubagentAutonomy }
+        subagents?: { autonomy?: ConfigSubagentAutonomy; max_concurrent?: number }
         snapshots?: boolean
         watcher?: { ignore?: Array<string> }
         formatter?:
@@ -5928,7 +5928,9 @@ export type ConfigShellsOutput = Array<ConfigShellOption>
 export type ExperimentalConfigUpdateInput = {
   readonly shell?: string | null | undefined
   readonly agents?: { readonly [x: string]: { readonly model?: string | null } } | undefined
-  readonly subagents?: { readonly autonomy?: ("off" | "on-request" | "auto" | "always") | null } | undefined
+  readonly subagents?:
+    | { readonly autonomy?: ("off" | "on-request" | "auto" | "always") | null; readonly max_concurrent?: number | null }
+    | undefined
   readonly compaction?: { readonly limit?: number | null } | undefined
   readonly experimental?:
     | {

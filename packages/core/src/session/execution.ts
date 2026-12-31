@@ -18,6 +18,7 @@ import { SessionRunCoordinator } from "./run-coordinator.js"
 import { SessionRunner } from "./runner/index.js"
 import { SessionSchema } from "./schema.js"
 import { SessionStore } from "./store.js"
+import { SubagentLimit } from "./subagent-limit.js"
 import { SessionSynthetic } from "./synthetic.js"
 import { toSessionError } from "./to-session-error.js"
 
@@ -205,7 +206,7 @@ export const layer = Layer.effect(
           }),
         )
         .pipe(Effect.orDie)
-    const drain = Effect.fnUntraced(function* (
+    const drainSession = Effect.fnUntraced(function* (
       sessionID: SessionSchema.ID,
       at: SessionRunner.Position,
     ): Effect.fn.Return<void, SessionRunner.RunError> {
@@ -237,9 +238,22 @@ export const layer = Layer.effect(
       )
       return yield* SessionRunner.DrainResult.$match(result, {
         Complete: () => Effect.void,
-        Moved: (result) => drain(sessionID, result.at),
-        Reloaded: (result) => drain(sessionID, result.at),
+        Moved: (result) => drainSession(sessionID, result.at),
+        Reloaded: (result) => drainSession(sessionID, result.at),
       })
+    })
+    // A delegated child holds one of its parent's subagent slots for the whole drain, so a wide fan-out
+    // queues instead of running every child session at once. Forks and automation runs are not subagents.
+    const drain = Effect.fnUntraced(function* (
+      sessionID: SessionSchema.ID,
+      at: SessionRunner.Position,
+    ): Effect.fn.Return<void, SessionRunner.RunError> {
+      const session = yield* store.get(sessionID)
+      if (!session) return yield* drainSession(sessionID, at)
+      const parentID = SubagentLimit.slotParent(session)
+      if (parentID === undefined) return yield* drainSession(sessionID, at)
+      const limit = yield* SubagentLimit.forSession(instances, session)
+      return yield* SubagentLimit.withSlot(parentID, limit, drainSession(sessionID, at))
     })
     const coordinator = yield* SessionRunCoordinator.make<SessionSchema.ID, SessionRunner.RunError, InterruptReason>({
       doorbell: {
