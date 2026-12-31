@@ -1,6 +1,6 @@
 //! The `@` popover's rows for a query, as Desktop's `contextList` builds them
-//! (`composer/editor/interaction.ts:290-334`) over `composer/model.ts`'s sources: references and
-//! subagents (`context`, `:226-259`; the skills are in the `/` list), sessions (`searchSessions`, `:360-407`), the files open in
+//! (`composer/editor/interaction.ts:290-334`) over `composer/model.ts`'s sources: references
+//! and subagents (`context`, `:226-259`; skills are in the `/` list), sessions (`searchSessions`, `:360-407`), the files open in
 //! the session's side tabs (`recent`, `:87-92`) and the server's file search (`searchContextFiles`,
 //! `:408-415`). fuzzysort filters the first two and the open files by their label; sessions and
 //! searched files are already matched and keep their order after them (`skipFilter`); then the rows
@@ -119,11 +119,11 @@ struct ItemsKey {
 fn group(item: &Item) -> u8 {
     match item.kind {
         Kind::Attachment => 0,
-        Kind::Agent => 1,
-        Kind::Session => 2,
-        Kind::Reference => 3,
-        Kind::File if item.recent => 4,
-        Kind::File => 5,
+        Kind::Agent => 2,
+        Kind::Session => 3,
+        Kind::Reference => 4,
+        Kind::File if item.recent => 6,
+        Kind::File => 7,
     }
 }
 

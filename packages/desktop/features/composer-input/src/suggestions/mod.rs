@@ -278,7 +278,7 @@ fn apply_suggestion(host: &mut dyn SuggestionsHost, effect: Effect, tx: &mut Tx)
             let pick = match &host.suggest().state {
                 Popover::History { .. } => history_index(&id).map(Pick::History),
                 Popover::Context(_) => Some(Pick::Mention(id)),
-                Popover::CommandInline(_) | Popover::CommandMenu(_) | Popover::SkillInline(_) => Some(Pick::Command(id)),
+                Popover::CommandInline(_) | Popover::CommandMenu(_) => Some(Pick::Command(id)),
                 Popover::Directory { .. } => Some(Pick::Directory { path: id, complete }),
                 Popover::Closed | Popover::Browsing { .. } => None,
             };
@@ -302,7 +302,7 @@ fn apply_suggestion(host: &mut dyn SuggestionsHost, effect: Effect, tx: &mut Tx)
 pub fn suggestion_ids(host: &dyn SuggestionsHost) -> Vec<String> {
     match &host.suggest().state {
         Popover::Context(list) => host.mention_suggestion_ids(&list.query),
-        Popover::CommandInline(_) | Popover::CommandMenu(_) | Popover::SkillInline(_) => host.slash_suggestion_ids(),
+        Popover::CommandInline(_) | Popover::CommandMenu(_) => host.slash_suggestion_ids(),
         Popover::Directory { list, .. } if !host.directory_stale(&list.query) => host.directory_suggestion_ids(&list.query),
         Popover::History { list, .. } => history_ids(host, &list.query),
         Popover::Closed | Popover::Browsing { .. } | Popover::Directory { .. } => Vec::new(),
@@ -410,11 +410,15 @@ impl SmallStr {
     }
 }
 
+/// The open `/` list is for a `/` inside the text, where no command goes.
+pub fn skills_only(state: &Popover, composer: &TextEdit) -> bool {
+    matches!(state, Popover::CommandInline(_)) && !composer.text.starts_with('/')
+}
+
 /// The composer's text changed by typing (`input.changed`).
 pub fn suggest_input(host: &mut dyn SuggestionsHost, tx: &mut Tx) {
     let is_context_open = matches!(host.suggest().state, Popover::Context(_));
-    let shell = host.shell_mode();
-    let (context_match, command, directory, skill) = {
+    let (context_match, command, directory) = {
         let composer = host.composer();
         let caret = composer.text.floor_char_boundary(composer.range().1.min(composer.text.len()));
         let before = &composer.text[..caret];
@@ -427,18 +431,17 @@ pub fn suggest_input(host: &mut dyn SuggestionsHost, tx: &mut Tx) {
             } else {
                 (Some(rest), None)
             }
+        } else if !host.shell_mode() {
+            (crate::slash::skill_trigger(composer).map(|(_, q)| q), None)
         } else {
             (None, None)
         };
-        let skill = crate::slash::skill_trigger(before)
-            .filter(|(at, _)| !shell && !composer.pills().any(|(r, _)| r.start <= *at && *at < r.end))
-            .map(|(_, q)| q);
         let (closed, open) = if is_context_open {
             (None, context_match)
         } else {
             (context_match, None)
         };
-        let ev = Event::Input { context: closed, context_open: open, command, directory, skill };
+        let ev = Event::Input { context: closed, context_open: open, command, directory };
         if machine::is_noop(&host.suggest().state, &ev) {
             return;
         }
@@ -446,7 +449,6 @@ pub fn suggest_input(host: &mut dyn SuggestionsHost, tx: &mut Tx) {
             context_match.map(SmallStr::new),
             command.map(SmallStr::new),
             directory.map(|(c, q)| (SmallStr::new(c), SmallStr::new(q))),
-            skill.map(SmallStr::new),
         )
     };
     // The `/` list offers the commands a plugin enables.
@@ -465,7 +467,6 @@ pub fn suggest_input(host: &mut dyn SuggestionsHost, tx: &mut Tx) {
             context_open: open,
             command: command.as_ref().map(SmallStr::as_str),
             directory: directory.as_ref().map(|(c, q)| (c.as_str(), q.as_str())),
-            skill: skill.as_ref().map(SmallStr::as_str),
         },
         tx,
     );
@@ -489,7 +490,6 @@ enum ListIdentity {
     Context(SmallStr),
     CommandInline(SmallStr),
     CommandMenu(SmallStr),
-    SkillInline(SmallStr),
     Directory { command: SmallStr, query: SmallStr, stale: bool },
     History(SmallStr),
 }
@@ -500,7 +500,6 @@ impl ListIdentity {
             Popover::Context(list) => Some(Self::Context(SmallStr::new(&list.query))),
             Popover::CommandInline(list) => Some(Self::CommandInline(SmallStr::new(&list.query))),
             Popover::CommandMenu(list) => Some(Self::CommandMenu(SmallStr::new(&list.query))),
-            Popover::SkillInline(list) => Some(Self::SkillInline(SmallStr::new(&list.query))),
             Popover::Directory { command, list } => Some(Self::Directory {
                 command: SmallStr::new(command),
                 query: SmallStr::new(&list.query),
@@ -516,7 +515,6 @@ impl ListIdentity {
             (Self::Context(q), Popover::Context(list))
             | (Self::CommandInline(q), Popover::CommandInline(list))
             | (Self::CommandMenu(q), Popover::CommandMenu(list))
-            | (Self::SkillInline(q), Popover::SkillInline(list))
             | (Self::History(q), Popover::History { list, .. }) => q.as_str() == list.query.as_str(),
             (Self::Directory { command, query, stale }, Popover::Directory { command: c, list }) => {
                 command.as_str() == c.as_str()
@@ -533,8 +531,8 @@ impl ListIdentity {
 /// dirty the host's `Tracked` suggestion slot.
 pub fn suggest_key(host: &mut dyn SuggestionsHost, ev: &KeyEvent, tx: &mut Tx) -> bool {
     let state = &host.suggest().state;
-    // With no skill to offer nothing shows, and a `/` inside the text is only text: its keys are the draft's.
-    if !state.is_open() || (state.skills_only() && state.active().is_none()) {
+    // A `/` inside the text that finds no skill shows nothing, so its keys are the draft's.
+    if !state.is_open() || (state.active().is_none() && skills_only(state, host.composer())) {
         return false;
     }
     let key = keys(ev, tx);
@@ -660,7 +658,7 @@ pub fn suggest_mode(host: &mut dyn SuggestionsHost) {
         || (!shell
             && matches!(
                 state,
-                Popover::Context(_) | Popover::CommandInline(_) | Popover::CommandMenu(_) | Popover::SkillInline(_) | Popover::Directory { .. }
+                Popover::Context(_) | Popover::CommandInline(_) | Popover::CommandMenu(_) | Popover::Directory { .. }
             ))
     {
         return;

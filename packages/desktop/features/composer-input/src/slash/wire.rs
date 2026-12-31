@@ -11,13 +11,10 @@ use std::borrow::Borrow;
 use std::hash::{Hash, Hasher};
 use std::time::Duration;
 
-use quati_kit::client::Server;
-use quati_kit::integration::location_query;
 use quati_kit::json::__serde::de::{Deserialize, Deserializer, MapAccess, SeqAccess, Visitor};
 use quati_kit::json::lenient::{
     KeyStr, StrictIgnored, StrictLenientString, lenient_arms, strict_drain_map, strict_drain_seq,
 };
-use quati_kit::model::SkillInfo;
 use quati_kit::servers::ServerKey;
 use rune::Chord;
 use serde_json::Value;
@@ -26,22 +23,7 @@ use super::{Command, Item};
 use crate::suggestions::popover::data_list;
 
 /// Matches `Server::get`'s default 15-second read timeout (`quati-kit/src/client.rs`).
-const COMMANDS_TIMEOUT: Duration = Duration::from_secs(15);
-
-fn at(route: &str, dir: &str) -> String {
-    format!("{route}{}", location_query((!dir.is_empty()).then_some(dir)))
-}
-
-pub(super) async fn fetch_commands(server: Server, dir: String) -> Option<Vec<Command>> {
-    server.get_json_within_with(&at("/api/command", &dir), COMMANDS_TIMEOUT, parse_commands_bytes).await.ok()
-}
-
-/// `/api/skill` answers 503 until the server's plugins load, which `get_ready` waits out.
-pub(super) async fn fetch_skills(server: Server, dir: String) -> Option<Vec<SkillInfo>> {
-    let mut skills = server.get_ready_json_with(&at("/api/skill", &dir), SkillInfo::parse_skills_bytes).await.ok()?;
-    skills.retain(|s| !s.id.is_empty());
-    Some(skills)
-}
+pub(super) const COMMANDS_TIMEOUT: Duration = Duration::from_secs(15);
 
 /// `/api/command`'s `{ data: [{ name, description }] }`, or the fixture's list.
 pub fn commands(v: &Value) -> Vec<Command> {
@@ -57,7 +39,7 @@ pub fn commands(v: &Value) -> Vec<Command> {
 
 /// Streams `(name, description)` entries from `/api/command` response bytes without allocating a
 /// `serde_json::Value` DOM or retaining `"template"` / `"hints"` payloads.
-fn parse_commands_bytes(bytes: &[u8]) -> Result<Vec<Command>, String> {
+pub(super) fn parse_commands_bytes(bytes: &[u8]) -> Result<Vec<Command>, String> {
     quati_kit::json::from_slice::<WireCommandsEnvelope>(bytes)
         .map(|env| env.0)
         .map_err(|e| e.to_string())
@@ -213,15 +195,6 @@ pub(super) fn commands_bytes(list: &[Command], cap: usize) -> usize {
             acc.saturating_add(c.name.capacity())
                 .saturating_add(c.description.capacity())
         }))
-}
-
-pub(super) fn skills_bytes(list: &[SkillInfo], cap: usize) -> usize {
-    list.iter().fold(cap.saturating_mul(size_of::<SkillInfo>()), |acc, s| {
-        acc.saturating_add(s.id.capacity())
-            .saturating_add(s.name.capacity())
-            .saturating_add(s.description.capacity())
-            .saturating_add(s.path.capacity())
-    })
 }
 
 pub(super) fn projection_bytes(list: &[Item], arena: &quati_search::SearchArena) -> usize {

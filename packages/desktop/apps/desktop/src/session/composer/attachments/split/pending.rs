@@ -346,9 +346,7 @@ pub(super) fn detect_input_trigger(s: &App, tracked: bool) -> Option<InputTrigge
         return Some(InputTrigger::Context);
     }
     let Some(rest) = text.strip_prefix('/') else {
-        return crate::slash::skill_trigger(before)
-            .is_some_and(|(at, _)| !shell_mode(s, tracked) && !composer.pills().any(|(r, _)| r.start <= at && at < r.end))
-            .then_some(InputTrigger::Slash);
+        return (!shell_mode(s, tracked) && crate::slash::skill_trigger(composer).is_some()).then_some(InputTrigger::Slash);
     };
     match rest.find(char::is_whitespace) {
         None => Some(InputTrigger::Slash),
