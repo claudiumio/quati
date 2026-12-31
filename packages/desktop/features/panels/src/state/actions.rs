@@ -128,7 +128,7 @@ fn view_session(host: &dyn PanelsHost, strip: &str) -> String {
 /// the strip its page shows now, once, after the root's own, so an update loses no tab. True
 /// when it had any.
 pub fn adopt_child_strip(host: &mut dyn PanelsHost, child: &str) -> bool {
-    let root = host.panel_root(child).to_owned();
+    let root = host.panel_strip(child).to_owned();
     if root == child || host.side().sessions.get(child).is_none_or(|own| own.tab_state.tabs.all.is_empty()) {
         return false;
     }

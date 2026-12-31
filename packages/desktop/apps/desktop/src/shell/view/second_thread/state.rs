@@ -132,6 +132,8 @@ pub(crate) struct DockLive {
     version: StdCell<Option<u64>>,
     /// A card pressed where the press carries no `Tx`; the next poll opens its thread.
     pressed: RefCell<Option<ThreadRef>>,
+    /// Whether the split's shared side strip was last synced with the grid.
+    split_strip: StdCell<bool>,
 }
 
 pub(super) fn can_dock(s: &App) -> bool {
@@ -171,6 +173,29 @@ pub(crate) fn shown_on_server(s: &App, win_id: &str, server: &ServerKey) -> Vec<
         }
     }
     shown
+}
+
+/// Whether the grid is split, so every visible thread shares one side panel strip.
+pub(crate) fn split_strip(s: &App) -> bool {
+    s.kernel.slots.try_untracked(&DOCK).is_some_and(|grid| grid.is_split())
+}
+
+/// Whether `sid` is a thread the split grid shows, or a child sharing its root's strip.
+pub(crate) fn grid_shows(s: &App, sid: &str) -> bool {
+    let Some(grid) = s.kernel.slots.try_untracked(&DOCK) else { return false };
+    if !grid.is_split() {
+        return false;
+    }
+    let root = s.panel_root(sid);
+    let active = match &*rune::Tracked::untracked(&s.route) {
+        Route::Session { id, .. } => Some(id.as_str()),
+        _ => None,
+    };
+    if active.is_some_and(|active| s.panel_root(active) == root) {
+        return true;
+    }
+    grid.threads()
+        .any(|thread| thread.id.as_str() == sid || s.panel_root(&thread.id) == root)
 }
 
 pub(super) fn routed(s: &App) -> Option<ThreadRef> {
@@ -450,8 +475,24 @@ fn docked_version(s: &App, grid: &Grid) -> u64 {
     h.finish()
 }
 
+/// Shares the side strip while the grid is split and gives it back when the split ends.
+fn sync_split_strip(s: &mut App, changed: &mut bool) {
+    let split = s.kernel.slots.untracked(&DOCK).is_split();
+    let was_split = s.kernel.slots.untracked(&DOCK_LIVE).split_strip.replace(split);
+    if split == was_split {
+        return;
+    }
+    if split {
+        crate::panels::share_side_strip(s);
+    } else {
+        crate::panels::unshare_side_strip(s);
+    }
+    *changed = true;
+}
+
 pub(crate) fn poll(s: &mut App, tx: &mut Tx) -> bool {
     let mut changed = false;
+    sync_split_strip(s, &mut changed);
     let pressed = s.kernel.slots.untracked(&DOCK_LIVE).pressed.take();
     if let Some(thread) = pressed {
         focus(s, &thread, tx);
@@ -472,6 +513,7 @@ pub(crate) fn poll(s: &mut App, tx: &mut Tx) -> bool {
             changed = true;
         }
     }
+    sync_split_strip(s, &mut changed);
     if let Some(active) = routed(s) {
         let live = s.kernel.slots.untracked(&DOCK_LIVE);
         if live.active.borrow().as_ref() != Some(&active) {

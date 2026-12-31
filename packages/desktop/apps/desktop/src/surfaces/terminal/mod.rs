@@ -371,7 +371,7 @@ impl TerminalSurfaceHost for App {
             .slots
             .get(&crate::panels::SIDE)
             .sessions
-            .get(self.panel_root(sid))
+            .get(self.panel_strip(sid))
             .is_some_and(|st| st.tab_state.tabs.all.iter().any(|k| k.starts_with("terminal:")))
     }
 
@@ -380,7 +380,7 @@ impl TerminalSurfaceHost for App {
         let laid_w = side.laid_w.get();
         let in_bottom = session_id
             .filter(|sid| !sid.is_empty())
-            .map(|sid| self.panel_root(sid))
+            .map(|sid| self.panel_strip(sid))
             .or_else(|| self.panel_session_id())
             .and_then(|sid| side.sessions.get(sid))
             .and_then(|st| {

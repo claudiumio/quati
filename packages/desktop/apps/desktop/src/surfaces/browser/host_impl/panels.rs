@@ -439,7 +439,7 @@ pub(super) fn find_missing_strip_browser_tabs(
         let stored = side.sessions.get(sid).map(|st| &st.tab_state.tabs.all);
         let any_missing = browser.session_tabs.iter().any(|((owner_srv, owner_sid), ids)| {
             owner_srv == route_srv
-                && app.panel_root(owner_sid) == sid
+                && app.panel_strip(owner_sid) == sid
                 && ids.iter().any(|&id| {
                     !browser.closing_tabs.contains(&id)
                         && browser.host.tab(id).is_some()
@@ -465,7 +465,7 @@ pub(super) fn find_missing_strip_browser_tabs(
     let mut owners: Vec<(&str, &[u64])> = browser
         .session_tabs
         .iter()
-        .filter(|((owner_srv, owner_sid), _)| owner_srv == route_srv && app.panel_root(owner_sid) == sid)
+        .filter(|((owner_srv, owner_sid), _)| owner_srv == route_srv && app.panel_strip(owner_sid) == sid)
         .map(|((_, owner_sid), ids)| (owner_sid.as_str(), ids.as_slice()))
         .collect();
     owners.sort_unstable_by_key(|(owner_sid, _)| *owner_sid);
@@ -610,7 +610,7 @@ pub(super) fn strip_session_for_browser_tab(
         return Some(hint.to_owned());
     }
     let root_cow = if *owner_srv == *crate::servers::runtime::active(app) {
-        std::borrow::Cow::Borrowed(app.panel_root(owner_sid))
+        std::borrow::Cow::Borrowed(app.panel_strip(owner_sid))
     } else {
         crate::session_state::tab_root_of(app, owner_srv, owner_sid)
     };

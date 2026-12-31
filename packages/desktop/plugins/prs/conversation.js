@@ -208,7 +208,12 @@ module.exports = function conversation(ctx, env) {
         if (!focused) return;
         const session = Sessions.Routed();
         for (const tab of tabs.values()) {
-            if (tab.sessionId === session?.id) pane(tab, session).refresh(force);
+            if (tab.tab === HOME) {
+                if (tab.sessionId !== session?.id) continue;
+            } else if (session && findPR(session.id, tab.tab) !== tab) {
+                continue;
+            }
+            pane(tab, session).refresh(force);
         }
         scheduleTabRefresh();
     }
@@ -239,7 +244,29 @@ module.exports = function conversation(ctx, env) {
         if (dropped) changed.Fire();
     }
 
+    // A pull request's tab is shared by the strip that shows it: find its state among the
+    // sessions that opened it, preferring what is visible on the page and then the most recent.
+    function findPR(sessionId, tab) {
+        const candidates = [];
+        for (const held of tabs.values()) {
+            if (held.tab === tab) candidates.push(held);
+        }
+        if (!candidates.length) return null;
+        const visible = candidates.filter((held) => Layout.PanelState(tab, held.sessionId) === "visible");
+        const pool = visible.length ? visible : candidates;
+        const own = pool.find((held) => held.sessionId === sessionId);
+        return own || pool.reduce((a, b) => ((b.at || 0) > (a.at || 0) ? b : a));
+    }
+
     function record(sessionId, directory, tab) {
+        if (tab !== HOME) {
+            const found = findPR(sessionId, tab);
+            if (found) {
+                tabs.delete(found.key);
+                tabs.set(found.key, found);
+                return found;
+            }
+        }
         const key = `${sessionId}\n${tab}`;
         const held = tabs.get(key);
         if (held && held.directory === directory) {
@@ -366,7 +393,14 @@ module.exports = function conversation(ctx, env) {
     function openPRTab(session, pr) {
         if (!localSession(session) || pr == null || pr.number == null) return;
         const tab = prTab(pr.number);
-        remember(record(session.id, session.directory, tab), pr);
+        const held = record(session.id, session.directory, tab);
+        const before = held.ref?.url;
+        remember(held, pr);
+        // A tab started over for another repository belongs to the session that opened it.
+        if (!before || (pr.url && before !== pr.url)) {
+            held.sessionId = session.id;
+            held.directory = session.directory;
+        }
         // The list is the panel's home. It is added only when it is missing: once it is in the
         // strip it stays quiet in the background instead of being opened again.
         if (Layout.PanelState("main", session.id) === "closed") {
@@ -384,10 +418,14 @@ module.exports = function conversation(ctx, env) {
         openPRTab(session, known ? { ...known, number: target.number } : target);
     }
 
-    // One tab's view: its route, its data and its own actions.
+    // One tab's view: its route, its data and its own actions. A pull request's tab keeps the
+    // folder it was read in; the list and the actions (link, chat) follow the focused thread.
     function pane(tab, session) {
         const client = require("./client");
-        const current = () => routed(session.id, session.directory);
+        const home = tab.tab === HOME;
+        const focusedSession = () => Sessions.Routed();
+        const directory = home ? session.directory : tab.directory;
+        const current = () => home ? routed(session.id, session.directory) : env.ligado.Get() && !!tab.directory && tabs.get(tab.key) === tab;
         function open(route) {
             if (!current()) return;
             tab.diff = null;
@@ -401,7 +439,7 @@ module.exports = function conversation(ctx, env) {
             task.defer(async () => {
                 if (tab.state !== request || !current()) return;
                 try {
-                    const data = await client.load(Process, session.directory, route, (bytes) => { request.bytes = bytes; });
+                    const data = await client.load(Process, directory, route, (bytes) => { request.bytes = bytes; });
                     if (tab.state !== request) return;
                     tab.state = client.step(tab.state, { type: "loaded", request, data });
                     if (route.pr && route.tab === "summary") remember(tab, client.reference(data));
@@ -424,7 +462,8 @@ module.exports = function conversation(ctx, env) {
         // push down the lines being read, so a reader further down gets it on the way back up.
         function refresh(force) {
             // A collapsed panel still draws its tab, so being drawn does not mean being seen.
-            if (!focused || Layout.PanelState(tab.tab, tab.sessionId) !== "visible") return;
+            const stateSession = home ? session.id : (session?.id ?? tab.sessionId);
+            if (!focused || Layout.PanelState(tab.tab, stateSession) !== "visible") return;
             if (!current() || !refreshable() || tab.refreshing) return;
             if (!force && Date.now() - tab.at < TAB_TTL_MS) return;
             const route = tab.state.route;
@@ -432,7 +471,7 @@ module.exports = function conversation(ctx, env) {
             tab.refreshing = request;
             tab.at = Date.now();
             task.defer(async () => {
-                const data = await client.load(Process, session.directory, route, (bytes) => { request.bytes = bytes; }).catch(() => null);
+                const data = await client.load(Process, directory, route, (bytes) => { request.bytes = bytes; }).catch(() => null);
                 // Opening another route or reloading by hand drops this answer.
                 if (tab.refreshing !== request) return;
                 tab.refreshing = null;
@@ -447,29 +486,35 @@ module.exports = function conversation(ctx, env) {
         }
         const view = {
             client,
-            id: session.id,
-            directory: session.directory,
+            id: home ? session.id : tab.tab,
+            directory,
             search,
             changed,
             t: (key, variables) => I18n.T(key, variables),
             // What every drawn row depends on besides its own content.
             look: () => `${Theme.Current().id}:${Theme.IsDark()}:${I18n.Locale().id}`,
+            linked() {
+                const now = focusedSession();
+                return now ? followed(now) : null;
+            },
             linkedTo(pr) {
-                return followed(session)?.url === pr.url;
+                return view.linked()?.url === pr.url;
             },
             link(pr) {
-                if (!current()) return;
-                linked.Set(session.id, { pr: client.reference(pr), directory: session.directory });
+                const now = focusedSession();
+                if (!localSession(now) || !current()) return;
+                linked.Set(now.id, { pr: client.reference(pr), directory: now.directory });
                 changed.Fire();
             },
             unlink() {
-                if (!current()) return;
-                linked.Set(session.id, { pr: null });
+                const now = focusedSession();
+                if (!localSession(now) || !current()) return;
+                linked.Set(now.id, { pr: null });
                 changed.Fire();
             },
             openPR(pr) {
-                if (!current()) return;
-                openPRTab(session, pr);
+                const now = focusedSession();
+                if (now && current()) openPRTab(now, pr);
             },
             open,
             refresh,
@@ -490,7 +535,8 @@ module.exports = function conversation(ctx, env) {
             // The answer's notes made ready to draw, kept with the tab: a view lasts one render.
             kept: (tab.kept ??= {}),
             chat(pr) {
-                if (!current() || !Composer.Active() || Composer.Directory() !== session.directory) return;
+                const now = focusedSession();
+                if (!localSession(now) || !Composer.Active() || Composer.Directory() !== now.directory) return;
                 Composer.InsertText(`\n${I18n.T("prompt")} ${pr.url}\n`);
                 Composer.Focus();
             },
@@ -525,7 +571,7 @@ module.exports = function conversation(ctx, env) {
                 }
                 const number = tabNumber(tab);
                 if (number == null) continue;
-                const ref = tabs.get(`${sessionId}\n${tab}`)?.ref;
+                const ref = findPR(sessionId, tab)?.ref;
                 out.push({
                     instance: tab,
                     // The strip measures this one while another tab is selected.
@@ -540,41 +586,54 @@ module.exports = function conversation(ctx, env) {
             const tab = props.instance || HOME;
             const number = tabNumber(tab);
             if (number == null) return require("./panel").label(null, null, I18n.T("panelTitle"));
-            const ref = tabs.get(`${props.sessionId}\n${tab}`)?.ref;
+            const ref = findPR(props.sessionId, tab)?.ref;
             return require("./panel").label(ref, number, ref?.title || "", props.active, I18n.T);
         },
         render(view, props) {
             const ui = require("@quati/ui");
             changed.Version();
             const session = Sessions.Routed();
-            if (!localSession(session)) return ui.text(I18n.T("local"), { pad: 16, wrap: true });
+            const tab = props.instance || HOME;
+            if (tab !== HOME && tabNumber(tab) == null) return null;
             if (!env.ligado.Get()) return ui.col({ pad: 16, gap: 12 }, [
                 ui.text(I18n.T("convite"), { wrap: true }),
                 ui.button({ text: I18n.T("ligar"), onPress: () => env.liga(true) }),
             ]);
-            // The session carries its current folder; the panel was opened with the old one when
-            // it moved.
-            if (!routed(props.sessionId, session.directory)) return null;
-            const tab = props.instance || HOME;
-            if (tab !== HOME && tabNumber(tab) == null) return null;
-            const held = record(session.id, session.directory, tab);
             if (tab === HOME) {
+                if (!localSession(session)) return ui.text(I18n.T("local"), { pad: 16, wrap: true });
+                // The session carries its current folder; the panel was opened with the old one when
+                // it moved.
+                if (!routed(props.sessionId, session.directory)) return null;
+                const held = record(session.id, session.directory, tab);
                 // The filter belongs to the session whose list shows.
                 if (querySession !== session.id) {
                     querySession = session.id;
                     if (search.Text() !== held.query) search.SetText(held.query);
                 }
                 held.query = search.Text();
+                const surface = pane(held, session);
+                ensure(held, surface);
+                surface.refresh(false);
+                scheduleTabRefresh();
+                return require("./panel").render(surface, Composer.Active(), props.width, head(session).pr);
             }
+            const held = record(session?.id ?? props.sessionId ?? "", session?.directory ?? "", tab);
+            if (!held.directory && session?.directory) held.directory = session.directory;
+            if (!held.directory) return ui.text(I18n.T("local"), { pad: 16, wrap: true });
             const surface = pane(held, session);
             ensure(held, surface);
             surface.refresh(false);
             scheduleTabRefresh();
-            const branchPr = tab === HOME ? head(session).pr : null;
-            return require("./panel").render(surface, Composer.Active(), props.width, branchPr);
+            return require("./panel").render(surface, Composer.Active(), props.width, null);
         },
         onClose(props) {
-            tabs.delete(`${props.sessionId}\n${props.instance || HOME}`);
+            const tab = props.instance || HOME;
+            if (tab === HOME) {
+                tabs.delete(`${props.sessionId}\n${HOME}`);
+            } else {
+                const held = findPR(props.sessionId, tab);
+                if (held) tabs.delete(held.key);
+            }
             changed.Fire();
         },
     });

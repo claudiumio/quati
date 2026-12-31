@@ -367,7 +367,7 @@ mod native {
         /// family owns it: what the pane's own chrome acts on.
         pub fn shown_browser_tab_for_session(&self, sid: &str) -> Option<u64> {
             let active = crate::servers::runtime::active(self);
-            self.strip_browser_tab(self.panel_root(sid))
+            self.strip_browser_tab(self.panel_strip(sid))
                 .filter(|&id| self.browser_tab_owner(id).is_some_and(|(srv, _)| *srv == *active))
         }
 
@@ -411,7 +411,7 @@ mod native {
             if *srv != *crate::servers::runtime::active(self) {
                 return;
             }
-            let sid = self.panel_root(owner).to_owned();
+            let sid = self.panel_strip(owner).to_owned();
             let key = panel_key(PLUGIN, &id.to_string());
             let side = self.kernel.slots.get_mut(&crate::panels::SIDE);
             let Some(st) = side.sessions.get(&sid) else { return };

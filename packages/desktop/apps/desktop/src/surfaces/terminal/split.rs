@@ -696,7 +696,7 @@ pub(crate) fn ime_terminal(s: &mut App, ime: &Ime) -> bool { ready_module(s).is_
 #[inline]
 pub(crate) fn workspace_key_for_session(s: &App, sid: &str) -> String {
     let base = match &*s.source { crate::Source::Live { server, .. } => server.base.as_str(), crate::Source::Fixture => "fixture" };
-    format!("{base}\0{}", s.panel_root(sid))
+    format!("{base}\0{}", s.panel_strip(sid))
 }
 #[inline]
 pub(crate) fn terminal_focus(s: &App) -> Option<(String, String)> { ready_module(s).and_then(|m| (m.terminal_focus)(s)) }

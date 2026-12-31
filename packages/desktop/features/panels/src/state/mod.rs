@@ -573,7 +573,7 @@ pub fn session_side_open(host: &dyn PanelsHost, session: &str) -> bool {
     if host.shared_side_panel() {
         return host.side().shared_open.unwrap_or(false);
     }
-    host.side().sessions.get(host.panel_root(session)).is_some_and(|st| st.visibility.open())
+    host.side().sessions.get(host.panel_strip(session)).is_some_and(|st| st.visibility.open())
 }
 
 /// The routed session's side region is open, shown or folded away by a narrow window.
@@ -612,13 +612,14 @@ pub fn panes_shown(host: &dyn PanelsHost) -> (bool, bool) {
     (side_open(host), bottom)
 }
 
-/// A session's side state: a child session's is its root's (`PanelsHost::panel_root`).
+/// A session's side state: a child session's is its root's (`PanelsHost::panel_root`), and
+/// every thread of the split grid shares one strip (`PanelsHost::panel_strip`).
 pub fn session_side<'a>(host: &'a dyn PanelsHost, session_id: &str) -> Option<&'a SessionSideState> {
-    host.side().sessions.get(host.panel_root(session_id))
+    host.side().sessions.get(host.panel_strip(session_id))
 }
 
 pub fn session_side_mut<'a>(host: &'a mut dyn PanelsHost, session_id: &str) -> &'a mut SessionSideState {
-    let session_id = host.panel_root(session_id).to_owned();
+    let session_id = host.panel_strip(session_id).to_owned();
     host.side_mut().sessions.entry(session_id).or_default()
 }
 
@@ -659,7 +660,7 @@ pub fn tab_state(host: &dyn PanelsHost, session: &str, key: &str) -> u64 {
     if !host.side_tab_on_active_server(key) {
         return 0;
     }
-    let root = host.panel_root(session);
+    let root = host.panel_strip(session);
     let Some(st) = host.side().sessions.get(root) else { return 0 };
     let tabs = &st.tab_state.tabs;
     if !tabs.all.iter().any(|k| k == key) {

@@ -399,7 +399,7 @@ fn step_resize_drag_dyn(
             };
             let prev = {
                 let Some(sid) = host.panel_session_id() else { return StepOutcome::Unchanged };
-                let root = host.panel_root(sid);
+                let root = host.panel_strip(sid);
                 let live_drag = &host.side().live_drag;
                 let current = live_drag.get(axis, root).unwrap_or(stored);
                 if current.map(f32::to_bits) == Some(mapped.to_bits()) {
@@ -448,7 +448,7 @@ fn step_resize_drag_dyn(
                 Some(SplitDragEffect::Cancel { .. }) => (stored.map(f32::to_bits) != was.map(f32::to_bits))
                     .then(|| {
                         host.panel_session_id()
-                            .map(|sid| host.panel_root(sid).to_owned())
+                            .map(|sid| host.panel_strip(sid).to_owned())
                             .or_else(|| pending.map(|(k, _)| k))
                             .map(|root| (root, was))
                     })

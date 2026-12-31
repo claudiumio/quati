@@ -21,8 +21,8 @@ enum PlaceMode {
 /// reveals and wakes its pane, notifies its provider, and updates the narrow-screen view.
 fn activate_placed_tab(host: &mut dyn PanelsHost, session_id: &str, key: &str, mode: PlaceMode) {
     if !host.side_tab_on_active_server(key) { return; }
-    // A child session's tabs are its root's (`PanelsHost::panel_root`).
-    let strip = host.panel_root(session_id).to_owned();
+    // A child session's tabs are its root's, and a split grid's threads share one strip.
+    let strip = host.panel_strip(session_id).to_owned();
     let session_id = strip.as_str();
     let plugin = split_panel_key(key).map(|(pl, _)| pl);
     if let Some(pl) = plugin {

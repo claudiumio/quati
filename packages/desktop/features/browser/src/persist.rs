@@ -178,9 +178,9 @@ mod native {
         let mut count = 0usize;
         for (owner_srv, owner_sid, ids) in owners {
             let root_cow = if owner_srv == active_srv {
-                std::borrow::Cow::Borrowed(app.panel_root(owner_sid))
+                std::borrow::Cow::Borrowed(app.panel_strip(owner_sid))
             } else {
-                app.tab_root_of( owner_srv, owner_sid)
+                app.tab_root_of(owner_srv, owner_sid)
             };
             let root = root_cow.as_ref();
             for &tab_id in ids {

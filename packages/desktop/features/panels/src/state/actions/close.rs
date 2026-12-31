@@ -25,7 +25,7 @@ pub fn close_side_tab(host: &mut dyn PanelsHost, key: &str, tx: &mut Tx) {
     close_side_tab_for_session(host, &sid, key, true, tx);
 }
 
-/// Closes `key` in `sid`'s strip (resolved through `PanelsHost::panel_root`). When
+/// Closes `key` in `sid`'s strip (resolved through `PanelsHost::panel_strip`). When
 /// `is_foreground` is false (or `sid` is not the active strip), keeps foreground menus,
 /// `shared_open`, closing animation, visibility callbacks, and focus untouched.
 pub fn close_side_tab_for_session(
@@ -36,11 +36,12 @@ pub fn close_side_tab_for_session(
     tx: &mut Tx,
 ) {
     if !host.side_tab_on_active_server(key) { return; }
-    let sid = host.panel_root(sid).to_owned();
+    let root = host.panel_root(sid).to_owned();
+    let sid = host.panel_strip(sid).to_owned();
     let is_foreground = is_foreground && host.panel_session_id() == Some(sid.as_str());
     let was = if is_foreground { panes_shown(host) } else { (false, false) };
     // The tab's panel hears of the session it drew for.
-    let view = if is_foreground { view_session(host, &sid) } else { sid.clone() };
+    let view = if is_foreground { view_session(host, &sid) } else { root };
     let resolve = |host: &dyn PanelsHost| -> Option<Rc<ResolvedRegion>> {
         if is_foreground {
             resolve_side_region(host)

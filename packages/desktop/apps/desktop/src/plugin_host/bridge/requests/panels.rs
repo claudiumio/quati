@@ -53,7 +53,7 @@ pub(super) fn append_panel_in_background(
     target_pane: Option<crate::panels::SessionPane>,
     preview: bool,
 ) {
-    let root = app.panel_root(sid).to_owned();
+    let root = app.panel_strip(sid).to_owned();
     let default_pane = target_pane.or_else(|| {
         crate::panels::split_panel_key(key)
             .and_then(|(pl, _)| crate::panels::all_panels(app).into_iter().find(|p| p.plugin == pl))

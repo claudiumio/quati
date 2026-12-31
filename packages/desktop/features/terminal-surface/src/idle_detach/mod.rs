@@ -249,7 +249,7 @@ pub(crate) fn active_workspace_key_ref(host: &dyn TerminalSurfaceHost) -> Option
     }
     let sid = host.active_session_id()?;
     let srv = ops::server_id_str(host);
-    let root = host.panel_root(sid);
+    let root = host.panel_strip(sid);
     pane.workspaces
         .keys()
         .find(|k| k.split_once('\0') == Some((srv, root)))

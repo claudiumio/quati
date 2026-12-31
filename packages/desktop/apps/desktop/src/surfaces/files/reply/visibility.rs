@@ -48,7 +48,7 @@ fn classify_visibility_surfaces(app: &App) -> VisibilitySurfaces {
     }
     let side = app.kernel.slots.try_untracked(&crate::panels::SIDE);
     let stored = side
-        .and_then(|s| s.sessions.get(app.panel_root(view_sid)))
+        .and_then(|s| s.sessions.get(app.panel_strip(view_sid)))
         .map(|st| &st.tab_state.tabs);
     let has_file_tabs = stored.is_some_and(|s| s.all.iter().any(|k| k.starts_with("file:")));
     if all_list && !has_file_tabs {

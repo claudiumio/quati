@@ -100,7 +100,7 @@ pub(super) fn open_agent_tab(
         *server == *crate::servers::runtime::active(app),
     );
     let strip = if on_active {
-        App::panel_root(app, sid).to_owned()
+        App::panel_strip(app, sid).to_owned()
     } else {
         crate::session_state::tab_root_of(app, server, sid).into_owned()
     };
@@ -111,7 +111,7 @@ pub(super) fn open_agent_tab(
     let id = if keep_keyboard { app.keeping_keyboard(open) } else { open(app) };
     if on_active
         && App::active_session_id(app)
-            .is_some_and(|active| App::panel_root(app, active) == strip)
+            .is_some_and(|active| App::panel_strip(app, active) == strip)
         && !rune::Tracked::untracked(&app.plugins)
             .running()
             .any(|(_, p)| p.manifest.id == PLUGIN)
@@ -155,7 +155,7 @@ pub(super) fn close_silent_strip_tab(
     let active_panel =
         on_active.then(|| App::panel_session_id(app).map(str::to_owned)).flatten();
     let root = if on_active {
-        App::panel_root(app, sid).to_owned()
+        App::panel_strip(app, sid).to_owned()
     } else {
         crate::session_state::tab_root_of(app, server, sid).into_owned()
     };

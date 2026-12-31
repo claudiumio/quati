@@ -29,6 +29,10 @@ function desktop() {
     let held: Promise<void> | null = null;
     let enabled = true;
     const session = { id: "s1", serverId: "local", directory: "/project", projectId: "p1" };
+    const sessions = new Map<string, any>([["s1", session]]);
+    let routed = session;
+    let branchName = "main";
+    let listItems: any[] = [];
     const routedChanged = signal();
     const ligado = {
         Get: () => enabled,
@@ -56,21 +60,28 @@ function desktop() {
     let imageStatus = "loaded";
     let locale = "br";
     const rendered: any[] = [];
+    const requests: Array<{ program: string; args: string[]; cwd?: string }> = [];
+    let composerActive = false;
+    let composerDirectory = "/project";
+    let composerText = "";
+    let composerFocused = false;
     const services: Record<string, any> = {
         App: { Platform: "macos" },
         I18n: { T: (key: string, variables?: any) => (key.startsWith("time.") ? `${key} ${variables?.count}` : key), Locale: () => ({ id: locale }) },
         Theme: { Current: () => ({ id: "quati" }), IsDark: () => false },
         Store: { Value: () => ligado, SessionValue: () => linked },
-        Sessions: { Routed: () => session, Get: () => session, Changed: signal(), RoutedChanged: routedChanged },
+        Sessions: { Routed: () => routed, Get: (id: string) => sessions.get(id) ?? null, Changed: signal(), RoutedChanged: routedChanged },
         Server: { IsLocal: () => true },
         Layout: {
             OpenPanel: (id: string, options: any) => opened.push([id, options?.instance ?? null, options?.background === true]),
             PanelState: () => panelState,
         },
         Process: {
-            RunAsync: async ({ program, args }: { program: string; args: string[] }) => {
-                if (program === "git") return { ok: true, stdout: "main" };
+            RunAsync: async ({ program, args, cwd }: { program: string; args: string[]; cwd?: string }) => {
+                requests.push({ program, args, cwd });
+                if (program === "git") return { ok: true, stdout: branchName };
                 if (failure) return { ok: false, stderr: failure };
+                if (args[0] === "pr" && args[1] === "list") return { ok: true, stdout: JSON.stringify(listItems) };
                 if (args[0] === "api" && args[1] === "graphql") {
                     return {
                         ok: true,
@@ -98,7 +109,12 @@ function desktop() {
                 return answer;
             },
         },
-        Composer: { Active: () => false },
+        Composer: {
+            Active: () => composerActive,
+            Directory: () => composerDirectory,
+            InsertText: (text: string) => { composerText += text; },
+            Focus: () => { composerFocused = true; },
+        },
         System: { OpenExternal() {} },
         Images: {
             Load: (src: string) => src,
@@ -219,17 +235,43 @@ function desktop() {
             await this.drain();
         },
         header() {
-            contributions.slots.find((slot: any) => slot.id === "pull").render({}, { sessionId: "s1", directory: "/project", compact: false });
+            contributions.slots.find((slot: any) => slot.id === "pull").render({}, { sessionId: routed.id, directory: routed.directory, compact: false });
         },
         move(directory: string) {
             session.directory = directory;
             routedChanged.Fire();
         },
+        session(id: string, directory: string) {
+            const added = { id, serverId: "local", directory, projectId: "p1" };
+            sessions.set(id, added);
+            return added;
+        },
+        focusSession(id: string) {
+            routed = sessions.get(id) ?? routed;
+            routedChanged.Fire();
+        },
+        branch(name: string) {
+            branchName = name;
+        },
+        listItems(items: any[]) {
+            listItems = items;
+        },
+        composer(active: boolean, directory: string) {
+            composerActive = active;
+            composerDirectory = directory;
+        },
+        inserted() {
+            return composerText;
+        },
+        composerFocused() {
+            return composerFocused;
+        },
+        requests,
         render(instance: string) {
-            panel.render({}, { sessionId: "s1", instance, directory: "/project", width: 480 });
+            panel.render({}, { sessionId: routed.id, instance, directory: routed.directory, width: 480 });
         },
         list() {
-            return panel.list("s1", ["main", "pr-42"]).map((tab: any) => [tab.instance, tab.title]);
+            return panel.list(routed.id, ["main", "pr-42"]).map((tab: any) => [tab.instance, tab.title]);
         },
         async drain() {
             while (jobs.length > 0) {
@@ -649,4 +691,63 @@ test("diff aberto não troca de lugar enquanto a pessoa lê", async () => {
     file().onPress();
     await app.pass(30);
     expect(file()).toBeUndefined();
+});
+
+test("aba de PR carrega do repositório onde foi aberta e continua independente do foco", async () => {
+    const app = desktop();
+    app.session("s2", "/project-b");
+    app.links[0].open({ href: "https://github.com/acme/a/pull/42" });
+    app.focusSession("s2");
+    app.requests.length = 0;
+    app.render("pr-42");
+    await app.drain();
+    const loaded = app.requests.filter((r) => r.program === "gh" && r.args[0] === "pr" && r.args[1] === "view");
+    expect(loaded.map((r) => r.cwd)).toEqual(["/project"]);
+    expect(app.list()).toEqual([["main", "panelTitle"], ["pr-42", "#42 PR do repositório a"]]);
+    app.focusSession("s1");
+    expect(app.list()).toEqual([["main", "panelTitle"], ["pr-42", "#42 PR do repositório a"]]);
+});
+
+test("enviar o PR para o chat usa o composer da thread focada", async () => {
+    const app = desktop();
+    app.session("s2", "/project-b");
+    app.links[0].open({ href: "https://github.com/acme/a/pull/42" });
+    app.render("pr-42");
+    await app.drain();
+    app.focusSession("s2");
+    app.composer(true, "/project-b");
+    app.rendered.length = 0;
+    app.render("pr-42");
+    const chat = app.rendered.find((node: any) => node.props?.key === "chat");
+    expect(chat).toBeDefined();
+    chat.props.onPress();
+    expect(app.inserted()).toContain("https://github.com/acme/a/pull/42");
+    expect(app.composerFocused()).toBe(true);
+});
+
+test("a lista marca como atual o PR vinculado da thread focada", async () => {
+    const app = desktop();
+    app.session("s2", "/project-b");
+    app.branch("release");
+    app.listItems([
+        { number: 42, title: "Vinculado", url: "https://github.com/acme/a/pull/42", state: "OPEN", isDraft: false, isCrossRepository: false, headRefName: "feature", baseRefName: "main", author: { login: "ana" } },
+        { number: 43, title: "Do branch", url: "https://github.com/acme/a/pull/43", state: "OPEN", isDraft: false, isCrossRepository: false, headRefName: "main", baseRefName: "main", author: { login: "bia" } },
+    ]);
+    app.linked.Set("s2", { pr: { number: 42, title: "Vinculado", url: "https://github.com/acme/a/pull/42", state: "OPEN" }, directory: "/project-b" });
+    app.focusSession("s2");
+    app.render("main");
+    await app.drain();
+    app.rendered.length = 0;
+    app.render("main");
+    const fill = (n: number) => app.rendered.find((node: any) => node.kind === "row" && node.props?.key === `pr-${n}`)?.props.fill;
+    expect(fill(42)).toBe("accent-subtle");
+    expect(fill(43)).toBeUndefined();
+    app.focusSession("s1");
+    app.rendered.length = 0;
+    app.render("main");
+    await app.drain();
+    app.rendered.length = 0;
+    app.render("main");
+    expect(fill(42)).toBeUndefined();
+    expect(fill(43)).toBeUndefined();
 });

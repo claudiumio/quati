@@ -132,7 +132,7 @@ pub(super) fn static_strip_key(app: &App) -> u64 {
     (
         crate::servers::runtime::active(app),
         active,
-        active.map(|id| app.panel_root(id)),
+        active.map(|id| app.panel_strip(id)),
         matches!(Tracked::untracked(&app.source), crate::Source::Live { .. })
             && active.is_some_and(|id| app.session_directory(id).is_none_or(str::is_empty)),
         structural_version(app),

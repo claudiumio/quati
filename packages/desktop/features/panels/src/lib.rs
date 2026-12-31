@@ -54,6 +54,9 @@ pub use tabs::{ClosedSideTab, SessionTabState, SessionTabs, panel_key, split_pan
 /// Namespace of the built-in terminal plugin (`terminal:{pty id}`).
 pub const TERMINAL_PLUGIN: &str = "terminal";
 
+/// Strip key shared by every thread of the split grid while it is split.
+pub const SPLIT_STRIP: &str = "@split";
+
 /// Desktop's `terminal` icon (`additional-icons.ts`): a prompt in a box.
 pub static TERMINAL_ICON: Icon = Icon {
     name: "terminal-tab",

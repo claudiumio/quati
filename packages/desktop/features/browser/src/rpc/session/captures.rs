@@ -416,7 +416,7 @@ fn is_protected_session(
     sid: &str,
 ) -> bool {
     if srv == active_server {
-        active_root == Some(app.panel_root(sid))
+        active_root == Some(app.panel_strip(sid))
             || app.session_busy(sid)
             || app.subtree_busy(sid)
     } else {
@@ -527,7 +527,7 @@ pub fn trim_cold_captures(app: &mut dyn BrowserRpcHost) {
     let _ = app.browser_untracked().host.release_inactive_cpu_frames();
     let _ = crate::rpc::idle_prune::prune_on_rest(app);
     let active_server = app.active_server().clone();
-    let active_root = app.active_session_id().map(|sid| app.panel_root(sid).to_owned());
+    let active_root = app.active_session_id().map(|sid| app.panel_strip(sid).to_owned());
     let (needs_capture_trim, needs_diag_trim) = {
         let app_ref: &dyn BrowserRpcHost = app;
         let st = app_ref.rpc_untracked();

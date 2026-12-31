@@ -76,7 +76,7 @@ pub fn terminal_waker(host: &dyn TerminalSurfaceHost) -> Waker {
 /// (`packages/gui-plugins/src/terminal/model.ts` `load`), which on a subagent's page drops the
 /// root's terminal tabs from the shared strip: not copied.
 pub fn terminal_workspace_key_for_session(host: &dyn TerminalSurfaceHost, session_id: &str) -> String {
-    workspace_key(server_id_str(host), host.panel_root(session_id))
+    workspace_key(server_id_str(host), host.panel_strip(session_id))
 }
 
 pub fn active_terminal_workspace_key(host: &dyn TerminalSurfaceHost) -> Option<String> {

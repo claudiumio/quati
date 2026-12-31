@@ -83,8 +83,9 @@ pub fn resolve_side_region(host: &dyn PanelsHost) -> Option<Rc<ResolvedRegion>> 
 }
 
 fn resolve_side_region_now(host: &dyn PanelsHost) -> Option<ResolvedRegion> {
-    // The strip is the root's; its panels list and draw for the routed session, as Desktop's
-    // `layout.tabs(panelKey)` beside `panelInput(view)` (`session-layout.ts`, `panels.tsx`).
+    // The strip is the root's (or the split grid's shared strip); its panels list and draw for the
+    // routed session, as Desktop's `layout.tabs(panelKey)` beside `panelInput(view)`
+    // (`session-layout.ts`, `panels.tsx`).
     let session_id = host.panel_session_id()?.to_owned();
     let view_session = host.active_session_id()?.to_owned();
     Some(resolve_side_region_for(host, session_id, view_session, true))
@@ -238,5 +239,74 @@ pub(super) fn resolve_side_region_for(
         active_pane,
         wide,
         launchers,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use rune_knobs::Knobs;
+
+    use super::*;
+    use crate::host::PanelsHost;
+    use crate::tabs::{SessionTabState, SessionTabs};
+    use crate::{PanelRegistration, PanelTabDesc, SPLIT_STRIP};
+    use crate::state::SessionSideState;
+
+    struct Host {
+        side: SideState,
+        knobs: Knobs,
+        view: &'static str,
+        dir: &'static str,
+    }
+
+    impl quati_kernel::AppEnv for Host {
+        fn active_session_id(&self) -> Option<&str> { Some(self.view) }
+        fn panel_strip<'a>(&'a self, _sid: &'a str) -> &'a str { SPLIT_STRIP }
+    }
+
+    impl PanelsHost for Host {
+        fn side(&self) -> &SideState { &self.side }
+        fn side_mut(&mut self) -> &mut SideState { &mut self.side }
+        fn session_directory(&self, sid: &str) -> Option<&str> { (sid == self.view).then_some(self.dir) }
+        fn knobs(&self) -> &Knobs { &self.knobs }
+        fn panel_providers(&self) -> Vec<PanelRegistration> {
+            vec![PanelRegistration::new("review", 10, SessionPane::Side, false)]
+        }
+        fn panel_list(&self, ctx: &PanelSessionCtx<'_>) -> Vec<PanelTabDesc> {
+            vec![PanelTabDesc::new("changes", format!("Changes {}", ctx.session_id))]
+        }
+    }
+
+    fn split_host(view: &'static str, dir: &'static str) -> Host {
+        let mut side = SideState::default();
+        side.sessions.insert(
+            SPLIT_STRIP.to_owned(),
+            SessionSideState {
+                tab_state: SessionTabState {
+                    tabs: SessionTabs {
+                        active: Some("review:changes".into()),
+                        all: vec!["review:changes".into()],
+                        ..Default::default()
+                    },
+                    preview: None,
+                },
+                ..Default::default()
+            },
+        );
+        Host { side, knobs: Knobs::default(), view, dir }
+    }
+
+    #[test]
+    fn split_strip_keeps_its_tabs_while_content_follows_the_focused_session() {
+        for (view, dir) in [("ses_a", "/work/a"), ("ses_b", "/work/b")] {
+            let host = split_host(view, dir);
+            let region = resolve_side_region(&host).expect("resolved region");
+            assert_eq!(region.session_id, SPLIT_STRIP);
+            assert_eq!(region.view_session, view);
+            assert_eq!(region.directory, dir);
+            assert_eq!(region.strip.iter().map(|e| e.key.as_str()).collect::<Vec<_>>(), ["review:changes"]);
+            assert_eq!(region.strip[0].tab.title, format!("Changes {view}"));
+            assert_eq!(region.active.as_deref(), Some("review:changes"));
+        }
     }
 }

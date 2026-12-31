@@ -273,7 +273,7 @@ impl svc_bindings::layout::Service for LayoutHost {
                 return Ok(Vec::new().into());
             }
             let sid = session_id.as_deref().or(app.active_session_id()).unwrap_or_default().to_owned();
-            let root = app.panel_root(&sid);
+            let root = app.panel_strip(&sid);
             let list: Vec<String> = app
                 .kernel
                 .slots
@@ -390,7 +390,7 @@ impl svc_bindings::layout::Service for LayoutHost {
                 .slots
                 .get(&crate::panels::SIDE)
                 .sessions
-                .get(app.panel_root(session))
+                .get(app.panel_strip(session))
                 .is_some_and(|st| st.visibility.open());
             Ok(open)
         })

@@ -59,7 +59,7 @@ impl Grid {
         self.columns.iter().flatten()
     }
 
-    pub(super) fn is_split(&self) -> bool {
+    pub(crate) fn is_split(&self) -> bool {
         self.cells().nth(1).is_some()
     }
 

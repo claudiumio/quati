@@ -4,12 +4,14 @@ mod dispatch;
 mod fast_keys;
 mod focus;
 mod root_cache;
+mod split_strip;
 mod tabs_stamp;
 pub(crate) use focus::{
     blur_side_focus, disarm_close_guard, hydrate_reopened_split_review, on_window_press,
     sync_main_focus,
 };
 pub(crate) use root_cache::{PANEL_ROOT_CACHE, trim_panel_root_cache};
+pub(crate) use split_strip::{share_side_strip, unshare_side_strip};
 
 pub use quati_feature_panels::*;
 
@@ -25,8 +27,6 @@ use session_view::palette::Pal;
 use crate::{App, Route};
 
 pub(crate) static SIDE: Slot<SideState> = Slot::new();
-
-
 
 /// Untracked O(1) verification that `App::poll_plugins`'s cached `watched_stamp` still equals
 /// `expected` (covering projects, review state, server links, sessions, permissions, theme, etc.)
@@ -399,9 +399,24 @@ impl App {
 
     /// The session whose side panel strip the routed session shows: its root's when a tab holds
     /// that root, so a subagent's page shows its parent's tabs and a tab picked there is the
-    /// parent's too (official `session-layout.ts` `panelKey`, opencode#65957).
+    /// parent's too (official `session-layout.ts` `panelKey`, opencode#65957); while the grid is
+    /// split, every visible thread shares one strip.
     pub fn panel_session_id(&self) -> Option<&str> {
-        self.active_session_id().map(|id| self.panel_root(id))
+        self.active_session_id().map(|id| self.panel_strip(id))
+    }
+
+    /// The strip key `sid`'s side panel is kept under: the split grid's shared strip while it
+    /// is split, else its root session.
+    pub fn panel_strip<'a>(&'a self, sid: &'a str) -> &'a str {
+        if sid == SPLIT_STRIP {
+            return SPLIT_STRIP;
+        }
+        if crate::view::second_thread::split_strip(self)
+            && crate::view::second_thread::grid_shows(self, sid)
+        {
+            return SPLIT_STRIP;
+        }
+        self.panel_root(sid)
     }
 
     /// [`Self::panel_session_id`] for session `sid` of the server the window works against

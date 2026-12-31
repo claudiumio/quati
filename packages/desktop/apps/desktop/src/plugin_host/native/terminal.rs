@@ -235,7 +235,7 @@ fn workspace_for_session<'a>(
         crate::Source::Live { server, .. } => server.base.as_str(),
         crate::Source::Fixture => "fixture",
     };
-    let root = app.panel_root(session);
+    let root = app.panel_strip(session);
     let key_len = server_base.len().checked_add(1)?.checked_add(root.len())?;
     workspaces.iter().find_map(|(k, ws)| {
         (k.len() == key_len
