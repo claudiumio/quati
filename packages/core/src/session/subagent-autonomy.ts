@@ -35,8 +35,6 @@ Default to delegating: split the work into smaller parts and use subagents for s
 const guidance = (autonomy: ConfigSubagents.Autonomy) => (autonomy === "on-request" ? ON_REQUEST : ALWAYS)
 
 const REQUEST_SOURCE = [
-  String.raw`\bsub-?agents?\b`,
-  String.raw`\bsubagentes?\b`,
   String.raw`\bdelegat(?:e|es|ed|ing|ion)\b`,
   String.raw`\bdeleg(?:ar|ue|a|am|ando|ação|acao)\b`,
   String.raw`\b(?:spawn|start|use|run|launch|create|invoke)\s+(?:an?\s+|some\s+|multiple\s+)?(?:sub)?agents?\b`,
@@ -47,19 +45,24 @@ const REQUEST_SOURCE = [
 ].join("|")
 const NEGATION = /\b(?:não|nao|never|without|sem|not|dont|don'?t)\b/i
 const NO_BEFORE = /\bno\s*$/i
+// A trailing clause can negate the request too: "Use subagents? No, do it yourself" or "Use subagents must not...".
+const NEGATION_AFTER = /^(?:\s*[?.!,;:—–-]\s*(?:no|não|nao|never|don'?t|dont)\b|\s+(?:must|should|may|can|will)\s+not\b)/i
 
 const REQUEST_PATTERN = new RegExp(REQUEST_SOURCE, "gi")
 
 /**
- * Whether a user message explicitly asks for subagent delegation. Deterministic keyword check for the on-request
- * gate: subagent/subagente, delegate/delegar, explicit agent spawning, and parallel work requests; matches negated
- * just before them do not count.
+ * Whether a user message explicitly asks for subagent delegation. Deterministic fast path for the on-request gate:
+ * an affirmative delegation verb (delegate/delegar, spawn/use/run agents, parallel work); bare mentions such as
+ * "Explain what a subagent is" or "Subagents must not be used" are not requests and fall through to classification.
+ * Matches negated just before or directly after them do not count.
  */
 export function explicitlyRequested(text: string) {
   for (const match of text.matchAll(REQUEST_PATTERN)) {
     const index = match.index ?? 0
+    const end = index + match[0].length
     const before = text.slice(Math.max(0, index - 32), index)
     if (NEGATION.test(before) || NO_BEFORE.test(before)) continue
+    if (NEGATION_AFTER.test(text.slice(end, end + 32))) continue
     return true
   }
   return false
@@ -73,7 +76,7 @@ export const delegationQuestion: Generate.DecisionQuestion = {
     "The user explicitly asks the assistant to delegate work to subagents or to use agents in parallel. Asking for the task itself without mentioning delegation is false.",
   criteria: {
     true: "The user asks for subagents, delegation, or parallel agents, in any language.",
-    false: "The user gives a task without asking for delegation, or tells the assistant not to delegate.",
+    false: "The user gives a task without asking for delegation, asks about subagents without requesting delegation, or tells the assistant not to delegate.",
   },
 }
 

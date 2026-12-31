@@ -459,6 +459,39 @@ describe("SubagentTool", () => {
     ),
   )
 
+  onRequestIt.live("asks for permission when the user only mentions subagents without requesting delegation", () =>
+    tmpdirScoped().pipe(
+      Effect.flatMap((dir) =>
+        Effect.gen(function* () {
+          decisionCalls.length = 0
+          decisionHandler = () => Effect.succeed(decisionResult(0.2))
+          const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
+          const sessions = yield* Session.Service
+          const parent = yield* sessions.create({ location, model: parentModel })
+          yield* withSubagent(parent.location)
+          yield* deliverUser(parent.id, "Subagents must not be used; do this yourself")
+          const locations = yield* LocationServiceMap.Service
+          const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(parent.location)))
+          const permission = yield* Permission.Service.pipe(Effect.provide(locations.get(parent.location)))
+          const asked = yield* askedRequest
+
+          const fiber = yield* executeTool(registry, subagentCall(parent.id, "call-bare-mention")).pipe(
+            Effect.forkChild,
+          )
+          const request = yield* Deferred.await(asked)
+          expect(request).toMatchObject({ action: "subagent", resources: ["reviewer"] })
+          yield* permission.reply({ requestID: request.id, reply: "reject", message: "Do it yourself" })
+          expect(yield* Fiber.join(fiber)).toEqual({
+            status: "error",
+            error: { type: "permission.rejected", message: "Do it yourself" },
+          })
+          expect((yield* sessions.list({ parentID: parent.id })).data).toHaveLength(0)
+          expect(decisionCalls.length).toBe(1)
+        }),
+      ),
+    ),
+  )
+
   const deliverUser = (sessionID: Session.ID, text: string) =>
     Effect.gen(function* () {
       const sessions = yield* Session.Service
