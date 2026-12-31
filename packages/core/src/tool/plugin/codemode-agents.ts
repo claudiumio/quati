@@ -29,6 +29,7 @@ import type { SessionMessage } from "../../session/message.js"
 import { SessionSchema } from "../../session/schema.js"
 import { SessionMessageTable } from "../../session/sql.js"
 import { Subagent } from "../../session/subagent.js"
+import { SubagentAutonomy } from "../../session/subagent-autonomy.js"
 import { SubagentCompletion } from "../../session/subagent-completion.js"
 import { SubagentDepth } from "../../session/subagent-depth.js"
 import { SubagentJob } from "../../session/subagent-job.js"
@@ -86,7 +87,7 @@ export const Plugin = {
     const subagents = yield* SubagentJob.Service
     const repl = yield* CodeModeRepl.Service
     const pluginScope = yield* Effect.scope
-    const subagentDeps: Subagent.Deps = { sessions, agents, config, permission, models, jobs, subagents }
+    const subagentDeps: Subagent.Deps = { sessions, agents, config, permission, models, jobs, subagents, flags }
 
     const expectedOutput = (sessionID: SessionSchema.ID) =>
       sessions.get(sessionID).pipe(
@@ -157,6 +158,7 @@ export const Plugin = {
       Effect.gen(function* () {
         const tool = event.tools.execute
         if (tool === undefined) return
+        if ((yield* SubagentAutonomy.current(config, flags)) === "off") return
         const selected = yield* agents.resolve(event.agent)
         if (!selected) return
         const session = yield* sessions.get(event.sessionID).pipe(Effect.orElseSucceed(() => undefined))

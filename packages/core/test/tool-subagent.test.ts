@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { Context, Deferred, Effect, Exit, Fiber, Layer, Schema, Scope, Stream } from "effect"
+import { Context, Deferred, Effect, Exit, Fiber, Layer, Queue, Schema, Scope, Stream } from "effect"
 import { AIError, StreamEvent } from "@quati/ai/effect"
 import { ChatCompletions } from "@quati/ai/apis"
 import { TestLLM } from "@quati/ai/testing"
@@ -14,6 +14,9 @@ import { Database } from "@quati/core/database/database"
 import { Bus } from "@quati/core/bus"
 import { Flag } from "@quati/core/flag"
 import { Config } from "@quati/core/config"
+import { Document, Info } from "@quati/schema/config"
+import { ConfigExperimental } from "@quati/schema/config/experimental"
+import { ConfigSubagents } from "@quati/schema/config/subagents"
 import { Location } from "@quati/core/location"
 import { Model } from "@quati/core/model"
 import { Provider } from "@quati/core/provider"
@@ -38,6 +41,8 @@ import { PluginSupervisor } from "@quati/core/plugin/supervisor"
 import { Permission } from "@quati/core/permission"
 import { SubagentTool } from "@quati/core/tool/plugin/subagent"
 import { Tool } from "@quati/core/tool"
+import type { Generate } from "@quati/schema/generate"
+import { host } from "./plugin/host"
 import { tmpdirScoped } from "./fixture/tmpdir"
 import { tempGlobalLayer } from "./fixture/global"
 import { offlineModels } from "./fixture/models"
@@ -118,16 +123,48 @@ const executionNode = makeGlobalNode({
   deps: [Bus.node, Database.node, SessionStore.node],
 })
 
+type DecisionHandler = (input: Generate.DecisionRequest) => Effect.Effect<Generate.DecisionResult, unknown>
+let decisionHandler: DecisionHandler = () => Effect.die("unused experimental.generate.decisions")
+const decisionCalls: Generate.DecisionRequest[] = []
+const decisionResult = (probability: number, extra: Partial<Generate.DecisionResult> = {}): Generate.DecisionResult => ({
+  answers: [{ type: "predicate", name: "delegation", probability }],
+  ...extra,
+})
+
 const subagentPluginSupervisor = makeLocationNode({
   name: "test/subagent-plugins",
   layer: Layer.effectDiscard(
     Effect.gen(function* () {
       const hooks = yield* PluginHooks.Service
-      yield* registerToolPlugin(SubagentTool.Plugin, {}, (name, callback) => hooks.register("tool", name, callback))
+      const defaults = host().experimental
+      yield* registerToolPlugin(
+        SubagentTool.Plugin,
+        {
+          experimental: {
+            ...defaults,
+            generate: {
+              ...defaults.generate,
+              decisions: (input) => {
+                decisionCalls.push(input)
+                return decisionHandler(input)
+              },
+            },
+          },
+          permission: {
+            hook: (name, callback) => hooks.register("permission", name, callback),
+            list: () => Effect.die("unused permission.list"),
+            get: () => Effect.die("unused permission.get"),
+            reply: () => Effect.die("unused permission.reply"),
+            assert: () => Effect.die("unused permission.assert"),
+          },
+        },
+        (name, callback) => hooks.register("tool", name, callback),
+      )
     }),
   ),
   deps: [
     Agent.node,
+    Bus.node,
     Config.node,
     Flag.node,
     Model.node,
@@ -157,6 +194,32 @@ const replacements = [
 const productionIt = testEffect(AppNodeBuilder.build(nodes, replacements))
 const it = testEffect(
   AppNodeBuilder.build(nodes, [...replacements, PluginSupervisor.node.replace(subagentPluginSupervisor)]),
+)
+const autonomyDocument = (autonomy: ConfigSubagents.Autonomy) =>
+  new Document({
+    type: "document",
+    info: new Info({
+      subagents: new ConfigSubagents.Info({ autonomy }),
+      experimental: new ConfigExperimental.Info({ subagent_autonomy: true }),
+    }),
+  })
+const offEntries = [autonomyDocument("off")]
+const offIt = testEffect(
+  AppNodeBuilder.build(nodes, [
+    ...replacements,
+    PluginSupervisor.node.replace(subagentPluginSupervisor),
+    Config.node.replace(Config.testLayer(offEntries)),
+    Flag.node.replace(Flag.testLayer(offEntries)),
+  ]),
+)
+const onRequestEntries = [autonomyDocument("on-request")]
+const onRequestIt = testEffect(
+  AppNodeBuilder.build(nodes, [
+    ...replacements,
+    PluginSupervisor.node.replace(subagentPluginSupervisor),
+    Config.node.replace(Config.testLayer(onRequestEntries)),
+    Flag.node.replace(Flag.testLayer(onRequestEntries)),
+  ]),
 )
 const completionLLM = TestLLM.layer({ fallback: TestLLM.text(childText, "completion") })
 const completionIt = testEffect(
@@ -191,7 +254,7 @@ const completionIt = testEffect(
   ),
 )
 
-const withSubagent = (location: Location.Ref) =>
+const withSubagent = (location: Location.Ref, options: { readonly decisionModel?: boolean } = {}) =>
   Effect.gen(function* () {
     const locations = yield* LocationServiceMap.Service
     yield* Plugin.Service.use((plugins) => plugins.awaitActivation).pipe(Effect.provide(locations.get(location)))
@@ -204,9 +267,10 @@ const withSubagent = (location: Location.Ref) =>
         editor.models.update(Provider.ID.make("test"), Model.ID.make("painter"), (model) => {
           model.type = "image"
         })
-        editor.models.update(Provider.ID.make("test"), Model.ID.make("classifier"), (model) => {
-          model.type = "decision"
-        })
+        if (options.decisionModel !== false)
+          editor.models.update(Provider.ID.make("test"), Model.ID.make("classifier"), (model) => {
+            model.type = "decision"
+          })
       }),
     ).pipe(Effect.provide(locations.get(location)))
     yield* Agent.Service.use((agents) =>
@@ -248,6 +312,459 @@ test("subagent_join wording simplifies idle wording while leaving flag-off uncha
 })
 
 describe("SubagentTool", () => {
+  offIt.live("refuses to start a subagent when subagents.autonomy is off", () =>
+    tmpdirScoped().pipe(
+      Effect.flatMap((dir) =>
+        Effect.gen(function* () {
+          const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
+          const sessions = yield* Session.Service
+          const parent = yield* sessions.create({ location, model: parentModel })
+          yield* withSubagent(parent.location)
+          const locations = yield* LocationServiceMap.Service
+          const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(parent.location)))
+
+          expect(
+            yield* executeTool(registry, {
+              sessionID: parent.id,
+              ...toolIdentity,
+              call: {
+                type: "tool-call",
+                id: "call-subagent-off",
+                name: SubagentTool.name,
+                input: { agent: "reviewer", description: "blocked", prompt: "should not start" },
+              },
+            }),
+          ).toEqual({
+            status: "error",
+            error: {
+              type: "tool.execution",
+              message: expect.stringContaining('Subagents are disabled by configuration (subagents.autonomy = "off").'),
+            },
+          })
+          expect((yield* sessions.list({ parentID: parent.id })).data).toHaveLength(0)
+        }),
+      ),
+    ),
+  )
+
+  onRequestIt.live("asks for permission when the user did not request a subagent", () =>
+    tmpdirScoped().pipe(
+      Effect.flatMap((dir) =>
+        Effect.gen(function* () {
+          const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
+          const sessions = yield* Session.Service
+          const parent = yield* sessions.create({ location, model: parentModel })
+          yield* withSubagent(parent.location)
+          const locations = yield* LocationServiceMap.Service
+          const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(parent.location)))
+          const permission = yield* Permission.Service.pipe(Effect.provide(locations.get(parent.location)))
+          const bus = yield* Bus.Service
+          const asked = yield* Deferred.make<Permission.Request>()
+          const unsubscribe = yield* bus.listen((event) =>
+            event.type === Permission.Event.Asked.type
+              ? Deferred.succeed(asked, event.data as Permission.Request).pipe(Effect.asVoid)
+              : Effect.void,
+          )
+          yield* Effect.addFinalizer(() => unsubscribe)
+
+          const fiber = yield* executeTool(registry, {
+            sessionID: parent.id,
+            ...toolIdentity,
+            call: {
+              type: "tool-call",
+              id: "call-subagent-on-request",
+              name: SubagentTool.name,
+              input: { agent: "reviewer", description: "needs approval", prompt: "review" },
+            },
+          }).pipe(Effect.forkChild)
+          const request = yield* Deferred.await(asked)
+          expect(request).toMatchObject({ action: "subagent", resources: ["reviewer"] })
+          expect(request.message).toContain("Subagents are on request")
+          expect(request.message).toContain("Allow delegation to reviewer?")
+          yield* permission.reply({ requestID: request.id, reply: "once" })
+          expect(yield* Fiber.join(fiber)).toMatchObject({ status: "completed", metadata: { status: "running" } })
+          expect((yield* sessions.list({ parentID: parent.id })).data).toHaveLength(1)
+        }),
+      ),
+    ),
+  )
+
+  onRequestIt.live("keeps asking on-request even after a saved always allow", () =>
+    tmpdirScoped().pipe(
+      Effect.flatMap((dir) =>
+        Effect.gen(function* () {
+          const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
+          const sessions = yield* Session.Service
+          const parent = yield* sessions.create({ location, model: parentModel })
+          yield* withSubagent(parent.location)
+          const locations = yield* LocationServiceMap.Service
+          const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(parent.location)))
+          const permission = yield* Permission.Service.pipe(Effect.provide(locations.get(parent.location)))
+          const bus = yield* Bus.Service
+          const asked = yield* Queue.unbounded<Permission.Request>()
+          const unsubscribe = yield* bus.listen((event) =>
+            event.type === Permission.Event.Asked.type
+              ? Queue.offer(asked, event.data as Permission.Request).pipe(Effect.asVoid)
+              : Effect.void,
+          )
+          yield* Effect.addFinalizer(() => unsubscribe)
+
+          const first = yield* executeTool(registry, subagentCall(parent.id, "call-always-1")).pipe(Effect.forkChild)
+          const firstRequest = yield* Queue.take(asked)
+          yield* permission.reply({ requestID: firstRequest.id, reply: "always" })
+          expect(yield* Fiber.join(first)).toMatchObject({ status: "completed" })
+
+          const second = yield* executeTool(registry, subagentCall(parent.id, "call-always-2")).pipe(Effect.forkChild)
+          const secondRequest = yield* Queue.take(asked)
+          yield* permission.reply({ requestID: secondRequest.id, reply: "once" })
+          expect(yield* Fiber.join(second)).toMatchObject({ status: "completed" })
+          expect(secondRequest.id).not.toBe(firstRequest.id)
+        }),
+      ),
+    ),
+  )
+
+  onRequestIt.live("allows a subagent when the latest user message asks for one", () =>
+    tmpdirScoped().pipe(
+      Effect.flatMap((dir) =>
+        Effect.gen(function* () {
+          const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
+          const sessions = yield* Session.Service
+          const parent = yield* sessions.create({ location, model: parentModel })
+          yield* withSubagent(parent.location)
+          const locations = yield* LocationServiceMap.Service
+          const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(parent.location)))
+          const bus = yield* Bus.Service
+          const admitted = yield* sessions.prompt({
+            sessionID: parent.id,
+            text: "Use subagents to review this change",
+            resume: false,
+          })
+          yield* bus.publish(SessionEvent.InboxDelivered, { inboxID: admitted.id, sessionID: parent.id })
+
+          expect(
+            yield* executeTool(registry, {
+              sessionID: parent.id,
+              ...toolIdentity,
+              call: {
+                type: "tool-call",
+                id: "call-subagent-requested",
+                name: SubagentTool.name,
+                input: { agent: "reviewer", description: "requested", prompt: "review" },
+              },
+            }),
+          ).toMatchObject({ status: "completed", metadata: { status: "running" } })
+          expect((yield* sessions.list({ parentID: parent.id })).data).toHaveLength(1)
+        }),
+      ),
+    ),
+  )
+
+  onRequestIt.live("asks for permission when the user only mentions subagents without requesting delegation", () =>
+    tmpdirScoped().pipe(
+      Effect.flatMap((dir) =>
+        Effect.gen(function* () {
+          decisionCalls.length = 0
+          decisionHandler = () => Effect.succeed(decisionResult(0.2))
+          const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
+          const sessions = yield* Session.Service
+          const parent = yield* sessions.create({ location, model: parentModel })
+          yield* withSubagent(parent.location)
+          yield* deliverUser(parent.id, "Subagents must not be used; do this yourself")
+          const locations = yield* LocationServiceMap.Service
+          const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(parent.location)))
+          const permission = yield* Permission.Service.pipe(Effect.provide(locations.get(parent.location)))
+          const asked = yield* askedRequest
+
+          const fiber = yield* executeTool(registry, subagentCall(parent.id, "call-bare-mention")).pipe(
+            Effect.forkChild,
+          )
+          const request = yield* Deferred.await(asked)
+          expect(request).toMatchObject({ action: "subagent", resources: ["reviewer"] })
+          yield* permission.reply({ requestID: request.id, reply: "reject", message: "Do it yourself" })
+          expect(yield* Fiber.join(fiber)).toEqual({
+            status: "error",
+            error: { type: "permission.rejected", message: "Do it yourself" },
+          })
+          expect((yield* sessions.list({ parentID: parent.id })).data).toHaveLength(0)
+          expect(decisionCalls.length).toBe(1)
+        }),
+      ),
+    ),
+  )
+
+  const deliverUser = (sessionID: Session.ID, text: string) =>
+    Effect.gen(function* () {
+      const sessions = yield* Session.Service
+      const bus = yield* Bus.Service
+      const admitted = yield* sessions.prompt({ sessionID, text, resume: false })
+      yield* bus.publish(SessionEvent.InboxDelivered, { inboxID: admitted.id, sessionID })
+    })
+
+  const subagentCall = (sessionID: Session.ID, id: string) => ({
+    sessionID,
+    ...toolIdentity,
+    call: {
+      type: "tool-call" as const,
+      id,
+      name: SubagentTool.name,
+      input: { agent: "reviewer", description: "task", prompt: "work" },
+    },
+  })
+
+  const askedRequest = Effect.gen(function* () {
+    const bus = yield* Bus.Service
+    const asked = yield* Deferred.make<Permission.Request>()
+    const unsubscribe = yield* bus.listen((event) =>
+      event.type === Permission.Event.Asked.type
+        ? Deferred.succeed(asked, event.data as Permission.Request).pipe(Effect.asVoid)
+        : Effect.void,
+    )
+    yield* Effect.addFinalizer(() => unsubscribe)
+    return asked
+  })
+
+  onRequestIt.live("falls back to the decision model for other languages and records its usage", () =>
+    tmpdirScoped().pipe(
+      Effect.flatMap((dir) =>
+        Effect.gen(function* () {
+          decisionCalls.length = 0
+          decisionHandler = () =>
+            Effect.succeed(
+              decisionResult(0.92, { tokens: { input: 120, output: 8 }, cost: Money.USD.make(0.0004) }),
+            )
+          const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
+          const sessions = yield* Session.Service
+          const parent = yield* sessions.create({ location, model: parentModel })
+          yield* withSubagent(parent.location)
+          yield* deliverUser(parent.id, "Benutze mehrere Agenten gleichzeitig für diese Aufgabe")
+          const locations = yield* LocationServiceMap.Service
+          const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(parent.location)))
+          const bus = yield* Bus.Service
+          const recorded: Array<Schema.Schema.Type<typeof SessionEvent.UsageRecorded.data>> = []
+          const unsubscribe = yield* bus.listen((event) =>
+            event.type === SessionEvent.UsageRecorded.type
+              ? Effect.sync(() => {
+                  recorded.push(Schema.decodeUnknownSync(SessionEvent.UsageRecorded.data)(event.data))
+                })
+              : Effect.void,
+          )
+          yield* Effect.addFinalizer(() => unsubscribe)
+
+          expect(yield* executeTool(registry, subagentCall(parent.id, "call-classified-allow"))).toMatchObject({
+            status: "completed",
+            metadata: { status: "running" },
+          })
+          expect(decisionCalls).toHaveLength(1)
+          expect(decisionCalls[0]).toMatchObject({
+            model: { providerID: "test", id: "classifier" },
+            input: [{ type: "text", text: "Benutze mehrere Agenten gleichzeitig für diese Aufgabe" }],
+            questions: [{ type: "predicate", name: "delegation" }],
+          })
+          expect(recorded).toEqual([
+            {
+              sessionID: parent.id,
+              source: "generate",
+              tokens: { input: 120, output: 8, reasoning: 0, cache: { read: 0, write: 0 } },
+              cost: Money.USD.make(0.0004),
+            },
+          ])
+        }),
+      ),
+    ),
+  )
+
+  onRequestIt.live("asks when the classifier denies and returns the rejection feedback to the caller", () =>
+    tmpdirScoped().pipe(
+      Effect.flatMap((dir) =>
+        Effect.gen(function* () {
+          decisionCalls.length = 0
+          decisionHandler = () => Effect.succeed(decisionResult(0.2))
+          const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
+          const sessions = yield* Session.Service
+          const parent = yield* sessions.create({ location, model: parentModel })
+          yield* withSubagent(parent.location)
+          yield* deliverUser(parent.id, "Benutze mehrere Agenten gleichzeitig für diese Aufgabe")
+          const locations = yield* LocationServiceMap.Service
+          const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(parent.location)))
+          const permission = yield* Permission.Service.pipe(Effect.provide(locations.get(parent.location)))
+          const asked = yield* askedRequest
+
+          const fiber = yield* executeTool(registry, subagentCall(parent.id, "call-classified-deny")).pipe(
+            Effect.forkChild,
+          )
+          const request = yield* Deferred.await(asked)
+          expect(request.message).toContain("Subagents are on request")
+          yield* permission.reply({ requestID: request.id, reply: "reject", message: "Do it yourself" })
+          expect(yield* Fiber.join(fiber)).toEqual({
+            status: "error",
+            error: { type: "permission.rejected", message: "Do it yourself" },
+          })
+          expect((yield* sessions.list({ parentID: parent.id })).data).toHaveLength(0)
+        }),
+      ),
+    ),
+  )
+
+  onRequestIt.live("asks when the decision model fails, defects or is unavailable", () =>
+    tmpdirScoped().pipe(
+      Effect.flatMap((dir) =>
+        Effect.gen(function* () {
+          const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
+          const sessions = yield* Session.Service
+          const parent = yield* sessions.create({ location, model: parentModel })
+          yield* withSubagent(parent.location)
+          yield* deliverUser(parent.id, "Benutze mehrere Agenten gleichzeitig für diese Aufgabe")
+          const locations = yield* LocationServiceMap.Service
+          const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(parent.location)))
+          const permission = yield* Permission.Service.pipe(Effect.provide(locations.get(parent.location)))
+
+          const handlers: Array<DecisionHandler> = [
+            () => Effect.fail(new Error("provider down")),
+            () => Effect.die(new Error("unexpected defect")),
+            () => Effect.succeed({ answers: [] }),
+          ]
+          for (const [index, handler] of handlers.entries()) {
+            decisionCalls.length = 0
+            decisionHandler = handler
+            const asked = yield* askedRequest
+            const fiber = yield* executeTool(registry, subagentCall(parent.id, `call-classified-fail-${index}`)).pipe(
+              Effect.forkChild,
+            )
+            const request = yield* Deferred.await(asked)
+            expect(request.message).toContain("Subagents are on request")
+            expect(decisionCalls).toHaveLength(1)
+            yield* permission.reply({ requestID: request.id, reply: "once" })
+            expect(yield* Fiber.join(fiber)).toMatchObject({ status: "completed" })
+            // A fresh user message resets the cached decision so the next handler is exercised.
+            yield* deliverUser(parent.id, `Benutze mehrere Agenten gleichzeitig für diese Aufgabe ${index}`)
+          }
+        }),
+      ),
+    ),
+  )
+
+  onRequestIt.live("asks without a classifier call when no decision model is available", () =>
+    tmpdirScoped().pipe(
+      Effect.flatMap((dir) =>
+        Effect.gen(function* () {
+          decisionCalls.length = 0
+          decisionHandler = () => Effect.succeed(decisionResult(0.99))
+          const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
+          const sessions = yield* Session.Service
+          const parent = yield* sessions.create({ location, model: parentModel })
+          yield* withSubagent(parent.location, { decisionModel: false })
+          yield* deliverUser(parent.id, "Benutze mehrere Agenten gleichzeitig für diese Aufgabe")
+          const locations = yield* LocationServiceMap.Service
+          const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(parent.location)))
+          const permission = yield* Permission.Service.pipe(Effect.provide(locations.get(parent.location)))
+          const asked = yield* askedRequest
+
+          const fiber = yield* executeTool(registry, subagentCall(parent.id, "call-no-classifier")).pipe(Effect.forkChild)
+          const request = yield* Deferred.await(asked)
+          expect(request.message).toContain("Subagents are on request")
+          expect(decisionCalls).toHaveLength(0)
+          yield* permission.reply({ requestID: request.id, reply: "once" })
+          expect(yield* Fiber.join(fiber)).toMatchObject({ status: "completed" })
+        }),
+      ),
+    ),
+  )
+
+  onRequestIt.live("caches the classifier decision per user message", () =>
+    tmpdirScoped().pipe(
+      Effect.flatMap((dir) =>
+        Effect.gen(function* () {
+          decisionCalls.length = 0
+          decisionHandler = () => Effect.succeed(decisionResult(0.95))
+          const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
+          const sessions = yield* Session.Service
+          const parent = yield* sessions.create({ location, model: parentModel })
+          yield* withSubagent(parent.location)
+          yield* deliverUser(parent.id, "Benutze mehrere Agenten gleichzeitig für diese Aufgabe")
+          const locations = yield* LocationServiceMap.Service
+          const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(parent.location)))
+
+          expect(yield* executeTool(registry, subagentCall(parent.id, "call-cache-1"))).toMatchObject({
+            status: "completed",
+          })
+          expect(yield* executeTool(registry, subagentCall(parent.id, "call-cache-2"))).toMatchObject({
+            status: "completed",
+          })
+          expect(decisionCalls).toHaveLength(1)
+        }),
+      ),
+    ),
+  )
+
+  onRequestIt.live("denies in unattended runs when the user did not request delegation", () =>
+    tmpdirScoped().pipe(
+      Effect.flatMap((dir) =>
+        Effect.gen(function* () {
+          decisionCalls.length = 0
+          decisionHandler = () => Effect.succeed(decisionResult(0.1))
+          const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
+          const sessions = yield* Session.Service
+          const parent = yield* sessions.create({ location, model: parentModel })
+          yield* withSubagent(parent.location)
+          const locations = yield* LocationServiceMap.Service
+          const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(parent.location)))
+
+          expect(
+            yield* executeTool(registry, subagentCall(parent.id, "call-unattended")).pipe(
+              Effect.provideService(Permission.Unattended, []),
+            ),
+          ).toEqual({
+            status: "error",
+            error: {
+              type: "permission.rejected",
+              message: "Permission subagent needs approval, and nobody is present to give it",
+            },
+          })
+          expect((yield* sessions.list({ parentID: parent.id })).data).toHaveLength(0)
+        }),
+      ),
+    ),
+  )
+
+  onRequestIt.live("evaluates the on-request gate fast once the decision is cached", () =>
+    tmpdirScoped().pipe(
+      Effect.flatMap((dir) =>
+        Effect.gen(function* () {
+          decisionCalls.length = 0
+          decisionHandler = () => Effect.succeed(decisionResult(0.95))
+          const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
+          const sessions = yield* Session.Service
+          const parent = yield* sessions.create({ location, model: parentModel })
+          yield* withSubagent(parent.location)
+          yield* deliverUser(parent.id, "Benutze mehrere Agenten gleichzeitig für diese Aufgabe")
+          const locations = yield* LocationServiceMap.Service
+          const permission = yield* Permission.Service.pipe(Effect.provide(locations.get(parent.location)))
+          const input = {
+            action: "subagent",
+            resources: ["reviewer"],
+            sessionID: parent.id,
+            agent: toolIdentity.agent,
+          }
+
+          const firstStart = performance.now()
+          expect(yield* permission.allows(input)).toBe(true)
+          const firstMs = performance.now() - firstStart
+          expect(decisionCalls).toHaveLength(1)
+
+          const iterations = 500
+          const start = performance.now()
+          for (let i = 0; i < iterations; i++) expect(yield* permission.allows(input)).toBe(true)
+          const perCallMs = (performance.now() - start) / iterations
+          expect(decisionCalls).toHaveLength(1)
+          // Generous ceilings: this guards against accidental model calls or per-call rescans, not CI jitter.
+          expect(firstMs).toBeLessThan(1000)
+          expect(perCallMs).toBeLessThan(25)
+        }),
+      ),
+    ),
+  )
+
   completionIt.live("admits one durable completion across live delivery and restart replay", () =>
     tmpdirScoped().pipe(
       Effect.flatMap((dir) =>

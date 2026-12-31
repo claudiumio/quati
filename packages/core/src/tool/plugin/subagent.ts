@@ -5,13 +5,16 @@ import type { Context } from "@quati/plugin/effect/plugin"
 import type { SessionHooks } from "@quati/plugin/effect/session"
 import { Effect, Predicate, Schema } from "effect"
 import { Agent } from "../../agent.js"
+import { Bus } from "../../bus.js"
 import { Config } from "../../config.js"
 import { Job } from "../../job.js"
 import { Model } from "../../model.js"
 import { Permission } from "../../permission.js"
 import { Session } from "../../session.js"
+import { SessionEvent } from "../../session/event.js"
 import { SessionSchema } from "../../session/schema.js"
 import { Subagent } from "../../session/subagent.js"
+import { SubagentAutonomy } from "../../session/subagent-autonomy.js"
 import { SubagentJob } from "../../session/subagent-job.js"
 import { Flag } from "../../flag.js"
 
@@ -73,7 +76,65 @@ export const Plugin = {
     const permission = yield* Permission.Service
     const models = yield* Model.Service
     const subagents = yield* SubagentJob.Service
-    const deps: Subagent.Deps = { sessions, agents, config, permission, models, jobs, subagents }
+    const bus = yield* Bus.Service
+    const deps: Subagent.Deps = { sessions, agents, config, permission, models, jobs, subagents, flags }
+
+    // Deterministic keywords cover Portuguese and English without a model call; other languages fall back to a
+    // decision model when one is available, and without one (or when it fails) the user is asked instead.
+    const requestCache = new Map<string, boolean>()
+    const classifyRequest = Effect.fnUntraced(function* (sessionID: SessionSchema.ID, text: string) {
+      const available = yield* models.available(["decision"])
+      if (available.length === 0) return false
+      const session = yield* sessions.get(sessionID).pipe(Effect.orElseSucceed(() => undefined))
+      const providerID = session?.model?.providerID
+      const model = available.find((item) => item.providerID === providerID) ?? available[0]!
+      const result = yield* ctx.experimental.generate
+        .decisions({
+          model: Model.Ref.make({ providerID: model.providerID, id: model.id }),
+          input: [{ type: "text", text }],
+          questions: [SubagentAutonomy.delegationQuestion],
+        })
+        .pipe(
+          Effect.orElseSucceed(() => undefined),
+          Effect.catchDefect(() => Effect.succeed(undefined)),
+        )
+      if (result !== undefined)
+        yield* bus.publish(SessionEvent.UsageRecorded, {
+          sessionID,
+          source: "generate",
+          ...SubagentAutonomy.classifierUsage(result, model.cost),
+        })
+      return SubagentAutonomy.classifiedRequest(result)
+    })
+    const requested = Effect.fnUntraced(function* (sessionID: SessionSchema.ID) {
+      const [latest] = yield* sessions
+        .messages({ sessionID, limit: 1, order: "desc", type: "user" })
+        .pipe(Effect.orElseSucceed(() => []))
+      if (latest?.type !== "user") return false
+      if (SubagentAutonomy.explicitlyRequested(latest.text)) return true
+      const cached = requestCache.get(latest.id)
+      if (cached !== undefined) return cached
+      const classified = yield* classifyRequest(sessionID, latest.text)
+      if (requestCache.size >= 256) requestCache.clear()
+      requestCache.set(latest.id, classified)
+      return classified
+    })
+
+    // On-request is enforced here, not only by prompt guidance: a delegation the user did not ask for becomes a
+    // permission request (and in unattended runs a denial), while an explicit request in the latest user message
+    // passes through. Every subagent path asserts the same "subagent" action in Subagent.prepare: the direct tool,
+    // Code Mode agent()/agent.start(), background children and continuations.
+    yield* ctx.permission.hook("evaluate", (event) =>
+      Effect.gen(function* () {
+        if (event.action !== "subagent" || event.effect === "deny") return
+        if ((yield* SubagentAutonomy.current(config, flags)) !== "on-request") return
+        if (yield* requested(event.sessionID)) return
+        event.effect = "ask"
+        const target = event.resources.length > 0 ? ` to ${event.resources.join(", ")}` : ""
+        event.message =
+          event.message ?? `Subagents are on request: the user did not ask to delegate. Allow delegation${target}?`
+      }),
+    )
 
     yield* ctx.tool
       .transform((editor) =>
@@ -85,7 +146,14 @@ export const Plugin = {
           output: Output,
           execute: (input, context) =>
             Effect.gen(function* () {
-              const fail = (error: Subagent.Failure) => new ToolFailure({ message: error.message })
+              const fail = (error: Subagent.Failure) =>
+                new ToolFailure({
+                  message: error.message,
+                  ...(error.cause instanceof Permission.BlockedError ||
+                  error.cause instanceof Permission.CorrectedError
+                    ? { error: error.cause }
+                    : {}),
+                })
               const prepared = yield* Subagent.prepare(deps, {
                 sessionID: context.sessionID,
                 agent: input.agent,

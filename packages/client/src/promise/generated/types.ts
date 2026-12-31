@@ -520,7 +520,11 @@ export type UsageLimitsMeter = { percent: number; limited: boolean; resetsAt: nu
 
 export type ConfigModelShort = string
 
+export type ConfigSubagentAutonomy = "off" | "on-request" | "auto" | "always"
+
 export type McpProtocol = "legacy" | "auto" | "2026-07-28"
+
+export type ConfigCompactionMode = "standard" | "searchable"
 
 export type ConfigCompactionLimit = number
 
@@ -2988,6 +2992,7 @@ export type ConfigEntry =
             permissions?: PermissionRuleset
           }
         }
+        subagents?: { autonomy?: ConfigSubagentAutonomy }
         snapshots?: boolean
         watcher?: { ignore?: Array<string> }
         formatter?:
@@ -3059,6 +3064,7 @@ export type ConfigEntry =
           auto?: boolean
           background?: boolean
           keep?: { tokens?: number }
+          mode?: ConfigCompactionMode
           limit?: ConfigCompactionLimit
           buffer?: ConfigCompactionPercent | number
         }
@@ -3157,6 +3163,7 @@ export type ConfigEntry =
           all_flags?: boolean
           todo?: boolean
           media_blob?: boolean
+          context_index?: boolean
           session_asset?: boolean
           artifacts?: boolean
           console_watches?: boolean
@@ -3165,6 +3172,7 @@ export type ConfigEntry =
           codemode?: boolean
           full_codemode?: boolean
           subagent_join?: boolean
+          subagent_autonomy?: boolean
           codemode_repl?: boolean
           codemode_shell_timeout?: boolean
           codemode_agents?: boolean
@@ -5920,6 +5928,7 @@ export type ConfigShellsOutput = Array<ConfigShellOption>
 export type ExperimentalConfigUpdateInput = {
   readonly shell?: string | null | undefined
   readonly agents?: { readonly [x: string]: { readonly model?: string | null } } | undefined
+  readonly subagents?: { readonly autonomy?: ("off" | "on-request" | "auto" | "always") | null } | undefined
   readonly compaction?: { readonly limit?: number | null } | undefined
   readonly experimental?:
     | {

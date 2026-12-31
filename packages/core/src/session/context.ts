@@ -47,6 +47,7 @@ import { SessionStore } from "./store.js"
 import { ThinkingSignature } from "./thinking-signature.js"
 import { SessionBlob } from "./blob.js"
 import type { AttachmentPaths } from "./runner/to-llm-message.js"
+import { SubagentAutonomy } from "./subagent-autonomy.js"
 import { SubagentDepth } from "./subagent-depth.js"
 
 export interface Selection {
@@ -242,7 +243,9 @@ const layer = Layer.effect(
       }
       const available = modelTools({ model: policyModel, websearch: hasWebSearch, fullCodeMode: mode.full })
       if (mode.full && lazySkillsFlag) (available.codemode ??= new Set()).add("skill")
+      const autonomy = yield* SubagentAutonomy.current(config, flags)
       const delegate =
+        autonomy !== "off" &&
         !Permission.Policy.isActionDenied(policy, "subagent") &&
         (yield* SubagentDepth.reached(session, store, config)) === undefined
       // One model-facing way to delegate: when Code Mode agents are available, agent() replaces the direct tool.
@@ -285,6 +288,7 @@ const layer = Layer.effect(
         instructions: Instructions.combine([
           CodeModeInstructions.make(tools.codeModeCatalog),
           CodeModeAgents.instructions(codeModeAgents && tools.codeModeCatalog !== undefined, delegate),
+          SubagentAutonomy.instructions(autonomy),
           loaded.mcp,
           loaded.references,
           loaded.skills,

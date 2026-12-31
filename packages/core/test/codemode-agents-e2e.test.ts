@@ -70,7 +70,19 @@ const pluginSupervisor = (
       Effect.gen(function* () {
         const hooks = yield* PluginHooks.Service
         const registry = yield* CodeModeAgents.Service
-        yield* registerToolPlugin(SubagentTool.Plugin, {}, (name, callback) => hooks.register("tool", name, callback))
+        yield* registerToolPlugin(
+          SubagentTool.Plugin,
+          {
+            permission: {
+              hook: (name, callback) => hooks.register("permission", name, callback),
+              list: () => Effect.die("unused permission.list"),
+              get: () => Effect.die("unused permission.get"),
+              reply: () => Effect.die("unused permission.reply"),
+              assert: () => Effect.die("unused permission.assert"),
+            },
+          },
+          (name, callback) => hooks.register("tool", name, callback),
+        )
         yield* registerToolPlugin(CodeModeAgentsPlugin.Plugin, {
           session: { hook: (name, callback, options) => hooks.register("session", name, callback, options) },
         })
@@ -165,6 +177,7 @@ const harness = Effect.fnUntraced(function* (
         readonly denySkills?: boolean
         readonly denySkillIDs?: ReadonlyArray<string>
         readonly codeModeAgents?: boolean
+        readonly autonomy?: "off" | "on-request" | "auto" | "always"
       },
 ) {
   const opts = typeof options === "number" ? { depth: options } : (options ?? {})
@@ -179,7 +192,9 @@ const harness = Effect.fnUntraced(function* (
           ...(opts.join === true ? { subagent_join: true } : {}),
           ...(opts.fullCodemode === undefined ? {} : { full_codemode: opts.fullCodemode }),
           ...(opts.lazySkills === true ? { skill_lazy: true } : {}),
+          ...(opts.autonomy === undefined ? {} : { subagent_autonomy: true }),
         },
+        ...(opts.autonomy === undefined ? {} : { subagents: { autonomy: opts.autonomy } }),
       }),
     ),
   )
@@ -232,7 +247,7 @@ const harness = Effect.fnUntraced(function* (
   })
   const llm = Context.get(llmContext, TestLLM.Test)
   // Runs `code` as the parent's execute call and returns what the script returned, as the model reads it.
-  const run = (code: string, responses: Record<string, ReadonlyArray<Response>>) =>
+  const run = (code: string, responses: Record<string, ReadonlyArray<Response>>, prompt = "Run the script") =>
     Effect.gen(function* () {
       yield* llm.serve(
         script({
@@ -244,7 +259,7 @@ const harness = Effect.fnUntraced(function* (
           ],
         }),
       )
-      yield* sessions.prompt({ sessionID: parent.id, text: "Run the script" })
+      yield* sessions.prompt({ sessionID: parent.id, text: prompt })
       yield* sessions.wait(parent.id)
       const part = (yield* sessions.context(parent.id))
         .flatMap((message) => (message.type === "assistant" ? message.content : []))
@@ -257,7 +272,8 @@ const harness = Effect.fnUntraced(function* (
   const restart = Context.get(context, SessionRestart.Service)
   const skills = (yield* Ref.get(captureSkill))!
   const implementation = yield* Ref.get(captured)
-  return { sessions, parent, llm, run, store, restart, skills, implementation, jobs, execution, locations, location }
+  const bus = Context.get(context, Bus.Service)
+  return { sessions, parent, llm, run, store, restart, skills, implementation, jobs, execution, locations, location, bus }
 })
 
 const toolNames = (request: LLMRequest) => request.tools.map((tool) => tool.name)
@@ -690,6 +706,155 @@ describe("agent()", () => {
       expect(JSON.stringify(parent.system)).toContain("await agent(")
       expect(JSON.stringify(child.system)).toContain("## llm() in Code Mode")
       expect(JSON.stringify(child.system)).not.toContain("await agent(")
+    }),
+  )
+
+  e2e.live("blocks agent(), background and continuation and hides subagents when autonomy is off, keeping llm()", () =>
+    Effect.gen(function* () {
+      const h = yield* harness({ autonomy: "off" })
+      const message = yield* h.run(
+        `return await agent("Say hi", { agent: "reviewer" }).then(() => "no error", (error) => error.message)`,
+        {},
+      )
+      expect(message).toContain('Subagents are disabled by configuration (subagents.autonomy = "off").')
+      const startMessage = yield* h.run(
+        `return await agent.start({ agent: "reviewer" }).then(() => "no error", (error) => error.message)`,
+        {},
+      )
+      expect(startMessage).toContain('Subagents are disabled by configuration (subagents.autonomy = "off").')
+      const backgroundMessage = yield* h.run(
+        `return await agent("Say hi", { agent: "reviewer", background: true }).then(() => "no error", (error) => error.message)`,
+        {},
+      )
+      expect(backgroundMessage).toContain('Subagents are disabled by configuration (subagents.autonomy = "off").')
+      const child = yield* h.sessions.create({
+        parentID: h.parent.id,
+        title: "existing",
+        agent: Agent.ID.make("reviewer"),
+      })
+      const continueMessage = yield* h.run(
+        `return await agent("Again", { agent: "reviewer", sessionID: ${JSON.stringify(child.id)} }).then(() => "no error", (error) => error.message)`,
+        {},
+      )
+      expect(continueMessage).toContain('Subagents are disabled by configuration (subagents.autonomy = "off").')
+      expect((yield* h.sessions.list({ parentID: h.parent.id })).data.map((item) => item.id)).toEqual([child.id])
+      const parent = (yield* h.llm.requests()).find((request) => request.model.id === "build")!
+      expect(toolNames(parent)).not.toContain("subagent")
+      expect(parent.tools.find((tool) => tool.name === "execute")?.description ?? "").not.toContain(
+        "Available subagents",
+      )
+      expect(JSON.stringify(parent.system)).toContain("## llm() in Code Mode")
+      expect(JSON.stringify(parent.system)).not.toContain("await agent(")
+    }),
+  )
+
+  e2e.live("on-request asks permission before agent() when the user did not request delegation", () =>
+    Effect.gen(function* () {
+      const h = yield* harness({ autonomy: "on-request" })
+      const asked = yield* Deferred.make<Permission.Request>()
+      const unsubscribe = yield* h.bus.listen((event) =>
+        event.type === Permission.Event.Asked.type
+          ? Deferred.succeed(asked, event.data as Permission.Request).pipe(Effect.asVoid)
+          : Effect.void,
+      )
+      yield* Effect.addFinalizer(() => unsubscribe)
+      const fiber = yield* h
+        .run(`return await agent("Say hi", { agent: "reviewer" })`, {
+          reviewer: [TestLLM.text("hi", "child-1")],
+        })
+        .pipe(Effect.forkChild)
+      const request = yield* Deferred.await(asked)
+      expect(request).toMatchObject({ action: "subagent", resources: ["reviewer"] })
+      expect(request.message).toContain("Subagents are on request")
+      const permission = yield* Permission.Service.pipe(Effect.provide(h.locations.get(h.location)))
+      yield* permission.reply({ requestID: request.id, reply: "once" })
+      expect(yield* Fiber.join(fiber)).toBe("hi")
+    }),
+  )
+
+  e2e.live("on-request asks permission before a background agent() and its continuation", () =>
+    Effect.gen(function* () {
+      const h = yield* harness({ autonomy: "on-request" })
+      const asked = yield* Deferred.make<Permission.Request>()
+      const unsubscribe = yield* h.bus.listen((event) =>
+        event.type === Permission.Event.Asked.type
+          ? Deferred.succeed(asked, event.data as Permission.Request).pipe(Effect.asVoid)
+          : Effect.void,
+      )
+      yield* Effect.addFinalizer(() => unsubscribe)
+      const fiber = yield* h
+        .run(
+          `return await agent("Work in the background", { agent: "reviewer", background: true }).then(() => "ok", (error) => String(error.message ?? error))`,
+          { reviewer: [TestLLM.text("background answer", "bg-1")] },
+        )
+        .pipe(Effect.forkChild)
+      const request = yield* Deferred.await(asked)
+      expect(request).toMatchObject({ action: "subagent", resources: ["reviewer"] })
+      const permission = yield* Permission.Service.pipe(Effect.provide(h.locations.get(h.location)))
+      yield* permission.reply({ requestID: request.id, reply: "reject", message: "Do it yourself" })
+      expect(yield* Fiber.join(fiber)).toContain("Do it yourself")
+      expect((yield* h.sessions.list({ parentID: h.parent.id })).data).toHaveLength(0)
+    }),
+  )
+
+  e2e.live("on-request allows agent() without asking when the user asked for subagents", () =>
+    Effect.gen(function* () {
+      const h = yield* harness({ autonomy: "on-request" })
+      const asked = yield* Ref.make(0)
+      const unsubscribe = yield* h.bus.listen((event) =>
+        event.type === Permission.Event.Asked.type ? Ref.update(asked, (count) => count + 1) : Effect.void,
+      )
+      yield* Effect.addFinalizer(() => unsubscribe)
+      const value = yield* h.run(
+        `return await agent("Say hi", { agent: "reviewer" })`,
+        { reviewer: [TestLLM.text("hi", "child-1")] },
+        "Use subagents to review this change",
+      )
+      expect(value).toBe("hi")
+      expect(yield* Ref.get(asked)).toBe(0)
+      const parent = (yield* h.llm.requests()).find((request) => request.model.id === "build")!
+      expect(JSON.stringify(parent.system)).toContain("Only start a subagent when the user explicitly asks")
+    }),
+  )
+
+  e2e.live("on-request rejects agent() with the user's feedback", () =>
+    Effect.gen(function* () {
+      const h = yield* harness({ autonomy: "on-request" })
+      const asked = yield* Deferred.make<Permission.Request>()
+      const unsubscribe = yield* h.bus.listen((event) =>
+        event.type === Permission.Event.Asked.type
+          ? Deferred.succeed(asked, event.data as Permission.Request).pipe(Effect.asVoid)
+          : Effect.void,
+      )
+      yield* Effect.addFinalizer(() => unsubscribe)
+      const fiber = yield* h
+        .run(
+          `return await agent("Say hi", { agent: "reviewer" }).then(() => "ok", (error) => String(error.message ?? error))`,
+          { reviewer: [TestLLM.text("hi", "child-1")] },
+        )
+        .pipe(Effect.forkChild)
+      const request = yield* Deferred.await(asked)
+      const permission = yield* Permission.Service.pipe(Effect.provide(h.locations.get(h.location)))
+      yield* permission.reply({ requestID: request.id, reply: "reject", message: "Do it yourself" })
+      expect(yield* Fiber.join(fiber)).toContain("Do it yourself")
+      expect((yield* h.sessions.list({ parentID: h.parent.id })).data).toHaveLength(0)
+    }),
+  )
+
+  e2e.live("always and auto keep agent() working without a permission ask", () =>
+    Effect.gen(function* () {
+      for (const autonomy of ["auto", "always"] as const) {
+        const h = yield* harness({ autonomy })
+        const value = yield* h.run(
+          `return await agent("Say hi", { agent: "reviewer" })`,
+          { reviewer: [TestLLM.text("hi", `child-${autonomy}`)] },
+        )
+        expect(value).toBe("hi")
+        const parent = (yield* h.llm.requests()).find((request) => request.model.id === "build")!
+        const system = JSON.stringify(parent.system)
+        expect(system.includes("Default to delegating")).toBe(autonomy === "always")
+        expect(system).not.toContain("Only start a subagent when the user explicitly asks")
+      }
     }),
   )
 
