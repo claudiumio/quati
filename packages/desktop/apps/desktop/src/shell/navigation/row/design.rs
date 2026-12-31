@@ -5,7 +5,7 @@ use quati_feature_settings::new_navigation::NavigationSettings;
 use quati_kit::model::Project;
 use quati_ui::metrics_cache::StampCache;
 use quati_ui::palette::Pal;
-use rune::{Color, El, TextStyle, icon, row, text};
+use rune::{Color, El, TextStyle, el, icon, row, text};
 use rune_theme_opencode::icons as ic;
 
 use super::super::model::NavSession;
