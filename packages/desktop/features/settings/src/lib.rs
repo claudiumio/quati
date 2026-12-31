@@ -637,6 +637,7 @@ fn open_settings_inner(
     // Settings' search lists these before Preferences is shown, which loads them itself.
     if !was_open && page != pages::Page::General {
         pages::worktree_cleanup::load(host);
+        pages::subagent_limit::load(host);
     }
     pages::show_page(host, page);
     if about {

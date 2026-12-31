@@ -22,6 +22,7 @@ pub mod sidebar_nav;
 mod route;
 pub mod servers;
 pub mod shortcuts;
+pub mod subagent_limit;
 pub mod theme_picker;
 
 pub mod timeline;
@@ -95,6 +96,8 @@ pub struct State {
     pub code_mode: code_mode::SaveState,
     /// Each server's worktree cleanup settings, for Settings › General.
     pub worktree_cleanup: worktree_cleanup::State,
+    /// Each server's subagent concurrency limit, for Settings › General.
+    pub subagent_limit: subagent_limit::State,
 }
 
 impl State {
@@ -161,7 +164,10 @@ pub fn show_page(host: &mut dyn SettingsHost, page: Page) {
         host.switch_server(&key);
     }
     match &page {
-        Page::General => worktree_cleanup::load(host),
+        Page::General => {
+            worktree_cleanup::load(host);
+            subagent_limit::load(host);
+        }
         Page::Providers => {
             host.sync_catalogs(None);
             go_usage::load(host);
