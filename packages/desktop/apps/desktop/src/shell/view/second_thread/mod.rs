@@ -8,7 +8,7 @@ mod state;
 
 pub(crate) use grid::{Cell, Edge, Grid, Spot};
 pub(crate) use state::{
-    DOCK, SecondThreadFeature, ThreadRef, attach_row, docked_ids_for, dropped, focus_hovered, is_docked_on_active, on_row_drag,
+    DOCK, SecondThreadFeature, ThreadRef, attach_row, docked_ids_for, dropped, focus_hovered, holds_rows, is_docked_on_active, on_row_drag,
     over_target, scene_drag, shown_on_server, split_content_width, take_press,
 };
 use grid::GAP;
@@ -505,8 +505,8 @@ fn drop_label(grid: &Grid, dragged: &Cell, spot: Spot) -> &'static str {
 }
 
 /// The layout a drop would leave, drawn over the cards: every thread named where it ends up, the
-/// dragged one lit and named by the ghost. The tiles keep their thread's key, so they glide and make room as the pointer
-/// moves on. The cards underneath stay still, as wrapping their timelines again is slow.
+/// dragged one lit and named by the ghost. The tiles keep their thread's key, so they glide and make
+/// room as the pointer moves on. The cards underneath stay still, as wrapping their timelines again is slow.
 fn drop_plan(s: &App, p: &Pal, grid: &Grid, dragged: &Cell, spot: Spot, main: [f32; 4]) -> El {
     let routed = state::routed(s);
     let tiles = grid.plan(dragged, spot, main).into_iter().map(|(cell, rect)| {

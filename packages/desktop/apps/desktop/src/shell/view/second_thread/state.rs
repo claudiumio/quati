@@ -111,6 +111,10 @@ impl DockDrag {
             }
         }
     }
+
+    fn held(&self) -> bool {
+        matches!(self, Self::Pressed { .. } | Self::Dragging { .. })
+    }
 }
 
 pub(crate) static DOCK: Slot<Grid> = Slot::new();
@@ -242,6 +246,13 @@ fn width_changed(previous: [f32; 4], rect: [f32; 4]) -> bool {
 /// Whether a drag was just let go, this frame or the last.
 pub(crate) fn dropped(s: &App) -> bool {
     matches!(s.kernel.slots.untracked(&DOCK_DRAG), DockDrag::Dropped { .. })
+}
+
+/// Whether a thread is held by the pointer, for a list that has a new order to show. A row that
+/// moves takes a new key, which would end the drag holding it, so the list keeps its order. It
+/// subscribes the caller to the drag, so the list catches up once the thread is let go.
+pub(crate) fn holds_rows(s: &App) -> bool {
+    s.kernel.slots.get(&DOCK_DRAG).held()
 }
 
 pub(crate) fn take_press(s: &mut App, uid: &str) -> bool {
@@ -538,6 +549,18 @@ mod tests {
         assert_eq!(drag, DockDrag::Dropped { uid: "a".into() });
         assert_eq!(drag.step(Event::Flush), Effect::None);
         assert_eq!(drag, DockDrag::Idle);
+    }
+
+    #[test]
+    fn rows_are_held_from_press_to_release() {
+        let mut drag = DockDrag::Idle;
+        assert!(!drag.held());
+        drag.step(Event::Down { uid: "a", thread: thread("ses_b") });
+        assert!(drag.held());
+        drag.step(Event::Move { dx: 7.0, dy: 0.0, x: 100.0, y: 300.0, spot: None });
+        assert!(drag.held());
+        drag.step(Event::Up { cancelled: false });
+        assert!(!drag.held());
     }
 
     #[test]

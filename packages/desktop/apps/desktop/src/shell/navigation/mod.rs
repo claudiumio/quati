@@ -711,7 +711,8 @@ pub fn cached_view(s: &App) -> (Rc<view_model::ViewInput>, Rc<view_model::ListVi
     {
         let cache = nav_state.view_cache.borrow();
         if let Some(prev) = cache.as_ref()
-            && prev.stamp == stamp
+            // Checked last: it subscribes to the drag, which changes on every pointer move.
+            && (prev.stamp == stamp || crate::view::second_thread::holds_rows(s))
         {
             return (Rc::clone(&prev.input), Rc::clone(&prev.list));
         }
