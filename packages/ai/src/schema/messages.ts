@@ -271,6 +271,8 @@ const systemMessageFields = {
   role: Schema.Literal("system"),
   content: Schema.Array(Schema.Union([TextPart, EffortPart]).pipe(Schema.toTaggedUnion("type"))),
   tools: Schema.optional(ToolChanges),
+  /** A per-request update that is not part of the durable conversation; cache breakpoints stay before it. */
+  transient: Schema.optional(Schema.Literal(true)),
 }
 
 export class SystemMessage extends Schema.Class<SystemMessage>("AI.SystemMessage")(systemMessageFields) {
@@ -439,6 +441,8 @@ export const Message = withStatics(messageSchema, {
    * updates; pass that untrusted content through ordinary user/tool channels.
    */
   system: (input: Message.SystemContentInput) => make({ role: "system", content: input }),
+  /** A per-request system update that is not stored in history, such as a skill suggestion for this request only. */
+  transient: (input: Message.SystemContentInput) => make({ role: "system", content: input, transient: true }),
   effort: (input: { readonly effort?: ReasoningEffort; readonly previous?: ReasoningEffort }) =>
     make({ role: "system", content: [{ type: "effort", effort: input.effort, previous: input.previous }] }),
   /**

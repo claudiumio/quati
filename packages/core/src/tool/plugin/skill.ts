@@ -206,7 +206,7 @@ export const Plugin = {
 
     const addHint = (messages: Array<SessionRequestMessage>, text: string) => {
       const index = messages.findLastIndex((message) => message.role === "user")
-      const hint = Message.system(text)
+      const hint = Message.transient(text)
       if (index === -1) messages.push(hint)
       else messages.splice(index + 1, 0, hint)
     }

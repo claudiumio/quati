@@ -120,7 +120,7 @@ describe("applyCachePolicy", () => {
             Message.user("first user"),
             Message.assistant("assistant reply"),
             Message.user("latest user message"),
-            Message.system("Skills that may fit this new request"),
+            Message.transient("Skills that may fit this new request"),
           ],
           cache: "auto",
         }),
