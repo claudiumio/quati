@@ -193,6 +193,7 @@ impl AppEnv for App {
         }
     }
     fn panel_root<'a>(&'a self, sid: &'a str) -> &'a str { App::panel_root(self, sid) }
+    fn panel_strip<'a>(&'a self, sid: &'a str) -> &'a str { App::panel_strip(self, sid) }
 }
 
 impl AppFeedback for App {

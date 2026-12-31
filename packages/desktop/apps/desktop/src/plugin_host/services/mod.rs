@@ -544,7 +544,7 @@ pub fn dep_version(app: &App, dep: &Dep) -> u64 {
             super::ui::panels::side_width_for_plugin(app).to_bits().hash(&mut h);
         }
         Dep::StoredPanels(sid) => {
-            let root = app.panel_root(sid);
+            let root = app.panel_strip(sid);
             if let Some(st) = app.kernel.slots.get(&crate::panels::SIDE).sessions.get(root) {
                 for k in st.tab_state.tabs.all.iter().filter(|k| app.side_tab_on_active_server(k)) {
                     k.hash(&mut h);

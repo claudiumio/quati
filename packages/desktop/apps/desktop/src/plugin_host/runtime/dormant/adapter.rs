@@ -63,7 +63,7 @@ pub(super) fn each_app_half<R>(f: impl FnMut(&str, &Contribs) -> Option<R>) -> V
 /// Whether session `session`'s side region is open on New tab (empty side strip, or adding a tab).
 pub(super) fn shows_launchers(app: &App, session: &str) -> bool {
     let side_state = app.kernel.slots.get(&crate::panels::SIDE);
-    let session = App::panel_root(app, session);
+    let session = App::panel_strip(app, session);
     let st = side_state.sessions.get(session);
     let side_open = if app.settings.shared_side_panel {
         side_state.shared_open.unwrap_or(false)

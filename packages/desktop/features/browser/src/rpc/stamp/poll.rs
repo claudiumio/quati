@@ -215,10 +215,10 @@ pub(in super::super) fn step4_quiet(
     let diag_over = summary.diagnostics_over_cap();
     if captures_over || diag_over {
         let active_server = app.active_server();
-        let active_root = app.active_session_id().map(|sid| app.panel_root(sid));
+        let active_root = app.active_session_id().map(|sid| app.panel_strip(sid));
         let is_protected = |srv: &quati_kit::servers::ServerKey, sid: &str| {
             if srv == active_server {
-                active_root == Some(app.panel_root(sid)) || app.session_busy(sid) || app.subtree_busy(sid)
+                active_root == Some(app.panel_strip(sid)) || app.session_busy(sid) || app.subtree_busy(sid)
             } else {
                 session_running_on(app, srv, sid)
             }

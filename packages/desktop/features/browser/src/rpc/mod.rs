@@ -639,10 +639,10 @@ pub fn poll(app: &mut dyn BrowserRpcHost, tx: &mut Tx) -> bool {
                 || session::diagnostics_bytes(&sessions) > session::MAX_ACTIVE_DIAGNOSTICS_BYTES
             {
                 let active_server = app.active_server().clone();
-                let active_root = app.active_session_id().map(|sid| app.panel_root(sid).to_owned());
+                let active_root = app.active_session_id().map(|sid| app.panel_strip(sid).to_owned());
                 if session::prune_idle_captures(&mut sessions, &mut preserved_captures, |srv, sid| {
                     if *srv == active_server {
-                        active_root.as_deref() == Some(app.panel_root(sid)) || app.session_busy(sid) || app.subtree_busy(sid)
+                        active_root.as_deref() == Some(app.panel_strip(sid)) || app.session_busy(sid) || app.subtree_busy(sid)
                     } else {
                         session_running_on(app, srv, sid)
                     }

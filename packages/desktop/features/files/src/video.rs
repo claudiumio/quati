@@ -357,14 +357,14 @@ fn fullscreen_session_active(host: &dyn FilesHost, fs_sid: &str) -> bool {
     let Some(active) = host.active_session_id() else {
         return false;
     };
-    active == fs_sid || host.panel_root(active) == host.panel_root(fs_sid)
+    active == fs_sid || host.panel_strip(active) == host.panel_strip(fs_sid)
 }
 
 fn is_video_tab_visible(host: &dyn FilesHost, fs_sid: &str, fs_path: &str) -> bool {
-    let fs_root = host.panel_root(fs_sid);
+    let fs_root = host.panel_strip(fs_sid);
     host.visible_file_tabs()
         .iter()
-        .any(|(s, p)| p == fs_path && (s == fs_sid || host.panel_root(s) == fs_root))
+        .any(|(s, p)| p == fs_path && (s == fs_sid || host.panel_strip(s) == fs_root))
 }
 
 fn fullscreen_video_alive(host: &dyn FilesHost, fs: &FullscreenVideo) -> bool {

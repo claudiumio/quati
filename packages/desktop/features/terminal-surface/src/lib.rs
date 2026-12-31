@@ -320,6 +320,9 @@ impl TerminalWorkspace {
 pub struct TerminalPane {
     pub workspaces: HashMap<String, TerminalWorkspace>,
     pub stored: HashMap<String, StoredWorkspace>,
+    /// Where a workspace key moved when the shared split strip was rekeyed, so a reply for an
+    /// in-flight list/create still lands in the moved workspace.
+    pub moved: HashMap<String, String>,
     /// Whether the saved workspaces were taken in.
     pub saved: persist::Saved,
     /// Workspace keys, oldest first; a ring so evicting the oldest is `O(1)` (`pop_front`).

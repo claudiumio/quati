@@ -109,10 +109,11 @@ pub fn poll_panels_deferred(
     let (adopt, needs_shared_mount) = {
         let side = host.side();
         let active = host.active_session_id();
-        let panel_sid = active.map(|id| host.panel_root(id));
+        let panel_sid = active.map(|id| host.panel_strip(id));
         let adopt = active
             .filter(|routed| {
-                panel_sid != Some(*routed)
+                panel_sid != Some(crate::SPLIT_STRIP)
+                    && panel_sid != Some(*routed)
                     && side.sessions.get(*routed).is_some_and(|st| !st.tab_state.tabs.all.is_empty())
             })
             .map(str::to_owned);

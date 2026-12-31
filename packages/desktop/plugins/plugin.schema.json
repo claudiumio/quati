@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "Quati plugin manifest (contract 1.24)",
+  "title": "Quati plugin manifest (contract 1.25)",
   "description": "plugin.toml: a plugin folder's manifest. Generated from crates/quati-plugin-spec/contract.json.",
   "type": "object",
   "required": [

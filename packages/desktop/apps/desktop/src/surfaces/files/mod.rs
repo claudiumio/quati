@@ -290,7 +290,7 @@ impl FilesHost for App {
         let Some(view_sid) = self.active_session_id() else {
             return Vec::new();
         };
-        let panel_sid = self.panel_root(view_sid);
+        let panel_sid = self.panel_strip(view_sid);
         let side = self.kernel.slots.get(&crate::panels::SIDE);
         let Some(st) = side.sessions.get(panel_sid) else {
             return Vec::new();
@@ -385,7 +385,7 @@ impl FilesHost for App {
     fn session_open_file_tabs(&self, sid: &str) -> (Vec<String>, Option<String>) {
         let side = self.kernel.slots.get(&crate::panels::SIDE);
         // A subagent's file tabs are its root's strip's.
-        let sid = self.panel_root(sid);
+        let sid = self.panel_strip(sid);
         let opened = side
             .sessions
             .get(sid)
@@ -451,7 +451,7 @@ impl FilesHost for App {
             self.workspace_panes.panel_sidebar.close_narrow();
         }
         let saved_focus = (self.composer.focused, self.kernel.slots.get(&crate::panels::SIDE).focus.mode());
-        let strip = self.panel_root(sid).to_owned();
+        let strip = self.panel_strip(sid).to_owned();
         if remove_open_tab && let Some(st) = self.kernel.slots.get_mut(&crate::panels::SIDE).sessions.get_mut(&strip) {
             st.tab_state.tabs.all.retain(|k| k != data::OPEN_TAB_KEY);
         }
@@ -633,7 +633,7 @@ fn builtin_files_tree_shown_session(s: &App) -> Option<String> {
         let sid = s.active_session_id()?;
         let ws = s.kernel.slots.get(&FILES).sessions.get(sid);
         let side = s.kernel.slots.get(&crate::panels::SIDE);
-        let has_open_file = side.sessions.get(s.panel_root(sid)).is_some_and(|st| {
+        let has_open_file = side.sessions.get(s.panel_strip(sid)).is_some_and(|st| {
             st.tab_state.tabs.all.iter().filter_map(|k| k.strip_prefix("file:")).any(|id| id != data::OPEN_TAB_ID)
         });
         let browsing = ws.is_some_and(|w| w.narrow == crate::files::narrow::NarrowFiles::Browse) || !has_open_file;
@@ -664,8 +664,8 @@ fn visit_plugin_tree_sessions(s: &App, filter: Option<&str>, mut visit: impl FnM
     let (on_home, on_draft, popup_open) = (matches!(route, Route::Home), matches!(route, Route::Draft(_)), rune::Tracked::untracked(&s.popup).is_open());
     let active_sid = s.active_session_id();
     let shown_sid = active_sid.and_then(|id| s.displayed_session(id));
-    let panel_sid = active_sid.map(|id| s.panel_root(id));
-    let shown_panel_sid = shown_sid.filter(|&id| Some(id) != active_sid).map(|id| s.panel_root(id));
+    let panel_sid = active_sid.map(|id| s.panel_strip(id));
+    let shown_panel_sid = shown_sid.filter(|&id| Some(id) != active_sid).map(|id| s.panel_strip(id));
     let is_active_sid = |sid: &str| active_sid == Some(sid) || shown_sid == Some(sid) || panel_sid == Some(sid) || shown_panel_sid == Some(sid);
     let active_page = settings_open.then(|| s.kernel.slots.try_untracked(&crate::settings::SETTINGS_PAGES).map(|st| &st.page)).flatten();
     for (_, p) in plugins.running().filter(|(_, p)| is_external_tree_plugin(p)) {

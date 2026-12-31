@@ -1,4 +1,4 @@
-# Quati plugin API reference (contract 1.24)
+# Quati plugin API reference (contract 1.25)
 
 > Generated from crates/quati-plugin-spec/contract.json by `cargo run -p quati-plugin-spec -- --write`. Do not edit. For a walkthrough, read [Writing a plugin](writing-a-plugin.md).
 
@@ -6,7 +6,7 @@ Contents: [Versioning](#versioning) · [Modules and globals](#modules-and-global
 
 ## Versioning
 
-Contract versions are `MAJOR.MINOR`. This is contract `1.24`.
+Contract versions are `MAJOR.MINOR`. This is contract `1.25`.
 
 - A plugin names the contract it targets in plugin.toml: `contract = "1.0"`.
 - Minor versions (1.1, 1.2, …) only add: new optional properties on `ui.*` nodes and specs, new semantic tokens (each with a 1.0 fallback token), new services, methods, signals, contribution kinds and enum values. A plugin that targets 1.0 runs unchanged on every 1.x host.
@@ -321,6 +321,7 @@ Panels, settings and drafts in this window. Halves: window.
 | `.ClosePanel` | `(panelId: string, options?: OpenPanelOptions) => void` | Closes a panel's tab. Accepts own `panelId` or `<pluginId>:<panelId>`. |
 | `.HidePanel` | `(panelId: string, options?: OpenPanelOptions) => void` | Hides the side or bottom panel region showing `panelId` without closing its tab. Since 1.15. |
 | `.PanelState` | `(panelId: string, sessionId?: string) => PanelState` | Where a panel is in a session. Defaults to the routed session. Accepts own `panelId` or `<pluginId>:<panelId>`. |
+| `.PanelStrip` | `(sessionId?: string) => string` | The strip key a session's side panel is kept under: a split grid shares one strip across every thread it shows; otherwise the session's root. Defaults to the routed session. Since 1.25. |
 | `.SideWidth` | `() => number` | The side panel region's current width in logical points. Since 1.15. |
 | `.ResizeSide` | `(width: number) => void` | Resizes the side panel region to `width` in logical points (clamped to valid panel width bounds). Since 1.15. |
 | `.SetPanelCompact` | `(panelId: string, compact: boolean) => void` | Toggles a transient compact (tape) size override for one of the caller plugin's own panels in the routed session without modifying saved panel dimensions or shrinking sibling tabs. Cross-plugin panel keys are ignored. Since 1.16. |

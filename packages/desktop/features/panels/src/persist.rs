@@ -352,6 +352,9 @@ impl SideState {
             self.shared_open = v["sharedOpen"].as_bool();
         }
         for (k, val) in v["sessions"].as_object().into_iter().flatten() {
+            if k.as_str() == crate::SPLIT_STRIP {
+                continue;
+            }
             self.sessions.entry(k.clone()).or_insert_with(|| SessionSideState::from_json(val));
         }
     }
@@ -362,6 +365,7 @@ impl SideState {
         if let Some(obj) = v["sessions"].as_object() {
             let map: HashMap<String, SessionSideState> = obj
                 .iter()
+                .filter(|(k, _)| k.as_str() != crate::SPLIT_STRIP)
                 .map(|(k, val)| (k.clone(), SessionSideState::from_json(val)))
                 .collect();
             self.sessions = map;

@@ -144,8 +144,9 @@ function branch(pr) {
 function list(panel, rows, narrow) {
     const { t, state } = panel;
     const nodes = [];
+    const linked = panel.linked ? panel.linked() : null;
     for (const pr of rows) {
-        const current = client.current(pr, state.data?.branch);
+        const current = client.current(pr, state.data?.branch, linked?.url);
         const look = statuses[client.stateOf(pr)] || statuses.open;
         const info = [
             ui.text(`@${pr.author?.login || "—"}`, { ...meta, truncate: true, maxW: narrow ? 112 : 166 }),
@@ -541,7 +542,8 @@ function render(panel, canChat, width, branchPr) {
     const inset = narrow ? 12 : 18;
     const items = ready && !pr ? state.data?.items ?? [] : [];
     const mine = items.filter(client.need);
-    const rows = client.filter(route.tab === "mine" ? mine : items, state.data?.branch, panel.search.Text());
+    const linked = panel.linked ? panel.linked() : null;
+    const rows = client.filter(route.tab === "mine" ? mine : items, state.data?.branch, panel.search.Text(), linked?.url);
     const linkable = pr && pr.url ? pr : null;
     const bar = [];
     if (pr) {

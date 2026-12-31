@@ -409,7 +409,7 @@ pub fn render(app: &App, p: &Pal, ctx: &PanelViewCtx) -> El {
         ["panel:", &spec_id, ":", ctx.session_id, ":", instance, suffix]
     };
     let compact = if !ctx.mobile {
-        let root = app.panel_root(ctx.session_id);
+        let root = app.panel_strip(ctx.session_id);
         let _paused = rune::tracked::Paused::new();
         crate::panels::width::active_compact_in_pane(app, ctx.pane)
             .is_some_and(|(sid, key)| sid == root && is_panel_key(&key, ctx.plugin, &ctx.tab.id))
@@ -474,7 +474,7 @@ pub fn render(app: &App, p: &Pal, ctx: &PanelViewCtx) -> El {
             if plugins.renders.get() != renders_before {
                 guard.finish(
                     app,
-                    app.panel_root(ctx.session_id).to_owned(),
+                    app.panel_strip(ctx.session_id).to_owned(),
                     crate::panels::panel_key(ctx.plugin, &ctx.tab.id),
                     true,
                 );

@@ -40,7 +40,8 @@ pub fn terminal_dark(host: &dyn TerminalSurfaceHost) -> bool {
 
 /// The session a terminal workspace belongs to, and the directory its shells start in.
 pub(crate) fn terminal_session_dir(host: &dyn TerminalSurfaceHost, ws_key: &str) -> (String, String) {
-    let sid = ws_key.split_once('\0').map_or("", |(_, s)| s).to_owned();
+    let strip = ws_key.split_once('\0').map_or("", |(_, s)| s);
+    let sid = host.session_for_strip(strip);
     let dir = host
         .session_directory(&sid)
         .unwrap_or_else(|| host.draft_directory())
@@ -76,7 +77,7 @@ pub fn terminal_waker(host: &dyn TerminalSurfaceHost) -> Waker {
 /// (`packages/gui-plugins/src/terminal/model.ts` `load`), which on a subagent's page drops the
 /// root's terminal tabs from the shared strip: not copied.
 pub fn terminal_workspace_key_for_session(host: &dyn TerminalSurfaceHost, session_id: &str) -> String {
-    workspace_key(server_id_str(host), host.panel_root(session_id))
+    workspace_key(server_id_str(host), host.panel_strip(session_id))
 }
 
 pub fn active_terminal_workspace_key(host: &dyn TerminalSurfaceHost) -> Option<String> {
@@ -284,7 +285,17 @@ pub fn close_terminal_tab(host: &mut dyn TerminalSurfaceHost, ws_key: &str, tab_
 /// after the lowest free "Terminal N"; in a fixture scene, a recorded prompt.
 pub fn new_terminal_in(host: &mut dyn TerminalSurfaceHost, ws_key: &str, after: calls::After) -> Option<String> {
     let theme = host.terminal_theme(terminal_dark(host));
-    let (session_id, directory) = terminal_session_dir(host, ws_key);
+    let (key_session, mut directory) = terminal_session_dir(host, ws_key);
+    let after_session = match &after {
+        calls::After::Pane { session, .. } | calls::After::Side { session } if !session.is_empty() => Some(session.as_str()),
+        _ => None,
+    };
+    // A shared split strip has no session of its own: the terminal belongs to the session that
+    // asked for it (the routed thread's root), and starts in that session's folder.
+    let session_id = after_session.map_or(key_session.clone(), |sid| host.panel_root(sid).to_owned());
+    if session_id != key_session {
+        directory = host.session_directory(&session_id).unwrap_or_else(|| host.draft_directory()).to_owned();
+    }
     // Never in a folder that isn't the session's: the callers ask again once it's listed.
     if waits_for_folder(host, &session_id) {
         return None;

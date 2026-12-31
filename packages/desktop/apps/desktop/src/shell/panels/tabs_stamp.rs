@@ -96,7 +96,7 @@ pub(super) fn panel_tabs_stamp(app: &App) -> u64 {
         app.active_session_id(),
     );
     let (panel_sid, plugins) = (
-        active_sid.map(|id| app.panel_root(id)),
+        active_sid.map(|id| app.panel_strip(id)),
         Tracked::untracked(&app.plugins),
     );
     let side_ver = (slots.cell_id(&SIDE), slots.version(&SIDE));

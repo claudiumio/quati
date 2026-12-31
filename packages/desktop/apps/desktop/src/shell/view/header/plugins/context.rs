@@ -306,7 +306,7 @@ pub(super) fn context_button(
 /// failed or deferred wake never opens an empty tab, and resolving `panel_root` for subagents).
 fn toggle_context_panel(app: &mut App, tx: &mut Tx) {
     let Some(session) = app.active_session_id().map(str::to_owned) else { return };
-    let root = app.panel_root(&session).to_owned();
+    let root = app.panel_strip(&session).to_owned();
     let key = "context:main";
     let covered_by_new_tab = app
         .kernel

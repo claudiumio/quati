@@ -1,4 +1,4 @@
-// Quati plugin contract 1.24: TypeScript ambient declarations for Psychoscript JS plugins.
+// Quati plugin contract 1.25: TypeScript ambient declarations for Psychoscript JS plugins.
 // Generated from crates/quati-plugin-spec/contract.json by `cargo run -p quati-plugin-spec -- --write`. Do not edit.
 // Type-check plugins with `tsc --noEmit -p plugins/tsconfig.json`.
 
@@ -12585,6 +12585,11 @@ interface LayoutService {
     HidePanel(panelId: string, options?: OpenPanelOptions): void;
     /** Where a panel is in a session. Defaults to the routed session. Accepts own `panelId` or `<pluginId>:<panelId>`. */
     PanelState(panelId: string, sessionId?: string): PanelState;
+    /**
+     * The strip key a session's side panel is kept under: a split grid shares one strip across every thread it shows; otherwise the session's root. Defaults to the routed session.
+     * @since 1.25
+     */
+    PanelStrip(sessionId?: string): string;
     /**
      * The side panel region's current width in logical points.
      * @since 1.15

@@ -38,7 +38,7 @@ impl App {
         if no_panels || (all_list && fp.adopted_script().is_none()) {
             return None;
         }
-        let panel_sid = self.panel_root(view_sid);
+        let panel_sid = self.panel_strip(view_sid);
         let side = self.kernel.slots.get(&crate::panels::SIDE);
         let stored = side.sessions.get(panel_sid).map(|st| &st.tab_state.tabs);
         if all_list && stored.is_none_or(|s| !s.all.iter().any(|k| k.starts_with("file:"))) {

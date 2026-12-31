@@ -384,7 +384,7 @@ pub(super) fn collect_file_viewers(app: &App, file_instances: &[&str], plugins: 
 /// for `file` tabs) in `session`'s side/split or (`bottom`) bottom pane before it opens.
 pub(crate) fn wake_for_pane(app: &mut App, session: &str, bottom: bool) {
     let side_state = app.kernel.slots.untracked(&crate::panels::SIDE);
-    let Some(side) = side_state.sessions.get(app.panel_root(session)) else {
+    let Some(side) = side_state.sessions.get(app.panel_strip(session)) else {
         return;
     };
     let tabs = &side.tab_state.tabs;
@@ -424,7 +424,7 @@ pub(super) fn has_shown_dormant_pane(app: &App) -> bool {
         return false;
     };
     let side_state = app.kernel.slots.untracked(&crate::panels::SIDE);
-    let Some(side) = side_state.sessions.get(app.panel_root(session)) else {
+    let Some(side) = side_state.sessions.get(app.panel_strip(session)) else {
         return false;
     };
     let side_open = if rune::Tracked::untracked(&app.settings).shared_side_panel {
@@ -503,7 +503,7 @@ pub(crate) fn launchers_visible(app: &App, session: &str) -> bool {
     if matches!(side_state.menu, crate::panels::SideMenu::Add { .. }) {
         return true;
     }
-    let root = app.panel_root(session);
+    let root = app.panel_strip(session);
     let bottom_adding = side_state.sessions.get(root).is_some_and(|st| st.bottom_open)
         && side_state
             .adding

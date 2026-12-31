@@ -469,7 +469,7 @@ fn on_bottom_resize_drag(host: &mut dyn PanelsHost, h: f32, max_h: f32, d: &Drag
         Some(sid) => host
             .side()
             .sessions
-            .get(host.panel_root(sid))
+            .get(host.panel_strip(sid))
             .and_then(|st| st.bottom_height),
         None if matches!(d.phase, Phase::Up) => None,
         None => return tx.live_only(),

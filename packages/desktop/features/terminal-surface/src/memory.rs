@@ -214,7 +214,7 @@ fn active_workspace(host: &dyn TerminalSurfaceHost) -> Option<&TerminalWorkspace
     }
     let sid = host.active_session_id()?;
     let srv = ops::server_id_str(host);
-    let root = host.panel_root(sid);
+    let root = host.panel_strip(sid);
     pane.workspaces
         .iter()
         .find(|(k, _)| k.split_once('\0') == Some((srv, root)))

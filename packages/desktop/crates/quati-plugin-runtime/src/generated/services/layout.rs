@@ -33,6 +33,7 @@ pub const KEY_TOGGLE_PANEL: Key = Key::new("TogglePanel");
 pub const KEY_CLOSE_PANEL: Key = Key::new("ClosePanel");
 pub const KEY_HIDE_PANEL: Key = Key::new("HidePanel");
 pub const KEY_PANEL_STATE: Key = Key::new("PanelState");
+pub const KEY_PANEL_STRIP: Key = Key::new("PanelStrip");
 pub const KEY_SIDE_WIDTH: Key = Key::new("SideWidth");
 pub const KEY_RESIZE_SIDE: Key = Key::new("ResizeSide");
 pub const KEY_SET_PANEL_COMPACT: Key = Key::new("SetPanelCompact");
@@ -64,6 +65,8 @@ pub trait Service: 'static {
     fn hide_panel(&self, ctx: &mut HostCtx<'_>, panel_id: String, options: Option<spec::OpenPanelOptions>) -> JsResult<()>;
     /// Where a panel is in a session. Defaults to the routed session. Accepts own `panelId` or `<pluginId>:<panelId>`.
     fn panel_state(&self, ctx: &mut HostCtx<'_>, panel_id: String, session_id: Option<String>) -> JsResult<spec::PanelState>;
+    /// The strip key a session's side panel is kept under: a split grid shares one strip across every thread it shows; otherwise the session's root. Defaults to the routed session.
+    fn panel_strip(&self, ctx: &mut HostCtx<'_>, session_id: Option<String>) -> JsResult<Encoded<String>>;
     /// The side panel region's current width in logical points.
     fn side_width(&self, ctx: &mut HostCtx<'_>) -> JsResult<f64>;
     /// Resizes the side panel region to `width` in logical points (clamped to valid panel width bounds).
@@ -135,84 +138,89 @@ pub fn register<S: Service>(ctx: &mut HostCtx<'_>, obj: Val, half: spec::Half, s
         Ok(svc_4.panel_state(ctx, p0, p1)?.encode_val(ctx))
     });
     let svc_5 = Rc::clone(&svc);
-    method(ctx, obj, KEY_SIDE_WIDTH.as_str(), move |ctx, _args| {
-        Ok(svc_5.side_width(ctx)?.encode_val(ctx))
+    method(ctx, obj, KEY_PANEL_STRIP.as_str(), move |ctx, args| {
+        let p0 = arg_opt_str(ctx, args, 0)?;
+        Ok(svc_5.panel_strip(ctx, p0)?.into_val(ctx))
     });
     let svc_6 = Rc::clone(&svc);
-    method(ctx, obj, KEY_RESIZE_SIDE.as_str(), move |ctx, args| {
-        let p0 = arg_f64(args, 0)?;
-        Ok(svc_6.resize_side(ctx, p0)?.encode_val(ctx))
+    method(ctx, obj, KEY_SIDE_WIDTH.as_str(), move |ctx, _args| {
+        Ok(svc_6.side_width(ctx)?.encode_val(ctx))
     });
     let svc_7 = Rc::clone(&svc);
+    method(ctx, obj, KEY_RESIZE_SIDE.as_str(), move |ctx, args| {
+        let p0 = arg_f64(args, 0)?;
+        Ok(svc_7.resize_side(ctx, p0)?.encode_val(ctx))
+    });
+    let svc_8 = Rc::clone(&svc);
     method(ctx, obj, KEY_SET_PANEL_COMPACT.as_str(), move |ctx, args| {
         let p0 = arg_str(ctx, args, 0)?;
         let p1 = arg_bool(args, 1)?;
-        Ok(svc_7.set_panel_compact(ctx, p0, p1)?.encode_val(ctx))
-    });
-    let svc_8 = Rc::clone(&svc);
-    method(ctx, obj, KEY_STORED_PANELS.as_str(), move |ctx, args| {
-        let p0 = arg_opt_str(ctx, args, 0)?;
-        Ok(svc_8.stored_panels(ctx, p0)?.into_val(ctx))
+        Ok(svc_8.set_panel_compact(ctx, p0, p1)?.encode_val(ctx))
     });
     let svc_9 = Rc::clone(&svc);
-    method(ctx, obj, KEY_SCROLL_GET.as_str(), move |ctx, args| {
-        let p0 = arg_str(ctx, args, 0)?;
-        Ok(svc_9.scroll_get(ctx, p0)?.encode_val(ctx))
+    method(ctx, obj, KEY_STORED_PANELS.as_str(), move |ctx, args| {
+        let p0 = arg_opt_str(ctx, args, 0)?;
+        Ok(svc_9.stored_panels(ctx, p0)?.into_val(ctx))
     });
     let svc_10 = Rc::clone(&svc);
+    method(ctx, obj, KEY_SCROLL_GET.as_str(), move |ctx, args| {
+        let p0 = arg_str(ctx, args, 0)?;
+        Ok(svc_10.scroll_get(ctx, p0)?.encode_val(ctx))
+    });
+    let svc_11 = Rc::clone(&svc);
     method(ctx, obj, KEY_SCROLL_SET.as_str(), move |ctx, args| {
         let p0 = arg_str(ctx, args, 0)?;
         let p1 = arg_f64(args, 1)?;
-        Ok(svc_10.scroll_set(ctx, p0, p1)?.encode_val(ctx))
-    });
-    let svc_11 = Rc::clone(&svc);
-    method(ctx, obj, KEY_OPEN_SETTINGS.as_str(), move |ctx, args| {
-        let p0 = arg_opt_str(ctx, args, 0)?;
-        Ok(svc_11.open_settings(ctx, p0)?.encode_val(ctx))
+        Ok(svc_11.scroll_set(ctx, p0, p1)?.encode_val(ctx))
     });
     let svc_12 = Rc::clone(&svc);
+    method(ctx, obj, KEY_OPEN_SETTINGS.as_str(), move |ctx, args| {
+        let p0 = arg_opt_str(ctx, args, 0)?;
+        Ok(svc_12.open_settings(ctx, p0)?.encode_val(ctx))
+    });
+    let svc_13 = Rc::clone(&svc);
     method(ctx, obj, KEY_NEW_DRAFT.as_str(), move |ctx, args| {
         let p0 = arg_str(ctx, args, 0)?;
         let p1 = arg_opt_str(ctx, args, 1)?;
-        Ok(svc_12.new_draft(ctx, p0, p1)?.encode_val(ctx))
-    });
-    let svc_13 = Rc::clone(&svc);
-    method(ctx, obj, KEY_OPEN_DRAFT.as_str(), move |ctx, args| {
-        let p0 = arg_decode::<spec::DraftSpec>(ctx, args, 0, "DraftSpec")?;
-        Ok(svc_13.open_draft(ctx, p0)?.encode_val(ctx))
+        Ok(svc_13.new_draft(ctx, p0, p1)?.encode_val(ctx))
     });
     let svc_14 = Rc::clone(&svc);
+    method(ctx, obj, KEY_OPEN_DRAFT.as_str(), move |ctx, args| {
+        let p0 = arg_decode::<spec::DraftSpec>(ctx, args, 0, "DraftSpec")?;
+        Ok(svc_14.open_draft(ctx, p0)?.encode_val(ctx))
+    });
+    let svc_15 = Rc::clone(&svc);
     method(ctx, obj, KEY_OPEN_PROJECT.as_str(), move |ctx, args| {
         let p0 = arg_str(ctx, args, 0)?;
         let p1 = arg_opt_str(ctx, args, 1)?;
-        Ok(svc_14.open_project(ctx, p0, p1)?.encode_val(ctx))
-    });
-    let svc_15 = Rc::clone(&svc);
-    method(ctx, obj, KEY_NARROW.as_str(), move |ctx, _args| {
-        Ok(svc_15.narrow(ctx)?.encode_val(ctx))
+        Ok(svc_15.open_project(ctx, p0, p1)?.encode_val(ctx))
     });
     let svc_16 = Rc::clone(&svc);
-    method(ctx, obj, KEY_PANEL_SIDEBAR.as_str(), move |ctx, _args| {
-        Ok(svc_16.panel_sidebar(ctx)?.into_val(ctx))
+    method(ctx, obj, KEY_NARROW.as_str(), move |ctx, _args| {
+        Ok(svc_16.narrow(ctx)?.encode_val(ctx))
     });
     let svc_17 = Rc::clone(&svc);
-    method(ctx, obj, KEY_TOGGLE_PANEL_SIDEBAR.as_str(), move |ctx, _args| {
-        Ok(svc_17.toggle_panel_sidebar(ctx)?.encode_val(ctx))
+    method(ctx, obj, KEY_PANEL_SIDEBAR.as_str(), move |ctx, _args| {
+        Ok(svc_17.panel_sidebar(ctx)?.into_val(ctx))
     });
     let svc_18 = Rc::clone(&svc);
+    method(ctx, obj, KEY_TOGGLE_PANEL_SIDEBAR.as_str(), move |ctx, _args| {
+        Ok(svc_18.toggle_panel_sidebar(ctx)?.encode_val(ctx))
+    });
+    let svc_19 = Rc::clone(&svc);
     method(ctx, obj, KEY_OPEN_DRAWER_VIEW.as_str(), move |ctx, args| {
         let p0 = arg_str(ctx, args, 0)?;
         let p1 = arg_opt_val(args, 1);
-        Ok(svc_18.open_drawer_view(ctx, p0, p1)?.encode_val(ctx))
-    });
-    let svc_19 = Rc::clone(&svc);
-    method(ctx, obj, KEY_REGION_OPEN.as_str(), move |ctx, args| {
-        let p0 = arg_opt_str(ctx, args, 0)?;
-        Ok(svc_19.region_open(ctx, p0)?.encode_val(ctx))
+        Ok(svc_19.open_drawer_view(ctx, p0, p1)?.encode_val(ctx))
     });
     let svc_20 = Rc::clone(&svc);
+    method(ctx, obj, KEY_REGION_OPEN.as_str(), move |ctx, args| {
+        let p0 = arg_opt_str(ctx, args, 0)?;
+        Ok(svc_20.region_open(ctx, p0)?.encode_val(ctx))
+    });
+    let svc_21 = Rc::clone(&svc);
     method(ctx, obj, KEY_REGION_FOCUSED.as_str(), move |ctx, _args| {
-        Ok(svc_20.region_focused(ctx)?.encode_val(ctx))
+        Ok(svc_21.region_focused(ctx)?.encode_val(ctx))
     });
     method(ctx, obj, KEY_FOCUS.as_str(), move |ctx, args| {
         let p0 = arg_str(ctx, args, 0)?;

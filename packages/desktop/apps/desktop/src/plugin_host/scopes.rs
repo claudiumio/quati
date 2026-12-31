@@ -499,9 +499,9 @@ fn surfaces_version_for_uncached(app: &App, scope: SurfaceScope, include_titleba
     }
     let active_sid = app.active_session_id();
     let shown_sid = active_sid.and_then(|id| app.displayed_session(id));
-    let panel_sid = (scope == SurfaceScope::Panels).then(|| active_sid.map(|id| app.panel_root(id))).flatten();
+    let panel_sid = (scope == SurfaceScope::Panels).then(|| active_sid.map(|id| app.panel_strip(id))).flatten();
     let shown_panel_sid = (scope == SurfaceScope::Panels)
-        .then(|| shown_sid.filter(|&id| Some(id) != active_sid).map(|id| app.panel_root(id)))
+        .then(|| shown_sid.filter(|&id| Some(id) != active_sid).map(|id| app.panel_strip(id)))
         .flatten();
     let mut has_titlebar = false;
     // Deduplicate repeated unit/session deps and defer `SideWidth` / `Sidebar` past all borrow guards

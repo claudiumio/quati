@@ -421,8 +421,8 @@ pub(crate) fn has_side_width_dep(app: &App) -> bool {
     let (shown_sid, panel_sid, shown_panel_sid) = {
         let _paused = rune::tracked::Paused::new();
         let shown = active_sid.and_then(|id| app.displayed_session(id));
-        let panel = active_sid.map(|id| app.panel_root(id));
-        let shown_panel = shown.filter(|&id| Some(id) != active_sid).map(|id| app.panel_root(id));
+        let panel = active_sid.map(|id| app.panel_strip(id));
+        let shown_panel = shown.filter(|&id| Some(id) != active_sid).map(|id| app.panel_strip(id));
         (shown, panel, shown_panel)
     };
     let sessions = [active_sid, shown_sid, panel_sid, shown_panel_sid];

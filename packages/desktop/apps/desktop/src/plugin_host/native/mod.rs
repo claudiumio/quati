@@ -192,10 +192,10 @@ fn visit_visible_diff_sessions(s: &App, mut visit: impl FnMut(&str) -> bool) -> 
     let popup_open = s.popup.is_open();
     let active_sid = s.active_session_id();
     let shown_sid = active_sid.and_then(|id| s.displayed_session(id));
-    let panel_sid = active_sid.map(|id| s.panel_root(id));
+    let panel_sid = active_sid.map(|id| s.panel_strip(id));
     let shown_panel_sid = shown_sid
         .filter(|&id| Some(id) != active_sid)
-        .map(|id| s.panel_root(id));
+        .map(|id| s.panel_strip(id));
     let is_active_sid = |sid: &str| {
         active_sid == Some(sid)
             || shown_sid == Some(sid)

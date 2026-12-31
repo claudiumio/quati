@@ -1,6 +1,6 @@
 {
   "$comment": "The Quati plugin contract: the single source of truth for TypeScript plugin declarations (plugins/quati.d.ts), plugin.toml schema, API docs and the host's Rust decoders. Edit this file, then run `cargo run -p quati-plugin-spec -- --write`. Type strings use the canonical contract DSL; `integer` is a whole number (JS `number`), `buffer` maps to `Uint8Array`, and `*Async` methods return `Promise<T>`.",
-  "contract": "1.24",
+  "contract": "1.25",
   "versioning": {
     "format": "MAJOR.MINOR",
     "rules": [
@@ -3124,6 +3124,7 @@
       { "name": "ClosePanel", "kind": "method", "sig": "(panelId: string, options: OpenPanelOptions?) -> ()", "doc": "Closes a panel's tab. Accepts own `panelId` or `<pluginId>:<panelId>`." },
       { "name": "HidePanel", "kind": "method", "sig": "(panelId: string, options: OpenPanelOptions?) -> ()", "since": "1.15", "doc": "Hides the side or bottom panel region showing `panelId` without closing its tab." },
       { "name": "PanelState", "kind": "method", "sig": "(panelId: string, sessionId: string?) -> PanelState", "doc": "Where a panel is in a session. Defaults to the routed session. Accepts own `panelId` or `<pluginId>:<panelId>`." },
+      { "name": "PanelStrip", "kind": "method", "sig": "(sessionId: string?) -> string", "since": "1.25", "doc": "The strip key a session's side panel is kept under: a split grid shares one strip across every thread it shows; otherwise the session's root. Defaults to the routed session." },
       { "name": "SideWidth", "kind": "method", "sig": "() -> number", "since": "1.15", "doc": "The side panel region's current width in logical points." },
       { "name": "ResizeSide", "kind": "method", "sig": "(width: number) -> ()", "since": "1.15", "doc": "Resizes the side panel region to `width` in logical points (clamped to valid panel width bounds)." },
       { "name": "SetPanelCompact", "kind": "method", "sig": "(panelId: string, compact: boolean) -> ()", "since": "1.16", "doc": "Toggles a transient compact (tape) size override for one of the caller plugin's own panels in the routed session without modifying saved panel dimensions or shrinking sibling tabs. Cross-plugin panel keys are ignored." },

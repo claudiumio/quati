@@ -260,7 +260,7 @@ pub(crate) fn markdown_quote_visible_impl(s: &App, session: &str, path: &str) ->
     if !crate::files::markdown::shows_rendered(ws, path) { return false; }
     let matches = |key: &str| key.strip_prefix("file://") == Some(path)
         || key.strip_prefix("file:").and_then(crate::files::data::file_tab_path).as_deref() == Some(path);
-    let Some(st) = s.kernel.slots.get(&crate::panels::SIDE).sessions.get(s.panel_root(session)) else { return false };
+    let Some(st) = s.kernel.slots.get(&crate::panels::SIDE).sessions.get(s.panel_strip(session)) else { return false };
     let tabs = &st.tab_state.tabs;
     if s.narrow() {
         if !s.narrow_view().starts_with("file") || ws.narrow == crate::files::narrow::NarrowFiles::Browse { return false; }

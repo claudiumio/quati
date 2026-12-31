@@ -77,7 +77,7 @@ pub fn holder_sessions(watches: &Watches) -> impl Iterator<Item = &str> {
 pub(crate) fn is_held(host: &dyn FilesHost, sid: &str, path: &str) -> bool {
     let Some((server, dir, rel)) = target(host, sid, path) else { return false };
     let key = WatchKey::new(&server.base, &dir, &rel);
-    let root = host.panel_root(sid);
+    let root = host.panel_strip(sid);
     host.files()
         .watches
         .get(&key)
@@ -97,7 +97,7 @@ pub(crate) fn watch_shown(
         return true;
     }
     let same_strip_tab = prev.is_some_and(|(prev_sid, prev_path)| {
-        prev_path == path && host.panel_root(prev_sid) == host.panel_root(sid)
+        prev_path == path && host.panel_strip(prev_sid) == host.panel_strip(sid)
     });
     (same_strip_tab && is_held(host, sid, path)) || watch(host, sid, path)
 }
@@ -108,7 +108,7 @@ pub(crate) fn watch_shown(
 pub fn watch(host: &mut dyn FilesHost, sid: &str, path: &str) -> bool {
     let Some((server, dir, rel)) = target(host, sid, path) else { return false };
     let key = WatchKey::new(&server.base, &dir, &rel);
-    let holder = host.panel_root(sid).to_owned();
+    let holder = host.panel_strip(sid).to_owned();
     match host.files_mut().watches.entry(key) {
         std::collections::hash_map::Entry::Occupied(mut occ) => {
             let entry = occ.get_mut();
@@ -142,7 +142,7 @@ pub fn unwatch(host: &mut dyn FilesHost, sid: &str, path: &str) {
     } else {
         return;
     };
-    let root = host.panel_root(sid).to_owned();
+    let root = host.panel_strip(sid).to_owned();
     let removed = {
         let watches = &mut host.files_mut().watches;
         let empty = watches.get_mut(&key).is_some_and(|entry| {
@@ -185,6 +185,15 @@ pub fn prune(host: &mut dyn FilesHost, mut keep: impl FnMut(&str) -> bool) {
     }
 }
 
+/// Moves watch holders and the shown-watch session from strip `from` to strip `to`.
+pub fn move_strip(host: &mut dyn FilesHost, from: &str, to: &str) {
+    let pane = host.files_mut();
+    if let Some((shown, _)) = &mut pane.shown_watched && shown == from { *shown = to.to_owned(); }
+    for entry in pane.watches.values_mut() {
+        if entry.holders.remove(from) { entry.holders.insert(to.to_owned()); }
+    }
+}
+
 /// `sid`'s open files were dropped (its session closed): its own watches stop, while a shared
 /// panel's still-open tab (`panel_root` of a child session) keeps its watches.
 pub fn forget_session(host: &mut dyn FilesHost, sid: &str) {
@@ -224,10 +233,10 @@ pub fn connected(host: &mut dyn FilesHost) {
     }
     let active_sid = host.checked_out_active_session_id().map(str::to_owned);
     if let Some(active_sid) = active_sid.as_deref() {
-        let active_root = host.panel_root(active_sid).to_owned();
+        let active_root = host.panel_strip(active_sid).to_owned();
         let mut seen = BTreeSet::new();
         for (sid, path) in open_tabs(host) {
-            if host.panel_root(&sid) == active_root && seen.insert(path.clone()) {
+            if host.panel_strip(&sid) == active_root && seen.insert(path.clone()) {
                 watch(host, active_sid, &path);
             }
         }
@@ -646,13 +655,13 @@ pub fn shown(host: &mut dyn FilesHost, sid: &str) {
     if host.checked_out_active_session_id() != Some(sid) {
         return;
     }
-    let root = host.panel_root(sid).to_owned();
+    let root = host.panel_strip(sid).to_owned();
     let mut seen = BTreeSet::new();
     let need_watch: Vec<String> = host
         .all_open_file_tabs()
         .into_iter()
         .filter(|(s, path)| {
-            host.panel_root(s) == root
+            host.panel_strip(s) == root
                 && seen.insert(path.clone())
                 && target(host, sid, path).is_some()
                 && !is_held(host, sid, path)

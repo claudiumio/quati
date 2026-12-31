@@ -18,15 +18,16 @@ function reference(pr) {
     };
 }
 
-function current(pr, branch) {
+function current(pr, branch, linkedUrl) {
+    if (linkedUrl && pr.url === linkedUrl) return true;
     return !!branch && !pr.isCrossRepository && pr.headRefName === branch;
 }
 
-function filter(items, branch, text) {
+function filter(items, branch, text, linkedUrl) {
     const query = text.trim().toLowerCase();
     return items.filter((pr) =>
         `#${pr.number} ${pr.title} @${pr.author?.login} ${pr.headRefName}`.toLowerCase().includes(query)
-    ).sort((a, b) => Number(current(b, branch)) - Number(current(a, branch)));
+    ).sort((a, b) => Number(current(b, branch, linkedUrl)) - Number(current(a, branch, linkedUrl)));
 }
 
 // The state GitHub draws for a pull request: open, draft (open and marked), merged or closed.

@@ -225,7 +225,7 @@ pub fn resize_handle<H: PanelsHost + 'static>(host: &H, _p: &Pal, zoomed_w: f32)
 
 fn on_split_resize_drag(host: &mut dyn PanelsHost, col_h: f32, split_h: f32, d: &Drag, tx: &mut Tx) {
     let stored = match host.panel_session_id() {
-        Some(sid) => host.side().sessions.get(host.panel_root(sid)).and_then(|st| st.split_ratio),
+        Some(sid) => host.side().sessions.get(host.panel_strip(sid)).and_then(|st| st.split_ratio),
         None if matches!(d.phase, Phase::Up) => None,
         None => return tx.live_only(),
     };
@@ -264,7 +264,7 @@ fn on_split_resize_drag(host: &mut dyn PanelsHost, col_h: f32, split_h: f32, d: 
 fn on_chat_resize_drag(host: &mut dyn PanelsHost, chat: f32, max: f32, d: &Drag, tx: &mut Tx) {
     use crate::width::{CompactDrag, CompactDragEffect, CompactDragEvent, active_compact_in_pane, set_panel_compact};
     let mut stored = match host.panel_session_id() {
-        Some(sid) => host.side().sessions.get(host.panel_root(sid)).and_then(|st| st.session_width),
+        Some(sid) => host.side().sessions.get(host.panel_strip(sid)).and_then(|st| st.session_width),
         None if matches!(d.phase, Phase::Up) => None,
         None => return tx.live_only(),
     };

@@ -52,7 +52,7 @@ pub(super) fn apply(app: &mut App, plugin: &std::rc::Rc<str>, request: Request, 
             if !app.side_tab_on_active_server(&key) {
                 return;
             }
-            let root = app.panel_root(&sid).to_owned();
+            let root = app.panel_strip(&sid).to_owned();
             let is_foreground = app.panel_session_id() == Some(root.as_str());
             let quiet = background || !is_foreground;
             let target_pane = pane.map(resolved_session_pane);
@@ -89,7 +89,7 @@ pub(super) fn apply(app: &mut App, plugin: &std::rc::Rc<str>, request: Request, 
             if !app.side_tab_on_active_server(&key) {
                 return;
             }
-            let root = app.panel_root(&sid).to_owned();
+            let root = app.panel_strip(&sid).to_owned();
             let is_foreground = app.panel_session_id() == Some(root.as_str());
             let covered_by_new_tab = is_foreground
                 && app.kernel.slots.get(&crate::panels::SIDE).sessions.get(&root).is_some_and(|st| {
@@ -155,7 +155,7 @@ pub(super) fn apply(app: &mut App, plugin: &std::rc::Rc<str>, request: Request, 
             if instant {
                 tx.instant();
             }
-            let root = app.panel_root(&target_sid).to_owned();
+            let root = app.panel_strip(&target_sid).to_owned();
             if app.panel_session_id() != Some(root.as_str()) {
                 let is_bottom = crate::panels::PanelsHost::side(app).sessions.get(&root).is_some_and(|st| {
                     crate::panels::tabs::session_tab_pane(&st.tab_state.tabs, &key) == crate::panels::SessionPane::Bottom

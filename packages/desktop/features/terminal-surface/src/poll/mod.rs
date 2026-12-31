@@ -116,7 +116,7 @@ fn sync_terminal_mounts(
     let window_visible = host.terminal_window_visible();
     let narrow_active = host.narrow_terminal_active();
     let connection = host.terminal_untracked().connections;
-    let active_root = host.active_session_id().map(|id| host.panel_root(id));
+    let active_root = host.active_session_id().map(|id| host.panel_strip(id));
     let active_wk = active_workspace_key_untracked(host);
     let mut tab_idx = 0usize;
     let mut pending = Vec::new();

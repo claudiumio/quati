@@ -100,6 +100,13 @@ impl TerminalSurfaceHost for App {
     }
     crate::kernel::impl_app_spawn_reply_job!(TerminalJob, execute_job, apply_reply);
 
+    fn session_for_strip(&self, strip: &str) -> String {
+        if strip == crate::panels::SPLIT_STRIP {
+            return self.active_session_id().map(|sid| self.panel_root(sid)).unwrap_or("").to_owned();
+        }
+        strip.to_owned()
+    }
+
     fn terminal_palette(
         &self,
         system_dark: bool,
@@ -371,7 +378,7 @@ impl TerminalSurfaceHost for App {
             .slots
             .get(&crate::panels::SIDE)
             .sessions
-            .get(self.panel_root(sid))
+            .get(self.panel_strip(sid))
             .is_some_and(|st| st.tab_state.tabs.all.iter().any(|k| k.starts_with("terminal:")))
     }
 
@@ -380,7 +387,7 @@ impl TerminalSurfaceHost for App {
         let laid_w = side.laid_w.get();
         let in_bottom = session_id
             .filter(|sid| !sid.is_empty())
-            .map(|sid| self.panel_root(sid))
+            .map(|sid| self.panel_strip(sid))
             .or_else(|| self.panel_session_id())
             .and_then(|sid| side.sessions.get(sid))
             .and_then(|st| {

@@ -9,7 +9,7 @@ mod state;
 pub(crate) use grid::{Cell, Edge, Grid, Spot};
 pub(crate) use state::{
     DOCK, SecondThreadFeature, ThreadRef, attach_row, docked_ids_for, dropped, focus_hovered, holds_rows, is_docked_on_active, on_row_drag,
-    over_target, scene_drag, shown_on_server, split_content_width, take_press,
+    grid_shows, over_target, scene_drag, shown_on_server, split_content_width, split_strip, take_press,
 };
 use grid::GAP;
 use state::{DOCK_DRAG, DOCK_LIVE, DockDrag, can_dock, cell_of, close, close_focused, current, focus, focus_later, is_active_server, note_main};

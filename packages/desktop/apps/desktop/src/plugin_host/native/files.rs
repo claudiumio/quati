@@ -234,7 +234,7 @@ pub(crate) fn open_tree_spec(ctx: &mut HostCtx<'_>, directory: String) -> JsResu
 /// Resolves the canonical `FilesPane.sessions` owner for `Workspace.OpenDocument`: matches the
 /// routed view session used by `features/files/src/ops.rs`, `visible_file_tabs`, and
 /// `shell/panels.rs::on_side_tab_closing` (falling back to `panel_session_id()`), while
-/// `is_closing_file_tab` maps through `panel_root(sid)` when reading `SIDE.sessions`.
+/// `is_closing_file_tab` maps through `panel_strip(sid)` when reading `SIDE.sessions`.
 fn resolve_document_session(app: &App) -> Option<&str> {
     app.active_session_id().or_else(|| app.panel_session_id())
 }
@@ -243,7 +243,7 @@ fn resolve_document_session(app: &App) -> Option<&str> {
 /// during `SIDE.closing`'s slide-shut animation or closed before a deferred load fired).
 fn is_closing_file_tab(app: &App, sid: &str, path: &str, tab_scoped: bool) -> bool {
     let side = app.kernel.slots.untracked(&crate::panels::SIDE);
-    let root = app.panel_root(sid);
+    let root = app.panel_strip(sid);
     let tab_key = crate::files::data::file_tab_key(path);
     let in_strip = side
         .sessions
@@ -605,7 +605,7 @@ fn narrow_active_path(app: &App, files: &crate::files::FilesPane, session: &str)
         return None;
     }
     let side = app.kernel.slots.get(&crate::panels::SIDE);
-    let tabs = &side.sessions.get(app.panel_root(session))?.tab_state.tabs;
+    let tabs = &side.sessions.get(app.panel_strip(session))?.tab_state.tabs;
     let selected = tabs
         .active
         .as_deref()

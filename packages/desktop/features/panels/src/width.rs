@@ -351,7 +351,7 @@ fn routed_side(host: &dyn PanelsHost) -> Option<&SessionSideState> {
 
 /// The live value of a drag on `axis` while `dragging`, else what the routed session stores.
 fn live_or_stored(host: &dyn PanelsHost, dragging: bool, axis: DragAxis, stored: impl FnOnce(&SessionSideState) -> Option<f32>) -> Option<f32> {
-    let live = dragging.then(|| host.panel_session_id().and_then(|id| host.side().live_drag.get(axis, host.panel_root(id))));
+    let live = dragging.then(|| host.panel_session_id().and_then(|id| host.side().live_drag.get(axis, host.panel_strip(id))));
     // A live drag's `Some(None)` (cleared) wins over the stored value.
     live.flatten().unwrap_or_else(|| routed_side(host).and_then(stored))
 }

@@ -507,8 +507,12 @@ impl RestoreHost for App {
         self.kernel.slots.get_mut(&crate::panels::SIDE).restore_rest(value);
         crate::terminal::split::maybe_wake_for_restored_tabs(self);
     }
-    fn side_json_where(&self, pred: &dyn Fn(&str) -> bool) -> Value { self.kernel.slots.get(&crate::panels::SIDE).to_json_where(pred) }
-    fn side_stamp_where(&self, pred: &dyn Fn(&str) -> bool) -> Option<(u64, u64)> { Some(self.kernel.slots.untracked(&crate::panels::SIDE).stamp_hash_where(pred)) }
+    fn side_json_where(&self, pred: &dyn Fn(&str) -> bool) -> Value {
+        self.kernel.slots.get(&crate::panels::SIDE).to_json_where(|k| k != crate::panels::SPLIT_STRIP && pred(k))
+    }
+    fn side_stamp_where(&self, pred: &dyn Fn(&str) -> bool) -> Option<(u64, u64)> {
+        Some(self.kernel.slots.untracked(&crate::panels::SIDE).stamp_hash_where(|k| k != crate::panels::SPLIT_STRIP && pred(k)))
+    }
     fn side_stamp(&self) -> u64 { self.kernel.slots.version(&crate::panels::SIDE) }
     fn side_resizing(&self) -> bool { crate::tick::is_resize_dragging(self) }
     fn persist_frame_busy(&self) -> bool { crate::tick::can_throttle(self) && crate::tick::is_persist_frame_busy() }
@@ -572,17 +576,18 @@ impl persist::RestoreSideHost for App {
 
     fn persist_hot_side(&mut self, hot_ids: &[&str], sync: bool) -> bool {
         if self.window.id.is_empty() { return false; }
+        let hot_ids: Vec<&str> = hot_ids.iter().copied().filter(|&k| k != crate::panels::SPLIT_STRIP).collect();
         let side = self.kernel.slots.untracked(&crate::panels::SIDE);
-        let stamp = side.stamp_hash_keys(hot_ids);
+        let stamp = side.stamp_hash_keys(&hot_ids);
         let track = &self.kernel.slots.untracked(&SIDE_PERSIST).hot;
         if !sync && !track.is_aborted() && track.stamp.get() == Some(stamp) { return false; }
         let ns = quati_storage::window_namespace(&self.window.id);
         // Browser builds have no OS worker threads and `pagehide` cannot drain JSPI fibers, so
         // keep dirty writes synchronous on `wasm32` while unchanged ticks still short-circuit above.
         if sync || cfg!(target_arch = "wasm32") {
-            track.write_sync(&ns, "side", &side.to_json_sorted_keys(hot_ids));
-        } else if !track.dispatch_async(self, ns.clone(), "side", side.snapshot_sorted_keys(hot_ids)) {
-            track.write_sync(&ns, "side", &side.to_json_sorted_keys(hot_ids));
+            track.write_sync(&ns, "side", &side.to_json_sorted_keys(&hot_ids));
+        } else if !track.dispatch_async(self, ns.clone(), "side", side.snapshot_sorted_keys(&hot_ids)) {
+            track.write_sync(&ns, "side", &side.to_json_sorted_keys(&hot_ids));
         }
         track.stamp.set(Some(stamp));
         true
@@ -591,7 +596,8 @@ impl persist::RestoreSideHost for App {
     fn persist_rest_side(&mut self, is_rest: &dyn Fn(&str) -> bool, sync: bool) -> (Option<(u64, u64)>, bool) {
         if self.window.id.is_empty() { return (None, false); }
         let side = self.kernel.slots.untracked(&crate::panels::SIDE);
-        let selected = self.select_side_rest_keys(side, is_rest);
+        let is_rest = |k: &str| k != crate::panels::SPLIT_STRIP && is_rest(k);
+        let selected = self.select_side_rest_keys(side, &is_rest);
         let stamp = side.stamp_hash_keys(&selected);
         let track = &self.kernel.slots.untracked(&SIDE_PERSIST).rest;
         if !sync && !track.is_aborted() && track.stamp.get() == Some(stamp) { return (Some(stamp), false); }

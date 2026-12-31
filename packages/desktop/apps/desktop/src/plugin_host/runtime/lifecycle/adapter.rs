@@ -226,7 +226,7 @@ fn sync_askpass_retry_wake(app: &App, due: Option<rune::time::Instant>, tx: &mut
 
 fn side_pane_open<'a>(app: &'a App, session: &str, tracked: bool) -> (Option<&'a SessionSideState>, bool) {
     let side_state = if tracked { app.kernel.slots.get(&crate::panels::SIDE) } else { app.kernel.slots.untracked(&crate::panels::SIDE) };
-    let side = side_state.sessions.get(App::panel_root(app, session));
+    let side = side_state.sessions.get(App::panel_strip(app, session));
     let shared = if tracked { app.settings.shared_side_panel } else { Tracked::untracked(&app.settings).shared_side_panel };
     let side_open = if shared { side_state.shared_open.unwrap_or(false) } else { side.is_some_and(|st| st.visibility.open()) };
     (side, side_open)

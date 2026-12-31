@@ -224,7 +224,7 @@ pub fn active_browser_tab_for_session(app: &dyn BrowserSurfaceHost, sid: &str) -
 /// strictly when owned by `(server, sid)`.
 pub fn active_browser_tab_for_session_on(app: &dyn BrowserSurfaceHost, server: &ServerKey, sid: &str) -> Option<u64> {
     let root = if *server == *app.active_server() {
-        std::borrow::Cow::Borrowed(app.panel_root(sid))
+        std::borrow::Cow::Borrowed(app.panel_strip(sid))
     } else {
         app.tab_root_of(server, sid)
     };
@@ -326,9 +326,9 @@ pub fn close_browser_tabs_for_session(app: &mut dyn BrowserSurfaceHost, server: 
         return;
     }
     let root = if *server == *app.active_server() {
-        app.panel_root(sid).to_owned()
+        app.panel_strip(sid).to_owned()
     } else {
-        app.tab_root_of( server, sid).into_owned()
+        app.tab_root_of(server, sid).into_owned()
     };
     for id in ids {
         let key = browser_panel_key(id);
@@ -432,8 +432,8 @@ fn attach_browser_tab_beside_for(
     }
 
     let key = browser_panel_key(id);
-    // The strip is the family's (`panel_root`); the tab stays `sid`'s own.
-    let strip = app.panel_root(sid).to_owned();
+    // The strip is the family's (or the split grid's); the tab stays `sid`'s own.
+    let strip = app.panel_strip(sid).to_owned();
     if front {
         let focused_tab = app.browser().host.focused_tab_id();
         app.insert_strip_tab_beside(&strip, sid, &key, &after_key, target_pane, true);

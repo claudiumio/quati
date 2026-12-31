@@ -541,7 +541,7 @@ pub(super) fn focus_matches(
     focus.is_some_and(|key| {
         focus_tab_id(key) == tab_id
             && host.active_session_id().is_some_and(|sid| {
-                wk.split_once('\0') == Some((ops::server_id_str(host), host.panel_root(sid)))
+                wk.split_once('\0') == Some((ops::server_id_str(host), host.panel_strip(sid)))
             })
     })
 }
@@ -578,7 +578,7 @@ pub(super) fn active_workspace_key_untracked(host: &dyn TerminalSurfaceHost) -> 
             .map(|(k, _)| k.as_str());
     }
     let sid = host.active_session_id()?;
-    let (srv, root) = (ops::server_id_str(host), host.panel_root(sid));
+    let (srv, root) = (ops::server_id_str(host), host.panel_strip(sid));
     pane.workspaces
         .keys()
         .find(|k| k.split_once('\0') == Some((srv, root)))
@@ -647,7 +647,7 @@ pub(super) fn compute_poll_stamp(
         } => (2u8, next_check.to_bits(), deadline.to_bits()),
     };
     let active_wk = active_workspace_key_untracked(host);
-    let active_root = sid.map(|id| host.panel_root(id));
+    let active_root = sid.map(|id| host.panel_strip(id));
     let stored =
         active_wk.is_none() && !story && sid.is_some_and(|id| host.session_has_terminal_tabs(id));
     let waits = stored && sid.is_some_and(|id| ops::waits_for_folder(host, id));

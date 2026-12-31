@@ -64,7 +64,13 @@ pub trait AppEnv {
     /// `panelKey`, opencode#65957). What a panel shows of a session (a review's diff, the
     /// context) still follows [`Self::active_session_id`].
     fn panel_session_id(&self) -> Option<&str> {
-        self.active_session_id().map(|id| self.panel_root(id))
+        self.active_session_id().map(|id| self.panel_strip(id))
+    }
+
+    /// The strip key `sid`'s side panel is kept under. A split grid shares one strip across
+    /// every thread it shows; otherwise a child session shares its root's strip.
+    fn panel_strip<'a>(&'a self, sid: &'a str) -> &'a str {
+        self.panel_root(sid)
     }
 
     /// The session `sid`'s side panel strip is kept under: its root session while a tab holds
@@ -76,7 +82,7 @@ pub trait AppEnv {
     /// Whether session `sid`'s side panel is the one on the page: `sid` is the routed session or
     /// shares its strip (its root's page, or a sibling subagent's).
     fn panel_shows(&self, sid: &str) -> bool {
-        self.panel_session_id().is_some_and(|shown| shown == self.panel_root(sid))
+        self.panel_session_id().is_some_and(|shown| shown == self.panel_strip(sid))
     }
 }
 
