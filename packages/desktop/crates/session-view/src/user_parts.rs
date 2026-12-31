@@ -124,10 +124,10 @@ pub type BubbleBadges = (
 );
 
 /// Single-pass ASCII pre-scan of `body` for the exact byte triggers that can produce a mention
-/// badge (`@`, `ses_`) or a plain URL link (`http://`, `https://`).
+/// badge (`@`, a skill's `/`, `ses_`) or a plain URL link (`http://`, `https://`).
 ///
 /// Every recorded mention in `quati_kit::mention::recorded_mentions` requires its slice to
-/// start with `'@'`, `@session:ses_` and `plain_session_ids` require `"ses_"`, and
+/// start with `'@'` or `'/'`, `@session:ses_` and `plain_session_ids` require `"ses_"`, and
 /// `crate::tools::plain::urls` requires `"http://"` or `"https://"`. Because all trigger bytes
 /// are ASCII (`< 0x80`), they never appear inside multi-byte UTF-8 sequences.
 fn scan_body_triggers(body: &str) -> (bool, bool, bool) {
@@ -135,7 +135,7 @@ fn scan_body_triggers(body: &str) -> (bool, bool, bool) {
     let (mut has_at, mut has_ses, mut has_url) = (false, false, false);
     for (i, &byte) in b.iter().enumerate() {
         match byte {
-            b'@' => has_at = true,
+            b'@' | b'/' => has_at = true,
             b'_' if !has_ses && i >= 3 && &b[i - 3..i] == b"ses" => has_ses = true,
             b':' if !has_url
                 && b.get(i + 1..i + 3) == Some(b"//")

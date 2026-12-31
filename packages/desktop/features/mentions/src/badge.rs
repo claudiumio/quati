@@ -118,7 +118,7 @@ pub fn open_mentioned(host: &mut dyn MentionsHost, id: &str, tx: &mut Tx) {
 
 /// Message `id`'s rendered bubble text, borrowing `body` when it holds no mentions or session IDs.
 pub fn bubble_text<'a>(host: &dyn MentionsHost, id: &str, body: &'a str) -> Cow<'a, str> {
-    if !body.contains('@') && !body.contains("ses_") {
+    if !body.contains(['@', '/']) && !body.contains("ses_") {
         return Cow::Borrowed(body);
     }
     Cow::Owned(bubble(body, &mention::user_mentions(id), |sid| mention_title(host, sid)).0)

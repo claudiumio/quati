@@ -37,6 +37,7 @@ import { Session } from "@quati/core/session"
 import { Snapshot } from "@quati/core/snapshot"
 import { StepFailedError } from "@quati/core/session/error"
 import { SessionEvent } from "@quati/core/session/event"
+import { ContextIndex } from "@quati/core/context-index/service"
 import { SessionCompaction } from "@quati/core/session/compaction"
 import { SessionInbox } from "@quati/core/session/inbox"
 import { SessionMessage } from "@quati/core/session/message"
@@ -569,6 +570,7 @@ const layer = Layer.unwrap(
         Config.node,
         Snapshot.node,
         SessionCompaction.node,
+        ContextIndex.node,
         LayerNodePlatform.aiClient,
         SessionRunnerLLM.node,
         SessionExecution.node,

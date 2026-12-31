@@ -162,6 +162,7 @@ const harness = Effect.fnUntraced(function* (
         readonly fullCodemode?: boolean
         readonly lazySkills?: boolean
         readonly denySkills?: boolean
+        readonly denySkillIDs?: ReadonlyArray<string>
       },
 ) {
   const opts = typeof options === "number" ? { depth: options } : (options ?? {})
@@ -207,6 +208,8 @@ const harness = Effect.fnUntraced(function* (
       editor.update(Agent.ID.make("build"), (agent) => {
         agent.permissions.push({ action: "*", resource: "*", effect: "allow" })
         if (opts.denySkills === true) agent.permissions.push({ action: "skill", resource: "*", effect: "deny" })
+        for (const resource of opts.denySkillIDs ?? [])
+          agent.permissions.push({ action: "skill", resource, effect: "deny" })
       })
       editor.update(Agent.ID.make("reviewer"), (agent) => {
         agent.mode = "subagent"
@@ -1920,33 +1923,90 @@ describe("subagent_join", () => {
 })
 
 describe("lazy skill discovery in full Code Mode", () => {
-  e2e.live("offers relevant skills once without the catalogue and loads two in parallel", () =>
+  const addSkills = (
+    skills: Skill.Interface,
+    entries: ReadonlyArray<{ readonly id: string; readonly name: string; readonly description: string }>,
+  ) =>
+    skills.transform((editor) => {
+      for (const skill of entries)
+        editor.add(
+          Skill.Info.make({
+            id: Skill.ID.make(skill.id),
+            name: Skill.Name.make(skill.name),
+            description: skill.description,
+            path: AbsolutePath.make(`/virtual/${skill.id}/SKILL.md`),
+            content: `${skill.id} guidance`,
+          }),
+        )
+    })
+  const systemOf = (request: LLMRequest) => request.system.map((part) => ("text" in part ? part.text : "")).join("\n")
+  const suggestionsOf = (system: string) =>
+    (system.split("Skills that may fit this new request (not loaded yet):\n")[1] ?? "")
+      .split("\nLoad each that fits")[0]!
+      .split("\n")
+      .filter((line) => line.startsWith("- "))
+  const small = [
+    { id: "docs", name: "Docs", description: "Write documentation and guides for users" },
+    { id: "migrations", name: "Migrations", description: "Plan database migrations safely" },
+    { id: "contracts", name: "Contracts", description: "Review legal contracts" },
+  ]
+  const filler = Array.from({ length: 80 }, (_, index) => ({
+    id: `ledger-${String(index).padStart(2, "0")}`,
+    name: `Ledger ${index}`,
+    description: `Ledger protocol ${index}: reconcile accounting ledgers, payroll taxes and quarterly filings`,
+  }))
+
+  e2e.live("lists a short catalogue and pins the skill tool instead of adding suggestions", () =>
     Effect.gen(function* () {
       const h = yield* harness({ fullCodemode: true, lazySkills: true })
-      yield* h.skills.transform((editor) => {
-        for (const skill of [
-          { id: "docs", name: "Docs", description: "Write documentation and guides for users" },
-          { id: "migrations", name: "Migrations", description: "Plan database migrations safely" },
-          { id: "contracts", name: "Contracts", description: "Review legal contracts" },
-        ])
-          editor.add(
-            Skill.Info.make({
-              id: Skill.ID.make(skill.id),
-              name: Skill.Name.make(skill.name),
-              description: skill.description,
-              path: AbsolutePath.make(`/virtual/${skill.id}/SKILL.md`),
-              content: `${skill.id} guidance`,
-            }),
-          )
-      })
+      yield* addSkills(h.skills, small)
       const prompt = "Write documentation and plan database migrations"
       yield* h.llm.serve(() => TestLLM.text("done", "done"))
       yield* h.sessions.prompt({ sessionID: h.parent.id, text: prompt })
       yield* h.sessions.wait(h.parent.id)
-      const first = (yield* h.llm.requests()).at(-1)!
-      const system = first.system.map((part) => ("text" in part ? part.text : "")).join("\n")
+      const system = systemOf((yield* h.llm.requests()).at(-1)!)
       expect(system).not.toContain("<available_skills>")
+      expect(system).toContain("Available skills:")
+      expect(system).toContain("docs: Write documentation and guides for users")
+      expect(system).toContain("migrations: Plan database migrations safely")
+      expect(system).toContain("contracts: Review legal contracts")
+      expect(system.split("docs: ").length - 1).toBe(1)
+      expect(system).toContain("your first tool call MUST be the skill tool")
+      expect(system).toContain("This MUST be your first tool call on each new request from the user")
+      // Pinned at the top of the Code Mode catalogue with its whole description.
+      expect(system).toContain("Pass one of them, not both.")
+      expect(system).not.toContain("Skills that may fit this new request")
+
+      const second = yield* h.run(
+        `return await Promise.all([tools.skill({ id: "docs" }), tools.skill({ id: "migrations" })])`,
+        {},
+      )
+      expect(second).toContain("docs guidance")
+      expect(second).toContain("migrations guidance")
+      yield* h.sessions.prompt({ sessionID: h.parent.id, text: "Say hello without a skill" })
+      yield* h.sessions.wait(h.parent.id)
+      expect(systemOf((yield* h.llm.requests()).at(-1)!)).not.toContain(
+        "No skill matched this new request automatically",
+      )
+    }),
+  )
+
+  e2e.live("uses guidance and request suggestions when the catalogue is too long to list", () =>
+    Effect.gen(function* () {
+      const h = yield* harness({ fullCodemode: true, lazySkills: true })
+      yield* addSkills(h.skills, [...small, ...filler])
+      const prompt = "Write documentation and plan database migrations"
+      yield* h.llm.serve(() => TestLLM.text("done", "done"))
+      yield* h.sessions.prompt({ sessionID: h.parent.id, text: prompt })
+      yield* h.sessions.wait(h.parent.id)
+      const system = systemOf((yield* h.llm.requests()).at(-1)!)
+      expect(system).not.toContain("<available_skills>")
+      expect(system).not.toContain("Available skills:")
       expect(system).not.toContain("legal contracts")
+      expect(system).toContain("your first tool call MUST be the skill tool")
+      expect(system).not.toContain("Do not be lazy about this")
+      expect(system).toContain("This MUST be your first tool call on each new request from the user")
+      expect(system).toContain("Pass one of them, not both.")
       expect(system).toContain("- docs:")
       expect(system).toContain("- migrations:")
       expect(system.split("- docs:").length - 1).toBe(1)
@@ -1958,13 +2018,52 @@ describe("lazy skill discovery in full Code Mode", () => {
       expect(second).toContain("docs guidance")
       expect(second).toContain("migrations guidance")
       const next = (yield* h.llm.requests()).at(-1)!
-      const nextSystem = next.system.map((part) => ("text" in part ? part.text : "")).join("\n")
-      expect(nextSystem).not.toContain("Skills that may fit this new request")
+      expect(systemOf(next)).not.toContain("Skills that may fit this new request")
       yield* h.sessions.prompt({ sessionID: h.parent.id, text: "Say hello without a skill" })
       yield* h.sessions.wait(h.parent.id)
       const last = (yield* h.llm.requests()).at(-1)!
-      const lastSystem = last.system.map((part) => ("text" in part ? part.text : "")).join("\n")
+      const lastSystem = systemOf(last)
       expect(lastSystem).toContain("No skill matched this new request automatically")
+      expect(lastSystem).toContain("Your first tool call on this new request MUST be the skill tool.")
+      // Both matching skills are already in the conversation, so they are not suggested again.
+      yield* h.sessions.prompt({ sessionID: h.parent.id, text: prompt })
+      yield* h.sessions.wait(h.parent.id)
+      const reloadedSystem = systemOf((yield* h.llm.requests()).at(-1)!)
+      expect(reloadedSystem).not.toContain("Skills that may fit this new request")
+      expect(reloadedSystem).not.toContain("No skill matched this new request automatically")
+    }),
+  )
+
+  e2e.live("hides denied skills from suggestions and falls back to search when only they match", () =>
+    Effect.gen(function* () {
+      const h = yield* harness({ fullCodemode: true, lazySkills: true, denySkillIDs: ["docs"] })
+      yield* addSkills(h.skills, [...small, ...filler])
+      yield* h.llm.serve(() => TestLLM.text("done", "done"))
+      yield* h.sessions.prompt({ sessionID: h.parent.id, text: "Write documentation" })
+      yield* h.sessions.wait(h.parent.id)
+      const system = systemOf((yield* h.llm.requests()).at(-1)!)
+      expect(system).not.toContain("- docs:")
+      expect(system).not.toContain("Write documentation and guides for users")
+      expect(system).toContain("No skill matched this new request automatically")
+      expect(system).toContain("Your first tool call on this new request MUST be the skill tool.")
+    }),
+  )
+
+  e2e.live("suggests up to five matching skills", () =>
+    Effect.gen(function* () {
+      const h = yield* harness({ fullCodemode: true, lazySkills: true })
+      yield* addSkills(h.skills, [
+        ...filler,
+        ...Array.from({ length: 7 }, (_, index) => ({
+          id: `doc-${index}`,
+          name: `Doc ${index}`,
+          description: "Write documentation for API endpoints",
+        })),
+      ])
+      yield* h.llm.serve(() => TestLLM.text("done", "done"))
+      yield* h.sessions.prompt({ sessionID: h.parent.id, text: "Write documentation" })
+      yield* h.sessions.wait(h.parent.id)
+      expect(suggestionsOf(systemOf((yield* h.llm.requests()).at(-1)!))).toHaveLength(5)
     }),
   )
 })

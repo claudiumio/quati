@@ -9,6 +9,8 @@ import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
 import { aiClient } from "@quati/core/effect/app-node-platform"
 import { LayerNode } from "@quati/util/effect/layer-node"
 import { Bus } from "@quati/core/bus"
+import { ContextIndex } from "@quati/core/context-index/service"
+import { ContextIndexMemory } from "@quati/core/context-index/memory"
 import { EventTable } from "@quati/core/event/sql"
 import { Instructions } from "@quati/core/instructions/index"
 import { Flag } from "@quati/core/flag"
@@ -35,6 +37,7 @@ import { Session } from "@quati/core/session"
 import { Location } from "@quati/core/location"
 import { Project } from "@quati/core/project"
 import { ProjectTable } from "@quati/core/project/sql"
+import { Global } from "@quati/util/global"
 import { App } from "@quati/core/app"
 import { Agent } from "@quati/core/agent"
 import { Model } from "@quati/core/model"
@@ -47,6 +50,7 @@ import { DateTime, Deferred, Effect, Fiber, Layer, Schema, Stream, Tracer } from
 import { TestClock } from "effect/testing"
 import { asc, eq, inArray, sql } from "drizzle-orm"
 import { testEffect } from "./lib/effect"
+import { tempGlobalLayer } from "./fixture/global"
 import { languageModel } from "../../ai/test/lib/model"
 
 let requests: LLMRequest[] = []
@@ -118,6 +122,7 @@ const layer = AppNodeBuilder.build(
     SessionProjector.node,
     SessionStore.node,
     SessionCompaction.node,
+    ContextIndex.node,
     SessionModelRequest.node,
     PluginHooks.node,
   ]),
@@ -125,11 +130,13 @@ const layer = AppNodeBuilder.build(
     Bus.node.replace(Bus.configured({ persist: true })),
     aiClient.replace(client),
     Location.node.replace(Location.boundNode({ directory: AbsolutePath.make("/project") })),
+    Global.node.replace(tempGlobalLayer),
   ],
 )
 // Tests channels keep flags off; the subagent tests turn theirs on.
 const it = testEffect(layer)
 const flagged = testEffect(layer.pipe(Layer.provide(Layer.succeed(Flag.Overrides, "compaction_jobs"))))
+const searchable = testEffect(layer.pipe(Layer.provide(Layer.succeed(Flag.Overrides, "context_index"))))
 
 it.effect("compaction describes tool media without embedding base64", () =>
   Effect.gen(function* () {
@@ -636,17 +643,31 @@ const compactManually = (
 const storeMessages = (sessionID: Session.ID, messages: readonly SessionMessage.Info[]) =>
   Effect.gen(function* () {
     const db = (yield* Database.Service).db
+    const latest = yield* db
+      .select({ seq: sql<number>`max(${SessionMessageTable.seq})` })
+      .from(SessionMessageTable)
+      .where(eq(SessionMessageTable.session_id, sessionID))
+      .get()
+      .pipe(Effect.orDie)
+    const start = latest?.seq ?? 0
     yield* db
       .insert(SessionMessageTable)
       .values(
         messages.map((message, index) => {
           const { id, type, ...data } = Schema.encodeSync(SessionMessage.Info)(message)
-          return { id: SessionMessage.ID.make(id), session_id: sessionID, type, seq: index + 1, time_created: 0, data }
+          return {
+            id: SessionMessage.ID.make(id),
+            session_id: sessionID,
+            type,
+            seq: start + index + 1,
+            time_created: 0,
+            data,
+          }
         }),
       )
       .run()
       .pipe(Effect.orDie)
-    yield* Bus.reserveSequence(db, sessionID, messages.length)
+    yield* Bus.reserveSequence(db, sessionID, start + messages.length)
   })
 
 /** The recent text a manual compaction keeps when the latest exchange is one tool call with this output. */
@@ -2055,5 +2076,99 @@ flagged.effect("a fork drops the subagents and background jobs its parent's chec
     expect(forked).toMatchObject({ type: "compaction", metadata: { recent: "[User]: Kept question" } })
     expect(forked?.metadata).not.toHaveProperty("subagents")
     expect(forked?.metadata).not.toHaveProperty("background")
+  }),
+)
+searchable.effect("searchable compaction indexes discarded messages and adds a search note", () =>
+  Effect.gen(function* () {
+    requests = []
+    const compaction = yield* SessionCompaction.Service
+    yield* compaction.transform((editor) => editor.configure({ mode: "searchable" }))
+    const session = yield* insertSession(Session.ID.make("ses_searchable_memory"))
+    const messages = [
+      textUser("The walrus_migration flag must stay disabled."),
+      textUser("Latest request should stay recent."),
+    ]
+    yield* storeMessages(session.id, messages)
+    expect(yield* compactManually(session, messages)).toEqual({ status: "completed" })
+
+    const [stored] = yield* SessionStore.Service.use((store) => store.context(session.id))
+    expect(stored).toMatchObject({
+      type: "compaction",
+      summary: expect.stringContaining("quati.context.search"),
+      metadata: { memory: { status: "indexed", messages: 1 } },
+    })
+
+    const index = yield* ContextIndex.Service
+    const hits = yield* index.search({ query: "walrus_migration" })
+    expect(hits).toHaveLength(1)
+    expect(hits[0]).toMatchObject({ source: ContextIndexMemory.source(session.id, messages[0]!.id) })
+    expect(hits[0]?.snippet).toContain("walrus_migration")
+    const storedMessage = yield* SessionStore.Service.use((store) => store.message(messages[0]!.id))
+    expect(storedMessage?.message.type === "user" ? ContextIndexMemory.text(storedMessage.message) : undefined).toBe(
+      "[User]: The walrus_migration flag must stay disabled.",
+    )
+  }),
+)
+
+searchable.effect("repeated searchable compaction also indexes the tail the previous summary kept", () =>
+  Effect.gen(function* () {
+    requests = []
+    const compaction = yield* SessionCompaction.Service
+    yield* compaction.transform((editor) => editor.configure({ mode: "searchable" }))
+    const session = yield* insertSession(Session.ID.make("ses_searchable_repeat"))
+    const first = [
+      textUser("The walrus_migration flag must stay disabled."),
+      textUser("Keep the otter_retained note verbatim."),
+    ]
+    yield* storeMessages(session.id, first)
+    expect(yield* compactManually(session, first)).toEqual({ status: "completed" })
+    const store = yield* SessionStore.Service
+    const [checkpoint] = yield* store.context(session.id)
+    expect(checkpoint).toMatchObject({ type: "compaction", metadata: { keepID: first[1]!.id } })
+
+    const index = yield* ContextIndex.Service
+    expect(yield* index.search({ query: "otter_retained" })).toEqual([])
+
+    const later = textUser("Compact again with the new narwhal_goal request.")
+    yield* storeMessages(session.id, [later])
+    const context = yield* store.context(session.id)
+    expect(context.map((message) => message.id)).toEqual([checkpoint!.id, later.id])
+    expect(yield* compactManually(session, context)).toEqual({ status: "completed" })
+
+    const [next] = yield* store.context(session.id)
+    expect(next).toMatchObject({
+      type: "compaction",
+      metadata: { keepID: later.id, memory: { status: "indexed", messages: 2 } },
+    })
+    const kept = yield* index.search({ query: "otter_retained" })
+    expect(kept).toHaveLength(1)
+    expect(kept[0]).toMatchObject({
+      source: ContextIndexMemory.source(session.id, first[1]!.id),
+      snippet: expect.stringContaining("otter_retained"),
+    })
+    expect(
+      (yield* index.search({ query: "walrus_migration" })).map((hit) => hit.source),
+    ).toEqual([ContextIndexMemory.source(session.id, first[0]!.id)])
+    expect(yield* index.search({ query: "narwhal_goal" })).toEqual([])
+  }),
+)
+
+it.effect("searchable compaction falls back to standard when the context index is off", () =>
+  Effect.gen(function* () {
+    requests = []
+    const compaction = yield* SessionCompaction.Service
+    yield* compaction.transform((editor) => editor.configure({ mode: "searchable" }))
+    const session = yield* insertSession(Session.ID.make("ses_searchable_fallback"))
+    const messages = [textUser("Old walrus_migration detail."), textUser("Latest request stays recent.")]
+    yield* storeMessages(session.id, messages)
+    expect(yield* compactManually(session, messages)).toEqual({ status: "completed" })
+
+    const [stored] = yield* SessionStore.Service.use((store) => store.context(session.id))
+    expect(stored).toMatchObject({
+      type: "compaction",
+      summary: expect.stringContaining("fell back to the standard mode"),
+      metadata: { memory: { status: "unavailable", reason: "the context index is turned off" } },
+    })
+    expect(yield* ContextIndex.Service.use((index) => index.search({ query: "walrus_migration" }))).toEqual([])
   }),
 )

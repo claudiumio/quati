@@ -14,7 +14,7 @@ use session_view::palette::Pal;
 use super::{Item, SlashHost, resolve_matches};
 use crate::suggestions::machine::Popover;
 use crate::suggestions::popover::{boundary, pick_suggestion, suggest_search};
-use crate::suggestions::{SuggestionsHost, suggest_pointed};
+use crate::suggestions::{SuggestionsHost, skills_only, suggest_pointed};
 
 fn on_pointed(host: &mut dyn SuggestionsHost, id: &str, tx: &mut Tx) {
     suggest_pointed(host, id, tx);
@@ -57,6 +57,13 @@ pub fn commands_view<H: SlashHost + SuggestionsHost + 'static>(
     let list_ref = list.as_ref();
     let indices_ref = indices.as_deref();
     let count = indices_ref.map_or(list_ref.len(), |ids| ids.len());
+    if count == 0 && skills_only(state, s.slash_composer()) {
+        return None;
+    }
+    // The skills are together, first or last.
+    let is_skill = |idx: &usize| item_at(list_ref, indices_ref, *idx).skill;
+    let first = (0..count).find(is_skill).unwrap_or(count);
+    let skills = first..first + (first..count).filter(is_skill).count();
     let label = quati_i18n::t!("ui.promptInput.commands");
     // The commands menu searches in a field of its own, its placeholder the slash (`editor.tsx:201-211`).
     let search = has_search.then(|| {
@@ -75,7 +82,7 @@ pub fn commands_view<H: SlashHost + SuggestionsHost + 'static>(
         width,
         boundary: timeline_h,
         search,
-        section: None,
+        section: Some((quati_i18n::t!("settings.extensions.tab.skills").to_owned(), skills)),
         style: ComposerPopupStyle::ListSurface,
     };
     Some(composer_popup_with(

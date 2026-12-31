@@ -8,6 +8,8 @@ const HEAD_TTL_MS = 60_000;
 // The sidebar badge asks GitHub again after this long; the header asks sooner.
 const BADGE_TTL_MS = 2 * 60_000;
 const BADGE_CONCURRENCY = 2;
+// How often a tab on screen asks GitHub again while the window has focus.
+const TAB_TTL_MS = 30_000;
 // Tabs kept in memory: past this many (or this many bytes) the least recently shown tab reloads
 // from GitHub when it comes back.
 const TAB_LIMIT = 8;
@@ -41,6 +43,7 @@ module.exports = function conversation(ctx, env) {
     const Layout = ctx.GetService("Layout");
     const Process = ctx.GetService("Process");
     const Images = ctx.GetService("Images");
+    const Theme = ctx.GetService("Theme");
     const Composer = ctx.GetService("Composer");
     const System = ctx.GetService("System");
     const Store = ctx.GetService("Store");
@@ -68,6 +71,8 @@ module.exports = function conversation(ctx, env) {
     let badgeActive = 0;
     let badgeTimer = null;
     let badgeRefreshTimer = null;
+    let tabTimer = null;
+    let focused = true;
     env.ligado.Changed.Connect(() => {
         if (!env.ligado.Get()) {
             tabs.clear();
@@ -197,6 +202,30 @@ module.exports = function conversation(ctx, env) {
         }
     }
 
+    // Comments, reviews and checks arrive on GitHub without touching the session, so the tabs on
+    // screen ask again by themselves. A hidden tab or a window without focus waits to be seen.
+    function refreshTabs(force) {
+        if (!focused) return;
+        const session = Sessions.Routed();
+        for (const tab of tabs.values()) {
+            if (tab.sessionId === session?.id) pane(tab, session).refresh(force);
+        }
+        scheduleTabRefresh();
+    }
+
+    function scheduleTabRefresh() {
+        if (tabTimer || !focused || tabs.size === 0) return;
+        tabTimer = task.delay(TAB_TTL_MS / 1000, () => {
+            tabTimer = null;
+            refreshTabs(true);
+        });
+    }
+
+    ctx.FocusChanged.Connect((value) => {
+        focused = value;
+        refreshTabs(false);
+    });
+
     // A session that moved keeps its ID, not its folder: the views read in the old folder go
     // away, so the strip never draws another project's pull requests.
     function forgetMovedTabs() {
@@ -218,7 +247,7 @@ module.exports = function conversation(ctx, env) {
             tabs.set(key, held);
             return held;
         }
-        const fresh = { key, sessionId, directory, tab, ref: null, state: null, diff: null, query: "" };
+        const fresh = { key, sessionId, directory, tab, ref: null, state: null, diff: null, query: "", at: 0, refreshing: null, below: false, fresh: null };
         tabs.set(key, fresh);
         trim(key);
         return fresh;
@@ -365,6 +394,10 @@ module.exports = function conversation(ctx, env) {
             if (!route.pr) head(session, true);
             const request = client.step(tab.state, { type: "open", route });
             tab.state = request;
+            tab.at = Date.now();
+            tab.refreshing = null;
+            tab.below = false;
+            tab.fresh = null;
             task.defer(async () => {
                 if (tab.state !== request || !current()) return;
                 try {
@@ -381,6 +414,37 @@ module.exports = function conversation(ctx, env) {
             });
             changed.Fire();
         }
+        // An open diff is found by its position in the page, so new files wait until it closes.
+        function refreshable() {
+            const state = tab.state;
+            return state?.kind === "ready" && !(state.route.tab === "files" && state.expanded != null);
+        }
+        // Reads the same route again behind what is on screen: no loading state, what the reader
+        // opened stays open, and a failure keeps the last answer. What is new goes on top and would
+        // push down the lines being read, so a reader further down gets it on the way back up.
+        function refresh(force) {
+            // A collapsed panel still draws its tab, so being drawn does not mean being seen.
+            if (!focused || Layout.PanelState(tab.tab, tab.sessionId) !== "visible") return;
+            if (!current() || !refreshable() || tab.refreshing) return;
+            if (!force && Date.now() - tab.at < TAB_TTL_MS) return;
+            const route = tab.state.route;
+            const request = client.step(tab.state, { type: "open", route });
+            tab.refreshing = request;
+            tab.at = Date.now();
+            task.defer(async () => {
+                const data = await client.load(Process, session.directory, route, (bytes) => { request.bytes = bytes; }).catch(() => null);
+                // Opening another route or reloading by hand drops this answer.
+                if (tab.refreshing !== request) return;
+                tab.refreshing = null;
+                if (data == null || !refreshable()) return;
+                const { data: shown, expanded, described } = tab.state;
+                tab.fresh = tab.below ? data : null;
+                tab.state = { ...client.step(request, { type: "loaded", request, data }), data: tab.below ? shown : data, expanded, described };
+                if (route.pr && route.tab === "summary") remember(tab, client.reference(data));
+                trim(tab.key);
+                changed.Fire();
+            });
+        }
         const view = {
             client,
             id: session.id,
@@ -388,6 +452,8 @@ module.exports = function conversation(ctx, env) {
             search,
             changed,
             t: (key, variables) => I18n.T(key, variables),
+            // What every drawn row depends on besides its own content.
+            look: () => `${Theme.Current().id}:${Theme.IsDark()}:${I18n.Locale().id}`,
             linkedTo(pr) {
                 return followed(session)?.url === pr.url;
             },
@@ -406,6 +472,14 @@ module.exports = function conversation(ctx, env) {
                 openPRTab(session, pr);
             },
             open,
+            refresh,
+            reachTop(reached) {
+                tab.below = !reached;
+                if (tab.below || tab.fresh == null) return;
+                tab.state = { ...tab.state, data: tab.fresh };
+                tab.fresh = null;
+                changed.Fire();
+            },
             toggle(index, first) {
                 tab.state = client.step(tab.state, { type: "toggle", index });
                 const file = tab.state.route.tab === "files" && tab.state.data?.[tab.state.expanded];
@@ -413,6 +487,8 @@ module.exports = function conversation(ctx, env) {
                 changed.Fire();
             },
             images: Images,
+            // The answer's notes made ready to draw, kept with the tab: a view lasts one render.
+            kept: (tab.kept ??= {}),
             chat(pr) {
                 if (!current() || !Composer.Active() || Composer.Directory() !== session.directory) return;
                 Composer.InsertText(`\n${I18n.T("prompt")} ${pr.url}\n`);
@@ -492,6 +568,8 @@ module.exports = function conversation(ctx, env) {
             }
             const surface = pane(held, session);
             ensure(held, surface);
+            surface.refresh(false);
+            scheduleTabRefresh();
             const branchPr = tab === HOME ? head(session).pr : null;
             return require("./panel").render(surface, Composer.Active(), props.width, branchPr);
         },

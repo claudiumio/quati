@@ -13,9 +13,11 @@ import {
 import type { SessionCompactionResult } from "@quati/plugin/effect/session"
 import type { SessionError } from "@quati/schema/session-error"
 import { makeLocationNode } from "@quati/util/effect/app-node"
-import { Cause, Clock, Context, DateTime, Effect, Exit, Fiber, Layer, Result, Scope, Stream } from "effect"
+import { Cause, Clock, Context, DateTime, Effect, Exit, Fiber, Layer, Result, Schema, Scope, Stream } from "effect"
 import { Agent } from "../agent.js"
 import { Bus } from "../bus.js"
+import { ContextIndex } from "../context-index/service.js"
+import { ContextIndexMemory } from "../context-index/memory.js"
 import { Database } from "../database/database.js"
 import { aiClient } from "../effect/app-node-platform.js"
 import { Flag } from "../flag.js"
@@ -28,7 +30,7 @@ import { SessionCompactionSubagents } from "./compaction-subagents.js"
 import type { SessionContext } from "./context.js"
 import { SessionEvent } from "./event.js"
 import { SessionHistory } from "./history.js"
-import type { SessionMessage } from "./message.js"
+import { SessionMessage } from "./message.js"
 import { SessionModelRequest } from "./model-request.js"
 import { SessionRunnerModel } from "./runner/model.js"
 import { SessionRunnerRetry } from "./runner/retry.js"
@@ -48,6 +50,8 @@ export type Settings = {
   keep: number
   /** Summarize in the background as the context nears the threshold, so automatic compaction can swap it in. */
   background: boolean
+  /** `searchable` keeps the discarded transcript in the local context index beside the summary. */
+  mode: "standard" | "searchable"
 }
 
 export type Editor = {
@@ -179,6 +183,11 @@ const PRECOMPUTED_TAIL_SHARE = 0.4
 /** Failed background summaries after which no new one starts until the next compaction. */
 const PRECOMPUTE_MAX_FAILURES = 2
 
+const MEMORY_SEARCH_NOTE =
+  "The discarded transcript is indexed in this project's context index; use quati.context.search to retrieve exact earlier messages."
+const MEMORY_FALLBACK_NOTE =
+  "Searchable memory is unavailable in this environment; compaction fell back to the standard mode."
+
 const SUMMARY_TEMPLATE = `You MUST use this format for your response (you may omit sections that aren't applicable). Do not include the <template> tags in your response.
 <template>
 ## Objective
@@ -273,13 +282,14 @@ export const layer = Layer.effect(
     const db = (yield* Database.Service).db
     const requests = yield* SessionModelRequest.Service
     const store = yield* SessionStore.Service
+    const contextIndex = yield* ContextIndex.Service
 
     const scope = yield* Scope.Scope
     const precomputed = new Map<SessionContext.Loaded["session"]["id"], Precomputed>()
 
     const state = State.create<Settings, Editor>({
       name: "session-compaction",
-      initial: () => ({ auto: true, keep: 15_000, background: true }),
+      initial: () => ({ auto: true, keep: 15_000, background: true, mode: "standard" }),
       editor: (settings) => ({
         configure: (update) => {
           Object.assign(settings, update)
@@ -627,7 +637,7 @@ export const layer = Layer.effect(
       keep: number,
     ): Effect.fn.Return<Result, Failure> {
       const context = trigger.context
-      if (!context.messages.some(SessionRecentText.messageToText)) return yield* Effect.fail(NOTHING_TO_COMPACT)
+      if (!context.messages.some((message) => SessionRecentText.messageToText(message) !== "")) return yield* Effect.fail(NOTHING_TO_COMPACT)
       const unsupported = (message: string) =>
         Effect.fail<Failure>({ error: { type: "provider.unsupported-operation", message } })
       const prepared = yield* prepare(context, context.messages, budget, "session")
@@ -971,6 +981,33 @@ export const layer = Layer.effect(
         yield* bus.publish(SessionEvent.UsageRecorded, { sessionID, source: "compaction", ...usage })
       })
 
+    /**
+     * The messages a previous summary kept verbatim, from its `keepID` up to the compaction message. A later
+     * compaction discards them with that summary without listing them as individual context messages, so reading
+     * them from the store is what keeps their exact text searchable.
+     */
+    const keptMessages = Effect.fnUntraced(function* (
+      sessionID: SessionContext.Loaded["session"]["id"],
+      summary: SessionMessage.CompactionCompleted,
+    ): Effect.fn.Return<ReadonlyArray<SessionMessage.Info>> {
+      const keepID = summary.metadata?.keepID
+      if (!Schema.is(SessionMessage.ID)(keepID)) return []
+      const first = yield* store.message(keepID)
+      if (first === undefined || first.sessionID !== sessionID) return []
+      const kept: SessionMessage.Info[] = [first.message]
+      let cursor = keepID
+      while (true) {
+        const page = yield* store
+          .messages({ sessionID, cursor: { id: cursor, direction: "next" }, order: "asc", limit: 100 })
+          .pipe(Effect.orDie)
+        const end = page.findIndex((message) => message.id === summary.id)
+        if (end >= 0) return [...kept, ...page.slice(0, end)]
+        if (page.length < 100) return []
+        kept.push(...page)
+        cursor = page.at(-1)!.id
+      }
+    })
+
     const publish = Effect.fnUntraced(function* (
       trigger: Trigger,
       outcome: Result | Failure,
@@ -999,7 +1036,36 @@ export const layer = Layer.effect(
           }
         : {}
       const listed = Object.fromEntries(Object.entries(lists).filter(([, items]) => items.length > 0))
-      const metadata = Object.keys(listed).length > 0 ? { ...listed, ...outcome.metadata } : outcome.metadata
+      let metadata = Object.keys(listed).length > 0 ? { ...listed, ...outcome.metadata } : outcome.metadata
+      let text = outcome.text
+      if (state.get().mode === "searchable") {
+        if (outcome.native !== undefined) {
+          metadata = { ...metadata, memory: { status: "skipped", reason: "native compaction" } }
+        } else {
+          const keepID = outcome.metadata?.keepID
+          const cut = typeof keepID === "string" ? context.messages.findIndex((message) => message.id === keepID) : -1
+          const discarded = cut >= 0 ? context.messages.slice(0, cut) : context.messages
+          const previous = previousCompaction(context.messages)
+          const kept =
+            previous !== undefined && discarded[0]?.id === previous.id ? yield* keptMessages(sessionID, previous) : []
+          const captured = yield* ContextIndexMemory.capture({
+            index: contextIndex,
+            sessionID,
+            messages: [...kept, ...discarded],
+          })
+          if (captured.status === "unavailable") {
+            metadata = { ...metadata, memory: { status: "unavailable", reason: captured.reason } }
+            text = `${outcome.text}\n\n${MEMORY_FALLBACK_NOTE}`
+            yield* Effect.logWarning("searchable memory unavailable; compaction fell back to standard", {
+              sessionID,
+              reason: captured.reason,
+            })
+          } else {
+            metadata = { ...metadata, memory: { status: "indexed", messages: captured.messages } }
+            if (captured.messages > 0) text = `${outcome.text}\n\n${MEMORY_SEARCH_NOTE}`
+          }
+        }
+      }
 
       yield* bus.publish(
         SessionEvent.Compaction.Ended,
@@ -1009,7 +1075,7 @@ export const layer = Layer.effect(
           model: context.model.ref,
           credentialID: context.model.credentialID,
           native: outcome.native,
-          text: outcome.text,
+          text,
           ...usage,
         },
         { metadata },
@@ -1041,6 +1107,7 @@ export const node = makeLocationNode({
   deps: [
     Agent.node,
     Bus.node,
+    ContextIndex.node,
     Database.node,
     Flag.node,
     Job.node,
@@ -1063,7 +1130,7 @@ const heldIndex = (held: Precomputed, context: SessionContext.Loaded) => {
 
 /** Estimated text a swapped-in summary keeps verbatim: every message from `index` on. */
 const tailTokens = (context: SessionContext.Loaded, index: number) =>
-  Token.estimate(context.messages.slice(index).map(SessionRecentText.messageToText).filter(Boolean).join("\n\n"))
+  Token.estimate(context.messages.slice(index).map((message) => SessionRecentText.messageToText(message)).filter(Boolean).join("\n\n"))
 
 const tailLimit = (budget: number) => Math.floor(budget * PRECOMPUTED_TAIL_SHARE)
 

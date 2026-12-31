@@ -504,6 +504,9 @@ impl App {
             crate::settings::on_invalidate(self, crate::settings::SettingsInvalidation::PluginUpdated(data["eventLocation"]["directory"].as_str()));
             let srv = servers::runtime::active(self).clone();
             crate::plugin_host::on_sidecar_plugins_updated(self, &srv);
+            if let Some(dir) = data["eventLocation"]["directory"].as_str() {
+                crate::session::inbox::default_branch::plugin_updated(self, dir);
+            }
         }
         #[cfg(not(target_arch = "wasm32"))]
         match ty {

@@ -548,7 +548,7 @@ fn can_fast_path_selection(
     next_route: &CachedRoute,
     prev_input: &view_model::ViewInput,
 ) -> bool {
-    // Empty drafts are only included in `draft_ids` while selected (`view/inbox/drafts.rs:89-95`),
+    // The open draft is never listed in `draft_ids`, and leaving it can park it with content,
     // so any route involving a draft must recollect `ViewInput.drafts`.
     if *prev_route == CachedRoute::Draft || *next_route == CachedRoute::Draft {
         return false;
@@ -711,7 +711,8 @@ pub fn cached_view(s: &App) -> (Rc<view_model::ViewInput>, Rc<view_model::ListVi
     {
         let cache = nav_state.view_cache.borrow();
         if let Some(prev) = cache.as_ref()
-            && prev.stamp == stamp
+            // Checked last: it subscribes to the drag, which changes on every pointer move.
+            && (prev.stamp == stamp || crate::view::second_thread::holds_rows(s))
         {
             return (Rc::clone(&prev.input), Rc::clone(&prev.list));
         }

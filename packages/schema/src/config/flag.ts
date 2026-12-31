@@ -12,7 +12,7 @@ export const registry = {
   todo: "Give the agent a plan it keeps up to date, shown over the message box. On by default in every build; turn it off with QUATI_FLAGS=-todo or experimental.todo: false.",
   media_blob: "Store new session media once in a deduplicated blob table instead of inline in every message row.",
   context_index:
-    "Keep a per-project full-text index of oversized tool output so the agent can find the exact lines it needs instead of rereading whole files. See docs/adr/0001-0006.",
+    "Keep a per-project full-text index of oversized shell output, loaded skill sections, and compacted session memory, with quati.context.search returning pointers for exact reads or stored text. See docs/adr/0001-0006.",
   session_asset:
     "List the images, videos, audio and documents a session shows at GET /api/experimental/session/:sessionID/asset, from a server-side index that session.asset.* events keep current.",
   artifacts: "Enable experimental artifacts backed by pluggable providers.",
@@ -66,12 +66,12 @@ export const registry = {
   sidebar_multi_select:
     "In the desktop and web app sidebar, select several sessions or tabs with shift-click and cmd/ctrl-click and act on them together: archive, delete, pin, mute, mark read, regenerate titles and close tabs.",
   second_thread_dock:
-    "In the desktop app, dock a second session beside the open one by dragging it from the sidebar, showing its latest messages in a read-only preview.",
+    "In the desktop app, drag sessions from the sidebar to work with several side by side: each keeps its live timeline, and clicking one moves the composer to it.",
 } as const satisfies Record<string, string>
 export type Key = keyof typeof registry
 
 /** Flags the server reports to clients at `GET /api/experimental/flag`, so they can adapt their UI. */
-export const ui: readonly Key[] = ["codemode", "full_codemode", "mcp_apps", "sidebar_multi_select", "no_project", "second_thread_dock"]
+export const ui: readonly Key[] = ["codemode", "full_codemode", "mcp_apps", "skill_lazy", "sidebar_multi_select", "no_project", "second_thread_dock"]
 
 export const optInOnly: ReadonlySet<Key> = new Set(["model_speeds", "skill_lazy"])
 

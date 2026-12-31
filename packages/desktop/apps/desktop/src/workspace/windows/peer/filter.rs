@@ -118,9 +118,7 @@ fn collect_local_watched(s: &App) -> Vec<Box<str>> {
     if let Some(opening) = Tracked::untracked(&s.opening) {
         push(&opening.id);
     }
-    if let Some(id) = crate::view::second_thread::docked_id_for(s, active_srv) {
-        push(id);
-    }
+    crate::view::second_thread::docked_ids_for(s, active_srv).for_each(&mut push);
     Tracked::untracked(&s.pages).visit_in_flight_ids(&mut push);
     Tracked::untracked(&s.queue.starts).visit_active_ids_for(
         active_srv,

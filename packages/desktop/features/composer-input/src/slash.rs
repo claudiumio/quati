@@ -1,8 +1,10 @@
 //! The `/` command popover over the composer, as in Desktop (`suggestions/machine.ts`,
 //! `composer/model.ts`'s `slashCommands`): the server's commands for the composer's directory,
-//! then the app's own (those with a `/name`), filtered by the draft's first word.
-//! Picking an app command runs it at once; a server command fills in `/name `.
+//! then the app's own (those with a `/name`), then the skills, filtered by the draft's first word.
+//! Picking an app command runs it at once; a server command fills in `/name `;
+//! a skill puts in its pill. A `/` inside the text lists only skills.
 
+mod skills;
 mod view;
 mod wire;
 
@@ -13,12 +15,15 @@ use std::rc::Rc;
 use quati_kit::async_task::AsyncLatest;
 use quati_kit::client::Server;
 use quati_kit::integration::location_query;
+use quati_kit::model::SkillInfo;
 use quati_kit::servers::ServerKey;
 use rune::machine::{Attempt, Seq};
 use rune::{Chord, Mark, MarkRange, TextEdit, Tx, Waker};
 
-use crate::suggestions::Suggest;
+use crate::suggestions::{Suggest, skills_only};
 
+use skills::Skills;
+pub use skills::{pin_typed_skill, skill_trigger};
 pub use view::commands_view;
 pub use wire::commands;
 use wire::{SlotKey, SlotKeyRef};
@@ -68,6 +73,7 @@ pub struct Item {
     pub builtin: Option<&'static str>,
     /// An app command whose `/name` takes words (`slash.arguments`): picking it types `/name `.
     pub args: bool,
+    pub skill: bool,
     /// Precomputed `command-<id>`, `/<name>`, and localized keycaps (populated by `ensure_projection`).
     row_key: String,
     label: String,
@@ -222,7 +228,8 @@ struct Projection {
     overrides: u64,
     list: Rc<[Item]>,
     arena: quati_search::SearchArena,
-    last_query: Option<(String, Rc<[usize]>)>,
+    /// The last query, whether it was for skills only, and its rows.
+    last_query: Option<(String, bool, Rc<[usize]>)>,
 }
 
 #[derive(Default)]
@@ -236,6 +243,7 @@ pub struct Slash {
     popover: PopoverState,
     fetch: AsyncLatest<(ServerKey, String, Attempt, Option<Vec<Command>>)>,
     fetch_gate: Cell<FetchGate>,
+    skills: Skills,
     projection: RefCell<Option<Projection>>,
 }
 
@@ -262,16 +270,18 @@ impl Slash {
     }
 
     pub fn set_waker(&mut self, waker: Waker) {
-        self.fetch = AsyncLatest::new(waker);
+        self.fetch = AsyncLatest::new(waker.clone());
+        self.skills.set_waker(waker);
         self.step_gate(FetchGateEvent::Reset);
     }
 
-    /// True while a `/api/command` fetch is in flight or waiting to be taken.
-    pub fn has_pending_fetch(&self) -> bool { self.fetch_gate.get() == FetchGate::InFlight }
+    /// True while a `/api/command` or `/api/skill` fetch is in flight or waiting to be taken.
+    pub fn has_pending_fetch(&self) -> bool { self.skills.loading || self.fetch_gate.get() == FetchGate::InFlight }
 
-    /// Loads offline/fixture commands (used when no live server is connected).
-    pub fn load_fixture(&mut self, commands: Vec<Command>) {
+    /// Loads offline/fixture commands and skills (used when no live server is connected).
+    pub fn load_fixture(&mut self, commands: Vec<Command>, skills: Vec<SkillInfo>) {
         self.fixture = commands;
+        self.skills.list = skills;
         *self.projection.get_mut() = None;
     }
 
@@ -358,7 +368,7 @@ impl Slash {
                 let caps_bytes = item.keycaps.iter().fold(item.keycaps.capacity().saturating_mul(size_of::<String>()), |acc, cap| acc.saturating_add(cap.capacity()));
                 total = total.saturating_add(item.row_key.capacity()).saturating_add(item.label.capacity()).saturating_add(caps_bytes);
             }
-            if let Some((query, ids)) = &proj.last_query {
+            if let Some((query, _, ids)) = &proj.last_query {
                 total = total.saturating_add(query.capacity()).saturating_add(ids.len().saturating_mul(size_of::<usize>()));
             }
         }
@@ -385,6 +395,8 @@ pub trait SlashHost {
     /// highlight).
     fn slash_suggest(&self) -> &Suggest;
 
+    /// Active composer editor (read).
+    fn slash_composer(&self) -> &TextEdit;
     /// Active composer editor (write), cleared or filled with `/name ` when a command is picked.
     fn slash_composer_mut(&mut self) -> &mut TextEdit;
 
@@ -446,7 +458,7 @@ pub fn slash_query(host: &dyn SlashHost) -> Option<String> {
 
 /// Every `/` command, as Desktop lists them (`composer/model.ts:261-291`): the server's, then
 /// the app's in Desktop's order ([`ORDER`]), each with its description only (none for
-/// `/new` and `/terminal`) and its keys.
+/// `/new` and `/terminal`) and its keys, then the skills.
 pub fn slash_list(host: &dyn SlashHost) -> Vec<Item> {
     let server_key = host.slash_server_key();
     let dir = host.slash_directory();
@@ -458,6 +470,7 @@ pub fn slash_list(host: &dyn SlashHost) -> Vec<Item> {
         keys: Vec::new(),
         builtin: None,
         args: false,
+        skill: false,
         row_key: String::new(),
         label: String::new(),
         keycaps: Vec::new(),
@@ -473,13 +486,15 @@ pub fn slash_list(host: &dyn SlashHost) -> Vec<Item> {
             keys: c.keys,
             builtin: Some(c.id),
             args: c.args,
+            skill: false,
             row_key: String::new(),
             label: String::new(),
             keycaps: Vec::new(),
         })
         .collect();
     own.sort_by_key(|c| ORDER.iter().position(|n| *n == c.name).unwrap_or(ORDER.len()));
-    server.chain(own).collect()
+    let skills = host.slash().skills.active(host.slash_is_live(), &server_key, &dir);
+    server.chain(own).chain(skills.iter().map(skills::item)).collect()
 }
 
 fn ensure_projection(host: &dyn SlashHost) {
@@ -523,19 +538,21 @@ fn matched_indices(query: &str, list: &[Item], arena: &quati_search::SearchArena
 pub(super) type ProjectionMatches = (Rc<[Item]>, Option<Rc<[usize]>>);
 
 /// Returns the shared command projection and, when `query` is non-empty, its cached ranked match
-/// indices (`None` means every entry in `list` matches in order).
+/// indices (`None` means every entry in `list` matches in order). A `/` inside the text finds
+/// only skills.
 pub(super) fn resolve_matches(host: &dyn SlashHost, query: &str) -> Option<ProjectionMatches> {
     ensure_projection(host);
+    let only = skills_only(&host.slash_suggest().state, host.slash_composer());
     let mut cache = host.slash().projection.borrow_mut();
     let proj = cache.as_mut()?;
-    if query.is_empty() {
+    if query.is_empty() && !only {
         return Some((Rc::clone(&proj.list), None));
     }
-    if proj.last_query.as_ref().is_none_or(|(q, _)| q != query) {
-        let indices = Rc::<[usize]>::from(matched_indices(query, &proj.list, &proj.arena));
-        proj.last_query = Some((query.to_owned(), indices));
+    if proj.last_query.as_ref().is_none_or(|(q, o, _)| q != query || *o != only) {
+        let indices = Rc::<[usize]>::from(skills::rank(query, only, &proj.list, matched_indices(query, &proj.list, &proj.arena)));
+        proj.last_query = Some((query.to_owned(), only, indices));
     }
-    let indices = proj.last_query.as_ref().map(|(_, ids)| Rc::clone(ids));
+    let indices = proj.last_query.as_ref().map(|(.., ids)| Rc::clone(ids));
     Some((Rc::clone(&proj.list), indices))
 }
 
@@ -582,9 +599,13 @@ pub fn slash_active(host: &dyn SlashHost) -> Option<String> {
 
 /// A picked command (`onSuggestionSelect`, then `draft.setText`): an app command that takes
 /// no words clears the draft, unless it came from the commands menu, and runs; any other
-/// fills in `/name `, before the draft's words when the menu picked it.
+/// fills in `/name `, before the draft's words when the menu picked it. A skill's pill replaces the `/query`.
 pub fn pick_command(host: &mut dyn SlashHost, id: &str, menu: bool, tx: &mut Tx) {
     let Some(item) = slash_list_shared(host).iter().find(|c| c.id == id).cloned() else { return };
+    if item.skill {
+        skills::insert_pill(host.slash_composer_mut(), &item, menu);
+        return;
+    }
     if let Some(command) = item.builtin.filter(|_| !item.args) {
         if !menu {
             let composer = host.slash_composer_mut();
@@ -655,7 +676,8 @@ pub fn run_slash(host: &mut dyn SlashHost, text: &str, tx: &mut Tx) -> bool {
 
 /// Takes in fetched commands and prefetches `/api/command?location[directory]=…` whenever the
 /// composer enters a directory or `/` opens, so both the popover and pasted/submitted `/commands`
-/// dispatch accurately (`packages/client/src/solid/data.ts:1522-1540, 2541-2544`).
+/// dispatch accurately (`packages/client/src/solid/data.ts:1522-1540, 2541-2544`). Skills are read
+/// only as `/` opens: their reply carries each one's whole text.
 pub fn poll_commands(host: &mut dyn SlashHost, tx: &mut Tx) -> bool {
     let mut changed = false;
     let open = host.slash_suggest().state.commands().is_some();
@@ -675,6 +697,13 @@ pub fn poll_commands(host: &mut dyn SlashHost, tx: &mut Tx) -> bool {
             got
         }
     };
+    if skills::land(host) {
+        changed = true;
+        if open {
+            tx.instant();
+            host.refresh_slash_suggestions(tx);
+        }
+    }
     let mut active_key: Option<(ServerKey, String)> = None;
     if let Some((srv, directory, attempt, result)) = landed {
         let updated = result.is_some();
@@ -712,6 +741,9 @@ pub fn poll_commands(host: &mut dyn SlashHost, tx: &mut Tx) -> bool {
     }
     let (active_server, active_dir) =
         active_key.unwrap_or_else(|| (host.slash_server_key(), host.slash_directory()));
+    if just_opened && let Some(server) = host.slash_live_server() {
+        host.slash_mut().skills.read(server, active_server.clone(), active_dir.clone());
+    }
     let needs_fetch = {
         let slash = host.slash();
         match slash.slots.get(&(&active_server, active_dir.as_str()) as &dyn SlotKeyRef) {
