@@ -511,6 +511,23 @@ test("a aba na tela mostra a revisão nova sozinha, sem voltar a carregar nem re
     expect(app.calls.length).toBe(3);
 });
 
+test("quem está lendo mais abaixo só recebe a novidade ao voltar para o topo", async () => {
+    const app = desktop();
+    app.show("visible");
+    await opened(app);
+    const top = (last: number) => {
+        drawn(app);
+        app.rendered.findLast((node: any) => node.props?.key === "top").props.onVisibleRows({ first: 0, last });
+    };
+    top(0);
+    app.detail({ ...approval, state: "MERGED" });
+    await app.pass(30);
+    expect(drawn(app)).not.toContain("Aprovado");
+    expect(app.rendered.some((node: any) => node.args[0] === "mergedState")).toBe(true);
+    top(1);
+    expect(drawn(app)).toContain("Aprovado");
+});
+
 test("falha ao atualizar sozinha mantém o que a aba mostrava", async () => {
     const app = desktop();
     app.show("visible");
@@ -527,9 +544,11 @@ test("falha ao atualizar sozinha mantém o que a aba mostrava", async () => {
 
 test("aba escondida ou janela sem foco não consulta o GitHub, e a volta do foco atualiza", async () => {
     const app = desktop();
-    app.show("listed");
+    app.show("selected");
     await opened(app);
     await app.pass(30);
+    drawn(app);
+    await app.drain();
     expect(app.calls.length).toBe(1);
     app.show("visible");
     app.focus(false);
