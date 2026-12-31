@@ -1940,6 +1940,12 @@ describe("lazy skill discovery in full Code Mode", () => {
         )
     })
   const systemOf = (request: LLMRequest) => request.system.map((part) => ("text" in part ? part.text : "")).join("\n")
+  const systemUpdatesOf = (request: LLMRequest) =>
+    request.messages
+      .filter((message) => message.role === "system")
+      .flatMap((message) => message.content.flatMap((part) => ("text" in part ? [part.text] : [])))
+      .join("\n")
+  const hintTextOf = (request: LLMRequest) => [systemOf(request), systemUpdatesOf(request)].join("\n")
   const suggestionsOf = (system: string) =>
     (system.split("Skills that may fit this new request (not loaded yet):\n")[1] ?? "")
       .split("\nLoad each that fits")[0]!
@@ -1964,7 +1970,8 @@ describe("lazy skill discovery in full Code Mode", () => {
       yield* h.llm.serve(() => TestLLM.text("done", "done"))
       yield* h.sessions.prompt({ sessionID: h.parent.id, text: prompt })
       yield* h.sessions.wait(h.parent.id)
-      const system = systemOf((yield* h.llm.requests()).at(-1)!)
+      const request = (yield* h.llm.requests()).at(-1)!
+      const system = systemOf(request)
       expect(system).not.toContain("<available_skills>")
       expect(system).toContain("Available skills:")
       expect(system).toContain("docs: Write documentation and guides for users")
@@ -1975,7 +1982,7 @@ describe("lazy skill discovery in full Code Mode", () => {
       expect(system).toContain("This MUST be your first tool call on each new request from the user")
       // Pinned at the top of the Code Mode catalogue with its whole description.
       expect(system).toContain("Pass one of them, not both.")
-      expect(system).not.toContain("Skills that may fit this new request")
+      expect(hintTextOf(request)).not.toContain("Skills that may fit this new request")
 
       const second = yield* h.run(
         `return await Promise.all([tools.skill({ id: "docs" }), tools.skill({ id: "migrations" })])`,
@@ -1985,7 +1992,7 @@ describe("lazy skill discovery in full Code Mode", () => {
       expect(second).toContain("migrations guidance")
       yield* h.sessions.prompt({ sessionID: h.parent.id, text: "Say hello without a skill" })
       yield* h.sessions.wait(h.parent.id)
-      expect(systemOf((yield* h.llm.requests()).at(-1)!)).not.toContain(
+      expect(hintTextOf((yield* h.llm.requests()).at(-1)!)).not.toContain(
         "No skill matched this new request automatically",
       )
     }),
@@ -1999,17 +2006,20 @@ describe("lazy skill discovery in full Code Mode", () => {
       yield* h.llm.serve(() => TestLLM.text("done", "done"))
       yield* h.sessions.prompt({ sessionID: h.parent.id, text: prompt })
       yield* h.sessions.wait(h.parent.id)
-      const system = systemOf((yield* h.llm.requests()).at(-1)!)
+      const request = (yield* h.llm.requests()).at(-1)!
+      const system = systemOf(request)
       expect(system).not.toContain("<available_skills>")
       expect(system).not.toContain("Available skills:")
-      expect(system).not.toContain("legal contracts")
+      expect(hintTextOf(request)).not.toContain("legal contracts")
       expect(system).toContain("your first tool call MUST be the skill tool")
       expect(system).not.toContain("Do not be lazy about this")
       expect(system).toContain("This MUST be your first tool call on each new request from the user")
       expect(system).toContain("Pass one of them, not both.")
-      expect(system).toContain("- docs:")
-      expect(system).toContain("- migrations:")
-      expect(system.split("- docs:").length - 1).toBe(1)
+      expect(system).not.toContain("Skills that may fit this new request")
+      const hint = systemUpdatesOf(request)
+      expect(hint).toContain("- docs:")
+      expect(hint).toContain("- migrations:")
+      expect(hint.split("- docs:").length - 1).toBe(1)
 
       const second = yield* h.run(
         `return await Promise.all([tools.skill({ id: "docs" }), tools.skill({ id: "migrations" })])`,
@@ -2018,19 +2028,19 @@ describe("lazy skill discovery in full Code Mode", () => {
       expect(second).toContain("docs guidance")
       expect(second).toContain("migrations guidance")
       const next = (yield* h.llm.requests()).at(-1)!
-      expect(systemOf(next)).not.toContain("Skills that may fit this new request")
+      expect(hintTextOf(next)).not.toContain("Skills that may fit this new request")
       yield* h.sessions.prompt({ sessionID: h.parent.id, text: "Say hello without a skill" })
       yield* h.sessions.wait(h.parent.id)
       const last = (yield* h.llm.requests()).at(-1)!
-      const lastSystem = systemOf(last)
-      expect(lastSystem).toContain("No skill matched this new request automatically")
-      expect(lastSystem).toContain("Your first tool call on this new request MUST be the skill tool.")
+      const lastHint = hintTextOf(last)
+      expect(lastHint).toContain("No skill matched this new request automatically")
+      expect(lastHint).toContain("Your first tool call on this new request MUST be the skill tool.")
       // Both matching skills are already in the conversation, so they are not suggested again.
       yield* h.sessions.prompt({ sessionID: h.parent.id, text: prompt })
       yield* h.sessions.wait(h.parent.id)
-      const reloadedSystem = systemOf((yield* h.llm.requests()).at(-1)!)
-      expect(reloadedSystem).not.toContain("Skills that may fit this new request")
-      expect(reloadedSystem).not.toContain("No skill matched this new request automatically")
+      const reloadedHint = hintTextOf((yield* h.llm.requests()).at(-1)!)
+      expect(reloadedHint).not.toContain("Skills that may fit this new request")
+      expect(reloadedHint).not.toContain("No skill matched this new request automatically")
     }),
   )
 
@@ -2041,11 +2051,11 @@ describe("lazy skill discovery in full Code Mode", () => {
       yield* h.llm.serve(() => TestLLM.text("done", "done"))
       yield* h.sessions.prompt({ sessionID: h.parent.id, text: "Write documentation" })
       yield* h.sessions.wait(h.parent.id)
-      const system = systemOf((yield* h.llm.requests()).at(-1)!)
-      expect(system).not.toContain("- docs:")
-      expect(system).not.toContain("Write documentation and guides for users")
-      expect(system).toContain("No skill matched this new request automatically")
-      expect(system).toContain("Your first tool call on this new request MUST be the skill tool.")
+      const hint = hintTextOf((yield* h.llm.requests()).at(-1)!)
+      expect(hint).not.toContain("- docs:")
+      expect(hint).not.toContain("Write documentation and guides for users")
+      expect(hint).toContain("No skill matched this new request automatically")
+      expect(hint).toContain("Your first tool call on this new request MUST be the skill tool.")
     }),
   )
 
@@ -2063,7 +2073,7 @@ describe("lazy skill discovery in full Code Mode", () => {
       yield* h.llm.serve(() => TestLLM.text("done", "done"))
       yield* h.sessions.prompt({ sessionID: h.parent.id, text: "Write documentation" })
       yield* h.sessions.wait(h.parent.id)
-      expect(suggestionsOf(systemOf((yield* h.llm.requests()).at(-1)!))).toHaveLength(5)
+      expect(suggestionsOf(hintTextOf((yield* h.llm.requests()).at(-1)!))).toHaveLength(5)
     }),
   )
 })
@@ -2088,8 +2098,12 @@ describe("lazy skill discovery without available skills", () => {
       yield* h.sessions.wait(h.parent.id)
       const request = (yield* h.llm.requests()).at(-1)!
       const system = request.system.map((part) => ("text" in part ? part.text : "")).join("\n")
-      expect(system).not.toContain("Skills that may fit this new request")
-      expect(system).not.toContain("No skill matched this new request automatically")
+      const hints = request.messages
+        .filter((message) => message.role === "system")
+        .flatMap((message) => message.content.flatMap((part) => ("text" in part ? [part.text] : [])))
+        .join("\n")
+      expect(hints).not.toContain("Skills that may fit this new request")
+      expect(hints).not.toContain("No skill matched this new request automatically")
       expect(system).not.toContain("Available skills:")
     }),
   )

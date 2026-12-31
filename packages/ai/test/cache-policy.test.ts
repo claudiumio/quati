@@ -106,6 +106,44 @@ describe("applyCachePolicy", () => {
     }),
   )
 
+  it.effect("keeps the message tail breakpoint before a trailing system hint", () =>
+    Effect.gen(function* () {
+      const prepared = yield* compileRequest(
+        ai.request({
+          model: anthropicModel,
+          system: [
+            { type: "text", text: "Base agent" },
+            { type: "text", text: "Project instructions" },
+          ],
+          tools: [{ name: "t1", description: "t1", inputSchema: { type: "object", properties: {} } }],
+          messages: [
+            Message.user("first user"),
+            Message.assistant("assistant reply"),
+            Message.user("latest user message"),
+            Message.system("Skills that may fit this new request"),
+          ],
+          cache: "auto",
+        }),
+      )
+
+      expect(prepared.body).toMatchObject({
+        system: [
+          { type: "text", text: "Base agent", cache_control: { type: "ephemeral" } },
+          { type: "text", text: "Project instructions", cache_control: { type: "ephemeral" } },
+        ],
+      })
+      const last = (prepared.body as { messages: Array<{ role: string; content: unknown }> }).messages.at(-1)!
+      expect(last).toMatchObject({
+        role: "user",
+        content: [
+          { type: "text", text: "latest user message", cache_control: { type: "ephemeral" } },
+          { type: "text", text: expect.stringContaining("<system-update>") },
+        ],
+      })
+      expect((last.content as Array<{ cache_control?: unknown }>)[1]!.cache_control).toBeUndefined()
+    }),
+  )
+
   it.effect("'auto' emits Anthropic cache markers on Vertex", () =>
     Effect.gen(function* () {
       const prepared = yield* compileRequest(

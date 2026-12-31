@@ -28,8 +28,6 @@ import {
   type ContentPart,
   type ToolEntry,
 } from "./schema/messages.js"
-import { effortUpdate } from "./effort-updates.js"
-import { toolsUpdate } from "./tool-updates.js"
 
 const AUTO: CachePolicyObject = {
   tools: true,
@@ -185,7 +183,10 @@ const markMessages = (
   return next
 }
 
-const isMarker = (message: Message) => effortUpdate(message) !== undefined || toolsUpdate(message) !== undefined
+// System messages are updates (effort, tools, instructions, per-request hints) that can sit after the
+// conversation tail. Keeping the breakpoint on the last user/assistant/tool message leaves them out of the
+// cached prefix, so a hint that changes per request does not invalidate the prefix before it.
+const isMarker = (message: Message) => message.role === "system"
 
 const countHints = (request: LLMRequest) =>
   countToolHints(request.tools) +

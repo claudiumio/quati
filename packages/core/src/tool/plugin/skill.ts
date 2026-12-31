@@ -2,7 +2,7 @@ export * as SkillTool from "./skill.js"
 
 import type { Context } from "@quati/plugin/effect/plugin"
 import type { SessionRequestMessage } from "@quati/plugin/effect/session"
-import { SystemPart, ToolFailure } from "@quati/ai/effect"
+import { Message, ToolFailure } from "@quati/ai/effect"
 import { Effect, Schema, Stream } from "effect"
 import { FSUtil } from "@quati/util/fs-util"
 import { isRecord } from "@quati/util/record"
@@ -204,6 +204,13 @@ export const Plugin = {
       }
     })
 
+    const addHint = (messages: Array<SessionRequestMessage>, text: string) => {
+      const index = messages.findLastIndex((message) => message.role === "user")
+      const hint = Message.system(text)
+      if (index === -1) messages.push(hint)
+      else messages.splice(index + 1, 0, hint)
+    }
+
     const hint = (skills: ReadonlyArray<Skill.Info & { description: string }>) =>
       [
         "Skills that may fit this new request (not loaded yet):",
@@ -253,14 +260,13 @@ export const Plugin = {
             Stream.runCollect,
           )
           if (available.length === 0) return
-          event.system.push(
-            SystemPart.make(
-              `No skill matched this new request automatically. If a skill might help, call tools.skill({ query }) in Code Mode with English keywords before starting. ${FIRST_CALL}`,
-            ),
+          addHint(
+            event.messages,
+            `No skill matched this new request automatically. If a skill might help, call tools.skill({ query }) in Code Mode with English keywords before starting. ${FIRST_CALL}`,
           )
           return
         }
-        event.system.push(SystemPart.make(hint(matched)))
+        addHint(event.messages, hint(matched))
       }),
     )
 
