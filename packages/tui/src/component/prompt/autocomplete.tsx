@@ -94,6 +94,7 @@ export function Autocomplete(props: {
   sessionID?: string
   argumentAutocomplete?: (command: KeymapCommand) => "directory" | undefined
   directoryOptions?: (query: string) => AutocompleteOption[]
+  shell: boolean
   setPrompt: (input: (prompt: PromptInfo) => void) => void
   setExtmark: (part: PromptPartRef, extmarkId: number) => void
   anchor: () => BoxRenderable
@@ -197,7 +198,7 @@ export function Autocomplete(props: {
     const currentCursorOffset = input.cursorOffset
 
     const needsSpace = input.getTextRange(currentCursorOffset, currentCursorOffset + 1) !== " "
-    const prefix = "@"
+    const prefix = part.type === "skill" ? "/" : "@"
     const append = prefix + text + (needsSpace ? " " : "")
 
     deleteCells(input, store.index, currentCursorOffset)
@@ -569,7 +570,7 @@ export function Autocomplete(props: {
   const skillOptions = createMemo(() =>
     (data.location.skill.list(location.current) ?? []).map(
       (skill): AutocompleteOption => ({
-        display: "@" + skill.id,
+        display: "/" + skill.id,
         description: skill.description,
         kind: "skill",
         onSelect: () => {
@@ -581,6 +582,12 @@ export function Autocomplete(props: {
       }),
     ),
   )
+
+  // Inside the text (but not a shell command) only skills can go, and a loose match would take the Enter of a path such as /tmp.
+  function inlineSkills(query: string) {
+    if (props.shell) return []
+    return skillOptions().filter((item) => item.display.slice(1).toLowerCase().includes(query.toLowerCase()))
+  }
 
   const referenceAliases = createMemo(() =>
     references()
@@ -640,6 +647,7 @@ export function Autocomplete(props: {
     }
 
     results.sort((a, b) => a.display.localeCompare(b.display))
+    results.push(...skillOptions())
 
     // Pad for aliases too, since a row shows the alias the search matched.
     const max = firstBy(
@@ -687,15 +695,15 @@ export function Autocomplete(props: {
       return referenceAliasesValue.filter((item) => item.display === `@${referenceMatchValue.reference.name}`)
     }
 
+    if (store.visible === "command" && store.index > 0) return inlineSkills(searchValue)
+
     // Files come from fff already fuzzy ranked and filtered
     // it shouldn't be additionally sorted by fuzzysort as it will loose the results
     const fileOptions: AutocompleteOption[] = store.visible === "reference" ? fileSearchOptions : []
     const nonFileOptions: AutocompleteOption[] =
       store.visible === "reference"
-        ? [...skillOptions(), ...referenceAliasesValue, ...agentsValue]
-        : store.index === 0
-          ? [...commandsValue]
-          : []
+        ? [...referenceAliasesValue, ...agentsValue]
+        : [...commandsValue]
 
     if (!searchValue) {
       return [...nonFileOptions, ...fileOptions]
@@ -952,7 +960,10 @@ export function Autocomplete(props: {
             // Typed text before the trigger
             props.input().cursorOffset <= store.index ||
             // There is a space between the trigger and the cursor
-            props.input().getTextRange(store.index, props.input().cursorOffset).match(/\s/)
+            props.input().getTextRange(store.index, props.input().cursorOffset).match(/\s/) ||
+            (store.visible === "command" &&
+              store.index > 0 &&
+              !inlineSkills(input.getTextRange(store.index + 1, offset)).length)
           ) {
             hide()
           }
@@ -963,9 +974,8 @@ export function Autocomplete(props: {
         if (offset === 0) return
 
         const slash = slashTriggerIndex(beforeCursor, renderer.widthMethod)
-        if (slash === 0) {
-          show("command")
-          setStore("index", slash)
+        if (slash === 0 || (slash !== undefined && inlineSkills(input.getTextRange(slash + 1, offset)).length)) {
+          show("command", slash)
           return
         }
 

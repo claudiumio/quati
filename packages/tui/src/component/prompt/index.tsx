@@ -684,7 +684,7 @@ export function Prompt(props: PromptProps) {
               location={currentLocation.ref}
               onSelect={(skill) => {
                 if (store.prompt.skills?.some((item) => item.id === skill)) return
-                const text = `@${skill}`
+                const text = `/${skill}`
                 const start = input.cursorOffset
                 const end = start + measure(text)
                 input.insertText(text + " ")
@@ -1307,7 +1307,9 @@ export function Prompt(props: PromptProps) {
       }),
       renderer.widthMethod,
     )
-    const slash = argumentSlash(inputText, keymapCommands())
+    // A prompt that starts with a picked skill reads `/name` too, but names no command.
+    const leadingSkill = store.prompt.skills?.some((skill) => skill.mention?.start === 0) ?? false
+    const slash = leadingSkill ? undefined : argumentSlash(inputText, keymapCommands())
     if (delivery === "queue" && (store.mode === "shell" || exitWord || slash)) {
       toast.show({ message: "This prompt cannot be queued", variant: "warning" })
       return false
@@ -1323,6 +1325,7 @@ export function Prompt(props: PromptProps) {
     }
     const slashHead = parseSlashHead(inputText, /\s/)
     const isCommand =
+      !leadingSkill &&
       slashHead !== undefined &&
       (data.location.command.list(currentLocation.ref) ?? []).some((command) => command.name === slashHead.name)
     const editorSelection = editorContext()
@@ -1360,6 +1363,19 @@ export function Prompt(props: PromptProps) {
     // snapshot unless the user has started typing something new.
     const currentMode = store.mode
     const entry = { ...store.prompt, mode: currentMode }
+    // `/name` typed rather than picked still runs the skill, unless a command has that name.
+    const typedSkill = leadingSkill || isCommand || currentMode === "shell" ? undefined : slashHead?.name
+    if (
+      typedSkill &&
+      !entry.skills?.some((skill) => skill.id === typedSkill) &&
+      data.location.skill.list(currentLocation.ref)?.some((skill) => skill.id === typedSkill)
+    ) {
+      const text = `/${typedSkill}`
+      entry.skills = [
+        ...(entry.skills ?? []),
+        { id: Skill.ID.make(typedSkill), mention: { start: 0, end: measure(text), text } },
+      ]
+    }
     if (trimmed) {
       resetComposer()
       props.onSubmit?.()
@@ -2196,6 +2212,7 @@ export function Prompt(props: PromptProps) {
       </box>
       <Autocomplete
         sessionID={props.sessionID}
+        shell={store.mode === "shell"}
         argumentAutocomplete={(command) => (command.id === "session.cd" ? "directory" : undefined)}
         directoryOptions={(query): AutocompleteOption[] => {
           if (query !== "") return []
