@@ -572,6 +572,10 @@ describe("ConfigNormalize", () => {
     ])
 
     expect(normalized({ compaction: { buffer: "12.5%" } }).encoded.compaction).toEqual({ buffer: "12.5%" })
+    expect(normalized({ compaction: { mode: "searchable" } }).encoded.compaction).toEqual({ mode: "searchable" })
+    const invalidMode = normalized({ compaction: { mode: "always", auto: true } })
+    expect(invalidMode.encoded.compaction).toEqual({ auto: true })
+    expect(invalidMode.diagnostics.map((item) => [item.kind, item.path])).toEqual([["invalid", ["compaction", "mode"]]])
     for (const buffer of ["0%", "100%", "150%"]) {
       const result = normalized({ compaction: { buffer } })
       expect(result.encoded.compaction).toBeUndefined()

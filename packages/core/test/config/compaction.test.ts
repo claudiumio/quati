@@ -8,6 +8,7 @@ import { ConfigIntegration } from "@quati/core/config/integration"
 import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
 import { aiClient } from "@quati/core/effect/app-node-platform"
 import { Flag } from "@quati/core/flag"
+import { ContextIndex } from "@quati/core/context-index/service"
 import { SessionCompaction } from "@quati/core/session/compaction"
 import { SessionEvent } from "@quati/core/session/event"
 import { SessionMessage } from "@quati/core/session/message"
@@ -45,7 +46,7 @@ const it = testEffect(
   Layer.merge(
     config,
     AppNodeBuilder.build(
-      LayerNode.group([SessionCompaction.node, SessionModelRequest.node, Config.node, Flag.node, Bus.node]),
+      LayerNode.group([SessionCompaction.node, ContextIndex.node, SessionModelRequest.node, Config.node, Flag.node, Bus.node]),
       [
         aiClient.replace(
           TestAI.layer({

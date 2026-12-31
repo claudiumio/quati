@@ -73,6 +73,7 @@ export const compaction = observer({
           ...(entry.info.compaction.buffer === undefined ? {} : { buffer: entry.info.compaction.buffer }),
           ...(entry.info.compaction.limit === undefined ? {} : { limit: entry.info.compaction.limit }),
           ...(entry.info.compaction.keep?.tokens === undefined ? {} : { keep: entry.info.compaction.keep.tokens }),
+          ...(entry.info.compaction.mode === undefined ? {} : { mode: entry.info.compaction.mode }),
         })
       }
     }),
