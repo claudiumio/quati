@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { Agent } from "@quati/core/agent"
+import { ContextIndex } from "@quati/core/context-index/service"
 import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
 import { FileMutation } from "@quati/core/file-mutation"
 import { FileWrite } from "@quati/core/file-write"
@@ -104,10 +105,17 @@ describe("modelTools", () => {
 })
 
 const emptyInstructions = () => Effect.succeed(Instructions.empty)
-const makeContextLayer = (overrides: string | undefined) =>
+const makeContextLayer = (overrides: string | undefined, indexSources = 0) =>
   Layer.mergeAll(
     PluginTestLayer,
-    AppNodeBuilder.build(LayerNode.group([SessionContext.node, FileMutation.node, FileWrite.node, Formatter.node]), [
+    AppNodeBuilder.build(
+      LayerNode.group([SessionContext.node, FileMutation.node, FileWrite.node, Formatter.node, ContextIndex.node]),
+      [
+        ContextIndex.node.replace(
+          Layer.mock(ContextIndex.Service, {
+            stats: () => Effect.succeed({ sources: indexSources, chunks: indexSources, bytes: indexSources }),
+          }),
+        ),
       Location.node.replace(Location.boundNode({ directory: AbsolutePath.make("/project") })),
       Mcp.node.replace(
         Layer.mock(Mcp.Service, {
@@ -127,8 +135,9 @@ const makeContextLayer = (overrides: string | undefined) =>
         }),
       ),
       SkillInstructions.node.replace(Layer.mock(SkillInstructions.Service, { load: emptyInstructions })),
-      ReferenceInstructions.node.replace(Layer.mock(ReferenceInstructions.Service, { load: emptyInstructions })),
-    ]),
+        ReferenceInstructions.node.replace(Layer.mock(ReferenceInstructions.Service, { load: emptyInstructions })),
+      ],
+    ),
   ).pipe(Layer.provide(Layer.succeed(Flag.Overrides, overrides)))
 
 const setupContext = Effect.gen(function* () {
@@ -197,6 +206,14 @@ const setupContext = Effect.gen(function* () {
       options: { namespace: "quati", codemode: { pinned: true } },
       execute: () => Effect.succeed({ output: "moved" }),
     })
+    editor.add({
+      name: "search",
+      description: "Search the context index",
+      input: Schema.Struct({}),
+      output: Schema.String,
+      options: { namespace: "quati.context", codemode: { idempotent: true } },
+      execute: () => Effect.succeed({ output: "hits" }),
+    })
   })
 
   const select = (providerID: string, id: string, permissions?: Session.Info["permissions"]) =>
@@ -228,9 +245,24 @@ const selectExplore = Effect.gen(function* () {
 })
 const defaultIt = testEffect(makeContextLayer("-full_codemode"))
 const codeModeIt = testEffect(makeContextLayer("full_codemode"))
+const indexedIt = testEffect(makeContextLayer("full_codemode", 2))
 const noCodeModeIt = testEffect(makeContextLayer("-codemode"))
 
 describe("SessionContext.select model tool policy", () => {
+  codeModeIt.effect("hides the context index tool while the index has no sources", () =>
+    Effect.gen(function* () {
+      const { select } = yield* setupContext
+      expect(paths(yield* select("openai", "gpt-5"))).not.toContain("quati.context.search")
+    }),
+  )
+
+  indexedIt.effect("offers the context index tool once the index has a source", () =>
+    Effect.gen(function* () {
+      const { select } = yield* setupContext
+      expect(paths(yield* select("openai", "gpt-5"))).toContain("quati.context.search")
+    }),
+  )
+
   defaultIt.effect("keeps built-in tools direct when full_codemode is off", () =>
     Effect.gen(function* () {
       const { select } = yield* setupContext

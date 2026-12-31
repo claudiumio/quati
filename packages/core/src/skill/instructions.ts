@@ -99,17 +99,17 @@ const lazyEntries = (skills: ReadonlyArray<Line>) => {
 const renderLazy = (skills: ReadonlyArray<Line>) =>
   [
     "Skills provide specialized instructions and workflows for specific tasks, often written for this user or project.",
-    "On each new request from the user, your first tool call MUST be the skill tool, before you read, run or write anything:",
-    "- When a skill below may fit, pass its ID to load it. Several skills may apply; load each that fits and use them together.",
-    '- When none clearly fits, pass a query with what the request needs. Use English keywords, such as "review contract", and search again in the user\'s language if nothing fits. Load every result that fits.',
-    "The list is shortened, so a skill can cover more than its line says. Continue without a skill only after a search finds nothing that fits.",
+    "When a skill below may fit, your first tool call MUST be the skill tool, before you read, run or write anything:",
+    "- Pass each skill's ID to load it. Several skills may apply; load each distinct skill once and never the same one twice.",
+    "- When none of them fits, continue without a skill call; the list already names every skill.",
+    "Each line is shortened, so a skill can cover more than its line says: when a line is close, load that skill instead of searching.",
     "Only small talk, a follow-up that continues the same work, and a skill already loaded in this conversation need no skill call.",
     userInvoked,
     ...(skills.some((skill) => skill.id.includes(":")) ? [Skill.sharedNames] : []),
     listHeading,
     ...lazyEntries(skills),
     "",
-    "Reminder: on each new request, the skill tool comes first. Load the skills above that fit, or search with a query, before any other tool.",
+    "Reminder: on each new request, load the skills above that fit before any other tool.",
   ].join("\n")
 
 const updateLazy = Instructions.listUpdate<Line>({
@@ -128,9 +128,10 @@ export const listHeading = "Available skills:"
 /** The rule and the search, without any skills: for sessions that suggest skills per request instead of listing them. */
 export const lazyGuidance = [
   "Skills provide specialized instructions and workflows for specific tasks, often written for this user or project.",
-  "On each new request from the user, your first tool call MUST be the skill tool, before you read, run or write anything:",
-  "- When a skill suggested for this request may fit, pass its ID to load it. Several skills may apply; load each that fits and use them together.",
-  '- When none is suggested, pass a query with what the request needs. Use English keywords, such as "review contract", and search again in the user\'s language if nothing fits. Load every result that fits.',
+  "When the user's message lists skills that may fit, your first tool call MUST be the skill tool to load them, before you read, run or write anything:",
+  "- Pass each skill's ID to load it. Several skills may apply; load each distinct skill once and never the same one twice.",
+  "- When the message says no skill fits, continue without a skill call; the matcher already checked every skill, in several languages.",
+  "- Search with a query only when the user names a skill that was not listed; use the user's words, since the search matches other languages too.",
   "Only small talk, a follow-up that continues the same work, and a skill already loaded in this conversation need no skill call.",
   userInvoked,
 ].join("\n")

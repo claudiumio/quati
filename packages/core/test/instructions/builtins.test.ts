@@ -61,6 +61,9 @@ describe("InstructionBuiltIns", () => {
         [
           `Today's date: ${localDate(timestamp)}`,
           "",
+          "Act when the evidence settles the question. Do not re-derive a fact already established in the conversation, re-check what you just confirmed, or chain repository search, context search, and web search for a single yes/no question: one search that settles it is enough, and a wider search must be able to change the answer.",
+          "Stay within the scope the question names: a question about this project is settled by this project's files, not by inspecting the installed program or the web. When a check that covers the whole place that would hold the answer (a manifest, a config file, a grep of the whole workspace) finds nothing, the absence is the answer: report it instead of searching the same tree again in another way.",
+          "",
           "Here is some useful information about the environment you are running in:",
           "<env>",
           `  Working directory: ${directory}`,

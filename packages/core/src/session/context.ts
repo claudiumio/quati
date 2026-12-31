@@ -3,7 +3,7 @@ export * as SessionContext from "./context.js"
 import type { Message } from "@quati/ai/effect"
 import { Model } from "../model.js"
 import { Permission } from "../permission.js"
-import { Context, Effect, Layer } from "effect"
+import { Context, Effect, Layer, Option } from "effect"
 import { Agent } from "../agent.js"
 import type { SessionRequestKind } from "@quati/plugin/effect/session"
 import { CodeModeAgents } from "../codemode/agents.js"
@@ -13,6 +13,7 @@ import { CodeModeRepl } from "../codemode/repl.js"
 import { CodeModeTool } from "../codemode/tool.js"
 import { BlobStore } from "../blob-store.js"
 import { Config } from "../config.js"
+import { ContextIndex } from "../context-index/service.js"
 import { Database } from "../database/database.js"
 import { Environment } from "../environment/index.js"
 import { FileAccess } from "../file-access.js"
@@ -232,6 +233,12 @@ const layer = Layer.effect(
       }
       const available = modelTools({ model: policyModel, websearch: hasWebSearch, fullCodeMode: mode.full })
       if (mode.full && lazySkillsFlag) (available.codemode ??= new Set()).add("skill")
+      // With nothing indexed in this Location there is nothing to search, so the index tool is not offered.
+      const contextIndex = Option.getOrUndefined(yield* Effect.serviceOption(ContextIndex.Service))
+      if (contextIndex !== undefined) {
+        const stats = yield* contextIndex.stats().pipe(Effect.orElseSucceed(() => ({ sources: 0, chunks: 0, bytes: 0 })))
+        if (stats.sources === 0) available.hidden.add("quati_context_search")
+      }
       const delegate =
         !Permission.Policy.isActionDenied(policy, "subagent") &&
         (yield* SubagentDepth.reached(session, store, config)) === undefined
