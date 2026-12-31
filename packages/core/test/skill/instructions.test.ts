@@ -106,6 +106,7 @@ describe("SkillInstructions", () => {
       "- When none of them fits, continue without a skill call; the list already names every skill.",
       "Each line is shortened, so a skill can cover more than its line says: when a line is close, load that skill instead of searching.",
       "Only small talk, a follow-up that continues the same work, and a skill already loaded in this conversation need no skill call.",
+      "Later in the task, if it turns to another subject or you learn it needs a workflow, search with tools.skill({ query }) using that subject's words and load every match that fits.",
       "The user may also invoke a skill directly. When that happens, its instructions appear in the conversation as a <skill_content> block, the same shape the skill tool returns. A skill that is already present this way does not need to be invoked again.",
       "Available skills:",
     ]

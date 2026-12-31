@@ -246,7 +246,7 @@ const harness = Effect.fnUntraced(function* (
       yield* sessions.wait(parent.id)
       const part = (yield* sessions.context(parent.id))
         .flatMap((message) => (message.type === "assistant" ? message.content : []))
-        .find((item) => item.type === "tool" && item.id === "call-execute")
+        .findLast((item) => item.type === "tool" && item.id === "call-execute")
       if (part?.type !== "tool" || part.state.status !== "completed")
         throw new Error(`execute did not complete: ${JSON.stringify(part)}`)
       return part.state.content.flatMap((item) => (item.type === "text" ? [item.text] : [])).join("\n")
@@ -1980,6 +1980,7 @@ describe("lazy skill discovery in full Code Mode", () => {
       expect(system.split("docs: ").length - 1).toBe(1)
       expect(system).toContain("your first tool call MUST be the skill tool")
       expect(system).toContain("If the message says no skill fits, continue without a skill call")
+      expect(system).toContain("Later in the task, if it turns to another subject")
       // Pinned at the top of the Code Mode catalogue with its whole description.
       expect(system).toContain("Pass one of them, not both.")
       expect(hintTextOf(request)).not.toContain("Skills that may fit this new request")
@@ -2014,6 +2015,7 @@ describe("lazy skill discovery in full Code Mode", () => {
       expect(system).toContain("your first tool call MUST be the skill tool")
       expect(system).not.toContain("Do not be lazy about this")
       expect(system).toContain("If the message says no skill fits, continue without a skill call")
+      expect(system).toContain("Later in the task, if it turns to another subject")
       expect(system).toContain("Pass one of them, not both.")
       expect(system).not.toContain("Skills that may fit this new request")
       const hint = systemUpdatesOf(request)
@@ -2027,6 +2029,8 @@ describe("lazy skill discovery in full Code Mode", () => {
       )
       expect(second).toContain("docs guidance")
       expect(second).toContain("migrations guidance")
+      // A skill a Code Mode call loaded is already in the conversation, so loading it again says so.
+      expect(yield* h.run(`return await tools.skill({ id: "docs" })`, {})).toContain("already loaded")
       const next = (yield* h.llm.requests()).at(-1)!
       expect(hintTextOf(next)).not.toContain("Skills that may fit this new request")
       yield* h.sessions.prompt({ sessionID: h.parent.id, text: "Say hello without a skill" })
@@ -2035,6 +2039,7 @@ describe("lazy skill discovery in full Code Mode", () => {
       const lastHint = hintTextOf(last)
       expect(lastHint).toContain("No skill fits this new request")
       expect(lastHint).toContain("Continue without a skill call")
+      expect(lastHint).toContain("later in the task if it turns to another subject")
       // Both matching skills are already in the conversation, so they are not suggested again.
       yield* h.sessions.prompt({ sessionID: h.parent.id, text: prompt })
       yield* h.sessions.wait(h.parent.id)

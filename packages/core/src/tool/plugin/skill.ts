@@ -2,6 +2,7 @@ export * as SkillTool from "./skill.js"
 
 import type { Context } from "@quati/plugin/effect/plugin"
 import type { SessionRequestMessage } from "@quati/plugin/effect/session"
+import type { SessionMessage } from "../../session/message.js"
 import { Message, ToolFailure } from "@quati/ai/effect"
 import { Effect, Option, Schema, Stream } from "effect"
 import { FSUtil } from "@quati/util/fs-util"
@@ -51,9 +52,9 @@ export const Match = Schema.Struct({
 })
 export const LazyOutput = Schema.Union([Output, Schema.Struct({ matches: Schema.Array(Match) })])
 export const lazyDescription = [
-  "Find and load skills: When the message after the user's request lists skills that may fit, your first tool call MUST be the skill tool, before you read, run or write anything, even if you already know how to do the task. Load every listed skill that may fit by its ID (several may apply). If the message says no skill fits, continue without a skill call.",
+  "Find and load skills: When the message after the user's request lists skills that may fit, your first tool call MUST be the skill tool, before you read, run or write anything, even if you already know how to do the task. Load every listed skill that may fit by its ID (several may apply). If the message says no skill fits, continue without a skill call; you can still call this tool in a later step when the task turns to a subject a skill may cover.",
   `- id: loads that skill's instructions and resources into the conversation. It must be an available skill or one the user explicitly referenced. ${Skill.sharedNames}`,
-  `- query: returns up to ${SkillSearch.limit} skills with their descriptions, most relevant first, without loading any. Use it only when the user names a skill that was not listed. Say what the request needs in keywords, such as "review contract"; the search matches other languages too, so use the user's words. If nothing fits, continue without a skill. Load every match that fits by its ID, each distinct skill once.`,
+  `- query: returns up to ${SkillSearch.limit} skills with their descriptions, most relevant first, without loading any. Use it when the user names a skill that was not listed, or when the task turns to a subject a skill may cover. Say what the request needs in keywords, such as "review contract"; the search matches other languages too, so use the user's words. If nothing fits, continue without a skill. Load every match that fits by its ID, each distinct skill once.`,
   "Pass one of them, not both.",
 ].join("\n")
 
@@ -83,13 +84,18 @@ const freshRequestText = (messages: ReadonlyArray<SessionRequestMessage>) => {
   return texts.join("\n")
 }
 
+/** Skill names in `<skill_content name="...">` blocks, bare or JSON-escaped inside a Code Mode result. */
+const skillContentNames = (text: string) => {
+  const names: string[] = []
+  for (const match of text.matchAll(/<skill_content name=\\?"([^"\\]+)\\?"/g)) names.push(match[1]!)
+  return names
+}
+
 /** Skill names already present in the conversation, including those a tool result loaded. */
 const loadedSkillNames = (messages: ReadonlyArray<SessionRequestMessage>) => {
   const names = new Set<string>()
-  // A skill's own block has bare quotes; inside a Code Mode script result it arrives as JSON, with escaped ones.
-  const regex = /<skill_content name=\\?"([^"\\]+)\\?"/g
   const collect = (text: string) => {
-    for (const match of text.matchAll(regex)) names.add(match[1]!)
+    for (const name of skillContentNames(text)) names.add(name)
   }
   for (let index = messages.length - 1; index >= 0; index--) {
     for (const part of messages[index]!.content) {
@@ -108,6 +114,38 @@ const loadedSkillNames = (messages: ReadonlyArray<SessionRequestMessage>) => {
   return names
 }
 
+/**
+ * Skills present in the conversation's current context: slash-invoked, prompt-attached, and loaded by a tool result.
+ * Skills from before the latest compaction are gone from the context, so they can be loaded again.
+ */
+const storedSkillNames = (messages: ReadonlyArray<SessionMessage.Info>) => {
+  const names = new Set<string>()
+  const collect = (text: string) => {
+    for (const name of skillContentNames(text)) names.add(name)
+  }
+  for (const message of messages) {
+    if (message.type === "skill") {
+      names.add(String(message.skill))
+      names.add(String(message.name))
+      continue
+    }
+    if (message.type === "user" && message.skills !== undefined) {
+      for (const skill of message.skills) {
+        names.add(String(skill.id))
+        names.add(String(skill.name))
+        if (skill.text !== undefined) collect(skill.text)
+      }
+      continue
+    }
+    if (message.type !== "assistant") continue
+    for (const part of message.content) {
+      if (part.type !== "tool" || part.state.status !== "completed") continue
+      for (const item of part.state.content) if (item.type === "text") collect(item.text)
+    }
+  }
+  return names
+}
+
 export const Plugin = {
   id: "quati.tool.skill",
   effect: Effect.fn("SkillTool.Plugin")(function* (ctx: Context) {
@@ -117,17 +155,11 @@ export const Plugin = {
     const index = yield* ContextIndex.Service
     const flags = yield* Flag.Service
     const store = Option.getOrUndefined(yield* Effect.serviceOption(SessionStore.Service))
-    // Loading or searching never repeats a skill already in this conversation.
+    // Loading or searching never repeats a skill already in this conversation's context.
     const loadedSkills = (sessionID: Tool.Context["sessionID"]) =>
       store === undefined
         ? Effect.succeed(new Set<string>())
-        : store.messages({ sessionID, order: "asc", type: "skill" }).pipe(
-            Effect.orElseSucceed(() => []),
-            Effect.map(
-              (messages) =>
-                new Set(messages.flatMap((message) => (message.type === "skill" ? [String(message.skill)] : []))),
-            ),
-          )
+        : store.context(sessionID).pipe(Effect.orElseSucceed(() => []), Effect.map(storedSkillNames))
 
     // Same visibility as the skill list and loading by ID: a policy-denied skill never surfaces.
     const invocation = (context: Pick<Tool.Context, "sessionID" | "agent"> & Partial<Tool.Context>) => ({
@@ -191,15 +223,18 @@ export const Plugin = {
     })
 
     const load = Effect.fnUntraced(function* (id: Skill.ID, context: Tool.Context) {
-      if ((yield* loadedSkills(context.sessionID)).has(String(id))) {
+      const skill = yield* skills.resolve(id).pipe(Effect.mapError((error) => unableToLoad(id, error)))
+      if (!skill) return yield* yield* notFound(id, context)
+      const loaded = yield* loadedSkills(context.sessionID)
+      if (loaded.has(String(skill.id)) || loaded.has(skill.name)) {
+        // Code Mode hands the script only the output, so the message goes there too.
+        const content = `Skill ${id} is already loaded in this conversation. Use the instructions already present; do not load it again.`
         return {
-          output: { directory: "", content: "" },
-          content: `Skill ${id} is already loaded in this conversation. Use the instructions already present; do not load it again.`,
+          output: { directory: "", content },
+          content,
           metadata: { name: String(id), directory: "", alreadyLoaded: true },
         }
       }
-      const skill = yield* skills.resolve(id).pipe(Effect.mapError((error) => unableToLoad(id, error)))
-      if (!skill) return yield* yield* notFound(id, context)
       return yield* Effect.gen(function* () {
         const approval = yield* skills.approval(skill.id)
         yield* permission.assert(
@@ -240,7 +275,7 @@ export const Plugin = {
         output: { matches },
         content:
           matches.length === 0
-            ? `No skill matches ${JSON.stringify(query)}. Continue without loading a skill; do not search again.`
+            ? `No skill matches ${JSON.stringify(query)}. Continue without loading a skill; do not repeat this same query.`
             : matches.map((skill) => `${skill.id}: ${skill.description.replace(/\s+/g, " ").trim()}`).join("\n"),
       }
     })
@@ -303,7 +338,7 @@ export const Plugin = {
           if (available.length === 0) return
           addHint(
             event.messages,
-            "No skill fits this new request. Continue without a skill call: the matcher already checked every skill, in several languages. Search with a query only if the user names a skill that was not listed.",
+            "No skill fits this new request. Continue without a skill call: the matcher already checked every skill, in several languages. Search with a query only if the user names a skill that was not listed, or later in the task if it turns to another subject a skill may cover.",
           )
           return
         }
