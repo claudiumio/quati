@@ -10,7 +10,7 @@ import { ContextIndex } from "../../context-index/service.js"
 import { ContextIndexSkill } from "../../context-index/skill.js"
 import { Flag } from "../../flag.js"
 import { Skill } from "../../skill.js"
-import { listHeading, shortenDescription } from "../../skill/instructions.js"
+import { lazyGuidance, listHeading, shortenDescription } from "../../skill/instructions.js"
 import { SkillSearch } from "../../skill/search.js"
 import { Permission } from "../../permission.js"
 import type { Tool } from "../../tool.js"
@@ -62,15 +62,18 @@ const unableToLoad = (name: string, error?: unknown) =>
 
 const FIRST_CALL = "Your first tool call on this new request MUST be the skill tool."
 
+const messageText = (message: SessionRequestMessage) =>
+  message.content
+    .flatMap((part) => (part.type === "text" ? [part.text] : []))
+    .join("\n")
+
 /** The last contiguous user messages of a request, without inline skill bodies; empty on continuation steps. */
 const freshRequestText = (messages: ReadonlyArray<SessionRequestMessage>) => {
   const texts: string[] = []
   for (let index = messages.length - 1; index >= 0; index--) {
     const message = messages[index]!
     if (message.role !== "user") break
-    const text = message.content
-      .flatMap((part) => (part.type === "text" ? [part.text] : []))
-      .join("\n")
+    const text = messageText(message)
       .replace(/<skill_content\b[^>]*>[\s\S]*?<\/skill_content>/g, "")
       .trim()
     if (text.length > 0) texts.unshift(text)
@@ -213,8 +216,17 @@ export const Plugin = {
       Effect.gen(function* () {
         if (!flags.current().skill_lazy.enabled) return
         if (event.tools.execute === undefined || event.tools.skill !== undefined) return
-        // A listed catalogue already names the skills; suggestions would only repeat it.
-        if (event.system.some((part) => part.text.includes(listHeading))) return
+        // A listed catalogue already names the skills; suggestions would only repeat it. An instruction update that
+        // switches between the list and guidance supersedes the initial baseline in `event.system`.
+        const switched = event.messages.findLast((message) => {
+          if (message.role !== "system") return false
+          const text = messageText(message)
+          return text.includes(listHeading) || text === lazyGuidance
+        })
+        const listed = switched
+          ? messageText(switched).includes(listHeading)
+          : event.system.some((part) => part.text.includes(listHeading))
+        if (listed) return
         const text = freshRequestText(event.messages)
         if (text.trim().length === 0) return
         const loaded = loadedSkillNames(event.messages)
