@@ -232,4 +232,27 @@ describe("SubagentCompletion", () => {
       )
     }),
   )
+
+  it.effect("delivers a report over 8 KiB whole, without the tool output limit", () =>
+    Effect.gen(function* () {
+      const sent: SyntheticInput[] = []
+      const sessions: SubagentCompletion.SyntheticSession = {
+        synthetic: (input) =>
+          Effect.sync(() => {
+            sent.push(input)
+            return input
+          }),
+      }
+      const jobs = {
+        completeBackground: () => Effect.void,
+      } satisfies Pick<Job.Interface, "completeBackground">
+      const body = ["# Report", "h".repeat(10_000), "unique_report_middle", "t".repeat(10_000), "End"].join("\n")
+
+      yield* SubagentCompletion.deliver(sessions, jobs, { status: "completed", output: body, recovery })
+
+      expect(Buffer.byteLength(body)).toBeGreaterThan(8 * 1024)
+      expect(sent[0]?.text).toContain(body)
+      expect(sent[0]?.text).toContain("unique_report_middle")
+    }),
+  )
 })

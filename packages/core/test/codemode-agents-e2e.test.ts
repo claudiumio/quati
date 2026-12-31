@@ -38,6 +38,7 @@ import { SessionRunnerModel } from "@quati/core/session/runner/model"
 import { SessionStore } from "@quati/core/session/store"
 import { SubagentJob } from "@quati/core/session/subagent-job"
 import { ContextIndex } from "@quati/core/context-index/service"
+import { ContextIndexOutput } from "@quati/core/context-index/output"
 import { Skill } from "@quati/core/skill"
 import { Tool } from "@quati/core/tool"
 import { CodeModeAgentsPlugin } from "@quati/core/tool/plugin/codemode-agents"
@@ -163,6 +164,7 @@ const harness = Effect.fnUntraced(function* (
         readonly lazySkills?: boolean
         readonly denySkills?: boolean
         readonly denySkillIDs?: ReadonlyArray<string>
+        readonly contextIndex?: boolean
       },
 ) {
   const opts = typeof options === "number" ? { depth: options } : (options ?? {})
@@ -177,6 +179,7 @@ const harness = Effect.fnUntraced(function* (
           ...(opts.join === true ? { subagent_join: true } : {}),
           ...(opts.fullCodemode === undefined ? {} : { full_codemode: opts.fullCodemode }),
           ...(opts.lazySkills === true ? { skill_lazy: true } : {}),
+          ...(opts.contextIndex === true ? { context_index: true } : {}),
         },
       }),
     ),
@@ -485,6 +488,31 @@ describe("agent()", () => {
       expect(JSON.parse(result)).toEqual({ ok: true })
       const child = (yield* h.llm.requests()).filter((request) => request.model.id === "readonly")
       expect(child).toHaveLength(1)
+    }),
+  )
+
+  e2e.live("cuts a long agent() report at the execute tool output limit and indexes the full text", () =>
+    Effect.gen(function* () {
+      const h = yield* harness({ contextIndex: true })
+      const report = ["# Report", "h".repeat(10_000), "unique_long_report_middle_marker", "t".repeat(10_000), "End"].join(
+        "\n",
+      )
+      const result = yield* h.run(`return await agent("Write the report", { agent: "reviewer" })`, {
+        reviewer: [TestLLM.text(report, "report")],
+      })
+      // The execute result is the head and tail around the cut note, not the whole report.
+      expect(result).toStartWith("# Report\n")
+      expect(result).toContain("full output saved to ")
+      expect(result).toContain("\nEnd\n\n" + ContextIndexOutput.SearchHint)
+      expect(result).not.toContain("unique_long_report_middle_marker")
+      const saved = result.match(/full output saved to (.+?)\]/)?.[1]
+      if (saved === undefined) throw new Error("expected the cut note to name the saved output")
+      expect(yield* Effect.promise(() => Bun.file(saved).text())).toBe(report)
+
+      const index = yield* ContextIndex.Service.pipe(Effect.provide(h.locations.get(h.location)))
+      const hits = yield* index.search({ query: "unique_long_report_middle_marker" })
+      const hit = hits.find((item) => item.pointer?.path.includes("tool-output") === true)
+      expect(hit?.pointer).toEqual({ path: saved, startLine: 3, endLine: 3 })
     }),
   )
 
