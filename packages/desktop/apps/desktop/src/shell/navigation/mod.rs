@@ -548,7 +548,7 @@ fn can_fast_path_selection(
     next_route: &CachedRoute,
     prev_input: &view_model::ViewInput,
 ) -> bool {
-    // Empty drafts are only included in `draft_ids` while selected (`view/inbox/drafts.rs:89-95`),
+    // The open draft is never listed in `draft_ids`, and leaving it can park it with content,
     // so any route involving a draft must recollect `ViewInput.drafts`.
     if *prev_route == CachedRoute::Draft || *next_route == CachedRoute::Draft {
         return false;

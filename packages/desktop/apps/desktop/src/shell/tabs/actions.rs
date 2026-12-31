@@ -457,9 +457,10 @@ impl App {
 
     /// Adds a "New session" draft tab in the last folder picked and shows it (`newDraft`).
     ///
-    /// In session-list layouts (`uses_drafts_section`), where inactive empty drafts are omitted
-    /// from the sidebar, reuses an already-active empty draft on the active server and prunes stale
-    /// empty drafts so repeated "New session" clicks never accumulate hidden empty tabs.
+    /// In session-list layouts (`uses_drafts_section`), where the open draft and inactive empty
+    /// drafts are omitted from the sidebar, reuses an already-active empty draft on the active
+    /// server and prunes stale empty drafts so repeated "New session" clicks never accumulate
+    /// hidden empty tabs.
     pub(crate) fn open_draft_tab(&mut self) {
         self.clear_header_launch();
         let dir = (*self.default_dir).clone();
