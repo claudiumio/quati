@@ -735,10 +735,14 @@ function applyPatch(text: string, patch: Patch) {
         withShell,
       )
     : withShell
-  const withSubagents =
+  const withSubagentAutonomy =
     patch.subagents?.autonomy !== undefined
       ? editConfigJson(withAgents, ["subagents", "autonomy"], patch.subagents.autonomy ?? undefined)
       : withAgents
+  const withSubagents =
+    patch.subagents?.max_concurrent !== undefined
+      ? editConfigJson(withSubagentAutonomy, ["subagents", "max_concurrent"], patch.subagents.max_concurrent ?? undefined)
+      : withSubagentAutonomy
   const withCompaction =
     patch.compaction?.limit !== undefined
       ? editConfigJson(withSubagents, ["compaction", "limit"], patch.compaction.limit ?? undefined)

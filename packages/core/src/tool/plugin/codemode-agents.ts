@@ -33,6 +33,7 @@ import { SubagentAutonomy } from "../../session/subagent-autonomy.js"
 import { SubagentCompletion } from "../../session/subagent-completion.js"
 import { SubagentDepth } from "../../session/subagent-depth.js"
 import { SubagentJob } from "../../session/subagent-job.js"
+import { SubagentLimit } from "../../session/subagent-limit.js"
 import { SessionStore } from "../../session/store.js"
 import { SessionStopTree } from "../../session/stop-tree.js"
 import { SessionUsage } from "../../session/usage.js"
@@ -178,6 +179,7 @@ export const Plugin = {
         tool.description = [
           tool.description,
           "",
+          `Up to ${yield* SubagentLimit.current(config)} subagents run at once per session; extra calls wait for a slot.`,
           "Available subagents (agent(prompt, { agent })):",
           ...available.map(
             (agent) =>

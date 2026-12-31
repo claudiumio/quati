@@ -2728,6 +2728,32 @@ describe("Config", () => {
     ),
   )
 
+  it.live("updates subagents max_concurrent and clears it with null", () =>
+    Effect.acquireDisposable(Effect.promise(() => tmpdir())).pipe(
+      Effect.flatMap((tmp) => {
+        const global = path.join(tmp.path, "global")
+        const project = path.join(tmp.path, "project")
+        return Effect.promise(() => fs.mkdir(project, { recursive: true })).pipe(
+          Effect.andThen(
+            Effect.gen(function* () {
+              const config = yield* Config.Service
+              yield* config.update!({ subagents: { max_concurrent: 6 } })
+              const first = JSON.parse(
+                yield* Effect.promise(() => fs.readFile(path.join(global, "quati.jsonc"), "utf8")),
+              )
+              expect(first).toEqual({ subagents: { max_concurrent: 6 } })
+              yield* config.update!({ subagents: { max_concurrent: null } })
+              const second = JSON.parse(
+                yield* Effect.promise(() => fs.readFile(path.join(global, "quati.jsonc"), "utf8")),
+              )
+              expect(second).toEqual({ subagents: {} })
+            }).pipe(Effect.provide(testLayer(project, global))),
+          ),
+        )
+      }),
+    ),
+  )
+
   it.live("updates subagents autonomy and clears it with null", () =>
     Effect.acquireDisposable(Effect.promise(() => tmpdir())).pipe(
       Effect.flatMap((tmp) => {

@@ -275,6 +275,8 @@ try {
 
 A worker belongs to the script that started it. It closes when that script ends, including failure or interruption; a script that moves to the background keeps its workers until it finishes. Closed workers stay readable in history but cannot be prompted, so do not keep a handle for a later script.
 
+A parent session runs only a few subagents at once; extra calls wait for a slot, so batch work thoughtfully instead of starting dozens at once.
+
 Independent calls run together when started before awaiting. When some may fail, keep each item's identity and skip its dependent work on rejection:
 \`\`\`js
 const settled = await Promise.allSettled(items.map((item) => agent(\`Review \${item.id}\`, { label: item.id })))
