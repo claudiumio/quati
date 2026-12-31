@@ -3,48 +3,48 @@
   "app": "quati",
   "artifact": "desktop-rune",
   "channel": "dev",
-  "sequence": 8501,
-  "commit": "cd4ee6612875f01208f124475e560e766111d041",
+  "sequence": 8601,
+  "commit": "42f739d2ec7791d987c737dd6528cee03269fff0",
   "release": {
-    "version": "0.0.0-dev-85",
+    "version": "0.0.0-dev-86",
     "rollout_percent": 100,
-    "notes": "## What changed\n\nAutomatic development build from `main` at `cd4ee66` — Merge pull request #49 from claudiumio/skill-authoring-policy.\n\n- **feat(core): add searchable-memory compaction mode** — feat(core): add searchable-memory compaction mode ([#48](https://github.com/claudiumio/quati/pull/48))\n- **docs: add skill authoring policy and context index config** — docs: add skill authoring policy and context index config ([#49](https://github.com/claudiumio/quati/pull/49))\n- **feat(desktop): work with several threads side by side** — feat(desktop): work with several threads side by side ([#98](https://github.com/claudiumio/quati/pull/98))\n- **feat(desktop): expose skill_lazy flag in Experimental settings** — feat(desktop): expose skill_lazy flag in Experimental settings ([#100](https://github.com/claudiumio/quati/pull/100))\n- **fix(core): keep command arguments from adding shell blocks** — fix(core): keep command arguments from adding shell blocks ([#117](https://github.com/claudiumio/quati/pull/117))\n- **fix(prs): refresh visible pull request tabs automatically** — fix(prs): refresh visible pull request tabs automatically ([#118](https://github.com/claudiumio/quati/pull/118))\n\n### Merged pull requests\n\n- [#48](https://github.com/claudiumio/quati/pull/48) — feat(core): add searchable-memory compaction mode (@claudiumio)\n- [#49](https://github.com/claudiumio/quati/pull/49) — docs: add skill authoring policy and context index config (@claudiumio)\n- [#98](https://github.com/claudiumio/quati/pull/98) — feat(desktop): work with several threads side by side (@claudiumio)\n- [#100](https://github.com/claudiumio/quati/pull/100) — feat(desktop): expose skill_lazy flag in Experimental settings (@claudiumio)\n- [#117](https://github.com/claudiumio/quati/pull/117) — fix(core): keep command arguments from adding shell blocks (@claudiumio)\n- [#118](https://github.com/claudiumio/quati/pull/118) — fix(prs): refresh visible pull request tabs automatically (@claudiumio)\n",
+    "notes": "## What changed\n\nAutomatic development build from `main` at `42f739d` — Merge pull request #124 from claudiumio/steady-drag-rows.\n\n- **fix(desktop): keep a dragged thread when the list reorders** — fix(desktop): keep a dragged thread when the list reorders ([#124](https://github.com/claudiumio/quati/pull/124))\n\n### Merged pull requests\n\n- [#124](https://github.com/claudiumio/quati/pull/124) — fix(desktop): keep a dragged thread when the list reorders (@claudiumio)\n",
     "targets": {
       "macos-arm64": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-85-macos-arm64.zip",
-        "size": 190080585,
-        "sha256": "60f2e7c94cf81e770b95cd370bff1b0a780f1d5f3b8e091a6bcca090fcd46800",
-        "signature": "Js35AQiNbosxkDbUwjjtzoyRrEy33Xw1M5MrTfyjjrC9oonJITKT9vpIPFdfNZ4o9fggU3u4F13HEIAMrPaLCQ=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-86-macos-arm64.zip",
+        "size": 190080514,
+        "sha256": "faef776ce355b30410f077c4bd449b95d3a2e7e77c19324ee6cb3cb99ed25349",
+        "signature": "nPRgtjyBSnPItL8sICp/x9hgR+J6Y/9RpQ3jEGT1kva//yIojLCHrJ0wko1QnWpQVnV4th7mCSnqQkSH+Ba4BQ=="
       },
       "macos-arm64-dmg": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-85-macos-arm64.dmg",
-        "size": 142896987,
-        "sha256": "8c6afb8afb647ab08d6c6631940dd3c2f08706c04886488539da3ea3b2fce01e",
-        "signature": "xXVHxk9dUOQJFBrHqgGxsUVulT5v1zf/g+pLQCEaBU3F6EdxBLT0OWNFeKjgNBz78WvhHADnh0FG/DKSdeoTCQ=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-86-macos-arm64.dmg",
+        "size": 142901183,
+        "sha256": "05989097a11d02d6a5f220836fa27c1af782021b742a34e1ca269fa8f69898fc",
+        "signature": "Vu0FkN/TKf8RvNNV9xpdahn6ylMN35wLdixcCh///7AbyEv5dsOoxPx4dRAxFXm+xsn7PZX8Hc5FYAd8mBsXBw=="
       },
       "windows-x64": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-85-windows-x64.zip",
-        "size": 209408121,
-        "sha256": "a001a56f3fde5fd1abfb74c564eb8d6eac8be768bc8e71429689ea507db7d4e9",
-        "signature": "jzUjx78Jk6f3Gvgyc5dEJHPzaE31Dw9RNUb7LckH7WCv2Elao6O7p6Y+tzukK1sX2SuYDfU+B5uVBv5xep9WCw=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-86-windows-x64.zip",
+        "size": 209428300,
+        "sha256": "8841ce24c8d83e9e0a3b8c3dad2fc841dd2ca4d582647a5026b6c31993968e83",
+        "signature": "JR4xLqfdoJueIBxDQ/2j3RWPtXijeqr7MEYhntB+sa/K8ILskW916/ikGHj/0F67NyuWk6Hq+wRWqRGca0Q2Cw=="
       },
       "windows-x64-setup": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-85-windows-x64-setup.exe",
-        "size": 210462720,
-        "sha256": "3a0a9136f0f53bbb121e1d38a71b8ef7e309bf01d80b4411af0e6eada1bfa224",
-        "signature": "Nw1FerRekVxULzSuSMi9FjYwQvShZVUR5/KzM/We1LwxSXyF9S5izj62MjaiCg/bAkfNFjPM1SvxaX3QG3DWCg=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-86-windows-x64-setup.exe",
+        "size": 210482688,
+        "sha256": "3ecaa817c03f0662fca593a46443c18b61fb55936fec435088a0b0c011f7cbe5",
+        "signature": "NKHnmHjFPeu85gDxYiWOGyKk3+pItN3b1jCNnftSB6mcEaPI4Lbi+LloN2Pe5v/ny48pwEKktX9NDgGS0NTkBQ=="
       },
       "linux-x64-appimage": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-85-linux-x64.AppImage",
-        "size": 191281656,
-        "sha256": "0bf5b2cefcae70a802728da5e6f57299e983389d061c5ba3fad11a2bd515113c",
-        "signature": "NCbAY8NDJqX81fJ7GF3pmfOLm43u8J+l/sK5AUWF4vXGPFTVSTAFPXnYTcWEzQ1Xeh0GtGXHnBinsymLVVWIAQ=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-86-linux-x64.AppImage",
+        "size": 191285752,
+        "sha256": "a18fe63f735fbc07ad6c7606de657f96223ef0aa4cea0fccf8b9bb27a46a1572",
+        "signature": "OCSusQ633uC+YSCsHKC+IMMv4bUKIH98s/2B+p6Jjl2Lkc3LGsWiHtar7nN0D4cUTh/WnTV5rUKv1Xdw0YluBg=="
       },
       "linux-x64-deb": {
-        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-85-linux-x64.deb",
-        "size": 151402384,
-        "sha256": "9c150dddd8364bef85ea209f04e303277cbc69021063af6cb6941aa7ef59671c",
-        "signature": "z0NF7c7Q+2EVDFxUbmmfiYVm6dFyWRDqiA2gSRwlUbxEd7D4aoMoxn9cugktMkXiNgBhCDoPq/CRA2UsIQqSCA=="
+        "url": "https://github.com/claudiumio/quati/releases/download/dev/quati-dev-0.0.0-dev-86-linux-x64.deb",
+        "size": 151397484,
+        "sha256": "769c368eaceda4c3b7fac861ec5e29d2e808b2c2f892fc3f1e3ef0b1e055cbb4",
+        "signature": "W7UBg4RtqgEVCLjicSkfuyZTXx16fKr1UehVBmScMT7WKxVEO7SCUnHmyWLSpnpTRGV6TFSyCCTEAOZNCXTTBQ=="
       }
     }
   }
