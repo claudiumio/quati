@@ -105,16 +105,16 @@ export const Plugin = {
     const index = yield* ContextIndex.Service
     const flags = yield* Flag.Service
     const store = Option.getOrUndefined(yield* Effect.serviceOption(SessionStore.Service))
-    // Loading or searching never repeats a skill already in this conversation's context.
+    // Loading or searching never repeats a skill already in this conversation's context, unless a load finds it changed.
     // Skills from before the latest compaction are gone from it, so they can be loaded again.
     const loadedSkills = (sessionID: Tool.Context["sessionID"]) =>
       store === undefined
-        ? Effect.succeed(new Set<string>())
+        ? Effect.succeed<ReturnType<typeof SkillLoaded.versions>>(new Map())
         : store
             .context(sessionID)
             .pipe(
               Effect.orElseSucceed(() => []),
-              Effect.map((messages) => new Set(SkillLoaded.ids(messages))),
+              Effect.map(SkillLoaded.versions),
             )
 
     // Same visibility as the skill list and loading by ID: a policy-denied skill never surfaces.
@@ -182,7 +182,14 @@ export const Plugin = {
       const skill = yield* skills.resolve(id).pipe(Effect.mapError((error) => unableToLoad(id, error)))
       if (!skill) return yield* yield* notFound(id, context)
       const loaded = yield* loadedSkills(context.sessionID)
-      if (loaded.has(skill.id)) {
+      const version = loaded.get(skill.id)
+      const changed =
+        version !== undefined &&
+        (yield* skills.instructions(skill.id).pipe(
+          Effect.map((body) => SkillLoaded.hash(body) !== version),
+          Effect.orElseSucceed(() => false),
+        ))
+      if (loaded.has(skill.id) && !changed) {
         // Code Mode hands the script only the output, so the message goes there too.
         const content = `Skill ${id} is already loaded in this conversation. Use the instructions already present; do not load it again.`
         return {
@@ -209,7 +216,7 @@ export const Plugin = {
         return {
           output: { directory, content },
           content,
-          metadata: { id: skill.id, name: skill.name, directory },
+          metadata: { id: skill.id, name: skill.name, directory, hash: SkillLoaded.hash(body) },
         }
       }).pipe(Effect.mapError((error) => unableToLoad(id, error)))
     })

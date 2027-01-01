@@ -2118,6 +2118,36 @@ describe("lazy skill discovery in full Code Mode", () => {
       expect(suggestionsOf(hintTextOf(request))).toEqual(["- docs: Write documentation and guides for users"])
     }),
   )
+
+  e2e.live("loads a skill again only after its content changed, however it was loaded", () =>
+    Effect.gen(function* () {
+      const h = yield* harness({ fullCodemode: true, lazySkills: true })
+      yield* addSkills(h.skills, small)
+      const load = (id: string) => h.run(`return await tools.skill({ id: "${id}" })`, {})
+      yield* h.llm.serve(() => TestLLM.text("done", "done"))
+      yield* h.sessions.skill({ sessionID: h.parent.id, skill: Skill.ID.make("docs") })
+      yield* h.sessions.wait(h.parent.id)
+      yield* h.sessions.prompt({
+        sessionID: h.parent.id,
+        text: "Plan it",
+        skills: [{ id: Skill.ID.make("migrations") }],
+      })
+      yield* h.sessions.wait(h.parent.id)
+      expect(yield* load("contracts")).toContain("contracts guidance")
+      for (const skill of small) expect(yield* load(skill.id)).toContain("already loaded")
+
+      yield* h.skills.transform((editor) => {
+        for (const skill of small)
+          editor.update(skill.id, (info) => {
+            info.content = `${skill.id} edited`
+          })
+      })
+      for (const skill of small) {
+        expect(yield* load(skill.id)).toContain(`${skill.id} edited`)
+        expect(yield* load(skill.id)).toContain("already loaded")
+      }
+    }),
+  )
 })
 
 describe("lazy skill discovery without available skills", () => {

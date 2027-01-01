@@ -17,6 +17,7 @@ import { ContextIndex } from "@quati/core/context-index/service"
 import { Flag } from "@quati/core/flag"
 import { Config } from "@quati/core/config"
 import { Bus } from "@quati/core/bus"
+import { SkillLoaded } from "@quati/core/skill/loaded"
 import { SkillTool } from "@quati/core/tool/plugin/skill"
 import { Tool } from "@quati/core/tool"
 import { tmpdirScoped } from "./fixture/tmpdir"
@@ -244,7 +245,7 @@ describe("SkillTool", () => {
               status: "completed",
               output: { directory, content: Skill.toModelOutput(info, [reference]) },
               content: [{ type: "text", text: Skill.toModelOutput(info, [reference]) }],
-              metadata: { id: "effect", name: "Effect", directory },
+              metadata: { id: "effect", name: "Effect", directory, hash: SkillLoaded.hash(info.content) },
             })
             expect(assertions).toMatchObject([
               { sessionID, action: "skill", resources: ["effect"], save: ["effect"] },

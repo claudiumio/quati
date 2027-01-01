@@ -1,6 +1,7 @@
 export * as SkillLoaded from "./loaded.js"
 
 import type { SessionRequestMessage } from "@quati/plugin/effect/session"
+import { Hash } from "@quati/util/hash"
 import { isRecord } from "@quati/util/record"
 import type { SessionMessage } from "../session/message.js"
 
@@ -11,38 +12,55 @@ export const namesIn = (text: string) => {
   return names
 }
 
+/** Identifies a skill's instructions, so a conversation that holds an older version can load the new one. */
+export const hash = (body: string) => Hash.fast(body.trim())
+
 /**
- * IDs of the skills whose instructions these messages hold, in order of first appearance: slash-invoked skills, skills
- * attached to a prompt, and skills the skill tool loaded, directly or from a Code Mode script. Display names can repeat
- * and any tool can return a quoted `<skill_content>` tag, so neither counts as a load.
+ * The skills whose instructions these messages hold, by ID in order of first appearance, each with the hash of its
+ * latest load when known: slash-invoked skills, skills attached to a prompt, and skills the skill tool loaded, directly
+ * or from a Code Mode script. Display names can repeat and any tool can return a quoted `<skill_content>` tag, so
+ * neither counts as a load.
  */
-export const ids = (messages: ReadonlyArray<SessionMessage.Info>) => [
-  ...new Set(
-    messages.flatMap((message): ReadonlyArray<string> => {
-      if (message.type === "skill") return [message.skill]
+export const versions = (messages: ReadonlyArray<SessionMessage.Info>) =>
+  new Map(
+    messages.flatMap((message): ReadonlyArray<Version> => {
+      if (message.type === "skill") return [[message.skill, hash(message.text)]]
       if (message.type === "user")
-        return (message.skills ?? []).flatMap((skill) => (skill.text === undefined ? [] : [skill.id]))
+        return (message.skills ?? []).flatMap((skill): ReadonlyArray<Version> =>
+          skill.text === undefined ? [] : [[skill.id, hashIn(skill.text)]],
+        )
       if (message.type !== "assistant") return []
       return message.content.flatMap((part) => {
         if (part.type !== "tool" || part.state.status !== "completed") return []
-        if (part.name === "skill") return loadedID(part.state.metadata)
+        if (part.name === "skill") return recorded(part.state.metadata)
         const calls = part.name === "execute" ? part.state.metadata?.toolCalls : undefined
         if (!Array.isArray(calls)) return []
         // A script can load a skill without returning it, and then its instructions never reach the conversation.
         const returned = new Set(part.state.content.flatMap((item) => (item.type === "text" ? namesIn(item.text) : [])))
         return calls.flatMap((call) =>
           isRecord(call) && call.tool === "skill" && isRecord(call.metadata) && returned.has(String(call.metadata.name))
-            ? loadedID(call.metadata)
+            ? recorded(call.metadata)
             : [],
         )
       })
     }),
-  ),
-]
+  )
 
-/** The ID the skill tool records on a load; a search or an "already loaded" answer has none. */
-const loadedID = (metadata: Readonly<Record<string, unknown>> | undefined) =>
-  typeof metadata?.id === "string" ? [metadata.id] : []
+export const ids = (messages: ReadonlyArray<SessionMessage.Info>) => [...versions(messages).keys()]
+
+type Version = readonly [id: string, hash: string | undefined]
+
+/** What the skill tool records on a load; a search or an "already loaded" answer has no ID. */
+const recorded = (metadata: Readonly<Record<string, unknown>> | undefined): ReadonlyArray<Version> =>
+  typeof metadata?.id === "string"
+    ? [[metadata.id, typeof metadata.hash === "string" ? metadata.hash : undefined]]
+    : []
+
+/** The hash of the body inside `Skill.toModelOutput` text. */
+const hashIn = (text: string) => {
+  const body = /^<skill_content [^\n]*>\n# Skill: [^\n]*\n\n([\s\S]*)\n\nBase directory for this skill: /.exec(text)?.[1]
+  return body === undefined ? undefined : hash(body)
+}
 
 /**
  * Skill names present in request messages, including those a tool result loaded. A compaction checkpoint's recent
