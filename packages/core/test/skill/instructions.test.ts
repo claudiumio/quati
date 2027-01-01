@@ -191,6 +191,31 @@ describe("SkillInstructions", () => {
       }),
     )
 
+    it.effect("keeps every allowed ID in full Code Mode with skill_ids once the list grows", () => {
+      let skills = [hidden, denied, manual, ...many(200)]
+      return Effect.gen(function* () {
+        const instructions = yield* SkillInstructions.Service
+        const context = instructions.load(
+          PermissionPolicy.fromRules([{ action: "skill", resource: "denied", effect: "deny" }]),
+          { lazyCodeMode: true },
+        )
+        const initialized = yield* context.pipe(Effect.flatMap(readInitial))
+        expect(initialized.text).toStartWith(SkillInstructions.lazyGuidance)
+        expect(initialized.text.split("search to see what it covers:\n")[1]!.split("\n")).toEqual(
+          many(200).map((skill) => skill.id),
+        )
+
+        skills = [...many(200).slice(1), described("added")]
+        expect((yield* context.pipe(Effect.flatMap((next) => readUpdate(next, initialized)))).text).toBe(
+          [
+            "New skills are available in addition to those previously listed:",
+            "added",
+            "The following skill IDs are no longer available and must not be used: skill-00000.",
+          ].join("\n"),
+        )
+      }).pipe(Effect.provide(layer(() => skills, "skill_lazy,skill_ids")))
+    })
+
     it.effect("omits instructions in full Code Mode when every skill is denied", () =>
       Effect.gen(function* () {
         const instructions = yield* SkillInstructions.Service

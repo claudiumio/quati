@@ -161,6 +161,7 @@ const harness = Effect.fnUntraced(function* (
         readonly join?: boolean
         readonly fullCodemode?: boolean
         readonly lazySkills?: boolean
+        readonly skillIDs?: boolean
         readonly denySkills?: boolean
         readonly denySkillIDs?: ReadonlyArray<string>
       },
@@ -177,6 +178,7 @@ const harness = Effect.fnUntraced(function* (
           ...(opts.join === true ? { subagent_join: true } : {}),
           ...(opts.fullCodemode === undefined ? {} : { full_codemode: opts.fullCodemode }),
           ...(opts.lazySkills === true ? { skill_lazy: true } : {}),
+          ...(opts.skillIDs === true ? { skill_ids: true } : {}),
         },
       }),
     ),
@@ -2046,6 +2048,20 @@ describe("lazy skill discovery in full Code Mode", () => {
       const reloadedHint = hintTextOf((yield* h.llm.requests()).at(-1)!)
       expect(reloadedHint).not.toContain("Skills that may fit this new request")
       expect(reloadedHint).not.toContain("No skill fits this new request")
+    }),
+  )
+
+  e2e.live("keeps every allowed skill ID in the context after the first step", () =>
+    Effect.gen(function* () {
+      const h = yield* harness({ fullCodemode: true, lazySkills: true, skillIDs: true, denySkillIDs: ["contracts"] })
+      yield* addSkills(h.skills, [...small, ...filler])
+      yield* h.run(`return 1`, {})
+      const request = (yield* h.llm.requests()).at(-1)!
+      expect(request.messages.at(-1)!.role).toBe("tool")
+      expect(systemUpdatesOf(request)).not.toContain("Skills that may fit this new request")
+      const lines = systemOf(request).split("\n")
+      for (const skill of [...small, ...filler])
+        expect(lines.filter((line) => line === skill.id)).toHaveLength(skill.id === "contracts" ? 0 : 1)
     }),
   )
 

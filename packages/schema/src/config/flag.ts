@@ -41,6 +41,8 @@ export const registry = {
     "Load a personal config dir for each project from ~/.config/quati/project/<project-id>/, read like an extra .quati dir that ranks above the repo's own.",
   quati_api:
     'Let Code Mode scripts call the Quati HTTP API with fetch("quati:///api/..."), in-process and already signed in, with calls checked as the equivalent quati api shell command. On by default in local and dev builds and unavailable in releases.',
+  skill_ids:
+    "With skill_lazy on, keep the ID of every skill in the context when the list is too long to show, within 20,000 tokens, so the model can load one at any step of a task and not only from the suggestions made when a request arrives.",
   compaction_jobs:
     "List a session's subagents, with their session IDs, and its running background jobs in its compaction checkpoints, so the agent can still continue or account for them after compacting.",
   skill_lazy:
