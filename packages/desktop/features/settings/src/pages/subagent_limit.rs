@@ -38,7 +38,7 @@ impl Shown {
 enum Limit {
     Saved(Shown),
     /// `next` shows at once; `previous` comes back if the server refuses.
-    Saving { next: Shown, previous: Shown },
+    Saving { next: Shown, previous: Shown, since: f64 },
 }
 
 impl Limit {
@@ -62,9 +62,12 @@ pub struct State(BTreeMap<ServerKey, Entry>);
 
 enum Event {
     Loaded { value: u32, changes: u64 },
-    Picked { value: u32 },
+    Picked { value: u32, now: f64 },
     Settled { ok: bool },
 }
+
+/// Seconds after which a save's reply is taken as lost with its connection.
+const SAVE_LOST: f64 = 30.0;
 
 impl State {
     /// Returns what to send to the server, if anything.
@@ -74,11 +77,11 @@ impl State {
             (_, Event::Loaded { value, changes }) if changes == entry.changes => {
                 (Some(Limit::Saved(Shown::new(value))), None)
             }
-            (Some(Limit::Saved(previous)), Event::Picked { value }) if previous.value() != value => {
+            (Some(Limit::Saved(previous)), Event::Picked { value, now }) if previous.value() != value => {
                 entry.changes += 1;
-                (Some(Limit::Saving { next: Shown::new(value), previous }), Some(value))
+                (Some(Limit::Saving { next: Shown::new(value), previous, since: now }), Some(value))
             }
-            (Some(Limit::Saving { next, previous }), Event::Settled { ok }) => {
+            (Some(Limit::Saving { next, previous, .. }), Event::Settled { ok }) => {
                 (Some(Limit::Saved(if ok { next } else { previous })), None)
             }
             (limit, _) => (limit, None),
@@ -88,10 +91,13 @@ impl State {
     }
 
     /// The change count a read starting now carries, or `None` while a save is on its way.
-    fn read(&mut self, server: &ServerKey) -> Option<u64> {
+    fn read(&mut self, server: &ServerKey, now: f64) -> Option<u64> {
         let entry = self.0.entry(server.clone()).or_default();
-        if matches!(entry.limit, Some(Limit::Saving { .. })) {
-            return None;
+        if let Some(Limit::Saving { since, .. }) = entry.limit {
+            if now - since < SAVE_LOST {
+                return None;
+            }
+            entry.limit = None;
         }
         Some(entry.changes)
     }
@@ -165,7 +171,8 @@ pub(crate) fn load(host: &mut dyn SettingsHost) {
         return;
     }
     let server = host.active_server_key();
-    if let Some(changes) = host.settings_pages_mut().subagent_limit.read(&server) {
+    let now = host.clock();
+    if let Some(changes) = host.settings_pages_mut().subagent_limit.read(&server, now) {
         send(host, server.clone(), Request::Load { server, changes });
     }
 }
@@ -176,7 +183,8 @@ fn pick(host: &mut dyn SettingsHost, id: &str, _: &mut Tx) {
         return;
     }
     let server = host.active_server_key();
-    if let Some(value) = host.settings_pages_mut().subagent_limit.step(&server, Event::Picked { value }) {
+    let now = host.clock();
+    if let Some(value) = host.settings_pages_mut().subagent_limit.step(&server, Event::Picked { value, now }) {
         send(host, server.clone(), Request::Save { server, value });
     }
 }
@@ -231,7 +239,7 @@ mod tests {
     fn loaded(value: u32) -> (ServerKey, State) {
         let server = ServerKey::sidecar();
         let mut state = State::default();
-        let changes = state.read(&server).unwrap();
+        let changes = state.read(&server, 0.0).unwrap();
         state.step(&server, Event::Loaded { value, changes });
         (server, state)
     }
@@ -243,8 +251,8 @@ mod tests {
     #[test]
     fn a_refused_save_goes_back_to_the_previous_limit() {
         let (server, mut state) = loaded(4);
-        assert_eq!(state.step(&server, Event::Picked { value: 4 }), None);
-        assert_eq!(state.step(&server, Event::Picked { value: 8 }), Some(8));
+        assert_eq!(state.step(&server, Event::Picked { value: 4, now: 0.0 }), None);
+        assert_eq!(state.step(&server, Event::Picked { value: 8, now: 0.0 }), Some(8));
         assert_eq!(shown_value(&state, &server), 8);
         state.step(&server, Event::Settled { ok: false });
         assert_eq!(shown_value(&state, &server), 4);
@@ -253,10 +261,21 @@ mod tests {
     #[test]
     fn a_read_from_before_a_change_does_not_undo_it() {
         let (server, mut state) = loaded(4);
-        let changes = state.read(&server).unwrap();
-        state.step(&server, Event::Picked { value: 8 });
+        let changes = state.read(&server, 0.0).unwrap();
+        state.step(&server, Event::Picked { value: 8, now: 0.0 });
         state.step(&server, Event::Loaded { value: 4, changes });
         assert_eq!(shown_value(&state, &server), 8);
+    }
+
+    #[test]
+    fn a_save_whose_reply_was_lost_is_read_again() {
+        let (server, mut state) = loaded(4);
+        state.step(&server, Event::Picked { value: 8, now: 0.0 });
+        assert_eq!(state.read(&server, 1.0), None);
+        let changes = state.read(&server, SAVE_LOST).unwrap();
+        state.step(&server, Event::Loaded { value: 4, changes });
+        assert_eq!(shown_value(&state, &server), 4);
+        assert_eq!(state.step(&server, Event::Picked { value: 8, now: SAVE_LOST }), Some(8));
     }
 
     #[test]
