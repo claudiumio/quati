@@ -62,6 +62,10 @@ pub trait SettingsHost: quati_kernel::AppEnv + quati_kernel::AppFeedback + quati
     fn code_mode_level(&self, _server: &ServerKey) -> Option<CodeModeLevel> {
         None
     }
+    /// Whether `server` reports its `subagent_limit` flag as off, so the limit it stores has no effect.
+    fn subagent_limit_off(&self, _server: &ServerKey) -> bool {
+        false
+    }
     /// Invoked after saving the Code Mode level and reloading locations; `None` when the save didn't take effect.
     fn on_code_mode_changed(&mut self, _server: &ServerKey, _level: Option<CodeModeLevel>, _tx: &mut Tx) {}
     /// The folder the window's server was started in (`GET /api/location`), once it's known.

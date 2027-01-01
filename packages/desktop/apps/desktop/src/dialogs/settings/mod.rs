@@ -202,6 +202,10 @@ impl SettingsHost for App {
         crate::session::meta::flags::code_mode_level(self, server)
     }
 
+    fn subagent_limit_off(&self, server: &ServerKey) -> bool {
+        crate::session::meta::flags::subagent_limit_off(self, server)
+    }
+
     fn on_code_mode_changed(&mut self, server: &ServerKey, level: Option<CodeModeLevel>, tx: &mut Tx) {
         if let Some(level) = level {
             crate::session::meta::flags::set_cached_code_mode(self, server, level);
