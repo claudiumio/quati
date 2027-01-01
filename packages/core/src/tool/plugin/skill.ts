@@ -69,13 +69,26 @@ const messageText = (message: SessionRequestMessage) =>
     .flatMap((part) => (part.type === "text" ? [part.text] : []))
     .join("\n")
 
+/**
+ * The request a compaction checkpoint keeps when it ran before the first step, as the last entry of its recent context.
+ * The summary and everything else in the checkpoint describe earlier work, not this request.
+ */
+const keptRequest = (checkpoint: string) => {
+  const recent = /<recent-context>\n([\s\S]*)\n<\/recent-context>/.exec(checkpoint)?.[1] ?? ""
+  const last = recent
+    .split(/^(?=\[(?:User|Assistant|Assistant tool call|Synthetic context|Shell|Skill activated: [^\n]*)\](?::|\n))/m)
+    .at(-1)!
+  return last.startsWith("[User]: ") ? last.slice("[User]: ".length) : ""
+}
+
 /** The last contiguous user messages of a request, without inline skill bodies; empty on continuation steps. */
 const freshRequestText = (messages: ReadonlyArray<SessionRequestMessage>) => {
   const texts: string[] = []
   for (let index = messages.length - 1; index >= 0; index--) {
     const message = messages[index]!
     if (message.role !== "user") break
-    const text = messageText(message)
+    const full = messageText(message)
+    const text = (full.startsWith("<conversation-checkpoint>") ? keptRequest(full) : full)
       .replace(/<skill_content\b[^>]*>[\s\S]*?<\/skill_content>/g, "")
       .trim()
     if (text.length > 0) texts.unshift(text)
