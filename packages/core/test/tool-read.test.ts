@@ -356,10 +356,17 @@ describe("ReadTool", () => {
         yield* Effect.promise(async () => {
           await fs.symlink(at("outside"), at("guide", "linked"))
           await fs.symlink(at("outside", "secret.md"), at("guide", "secret.md"))
+          await fs.symlink(at("guide", "nested"), at("guide", "shortcut"))
           await fs.symlink(at("guide"), at("alias"))
         })
         yield* Effect.forEach(
-          [...files, at("guide", "linked", "secret.md"), at("guide", "secret.md"), at("alias", "references", "api.md")],
+          [
+            ...files,
+            at("guide", "linked", "secret.md"),
+            at("guide", "secret.md"),
+            at("guide", "shortcut", "references", "api.md"),
+            at("alias", "references", "api.md"),
+          ],
           (file) => seed(file),
         )
         const asks = (...parts: string[]) =>
@@ -401,6 +408,7 @@ describe("ReadTool", () => {
             expect(yield* asks("locked", "references", "api.md")).toBe(true)
             deniedResource = "nested"
             expect(yield* asks("guide", "nested", "references", "api.md")).toBe(true)
+            expect(yield* asks("guide", "shortcut", "references", "api.md")).toBe(true)
           }),
         )
       }),

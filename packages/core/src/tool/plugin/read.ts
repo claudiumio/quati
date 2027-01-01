@@ -238,10 +238,11 @@ export const Plugin = {
       if (!skill || basename(skill.path) !== Skill.manifest) return false
       if (resolve(skill.path) !== place.absolute) {
         if (skill.autoinvoke === false || (yield* fs.isDir(place.absolute))) return false
-        // A link inside the folder can lead out of it.
-        const folder = yield* fs.resolve(dirname(place.absolute))
-        const real = yield* fs.resolve(join(folder, basename(place.absolute)))
-        if (!FSUtil.contains(yield* fs.resolve(dirname(skill.path)), real)) return false
+        // A link below the skill's folder can lead out of it, or into a nested skill that is not allowed.
+        const folder = dirname(resolve(skill.path))
+        const direct = join(yield* fs.resolve(folder), relative(folder, place.absolute))
+        const parent = yield* fs.resolve(dirname(place.absolute))
+        if ((yield* fs.resolve(join(parent, basename(place.absolute)))) !== direct) return false
       }
       const approval = yield* skills.approval(skill.id)
       return yield* permission.allows(
