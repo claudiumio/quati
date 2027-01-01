@@ -1,6 +1,7 @@
 export * as SkillLoaded from "./loaded.js"
 
 import type { SessionRequestMessage } from "@quati/plugin/effect/session"
+import { Hash } from "@quati/util/hash"
 import { isRecord } from "@quati/util/record"
 import type { SessionMessage } from "../session/message.js"
 
@@ -11,34 +12,54 @@ export const namesIn = (text: string) => {
   return names
 }
 
+/** Identifies a skill's instructions, so a conversation that holds an older version can load the new one. */
+export const hash = (body: string) => Hash.fast(body.trim())
+
 /**
- * Skill names present in these messages, in order of first appearance: slash-invoked skills, skills attached to a
- * prompt, and skills a tool result loaded.
+ * The skills whose instructions these messages hold, by ID in order of first appearance, each with the hash of its
+ * latest load when known: slash-invoked skills, skills attached to a prompt, and skills the skill tool loaded, directly
+ * or from a Code Mode script. Display names can repeat and any tool can return a quoted `<skill_content>` tag, so
+ * neither counts as a load.
  */
-export const names = (messages: ReadonlyArray<SessionMessage.Info>) => {
-  const found = new Set<string>()
-  const collect = (text: string) => {
-    for (const name of namesIn(text)) found.add(name)
-  }
-  for (const message of messages) {
-    if (message.type === "skill") {
-      found.add(String(message.name))
-      continue
-    }
-    if (message.type === "user") {
-      for (const skill of message.skills ?? []) {
-        found.add(String(skill.name))
-        if (skill.text !== undefined) collect(skill.text)
-      }
-      continue
-    }
-    if (message.type !== "assistant") continue
-    for (const part of message.content) {
-      if (part.type !== "tool" || part.state.status !== "completed") continue
-      for (const item of part.state.content) if (item.type === "text") collect(item.text)
-    }
-  }
-  return [...found]
+export const versions = (messages: ReadonlyArray<SessionMessage.Info>) =>
+  new Map(
+    messages.flatMap((message): ReadonlyArray<Version> => {
+      if (message.type === "skill") return [[message.skill, hash(message.text)]]
+      if (message.type === "user")
+        return (message.skills ?? []).flatMap((skill): ReadonlyArray<Version> =>
+          skill.text === undefined ? [] : [[skill.id, hashIn(skill.text)]],
+        )
+      if (message.type !== "assistant") return []
+      return message.content.flatMap((part) => {
+        if (part.type !== "tool" || part.state.status !== "completed") return []
+        if (part.name === "skill") return recorded(part.state.metadata)
+        const calls = part.name === "execute" ? part.state.metadata?.toolCalls : undefined
+        if (!Array.isArray(calls)) return []
+        // A script can load a skill without returning it, and then its instructions never reach the conversation.
+        const returned = new Set(part.state.content.flatMap((item) => (item.type === "text" ? namesIn(item.text) : [])))
+        return calls.flatMap((call) =>
+          isRecord(call) && call.tool === "skill" && isRecord(call.metadata) && returned.has(String(call.metadata.name))
+            ? recorded(call.metadata)
+            : [],
+        )
+      })
+    }),
+  )
+
+export const ids = (messages: ReadonlyArray<SessionMessage.Info>) => [...versions(messages).keys()]
+
+type Version = readonly [id: string, hash: string | undefined]
+
+/** What the skill tool records on a load; a search or an "already loaded" answer has no ID. */
+const recorded = (metadata: Readonly<Record<string, unknown>> | undefined): ReadonlyArray<Version> =>
+  typeof metadata?.id === "string"
+    ? [[metadata.id, typeof metadata.hash === "string" ? metadata.hash : undefined]]
+    : []
+
+/** The hash of the body inside `Skill.toModelOutput` text. */
+const hashIn = (text: string) => {
+  const body = /^<skill_content [^\n]*>\n# Skill: [^\n]*\n\n([\s\S]*)\n\nBase directory for this skill: /.exec(text)?.[1]
+  return body === undefined ? undefined : hash(body)
 }
 
 /**
