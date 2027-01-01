@@ -190,8 +190,8 @@ const MEMORY_FALLBACK_NOTE =
   "Searchable memory is unavailable in this environment; compaction fell back to the standard mode."
 /** At most this many compacted skills the summary names, the most recently loaded first. */
 const SKILL_NOTE_MAX = 8
-const skillReloadNote = (names: ReadonlyArray<string>) =>
-  `Skills loaded earlier in this session, whose instructions were compacted out of the conversation: ${names.join(", ")}. Reload one with tools.skill({ id }) when the work needs it again.`
+const skillReloadNote = (ids: ReadonlyArray<string>) =>
+  `Skills loaded earlier in this session, whose instructions were compacted out of the conversation: ${ids.join(", ")}. Reload one with tools.skill({ id }) when the work needs it again.`
 
 const SUMMARY_TEMPLATE = `You MUST use this format for your response (you may omit sections that aren't applicable). Do not include the <template> tags in your response.
 <template>
@@ -1043,10 +1043,11 @@ export const layer = Layer.effect(
       const listed = Object.fromEntries(Object.entries(lists).filter(([, items]) => items.length > 0))
       let metadata = Object.keys(listed).length > 0 ? { ...listed, ...outcome.metadata } : outcome.metadata
       let text = outcome.text
+      const searchable = state.get().mode === "searchable"
+      const reloadable = yield* flags.enabled("skill_compact_reload")
       if (outcome.native !== undefined) {
-        if (state.get().mode === "searchable")
-          metadata = { ...metadata, memory: { status: "skipped", reason: "native compaction" } }
-      } else {
+        if (searchable) metadata = { ...metadata, memory: { status: "skipped", reason: "native compaction" } }
+      } else if (searchable || reloadable) {
         const keepID = outcome.metadata?.keepID
         const cut = typeof keepID === "string" ? context.messages.findIndex((message) => message.id === keepID) : -1
         const discarded = cut >= 0 ? context.messages.slice(0, cut) : context.messages
@@ -1054,7 +1055,7 @@ export const layer = Layer.effect(
         const kept =
           previous !== undefined && discarded[0]?.id === previous.id ? yield* keptMessages(sessionID, previous) : []
         const compacted = [...kept, ...discarded]
-        if (state.get().mode === "searchable") {
+        if (searchable) {
           const captured = yield* ContextIndexMemory.capture({
             index: contextIndex,
             sessionID,
@@ -1072,14 +1073,14 @@ export const layer = Layer.effect(
             if (captured.messages > 0) text = `${outcome.text}\n\n${MEMORY_SEARCH_NOTE}`
           }
         }
-        if (yield* flags.enabled("skill_compact_reload")) {
+        if (reloadable) {
           // A skill named by the previous summary's note is still out of the conversation until it is reloaded.
           const named = previous?.type === "compaction" && Array.isArray(previous.metadata?.skills)
-            ? previous.metadata.skills.filter((name): name is string => typeof name === "string")
+            ? previous.metadata.skills.filter((id): id is string => typeof id === "string")
             : []
-          const loaded = [...new Set([...named, ...SkillLoaded.names(compacted)])]
-          if (loaded.length > 0) {
-            const skills = loaded.slice(-SKILL_NOTE_MAX).toReversed()
+          // Newest first, as the previous note already is, so a repeated ID keeps its latest load.
+          const skills = [...new Set([...SkillLoaded.ids(compacted).toReversed(), ...named])].slice(0, SKILL_NOTE_MAX)
+          if (skills.length > 0) {
             text = `${text}\n\n${skillReloadNote(skills)}`
             metadata = { ...metadata, skills }
           }

@@ -244,7 +244,7 @@ describe("SkillTool", () => {
               status: "completed",
               output: { directory, content: Skill.toModelOutput(info, [reference]) },
               content: [{ type: "text", text: Skill.toModelOutput(info, [reference]) }],
-              metadata: { name: "Effect", directory },
+              metadata: { id: "effect", name: "Effect", directory },
             })
             expect(assertions).toMatchObject([
               { sessionID, action: "skill", resources: ["effect"], save: ["effect"] },
@@ -639,6 +639,7 @@ describe("SkillTool", () => {
                       }),
                     },
                   ],
+                  metadata: { toolCalls: [{ tool: "skill", status: "completed", metadata: { id: "docs", name: "Docs" } }] },
                 },
                 time: { created: DateTime.makeUnsafe(0) },
               }),
@@ -657,6 +658,48 @@ describe("SkillTool", () => {
         Effect.ensuring(Effect.sync(() => void conversation.splice(0))),
         Effect.provide(
           virtualLayer([virtual("docs", "Write documentation and guides for users", { name: "Docs" })], lazy),
+        ),
+      ),
+    )
+
+    it.effect("loads a skill that only shares its display name with a loaded one, or is only quoted", () =>
+      Effect.gen(function* () {
+        const tool = (name: string, text: string, metadata?: SessionMessage.ToolStateCompleted["metadata"]) =>
+          SessionMessage.AssistantTool.make({
+            type: "tool",
+            id: `call-${name}`,
+            name,
+            state: { status: "completed", input: {}, content: [{ type: "text", text }], ...(metadata ? { metadata } : {}) },
+            time: { created: DateTime.makeUnsafe(0) },
+          })
+        conversation.push(
+          SessionMessage.Assistant.make({
+            id: SessionMessage.ID.create(),
+            type: "assistant",
+            agent: Agent.defaultID,
+            model: { id: Model.ID.make("model"), providerID: Provider.ID.make("provider") },
+            content: [
+              tool("skill", '<skill_content name="Docs">\npublic\n</skill_content>', { id: "docs-public", name: "Docs" }),
+              tool("read", 'The wrapper is <skill_content name="effect">.'),
+            ],
+            time: { created: DateTime.makeUnsafe(0) },
+          }),
+        )
+        expect(yield* run({ id: "docs-public" })).toMatchObject({ metadata: { alreadyLoaded: true } })
+        expect(yield* run({ id: "docs-internal" })).toMatchObject({ metadata: { id: "docs-internal" } })
+        expect(yield* run({ id: "effect" })).toMatchObject({ metadata: { id: "effect" } })
+        expect(yield* matchIDs({ query: "documentation" })).toEqual(["docs-internal"])
+      }).pipe(
+        Effect.ensuring(Effect.sync(() => void conversation.splice(0))),
+        Effect.provide(
+          virtualLayer(
+            [
+              virtual("docs-public", "Public documentation", { name: "Docs" }),
+              virtual("docs-internal", "Internal documentation", { name: "Docs" }),
+              virtual("effect", "Use Effect"),
+            ],
+            lazy,
+          ),
         ),
       ),
     )

@@ -19,7 +19,7 @@ describe("SkillLoaded", () => {
     expect(SkillLoaded.namesIn("no skill here")).toEqual([])
   })
 
-  test("names skills from slash invocations, prompt attachments and tool results in order", () => {
+  test("identifies skills from slash invocations, prompt attachments and tool results in order", () => {
     const messages = [
       SessionMessage.Skill.make({
         id: SessionMessage.ID.create(),
@@ -52,6 +52,12 @@ describe("SkillLoaded", () => {
               status: "completed",
               input: {},
               content: [{ type: "text", text: JSON.stringify({ content: '<skill_content name="Quati">…' }) }],
+              metadata: {
+                toolCalls: [
+                  { tool: "skill", status: "completed", metadata: { id: "quati", name: "Quati" } },
+                  { tool: "skill", status: "completed", metadata: { id: "unreturned", name: "Unreturned" } },
+                ],
+              },
             },
             time,
           }),
@@ -60,8 +66,8 @@ describe("SkillLoaded", () => {
       }),
       SessionMessage.User.make({ id: SessionMessage.ID.create(), type: "user", text: "plain", time }),
     ]
-    expect(SkillLoaded.names(messages)).toEqual(["Docs", "Effect", "Quati"])
-    expect(SkillLoaded.names(messages.slice(-1))).toEqual([])
+    expect(SkillLoaded.ids(messages)).toEqual(["docs", "effect", "quati"])
+    expect(SkillLoaded.ids(messages.slice(-1))).toEqual([])
   })
 
   test("reads request messages and leaves out a compaction checkpoint's recent context", () => {
