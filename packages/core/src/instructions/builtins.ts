@@ -40,15 +40,6 @@ const layer = Layer.effect(
               },
             }),
             Instructions.make({
-              key: Instructions.Key.make("core/evidence"),
-              codec: Schema.toCodecJson(Schema.String),
-              read: Effect.succeed(EVIDENCE),
-              render: {
-                initial: (text) => text,
-                changed: (_previous, text) => text,
-              },
-            }),
-            Instructions.make({
               key: Instructions.Key.make("core/environment"),
               codec: Schema.toCodecJson(Schema.String),
               read: Effect.sync(() =>
@@ -122,12 +113,6 @@ function environment(
     ])
   return box([`  Working directory: ${cwd.path}`, `  Platform: ${local.platform}`])
 }
-
-/** Stop condition for investigation loops; keeps the agent within the scope the question names. */
-const EVIDENCE = [
-  "Act when the evidence settles the question. Do not re-derive a fact already established in the conversation, re-check what you just confirmed, or chain repository search, context search, and web search for a single yes/no question: one search that settles it is enough, and a wider search must be able to change the answer.",
-  "Stay within the scope the question names: a question about this project is settled by this project's files, not by inspecting the installed program or the web. When a check that covers the whole place that would hold the answer (a manifest, a config file, a grep of the whole workspace) finds nothing, the absence is the answer: report it instead of searching the same tree again in another way.",
-].join("\n")
 
 const chart = [
   "When a trend or comparison is easier to see than to read, you can draw it: write a fenced code block with the language `chart` and this JSON.",
