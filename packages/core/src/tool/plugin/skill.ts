@@ -304,7 +304,7 @@ export const Plugin = {
         const switched = event.messages.findLast((message) => {
           if (message.role !== "system") return false
           const text = messageText(message)
-          return text.includes(listHeading) || text === lazyGuidance
+          return text.includes(listHeading) || text.includes(lazyGuidance)
         })
         const listed = switched
           ? messageText(switched).includes(listHeading)

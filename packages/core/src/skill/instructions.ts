@@ -94,7 +94,10 @@ export const shortenDescription = (description: string) => {
 const lazyEntries = (skills: ReadonlyArray<Line>) => {
   const described = skills.map((skill) => `${skill.id}: ${skill.summary}`)
   if (Token.estimate(described.join("\n")) <= LIST_TOKENS) return described
-  const ids = skills.map((skill) => skill.id)
+  return idEntries(skills.map((skill) => skill.id))
+}
+
+const idEntries = (ids: ReadonlyArray<Skill.ID>) => {
   const end = ids.findIndex((_, index) => Token.estimate(ids.slice(0, index + 1).join("\n")) > LIST_TOKENS)
   if (end === -1) return ids
   return [...ids.slice(0, end), `(${ids.length - end} more skills are not listed. Search to find them.)`]
@@ -154,10 +157,26 @@ export const guidance = () =>
     },
   })
 
+const renderIDs = (ids: ReadonlyArray<Skill.ID>) =>
+  [
+    lazyGuidance,
+    "These are the IDs of the available skills. At any step, load one whose ID clearly fits, or search to see what it covers:",
+    ...idEntries(ids),
+  ].join("\n")
+
+const updateIDs = Instructions.listUpdate<Skill.ID>({
+  key: (id) => id,
+  changed: () => false,
+  entries: idEntries,
+  render: renderIDs,
+  text: updateText,
+})
+
 export interface Interface {
   /**
    * Lists skills the given policy does not deny; callers pass the session's effective permission policy.
-   * With `lazyCodeMode`, a short list is still shown; a long one gives way to guidance and per-request suggestions.
+   * With `lazyCodeMode`, a short list is still shown; a long one gives way to guidance and per-request suggestions,
+   * with the bare IDs when `skill_ids` is on.
    */
   readonly load: (
     policy: PermissionPolicy.Policy,
@@ -195,8 +214,14 @@ const layer = Layer.effect(
         if (yield* flags.enabled("skill_lazy")) {
           if (options?.lazyCodeMode === true) {
             if (available.length === 0) return lazyList(Instructions.removed)
-            if (Token.estimate(lazyEntries(lines).join("\n")) > SMALL_LIST_TOKENS) return guidance()
-            return lazyList(lines)
+            if (Token.estimate(lazyEntries(lines).join("\n")) <= SMALL_LIST_TOKENS) return lazyList(lines)
+            if (!(yield* flags.enabled("skill_ids"))) return guidance()
+            return Instructions.make<ReadonlyArray<Skill.ID>>({
+              key: guidanceKey,
+              codec: Schema.toCodecJson(Schema.Array(Skill.ID)),
+              read: Effect.succeed(lines.map((skill) => skill.id)),
+              render: { initial: renderIDs, changed: updateIDs, removed },
+            })
           }
           return lazyList(available.length === 0 ? Instructions.removed : lines)
         }
