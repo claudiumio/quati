@@ -332,12 +332,89 @@ describe("ReadTool", () => {
           deniedResource = "locked"
 
           expect(yield* actions(manifest("guide"))).toEqual(["read"])
-          expect(yield* actions(reference)).toEqual(["external_directory", "read"])
+          expect(yield* actions(reference)).toEqual(["read"])
           expect(yield* actions(manifest("locked"))).toEqual(["external_directory", "read"])
           expect(yield* actions(manifest("unknown"))).toEqual(["external_directory", "read"])
         }),
       )
     }),
+  )
+
+  it.live("reads only the files inside a loadable skill's external folder without external_directory approval", () =>
+    withTempDir((root) =>
+      Effect.gen(function* () {
+        const skills = yield* Skill.Service
+        const registry = yield* Tool.Service
+        const at = (...parts: string[]) => path.join(root.path, ...parts)
+        const registered = ["guide", "guide/nested", "locked", "manual"]
+        const files = [
+          ...registered.flatMap((folder) => [at(folder, "SKILL.md"), at(folder, "references", "api.md")]),
+          at("outside", "secret.md"),
+          at("guide-other", "notes.md"),
+        ]
+        yield* Effect.forEach(files, write)
+        yield* Effect.promise(async () => {
+          await fs.symlink(at("outside"), at("guide", "linked"))
+          await fs.symlink(at("outside", "secret.md"), at("guide", "secret.md"))
+          await fs.symlink(at("guide", "nested"), at("guide", "shortcut"))
+          await fs.symlink(at("guide"), at("alias"))
+        })
+        yield* Effect.forEach(
+          [
+            ...files,
+            at("guide", "linked", "secret.md"),
+            at("guide", "secret.md"),
+            at("guide", "shortcut", "references", "api.md"),
+            at("alias", "references", "api.md"),
+            at("alias", "nested", "references", "api.md"),
+          ],
+          (file) => seed(file),
+        )
+        const asks = (...parts: string[]) =>
+          Effect.gen(function* () {
+            assertions.length = 0
+            yield* executeTool(registry, {
+              sessionID,
+              ...toolIdentity,
+              call: { type: "tool-call", id: "call-skill-file", name: "read", input: { path: at(...parts) } },
+            })
+            expect(assertions.at(-1)?.action).toBe("read")
+            return assertions.some((input) => input.action === "external_directory")
+          })
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            yield* skills.transform((editor) => {
+              for (const folder of [...registered, "alias"])
+                editor.add(
+                  Skill.Info.make({
+                    id: Skill.ID.make(path.basename(folder)),
+                    name: Skill.Name.make(path.basename(folder)),
+                    ...(folder === "manual" ? { autoinvoke: false } : {}),
+                    path: AbsolutePath.make(at(folder, "SKILL.md")),
+                    content: "x",
+                  }),
+                )
+            })
+            expect(yield* asks("guide", "references", "api.md")).toBe(false)
+            expect(yield* asks("alias", "references", "api.md")).toBe(false)
+            expect(yield* asks("guide", "missing.md")).toBe(false)
+            expect(yield* asks("manual", "references", "api.md")).toBe(true)
+            expect(yield* asks("guide", "references")).toBe(true)
+            expect(yield* asks("guide", "..", "outside", "secret.md")).toBe(true)
+            expect(yield* asks("guide-other", "notes.md")).toBe(true)
+            expect(yield* asks("guide", "linked", "secret.md")).toBe(true)
+            expect(yield* asks("guide", "linked", "missing.md")).toBe(true)
+            expect(yield* asks("guide", "secret.md")).toBe(true)
+            deniedResource = "locked"
+            expect(yield* asks("locked", "references", "api.md")).toBe(true)
+            deniedResource = "nested"
+            expect(yield* asks("guide", "nested", "references", "api.md")).toBe(true)
+            expect(yield* asks("guide", "shortcut", "references", "api.md")).toBe(true)
+            expect(yield* asks("alias", "nested", "references", "api.md")).toBe(true)
+          }),
+        )
+      }),
+    ),
   )
 
   it.effect("returns a small PNG as native media instead of durable base64 text", () =>

@@ -48,6 +48,7 @@ export const Plugin = {
     const access = yield* FileAccess.Service
     const permission = yield* Permission.Service
     const skills = yield* Skill.Service
+    const fs = yield* FSUtil.Service
     const sessionInstructions = yield* SessionInstructions.Service
     const environment = yield* Environment.Service
     const currentWorkingDirectory = yield* Environment.workingDirectoryResolver
@@ -140,7 +141,7 @@ export const Plugin = {
               const requested = yield* access.authorizeRead(
                 input.path,
                 context,
-                (yield* isLoadableManifest(input.path, context)) ? { externalAllowed: true } : undefined,
+                (yield* isLoadableSkillFile(input.path, context)) ? { externalAllowed: true } : undefined,
               )
               const result = yield* read(requested).pipe(
                 Effect.map((content) => ({ content, target: requested, path: input.path })),
@@ -216,23 +217,41 @@ export const Plugin = {
       )
       .pipe(Effect.orDie)
 
-    // Loading a skill already hands over its SKILL.md, so reading that one file needs no external_directory approval.
-    const isLoadableManifest = Effect.fn("ReadTool.isLoadableManifest")(function* (
+    // Permission to load a skill covers the files in its folder, so reading one needs no external_directory approval.
+    const isLoadableSkillFile = Effect.fn("ReadTool.isLoadableSkillFile")(function* (
       input: string,
       context: FileAccess.Invocation,
     ) {
       const place = yield* access.locate(input)
       // Skills are on this server; the same path on another machine is a different file.
-      if (place.environment.id !== Environment.localID || basename(place.absolute) !== Skill.manifest) return false
-      const skill = (yield* skills.list()).find(
-        (item) => Skill.locate(item)._tag === "disk" && resolve(item.path) === place.absolute,
+      if (place.environment.id !== Environment.localID) return false
+      const onDisk = (yield* skills.list()).filter((item) => Skill.locate(item)._tag === "disk")
+      const loadable = Effect.fnUntraced(function* (skill: Skill.Info) {
+        const approval = yield* skills.approval(skill.id)
+        return yield* permission.allows(
+          { action: "skill", resources: approval.resources, save: approval.save, ...Permission.invocation(context) },
+          { aliases: approval.aliases },
+        )
+      })
+      const exact = onDisk.find((item) => resolve(item.path) === place.absolute)
+      if (exact) return basename(exact.path) === Skill.manifest && (yield* loadable(exact))
+      if (!onDisk.some((item) => FSUtil.contains(dirname(resolve(item.path)), place.absolute))) return false
+      if (yield* fs.isDir(place.absolute)) return false
+
+      // Links can lead out of the folder or into another skill, so the real path decides which skill owns the file:
+      // the innermost one, since a skill nested in another's folder answers for its own files.
+      const file = yield* fs.resolve(join(yield* fs.resolve(dirname(place.absolute)), basename(place.absolute)))
+      const manifests = yield* Effect.forEach(onDisk, (skill) =>
+        Effect.map(fs.resolve(skill.path), (manifest) => ({ skill, manifest, folder: dirname(manifest) })),
       )
-      if (!skill) return false
-      const approval = yield* skills.approval(skill.id)
-      return yield* permission.allows(
-        { action: "skill", resources: approval.resources, save: approval.save, ...Permission.invocation(context) },
-        { aliases: approval.aliases },
+      if (manifests.some((item) => item.manifest === file)) return false
+      const containing = manifests.filter(
+        (item) => basename(item.manifest) === Skill.manifest && FSUtil.contains(item.folder, file),
       )
+      const depth = Math.max(...containing.map((item) => item.folder.length))
+      const owners = containing.filter((item) => item.folder.length === depth)
+      if (owners.length === 0 || owners.some((item) => item.skill.autoinvoke === false)) return false
+      return (yield* Effect.filter(owners, (item) => loadable(item.skill))).length === owners.length
     })
 
     const alternatePath = Effect.fn("ReadTool.alternatePath")(function* (target: FileAccess.Target) {
