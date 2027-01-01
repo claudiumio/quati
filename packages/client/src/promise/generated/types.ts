@@ -3176,9 +3176,9 @@ export type ConfigEntry =
           home_memory?: boolean
           project_overlay?: boolean
           quati_api?: boolean
+          skill_ids?: boolean
           compaction_jobs?: boolean
           skill_lazy?: boolean
-          skill_ids?: boolean
           sqlite_fts?: boolean
           litellm_gateways?: boolean
           portkey?: boolean

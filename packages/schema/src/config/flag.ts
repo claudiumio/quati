@@ -41,12 +41,12 @@ export const registry = {
     "Load a personal config dir for each project from ~/.config/quati/project/<project-id>/, read like an extra .quati dir that ranks above the repo's own.",
   quati_api:
     'Let Code Mode scripts call the Quati HTTP API with fetch("quati:///api/..."), in-process and already signed in, with calls checked as the equivalent quati api shell command. On by default in local and dev builds and unavailable in releases.',
+  skill_ids:
+    "With skill_lazy on, keep the ID of every skill in the context when the list is too long to show, within 20,000 tokens, so the model can load one at any step of a task and not only from the suggestions made when a request arrives.",
   compaction_jobs:
     "List a session's subagents, with their session IDs, and its running background jobs in its compaction checkpoints, so the agent can still continue or account for them after compacting.",
   skill_lazy:
     "List each skill on one line with a short description, within 20,000 tokens, tell the model to call the skill tool first on each new request, and let that tool search every skill's name and full description by relevance. In full Code Mode, replace that list with a few request-matched skills and short hints that load in parallel. Shorter skill context costs fewer prompt tokens in sessions with many skills.",
-  skill_ids:
-    "With skill_lazy on, keep the ID of every skill in the context when the list is too long to show, within 20,000 tokens, so the model can load one at any step of a task and not only from the suggestions made when a request arrives.",
   sqlite_fts:
     "Build an SQLite full-text index of session titles and message text in the background, and enable the quati.session.search and quati.session.read tools. The index covers every session in the database and starts while any loaded location enables it; SQLite keeps it current from then on, also after this is turned off.",
   litellm_gateways: "Connect named LiteLLM gateways separately, each with its own browser sign-in and model catalog.",
