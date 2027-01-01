@@ -3173,6 +3173,7 @@ export type ConfigEntry =
           full_codemode?: boolean
           subagent_join?: boolean
           subagent_autonomy?: boolean
+          subagent_limit?: boolean
           codemode_repl?: boolean
           codemode_shell_timeout?: boolean
           codemode_agents?: boolean

@@ -21535,6 +21535,11 @@
             "properties": {
               "autonomy": {
                 "$ref": "#/components/schemas/Config.SubagentAutonomy"
+              },
+              "max_concurrent": {
+                "type": "integer",
+                "maximum": 9007199254740991,
+                "exclusiveMinimum": 0
               }
             },
             "additionalProperties": false
@@ -21861,6 +21866,9 @@
                 "type": "boolean"
               },
               "subagent_autonomy": {
+                "type": "boolean"
+              },
+              "subagent_limit": {
                 "type": "boolean"
               },
               "codemode_repl": {
@@ -22444,6 +22452,18 @@
                 "anyOf": [
                   {
                     "$ref": "#/components/schemas/Config.SubagentAutonomy"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "max_concurrent": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "maximum": 9007199254740991,
+                    "exclusiveMinimum": 0
                   },
                   {
                     "type": "null"

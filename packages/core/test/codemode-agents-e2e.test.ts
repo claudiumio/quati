@@ -49,7 +49,7 @@ import { CallID } from "@quati/schema/tool"
 import { makeLocationNode } from "@quati/util/effect/app-node"
 import { LayerNode } from "@quati/util/effect/layer-node"
 import { Global } from "@quati/util/global"
-import { Cause, Context, Deferred, Effect, Exit, Fiber, Layer, Queue, Ref, Result, Schema, Stream } from "effect"
+import { Cause, Context, Deferred, Effect, Exit, Fiber, Layer, Option, Queue, Ref, Result, Schema, Stream } from "effect"
 import { tempGlobalLayer } from "./fixture/global"
 import { offlineModels } from "./fixture/models"
 import { tmpdirScoped } from "./fixture/tmpdir"
@@ -179,6 +179,7 @@ const harness = Effect.fnUntraced(function* (
         readonly codeModeAgents?: boolean
         readonly autonomy?: "off" | "on-request" | "auto" | "always"
         readonly maxConcurrent?: number
+        readonly limitFlag?: boolean
       },
 ) {
   const opts = typeof options === "number" ? { depth: options } : (options ?? {})
@@ -194,6 +195,7 @@ const harness = Effect.fnUntraced(function* (
           ...(opts.fullCodemode === undefined ? {} : { full_codemode: opts.fullCodemode }),
           ...(opts.lazySkills === true ? { skill_lazy: true } : {}),
           ...(opts.autonomy === undefined ? {} : { subagent_autonomy: true }),
+          ...(opts.maxConcurrent === undefined ? {} : { subagent_limit: opts.limitFlag !== false }),
         },
         ...(opts.autonomy === undefined && opts.maxConcurrent === undefined
           ? {}
@@ -742,6 +744,59 @@ describe("agent()", () => {
       yield* Deferred.succeed(release, undefined)
       expect(JSON.parse(yield* Fiber.join(runFiber)).sort()).toEqual(["one", "two"])
       expect((yield* h.llm.requests()).filter((request) => request.model.id === "reviewer")).toHaveLength(2)
+    }),
+  )
+
+  e2e.live("a child moved to another directory still shares its parent's concurrency limit", () =>
+    Effect.gen(function* () {
+      const h = yield* harness({ maxConcurrent: 1 })
+      const other = yield* tmpdirScoped()
+      yield* Effect.promise(() =>
+        Bun.write(path.join(other.path, "quati.json"), JSON.stringify({ subagents: { max_concurrent: 4 } })),
+      )
+      const create = () =>
+        h.sessions.create({
+          parentID: h.parent.id,
+          agent: Agent.ID.make("reviewer"),
+          model: Model.Ref.make({ id: Model.ID.make("build"), providerID: Provider.ID.make("test") }),
+        })
+      const first = yield* create()
+      const moved = yield* create()
+      yield* h.sessions.move({ sessionID: moved.id, directory: AbsolutePath.make(other.path) })
+      yield* h.execution.awaitIdle(moved.id)
+      const started = yield* Queue.unbounded<void>()
+      const release = yield* Deferred.make<void>()
+      const held = Stream.fromEffect(
+        Queue.offer(started, undefined).pipe(Effect.andThen(Deferred.await(release))),
+      ).pipe(Stream.flatMap(() => Stream.fromIterable(TestLLM.text("done", "done"))))
+      yield* h.llm.push(held, held)
+      yield* h.sessions.prompt({ sessionID: first.id, text: "go" })
+      yield* Queue.take(started)
+      yield* h.sessions.prompt({ sessionID: moved.id, text: "go" })
+      expect(yield* Queue.take(started).pipe(Effect.timeoutOption("1 second"))).toEqual(Option.none())
+      yield* Deferred.succeed(release, undefined)
+      yield* Queue.take(started)
+    }),
+  )
+
+  e2e.live("runs every subagent at once and describes no limit while subagent_limit is off", () =>
+    Effect.gen(function* () {
+      const h = yield* harness({ maxConcurrent: 1, limitFlag: false })
+      const started = yield* Queue.unbounded<void>()
+      const release = yield* Deferred.make<void>()
+      const held = Stream.fromEffect(
+        Queue.offer(started, undefined).pipe(Effect.andThen(Deferred.await(release))),
+      ).pipe(Stream.flatMap(() => Stream.fromIterable(TestLLM.text("done", "done"))))
+      const fiber = yield* Effect.forkChild(
+        h.run(`return await Promise.all([agent("A", { agent: "reviewer" }), agent("B", { agent: "reviewer" })])`, {
+          reviewer: [held, held],
+        }),
+      )
+      yield* Queue.takeN(started, 2)
+      yield* Deferred.succeed(release, undefined)
+      yield* Fiber.join(fiber)
+      const parent = (yield* h.llm.requests()).find((request) => request.model.id === "build")
+      expect(parent?.tools.find((tool) => tool.name === "execute")?.description).not.toContain("run at once")
     }),
   )
 

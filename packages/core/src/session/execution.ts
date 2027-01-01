@@ -252,7 +252,9 @@ export const layer = Layer.effect(
       if (!session) return yield* drainSession(sessionID, at)
       const parentID = SubagentLimit.slotParent(session)
       if (parentID === undefined) return yield* drainSession(sessionID, at)
-      const limit = yield* SubagentLimit.forSession(instances, session)
+      // The parent's Location decides, so a child moved elsewhere shares its siblings' limit.
+      const limit = yield* SubagentLimit.forSession(instances, (yield* store.get(parentID)) ?? session)
+      if (limit === undefined) return yield* drainSession(sessionID, at)
       return yield* SubagentLimit.withSlot(parentID, limit, drainSession(sessionID, at))
     })
     const coordinator = yield* SessionRunCoordinator.make<SessionSchema.ID, SessionRunner.RunError, InterruptReason>({
