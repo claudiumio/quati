@@ -37,6 +37,7 @@ import { SessionRunnerRetry } from "./runner/retry.js"
 import { toLLMMessages } from "./runner/to-llm-message.js"
 import { SessionRecentText } from "./recent-text.js"
 import { SessionStore } from "./store.js"
+import { SkillLoaded } from "../skill/loaded.js"
 import { contentFilterError, toSessionError } from "./to-session-error.js"
 import { SessionUsage } from "./usage.js"
 
@@ -187,6 +188,10 @@ const MEMORY_SEARCH_NOTE =
   "The discarded transcript is indexed in this project's context index; use quati.context.search to retrieve exact earlier messages."
 const MEMORY_FALLBACK_NOTE =
   "Searchable memory is unavailable in this environment; compaction fell back to the standard mode."
+/** At most this many compacted skills the summary names, the most recently loaded first. */
+const SKILL_NOTE_MAX = 8
+const skillReloadNote = (names: ReadonlyArray<string>) =>
+  `Skills loaded earlier in this session, whose instructions were compacted out of the conversation: ${names.join(", ")}. Reload one with tools.skill({ id }) when the work needs it again.`
 
 const SUMMARY_TEMPLATE = `You MUST use this format for your response (you may omit sections that aren't applicable). Do not include the <template> tags in your response.
 <template>
@@ -1038,20 +1043,22 @@ export const layer = Layer.effect(
       const listed = Object.fromEntries(Object.entries(lists).filter(([, items]) => items.length > 0))
       let metadata = Object.keys(listed).length > 0 ? { ...listed, ...outcome.metadata } : outcome.metadata
       let text = outcome.text
-      if (state.get().mode === "searchable") {
-        if (outcome.native !== undefined) {
+      if (outcome.native !== undefined) {
+        if (state.get().mode === "searchable")
           metadata = { ...metadata, memory: { status: "skipped", reason: "native compaction" } }
-        } else {
-          const keepID = outcome.metadata?.keepID
-          const cut = typeof keepID === "string" ? context.messages.findIndex((message) => message.id === keepID) : -1
-          const discarded = cut >= 0 ? context.messages.slice(0, cut) : context.messages
-          const previous = previousCompaction(context.messages)
-          const kept =
-            previous !== undefined && discarded[0]?.id === previous.id ? yield* keptMessages(sessionID, previous) : []
+      } else {
+        const keepID = outcome.metadata?.keepID
+        const cut = typeof keepID === "string" ? context.messages.findIndex((message) => message.id === keepID) : -1
+        const discarded = cut >= 0 ? context.messages.slice(0, cut) : context.messages
+        const previous = previousCompaction(context.messages)
+        const kept =
+          previous !== undefined && discarded[0]?.id === previous.id ? yield* keptMessages(sessionID, previous) : []
+        const compacted = [...kept, ...discarded]
+        if (state.get().mode === "searchable") {
           const captured = yield* ContextIndexMemory.capture({
             index: contextIndex,
             sessionID,
-            messages: [...kept, ...discarded],
+            messages: compacted,
           })
           if (captured.status === "unavailable") {
             metadata = { ...metadata, memory: { status: "unavailable", reason: captured.reason } }
@@ -1063,6 +1070,18 @@ export const layer = Layer.effect(
           } else {
             metadata = { ...metadata, memory: { status: "indexed", messages: captured.messages } }
             if (captured.messages > 0) text = `${outcome.text}\n\n${MEMORY_SEARCH_NOTE}`
+          }
+        }
+        if (yield* flags.enabled("skill_compact_reload")) {
+          // A skill named by the previous summary's note is still out of the conversation until it is reloaded.
+          const named = previous?.type === "compaction" && Array.isArray(previous.metadata?.skills)
+            ? previous.metadata.skills.filter((name): name is string => typeof name === "string")
+            : []
+          const loaded = [...new Set([...named, ...SkillLoaded.names(compacted)])]
+          if (loaded.length > 0) {
+            const skills = loaded.slice(-SKILL_NOTE_MAX).toReversed()
+            text = `${text}\n\n${skillReloadNote(skills)}`
+            metadata = { ...metadata, skills }
           }
         }
       }

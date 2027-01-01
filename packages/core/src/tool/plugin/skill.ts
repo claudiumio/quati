@@ -2,16 +2,15 @@ export * as SkillTool from "./skill.js"
 
 import type { Context } from "@quati/plugin/effect/plugin"
 import type { SessionRequestMessage } from "@quati/plugin/effect/session"
-import type { SessionMessage } from "../../session/message.js"
 import { Message, ToolFailure } from "@quati/ai/effect"
 import { Effect, Option, Schema, Stream } from "effect"
 import { FSUtil } from "@quati/util/fs-util"
-import { isRecord } from "@quati/util/record"
 import { ContextIndex } from "../../context-index/service.js"
 import { ContextIndexSkill } from "../../context-index/skill.js"
 import { Flag } from "../../flag.js"
 import { Skill } from "../../skill.js"
 import { lazyGuidance, listHeading, shortenDescription } from "../../skill/instructions.js"
+import { SkillLoaded } from "../../skill/loaded.js"
 import { SkillOutline } from "../../skill/outline.js"
 import { SkillSearch } from "../../skill/search.js"
 import { SessionStore } from "../../session/store.js"
@@ -70,80 +69,31 @@ const messageText = (message: SessionRequestMessage) =>
     .flatMap((part) => (part.type === "text" ? [part.text] : []))
     .join("\n")
 
+/**
+ * The request a compaction checkpoint keeps when it ran before the first step, as the last entry of its recent context.
+ * The summary and everything else in the checkpoint describe earlier work, not this request.
+ */
+const keptRequest = (checkpoint: string) => {
+  const recent = /<recent-context>\n([\s\S]*)\n<\/recent-context>/.exec(checkpoint)?.[1] ?? ""
+  const last = recent
+    .split(/^(?=\[(?:User|Assistant|Assistant tool call|Synthetic context|Shell|Skill activated: [^\n]*)\](?::|\n))/m)
+    .at(-1)!
+  return last.startsWith("[User]: ") ? last.slice("[User]: ".length) : ""
+}
+
 /** The last contiguous user messages of a request, without inline skill bodies; empty on continuation steps. */
 const freshRequestText = (messages: ReadonlyArray<SessionRequestMessage>) => {
   const texts: string[] = []
   for (let index = messages.length - 1; index >= 0; index--) {
     const message = messages[index]!
     if (message.role !== "user") break
-    const text = messageText(message)
+    const full = messageText(message)
+    const text = (full.startsWith("<conversation-checkpoint>") ? keptRequest(full) : full)
       .replace(/<skill_content\b[^>]*>[\s\S]*?<\/skill_content>/g, "")
       .trim()
     if (text.length > 0) texts.unshift(text)
   }
   return texts.join("\n")
-}
-
-/** Skill names in `<skill_content name="...">` blocks, bare or JSON-escaped inside a Code Mode result. */
-const skillContentNames = (text: string) => {
-  const names: string[] = []
-  for (const match of text.matchAll(/<skill_content name=\\?"([^"\\]+)\\?"/g)) names.push(match[1]!)
-  return names
-}
-
-/** Skill names already present in the conversation, including those a tool result loaded. */
-const loadedSkillNames = (messages: ReadonlyArray<SessionRequestMessage>) => {
-  const names = new Set<string>()
-  const collect = (text: string) => {
-    for (const name of skillContentNames(text)) names.add(name)
-  }
-  for (let index = messages.length - 1; index >= 0; index--) {
-    for (const part of messages[index]!.content) {
-      if (part.type === "text") {
-        collect(part.text)
-        continue
-      }
-      if (part.type !== "tool-result") continue
-      const value = part.result.type === "content" ? part.result.value : [part.result.value]
-      for (const item of value) {
-        if (typeof item === "string") collect(item)
-        else if (isRecord(item) && typeof item.text === "string") collect(item.text)
-      }
-    }
-  }
-  return names
-}
-
-/**
- * Skills present in the conversation's current context: slash-invoked, prompt-attached, and loaded by a tool result.
- * Skills from before the latest compaction are gone from the context, so they can be loaded again.
- */
-const storedSkillNames = (messages: ReadonlyArray<SessionMessage.Info>) => {
-  const names = new Set<string>()
-  const collect = (text: string) => {
-    for (const name of skillContentNames(text)) names.add(name)
-  }
-  for (const message of messages) {
-    if (message.type === "skill") {
-      names.add(String(message.skill))
-      names.add(String(message.name))
-      continue
-    }
-    if (message.type === "user" && message.skills !== undefined) {
-      for (const skill of message.skills) {
-        names.add(String(skill.id))
-        names.add(String(skill.name))
-        if (skill.text !== undefined) collect(skill.text)
-      }
-      continue
-    }
-    if (message.type !== "assistant") continue
-    for (const part of message.content) {
-      if (part.type !== "tool" || part.state.status !== "completed") continue
-      for (const item of part.state.content) if (item.type === "text") collect(item.text)
-    }
-  }
-  return names
 }
 
 export const Plugin = {
@@ -156,10 +106,16 @@ export const Plugin = {
     const flags = yield* Flag.Service
     const store = Option.getOrUndefined(yield* Effect.serviceOption(SessionStore.Service))
     // Loading or searching never repeats a skill already in this conversation's context.
+    // Skills from before the latest compaction are gone from it, so they can be loaded again.
     const loadedSkills = (sessionID: Tool.Context["sessionID"]) =>
       store === undefined
         ? Effect.succeed(new Set<string>())
-        : store.context(sessionID).pipe(Effect.orElseSucceed(() => []), Effect.map(storedSkillNames))
+        : store
+            .context(sessionID)
+            .pipe(
+              Effect.orElseSucceed(() => []),
+              Effect.map((messages) => new Set(SkillLoaded.names(messages))),
+            )
 
     // Same visibility as the skill list and loading by ID: a policy-denied skill never surfaces.
     const invocation = (context: Pick<Tool.Context, "sessionID" | "agent"> & Partial<Tool.Context>) => ({
@@ -226,7 +182,7 @@ export const Plugin = {
       const skill = yield* skills.resolve(id).pipe(Effect.mapError((error) => unableToLoad(id, error)))
       if (!skill) return yield* yield* notFound(id, context)
       const loaded = yield* loadedSkills(context.sessionID)
-      if (loaded.has(String(skill.id)) || loaded.has(skill.name)) {
+      if (loaded.has(skill.name)) {
         // Code Mode hands the script only the output, so the message goes there too.
         const content = `Skill ${id} is already loaded in this conversation. Use the instructions already present; do not load it again.`
         return {
@@ -261,9 +217,7 @@ export const Plugin = {
     const search = Effect.fnUntraced(function* (query: string, context: Tool.Context) {
       const all = yield* skills.list()
       const loaded = yield* loadedSkills(context.sessionID)
-      const ranked = SkillSearch.suggest(all, query, all.length).filter(
-        (skill) => !loaded.has(String(skill.id)) && !loaded.has(skill.name),
-      )
+      const ranked = SkillSearch.suggest(all, query, all.length).filter((skill) => !loaded.has(skill.name))
       // One at a time: a larger chunk has its permissions checked whole, even past the limit.
       const matches = yield* Stream.fromIterable(ranked, { chunkSize: 1 }).pipe(
         Stream.filterEffect((skill) => visible(skill, context)),
@@ -312,7 +266,7 @@ export const Plugin = {
         if (listed) return
         const text = freshRequestText(event.messages)
         if (text.trim().length === 0) return
-        const loaded = loadedSkillNames(event.messages)
+        const loaded = SkillLoaded.requestNames(event.messages)
         const all = yield* skills.list()
         const suggestions = SkillSearch.suggest(all, text)
         const candidates = suggestions.filter((skill) => !loaded.has(skill.id) && !loaded.has(skill.name))
