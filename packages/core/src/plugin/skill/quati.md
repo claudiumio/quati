@@ -2,10 +2,9 @@
 
 This is an index of core Quati concepts. Quati has no documentation site yet,
 so check what you say against this machine: `quati <command> --help` for the
-terminal, `quati api get /openapi.json` for the server, and a source checkout
-when one is at hand. Do not fetch the project's remote repository or inspect
-the installed program for a question this machine can answer; if nothing local
-settles it, say so instead of guessing.
+terminal, `quati api get /openapi.json` for the server, and the source at
+<https://github.com/claudiumio/quati> for the rest. If none of them settles a
+question, say so instead of guessing.
 
 ## CLI
 
