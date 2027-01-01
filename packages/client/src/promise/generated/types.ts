@@ -522,6 +522,8 @@ export type ConfigModelShort = string
 
 export type McpProtocol = "legacy" | "auto" | "2026-07-28"
 
+export type ConfigCompactionMode = "standard" | "searchable"
+
 export type ConfigCompactionLimit = number
 
 export type ConfigCompactionPercent = string
@@ -3059,6 +3061,7 @@ export type ConfigEntry =
           auto?: boolean
           background?: boolean
           keep?: { tokens?: number }
+          mode?: ConfigCompactionMode
           limit?: ConfigCompactionLimit
           buffer?: ConfigCompactionPercent | number
         }
@@ -3157,6 +3160,7 @@ export type ConfigEntry =
           all_flags?: boolean
           todo?: boolean
           media_blob?: boolean
+          context_index?: boolean
           session_asset?: boolean
           artifacts?: boolean
           console_watches?: boolean
@@ -3174,6 +3178,7 @@ export type ConfigEntry =
           quati_api?: boolean
           compaction_jobs?: boolean
           skill_lazy?: boolean
+          skill_compact_reload?: boolean
           sqlite_fts?: boolean
           litellm_gateways?: boolean
           portkey?: boolean
