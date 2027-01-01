@@ -86,6 +86,7 @@ const virtualLayer = (current: ReadonlyArray<Skill.Info>, flag: typeof lazy, che
       Layer.mock(Skill.Service, {
         get: (id) => Effect.succeed(current.find((skill) => skill.id === id)),
         resolve: (id) => Effect.succeed(current.find((skill) => skill.id === id)),
+        content: (id) => Effect.succeed(current.find((skill) => skill.id === id)?.content ?? ""),
         instructions: (id) => Effect.succeed(current.find((skill) => skill.id === id)?.content ?? ""),
         files: () => Effect.undefined,
         approval: (id) => Effect.succeed({ resources: [id], save: [id], aliases: {} }),
@@ -582,6 +583,43 @@ describe("SkillTool", () => {
         expect(text).not.toContain("first body line 1")
       }).pipe(Effect.provide(virtualLayer([long], lazy)))
     })
+
+    it.effect("outlines a long MCP skill by the lines read returns", () =>
+      Effect.gen(function* () {
+        const skills = yield* Skill.Service
+        const id = Skill.ID.make("docs:guide")
+        const uri = Skill.uri(id, Skill.manifest)
+        const body = ["# Guide", "", "## First", "", "a line of text\n".repeat(600), "## Second", "", "last"].join("\n")
+        yield* skills.transform((editor) =>
+          editor.add(
+            { id, name: Skill.Name.make("docs:guide"), path: AbsolutePath.make(uri), content: body },
+            undefined,
+            { type: "mcp", server: "docs", version: "1" },
+          ),
+        )
+        const text: string = (yield* run({ id })).output.content
+        const lines = new TextDecoder().decode(yield* skills.read(id, Skill.manifest)).split("\n")
+        const ranges = Array.from(text.matchAll(/^(#+ .+) \(lines (\d+)-\d+\)$/gm), (match) => [
+          match[1],
+          lines[Number(match[2]) - 1],
+        ])
+        expect(ranges).toEqual([
+          ["# Guide", "# Guide"],
+          ["## First", "## First"],
+          ["## Second", "## Second"],
+        ])
+        expect(text).toContain('This skill comes from MCP server "docs", not from this machine.')
+      }).pipe(
+        Effect.provide(
+          AppNodeBuilder.build(LayerNode.group([Tool.node, skillToolNode, Skill.node, ContextIndex.node]), [
+            Location.node.replace(tempLocationLayer),
+            Global.node.replace(tempGlobalLayer),
+            ...toolNodeReplacements(permissionLayer({ assert: () => Effect.void })),
+            lazy,
+          ]),
+        ),
+      ),
+    )
 
     it.effect("never searches for or loads a skill already in the conversation", () =>
       Effect.gen(function* () {

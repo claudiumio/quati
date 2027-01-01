@@ -51,4 +51,19 @@ describe("SkillOutline", () => {
     expect(result).toContain("## Real (lines 11-611)")
     expect(result).toContain("(611 lines)")
   })
+
+  test("keeps an open code block open until a fence with nothing after it", () => {
+    const body = ["# Guide", "", "```text", "```js", "# Not a heading", "```", "", "## Real", filler("real", 600)].join("\n")
+    const result = SkillOutline.outline(body, "skill://guide/SKILL.md")!
+    expect(result).not.toContain("Not a heading")
+    expect(result).toContain("# Guide (lines 1-7)")
+    expect(result).toContain("## Real (lines 8-608)")
+  })
+
+  test("gives the lines of text before the first heading", () => {
+    const body = ["Opening paragraph.", "", "A rule with no heading.", "", "## First", filler("first", 600)].join("\n")
+    const result = SkillOutline.outline(body, "/skills/guide/SKILL.md", 4)!
+    expect(result).toContain("(before the first heading) (lines 5-8)")
+    expect(result).toContain("## First (lines 9-609)")
+  })
 })

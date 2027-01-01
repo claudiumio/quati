@@ -174,8 +174,10 @@ export const Plugin = {
     })
 
     /** An outline for a long body, with the file lines before the body so its ranges match what read returns. */
-    const outlineOf = Effect.fnUntraced(function* (skill: Skill.Info, body: string) {
-      if (body.length <= SkillOutline.THRESHOLD) return undefined
+    const outlineOf = Effect.fnUntraced(function* (skill: Skill.Info, instructions: string) {
+      if (instructions.length <= SkillOutline.THRESHOLD) return undefined
+      // Ranges count the lines read returns, which leave out where an MCP skill came from.
+      const body = yield* skills.content(skill.id)
       let lineOffset = 0
       if (Skill.locate(skill)._tag === "disk") {
         const raw = yield* fs.readFileStringSafe(skill.path).pipe(Effect.orElseSucceed(() => undefined))
@@ -187,7 +189,8 @@ export const Plugin = {
             lineOffset = rawLines.length - bodyLines.length
         }
       }
-      return SkillOutline.outline(body, String(skill.path), lineOffset)
+      const outline = SkillOutline.outline(body, String(skill.path), lineOffset)
+      return outline && instructions.slice(0, instructions.length - body.length) + outline
     })
 
     const load = Effect.fnUntraced(function* (id: Skill.ID, context: Tool.Context) {

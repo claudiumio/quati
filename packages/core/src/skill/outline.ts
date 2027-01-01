@@ -16,11 +16,12 @@ const headings = (lines: ReadonlyArray<string>): Array<Heading> => {
   let fence: { readonly char: string; readonly length: number } | undefined
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index]!
-    const marker = /^\s*(`{3,}|~{3,})/.exec(line)
+    const marker = /^\s*(`{3,}|~{3,})(.*)$/.exec(line)
     if (marker) {
       const run = marker[1]!
       if (fence === undefined) fence = { char: run[0]!, length: run.length }
-      else if (run[0] === fence.char && run.length >= fence.length) fence = undefined
+      // A closing fence has nothing after it: "```js" inside an open block is that block's text.
+      else if (run[0] === fence.char && run.length >= fence.length && marker[2]!.trim() === "") fence = undefined
       continue
     }
     if (fence !== undefined) continue
@@ -57,10 +58,14 @@ export const outline = (body: string, path: string, lineOffset = 0): string | un
   }
   const paragraph = intro.join(" ").replace(/\s+/g, " ")
   const first = paragraph.length > INTRO_CHARS ? `${paragraph.slice(0, INTRO_CHARS).trimEnd()}…` : paragraph
+  const opening = found[0]!.line - 1
   return [
     `This skill's full text is at ${path} (${lines.length + lineOffset} lines) and is not in the conversation yet. Read only the sections you need with read({ path: ${JSON.stringify(path)}, offset: <start>, limit: <count> }), using the line ranges below.`,
     ...(first.length > 0 ? ["", first] : []),
     "",
+    ...(lines.slice(0, opening).some((line) => line.trim() !== "")
+      ? [`(before the first heading) (lines ${1 + lineOffset}-${opening + lineOffset})`]
+      : []),
     ...found.map((heading, index) => {
       const start = heading.line + lineOffset
       const end = (index + 1 < found.length ? found[index + 1]!.line - 1 : lines.length) + lineOffset
