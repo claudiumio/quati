@@ -635,6 +635,93 @@ describe("agent()", () => {
     }),
   )
 
+  e2e.live("agent({ sessionID }) does not return a structured result recorded by an earlier call", () =>
+    Effect.gen(function* () {
+      const h = yield* harness()
+      const schema = `{ type: "object", properties: { ok: { type: "number" } }, required: ["ok"], additionalProperties: false }`
+      const first = yield* h.run(`return await agent("First", { agent: "reviewer", schema: ${schema} })`, {
+        reviewer: [TestLLM.toolCall("call-ok", "structured_output", { ok: 1 }), TestLLM.text("Done", "first-done")],
+      })
+      expect(JSON.parse(first)).toEqual({ ok: 1 })
+      const [child] = (yield* h.sessions.list({ parentID: h.parent.id })).data
+      const second = yield* h.run(
+        `return await agent("Second", { agent: "reviewer", sessionID: ${JSON.stringify(child!.id)}, schema: ${schema} }).then(() => "ok", (error) => error.message)`,
+        { reviewer: [TestLLM.text("I forgot", "miss-1"), TestLLM.text("Still forgot", "miss-2")] },
+      )
+      expect(second).toContain("without returning a result that matches the schema")
+    }),
+  )
+
+  e2e.live("agent({ sessionID }) does not count an earlier call's identical prompt as a retry", () =>
+    Effect.gen(function* () {
+      const h = yield* harness()
+      yield* h.run(`return await agent("Say hi", { agent: "reviewer" })`, {
+        reviewer: [TestLLM.text("hi", "first")],
+      })
+      const [child] = (yield* h.sessions.list({ parentID: h.parent.id })).data
+      const second = yield* h.run(
+        `return await agent("Say hi", { agent: "reviewer", retries: 1, sessionID: ${JSON.stringify(child!.id)} })`,
+        {
+          reviewer: [
+            TestLLM.failAfter(new AIError({ reason: new AIError.InvalidRequest({ message: "provider exploded" }) })),
+            TestLLM.text("recovered", "retry"),
+          ],
+        },
+      )
+      expect(second).toBe("recovered")
+    }),
+  )
+
+  e2e.live("a background agent() started by a Code Mode child keeps running when its script aborts", () =>
+    Effect.gen(function* () {
+      const h = yield* harness()
+      const implementation = h.implementation
+      if (implementation === undefined) throw new Error("agent() is not registered")
+      const execution = (sessionID: SessionSchema.ID): Parameters<CodeModeAgents.Implementation["llm"]>[1] => ({
+        sessionID,
+        agent: Agent.ID.make("build"),
+        messageID: SessionMessage.ID.make("msg_nested_background"),
+        id: CallID.make("call_nested_background"),
+        progress: () => Effect.void,
+        tool: noToolCalls,
+        signal: new AbortController().signal,
+      })
+      const release = yield* Deferred.make<void>()
+      const held = Stream.fromEffect(Deferred.await(release)).pipe(
+        Stream.flatMap(() => Stream.fromIterable(TestLLM.text("late", "late"))),
+      )
+      yield* h.llm.push(held, held)
+      const child = yield* implementation.agent.start({ prompt: "Outer", agent: "reviewer" }, execution(h.parent.id))
+      const inner = execution(SessionSchema.ID.make(child.childSessionID))
+      const data = yield* implementation.agent.start({ prompt: "Inner", agent: "reviewer", background: true }, inner)
+      const background = SessionSchema.ID.make(data.childSessionID)
+      expect((yield* h.sessions.active).has(background)).toBe(true)
+      yield* implementation.agent.cancel(data, inner)
+      expect((yield* h.sessions.active).has(background)).toBe(true)
+      yield* Deferred.succeed(release, undefined)
+    }),
+  )
+
+  e2e.live("rejecting a subagent permission returns the user's feedback to the script", () =>
+    Effect.gen(function* () {
+      const h = yield* harness()
+      yield* h.sessions.setPermissions({
+        sessionID: h.parent.id,
+        permissions: [{ action: "subagent", resource: "*", effect: "ask" }],
+      })
+      const permission = yield* Permission.Service.pipe(Effect.provide(h.locations.get(h.location)))
+      const fiber = yield* h
+        .run(`return await agent("Say hi", { agent: "reviewer" }).then(() => "ok", (error) => error.message)`, {})
+        .pipe(Effect.forkChild)
+      const request = yield* permission.list().pipe(
+        Effect.flatMap((pending) => (pending[0] ? Effect.succeed(pending[0]) : Effect.fail("no request yet"))),
+        Effect.eventually,
+      )
+      yield* permission.reply({ requestID: request.id, reply: "reject", message: "Do it yourself" })
+      expect(yield* Fiber.join(fiber)).toBe("Do it yourself")
+    }),
+  )
+
   e2e.live("releases a durable agent() child on restart when no script resumes to wait on it", () =>
     Effect.gen(function* () {
       const h = yield* harness()

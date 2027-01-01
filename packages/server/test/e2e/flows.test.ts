@@ -175,10 +175,8 @@ describe("real server E2E flows", () => {
       return textResponse(parentReplies === 1 ? "parent accepted" : "parent received child result")
     })
     fixture.script(
-      toolCallResponse("call_subagent", "subagent", {
-        agent: "general",
-        description: "do work",
-        prompt: "say hi",
+      toolCallResponse("call_subagent", "execute", {
+        code: 'return await agent("say hi", { agent: "general", label: "do work", background: true })',
       }),
     )
 

@@ -90,7 +90,21 @@ export const prepare = Effect.fn("Subagent.prepare")(function* (
       save: [agent.id],
       ...Permission.invocation(input.invocation),
     })
-    .pipe(Effect.mapError((error) => new Failure({ message: `Subagent denied: ${agent.id}`, cause: error })))
+    .pipe(
+      Effect.mapError(
+        (error) =>
+          new Failure({
+            // Keep the user's feedback or policy reason when the permission system supplied one.
+            message:
+              error instanceof Permission.BlockedError
+                ? error.message
+                : error instanceof Permission.CorrectedError
+                  ? error.feedback
+                  : `Subagent denied: ${agent.id}`,
+            cause: error,
+          }),
+      ),
+    )
   const override =
     input.model === undefined
       ? undefined
