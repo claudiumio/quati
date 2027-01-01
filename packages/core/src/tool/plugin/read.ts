@@ -226,29 +226,32 @@ export const Plugin = {
       // Skills are on this server; the same path on another machine is a different file.
       if (place.environment.id !== Environment.localID) return false
       const onDisk = (yield* skills.list()).filter((item) => Skill.locate(item)._tag === "disk")
-      // A skill nested in another skill's folder answers for its own files.
-      const skill =
-        onDisk.find((item) => resolve(item.path) === place.absolute) ??
-        onDisk
-          .filter(
-            (item) =>
-              basename(item.path) === Skill.manifest && FSUtil.contains(dirname(resolve(item.path)), place.absolute),
-          )
-          .toSorted((a, b) => resolve(b.path).length - resolve(a.path).length)[0]
-      if (!skill || basename(skill.path) !== Skill.manifest) return false
-      if (resolve(skill.path) !== place.absolute) {
-        if (skill.autoinvoke === false || (yield* fs.isDir(place.absolute))) return false
-        // A link below the skill's folder can lead out of it, or into a nested skill that is not allowed.
-        const folder = dirname(resolve(skill.path))
-        const direct = join(yield* fs.resolve(folder), relative(folder, place.absolute))
-        const parent = yield* fs.resolve(dirname(place.absolute))
-        if ((yield* fs.resolve(join(parent, basename(place.absolute)))) !== direct) return false
-      }
-      const approval = yield* skills.approval(skill.id)
-      return yield* permission.allows(
-        { action: "skill", resources: approval.resources, save: approval.save, ...Permission.invocation(context) },
-        { aliases: approval.aliases },
+      const loadable = Effect.fnUntraced(function* (skill: Skill.Info) {
+        const approval = yield* skills.approval(skill.id)
+        return yield* permission.allows(
+          { action: "skill", resources: approval.resources, save: approval.save, ...Permission.invocation(context) },
+          { aliases: approval.aliases },
+        )
+      })
+      const exact = onDisk.find((item) => resolve(item.path) === place.absolute)
+      if (exact) return basename(exact.path) === Skill.manifest && (yield* loadable(exact))
+      if (!onDisk.some((item) => FSUtil.contains(dirname(resolve(item.path)), place.absolute))) return false
+      if (yield* fs.isDir(place.absolute)) return false
+
+      // Links can lead out of the folder or into another skill, so the real path decides which skill owns the file:
+      // the innermost one, since a skill nested in another's folder answers for its own files.
+      const file = yield* fs.resolve(join(yield* fs.resolve(dirname(place.absolute)), basename(place.absolute)))
+      const manifests = yield* Effect.forEach(onDisk, (skill) =>
+        Effect.map(fs.resolve(skill.path), (manifest) => ({ skill, manifest, folder: dirname(manifest) })),
       )
+      if (manifests.some((item) => item.manifest === file)) return false
+      const containing = manifests.filter(
+        (item) => basename(item.manifest) === Skill.manifest && FSUtil.contains(item.folder, file),
+      )
+      const depth = Math.max(...containing.map((item) => item.folder.length))
+      const owners = containing.filter((item) => item.folder.length === depth)
+      if (owners.length === 0 || owners.some((item) => item.skill.autoinvoke === false)) return false
+      return (yield* Effect.filter(owners, (item) => loadable(item.skill))).length === owners.length
     })
 
     const alternatePath = Effect.fn("ReadTool.alternatePath")(function* (target: FileAccess.Target) {

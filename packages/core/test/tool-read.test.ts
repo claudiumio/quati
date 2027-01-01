@@ -366,6 +366,7 @@ describe("ReadTool", () => {
             at("guide", "secret.md"),
             at("guide", "shortcut", "references", "api.md"),
             at("alias", "references", "api.md"),
+            at("alias", "nested", "references", "api.md"),
           ],
           (file) => seed(file),
         )
@@ -409,6 +410,7 @@ describe("ReadTool", () => {
             deniedResource = "nested"
             expect(yield* asks("guide", "nested", "references", "api.md")).toBe(true)
             expect(yield* asks("guide", "shortcut", "references", "api.md")).toBe(true)
+            expect(yield* asks("alias", "nested", "references", "api.md")).toBe(true)
           }),
         )
       }),
