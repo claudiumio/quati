@@ -45,7 +45,7 @@ const skillToolNode = makeLocationNode({
 })
 
 const sessionID = Session.ID.make("ses_skill_tool_test")
-const lazy = Flag.node.replace(Flag.testLayer([], { overrides: "skill_lazy,-full_codemode" }))
+const lazy = Flag.node.replace(Flag.testLayer([], { overrides: "skill_lazy,skill_outline,-full_codemode" }))
 const eager = Flag.node.replace(Flag.testLayer([], { overrides: "-skill_lazy" }))
 
 const virtual = (id: string, description?: string, extra?: { readonly name?: string; readonly autoinvoke?: boolean }) =>
@@ -533,6 +533,29 @@ describe("SkillTool", () => {
         Effect.provide(virtualLayer([virtual("effect", "Use Effect.\n\nTrigger:\n  any service or layer.\n")], lazy)),
       ),
     )
+
+    it.effect("loads a long skill whole when skill_outline is off", () => {
+      const long = Skill.Info.make({
+        id: Skill.ID.make("long"),
+        name: Skill.Name.make("Long"),
+        description: "A long skill",
+        path: AbsolutePath.make("skill://long/SKILL.md"),
+        content: ["# Long", "", ...Array.from({ length: 600 }, (_, index) => `body line ${index + 1}`)].join("\n"),
+      })
+      return Effect.gen(function* () {
+        expect(yield* run({ id: "long" })).toMatchObject({
+          status: "completed",
+          content: [{ type: "text", text: expect.stringContaining(long.content) }],
+        })
+      }).pipe(
+        Effect.provide(
+          virtualLayer(
+            [long],
+            Flag.node.replace(Flag.testLayer([], { overrides: "skill_lazy,-full_codemode,-skill_outline" })),
+          ),
+        ),
+      )
+    })
 
     it.effect("stops checking permissions once it has enough results", () => {
       const checked: Array<string> = []

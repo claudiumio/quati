@@ -209,7 +209,7 @@ export const Plugin = {
         const body = yield* skills.instructions(skill.id)
         const { directory, output: content } = yield* Skill.prepare(
           fs,
-          { ...skill, content: (yield* outlineOf(skill, body)) ?? body },
+          { ...skill, content: (flags.current().skill_outline.enabled ? yield* outlineOf(skill, body) : undefined) ?? body },
           yield* skills.files(skill.id),
         )
         if (flags.current().context_index.enabled) {

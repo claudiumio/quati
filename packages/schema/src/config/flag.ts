@@ -43,6 +43,8 @@ export const registry = {
     'Let Code Mode scripts call the Quati HTTP API with fetch("quati:///api/..."), in-process and already signed in, with calls checked as the equivalent quati api shell command. On by default in local and dev builds and unavailable in releases.',
   compaction_jobs:
     "List a session's subagents, with their session IDs, and its running background jobs in its compaction checkpoints, so the agent can still continue or account for them after compacting.",
+  skill_outline:
+    "Load a skill longer than 8,000 characters as an outline: its opening paragraph and each heading with the lines it covers, for the model to read only the sections it needs. Turned off, every skill loads whole.",
   skill_lazy:
     "List each skill on one line with a short description, within 20,000 tokens, tell the model to call the skill tool first on each new request, and let that tool search every skill's name and full description by relevance. In full Code Mode, replace that list with a few request-matched skills and short hints that load in parallel. Shorter skill context costs fewer prompt tokens in sessions with many skills.",
   sqlite_fts:
