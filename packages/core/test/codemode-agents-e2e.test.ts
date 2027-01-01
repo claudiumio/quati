@@ -2081,6 +2081,43 @@ describe("lazy skill discovery in full Code Mode", () => {
       expect(suggestionsOf(hintTextOf((yield* h.llm.requests()).at(-1)!))).toHaveLength(5)
     }),
   )
+
+  const summary = TestLLM.text("## Objective\n- Reconcile accounting ledgers and payroll taxes", "summary")
+
+  e2e.live("does not suggest skills from a compaction summary", () =>
+    Effect.gen(function* () {
+      const h = yield* harness({ fullCodemode: true, lazySkills: true })
+      yield* addSkills(h.skills, [...small, ...filler])
+      yield* h.llm.serve(() => summary)
+      for (const text of ["Say hello", "lorem ipsum ".repeat(6_000)]) {
+        yield* h.sessions.prompt({ sessionID: h.parent.id, text })
+        yield* h.sessions.wait(h.parent.id)
+      }
+      yield* h.sessions.compact({ sessionID: h.parent.id })
+      yield* h.sessions.wait(h.parent.id)
+      yield* h.sessions.prompt({ sessionID: h.parent.id, text: "Write documentation" })
+      yield* h.sessions.wait(h.parent.id)
+      const request = (yield* h.llm.requests()).at(-1)!
+      expect(text(request)).toContain("<conversation-checkpoint>")
+      expect(suggestionsOf(hintTextOf(request))).toEqual(["- docs: Write documentation and guides for users"])
+    }),
+  )
+
+  e2e.live("suggests skills for a request compacted before its first step", () =>
+    Effect.gen(function* () {
+      const h = yield* harness({ fullCodemode: true, lazySkills: true })
+      yield* addSkills(h.skills, [...small, ...filler])
+      const answers = [TestLLM.text("ok", "ok"), TestLLM.text("ledger ".repeat(45_000), "long")]
+      yield* h.llm.serve(() => answers.shift() ?? summary)
+      for (const text of ["lorem ipsum ".repeat(20_000), "dolor sit ".repeat(24_000), "Write documentation"]) {
+        yield* h.sessions.prompt({ sessionID: h.parent.id, text })
+        yield* h.sessions.wait(h.parent.id)
+      }
+      const request = (yield* h.llm.requests()).at(-1)!
+      expect(request.messages[0]!.content).toMatchObject([{ text: expect.stringContaining("[User]: Write documentation") }])
+      expect(suggestionsOf(hintTextOf(request))).toEqual(["- docs: Write documentation and guides for users"])
+    }),
+  )
 })
 
 describe("lazy skill discovery without available skills", () => {
