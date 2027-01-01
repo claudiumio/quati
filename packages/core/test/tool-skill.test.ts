@@ -1,12 +1,14 @@
 import fs from "fs/promises"
 import path from "path"
 import { describe, expect } from "bun:test"
-import { Effect, Layer } from "effect"
+import { DateTime, Effect, Layer } from "effect"
 import { AppNodeBuilder } from "@quati/core/effect/app-node-builder"
 import { LayerNode } from "@quati/util/effect/layer-node"
 import { Permission } from "@quati/core/permission"
 import { AbsolutePath } from "@quati/core/schema"
 import { Session } from "@quati/core/session"
+import { SessionMessage } from "@quati/core/session/message"
+import { SessionStore } from "@quati/core/session/store"
 import { Skill } from "@quati/core/skill"
 import { ContextIndex } from "@quati/core/context-index/service"
 import { Flag } from "@quati/core/flag"
@@ -28,10 +30,18 @@ import { registerIntegrationPolicy, setOrganizationPolicy } from "./fixture/poli
 import { tempGlobalLayer } from "./fixture/global"
 import { tempLocationLayer } from "./fixture/location"
 
+/** Skill messages the fake SessionStore holds for the conversation; tests fill and clear it. */
+const conversation: Array<SessionMessage.Info> = []
+const sessionStoreNode = makeLocationNode({
+  name: "test/skill-tool-session-store",
+  layer: Layer.mock(SessionStore.Service, { messages: () => Effect.succeed(conversation) }),
+  deps: [],
+})
+
 const skillToolNode = makeLocationNode({
   name: "test/skill-tool-plugin",
   layer: Layer.effectDiscard(registerToolPlugin(SkillTool.Plugin)),
-  deps: [Tool.node, FSUtil.node, Skill.node, Permission.node, ContextIndex.node, Flag.node],
+  deps: [Tool.node, FSUtil.node, Skill.node, Permission.node, ContextIndex.node, Flag.node, sessionStoreNode],
 })
 
 const sessionID = Session.ID.make("ses_skill_tool_test")
@@ -364,7 +374,7 @@ describe("SkillTool", () => {
         const tools = yield* Tool.Service
         const [definition] = yield* toolDefinitions(tools)
         expect(definition.description).toBe(SkillTool.lazyDescription)
-        expect(definition.description).toContain("This MUST be your first tool call on each new request from the user")
+        expect(definition.description).toContain("your first tool call MUST be the skill tool")
         expect(definition.description).toContain(Skill.sharedNames)
         expect(Object.keys(definition.inputSchema.properties ?? {})).toEqual(["id", "query"])
         expect(definition.inputSchema.required ?? []).toEqual([])
@@ -383,7 +393,7 @@ describe("SkillTool", () => {
         expect(yield* run({ query: "hidden" })).toMatchObject({
           status: "completed",
           output: { matches: [] },
-          content: [{ type: "text", text: 'No skill matches "hidden".' }],
+          content: [{ type: "text", text: 'No skill matches "hidden". Continue without loading a skill; do not search again.' }],
         })
         expect(yield* matchIDs({ query: "denied" })).toEqual([])
         expect(yield* matchIDs({ query: "undescribed" })).toEqual([])
@@ -543,12 +553,68 @@ describe("SkillTool", () => {
       )
     })
 
+    it.effect("loads a long skill as an outline of its sections", () => {
+      const long = Skill.Info.make({
+        id: Skill.ID.make("long"),
+        name: Skill.Name.make("Long"),
+        description: "A long skill",
+        path: AbsolutePath.make("skill://long/SKILL.md"),
+        content: [
+          "# Long",
+          "",
+          "Opening paragraph of the long skill.",
+          "",
+          "## First",
+          ...Array.from({ length: 300 }, (_, index) => `first body line ${index + 1}`),
+          "",
+          "## Second",
+          ...Array.from({ length: 300 }, (_, index) => `second body line ${index + 1}`),
+        ].join("\n"),
+      })
+      return Effect.gen(function* () {
+        const result = yield* run({ id: "long" })
+        expect(result.status).toBe("completed")
+        const text = result.content?.map((part) => (part.type === "text" ? part.text : "")).join("") ?? ""
+        expect(text).toContain("Opening paragraph of the long skill.")
+        expect(text).toContain("## First (lines 5-306)")
+        expect(text).toContain("## Second (lines 307-607)")
+        expect(text).toContain('read({ path: "skill://long/SKILL.md"')
+        expect(text).not.toContain("first body line 1")
+      }).pipe(Effect.provide(virtualLayer([long], lazy)))
+    })
+
+    it.effect("never searches for or loads a skill already in the conversation", () =>
+      Effect.gen(function* () {
+        conversation.push(
+          SessionMessage.Skill.make({
+            id: SessionMessage.ID.create(),
+            type: "skill",
+            skill: Skill.ID.make("effect"),
+            name: Skill.Name.make("effect"),
+            text: "effect guidance",
+            time: { created: DateTime.makeUnsafe(0) },
+          }),
+        )
+        expect(yield* matchIDs({ query: "layers services" })).toEqual([])
+        expect(yield* run({ id: "effect" })).toMatchObject({
+          status: "completed",
+          metadata: { name: "effect", alreadyLoaded: true },
+          content: [{ type: "text", text: expect.stringContaining("already loaded") }],
+        })
+      }).pipe(
+        Effect.ensuring(Effect.sync(() => void conversation.splice(0))),
+        Effect.provide(
+          virtualLayer([virtual("effect", "Build applications with Effect, including layers and services")], lazy),
+        ),
+      ),
+    )
+
     it.effect("answers a query without words", () =>
       Effect.gen(function* () {
         expect(yield* run({ query: "???" })).toMatchObject({
           status: "completed",
           output: { matches: [] },
-          content: [{ type: "text", text: 'No skill matches "???".' }],
+          content: [{ type: "text", text: 'No skill matches "???". Continue without loading a skill; do not search again.' }],
         })
       }).pipe(Effect.provide(virtualLayer([virtual("effect", "Use Effect")], lazy))),
     )

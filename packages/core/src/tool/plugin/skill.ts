@@ -3,7 +3,7 @@ export * as SkillTool from "./skill.js"
 import type { Context } from "@quati/plugin/effect/plugin"
 import type { SessionRequestMessage } from "@quati/plugin/effect/session"
 import { Message, ToolFailure } from "@quati/ai/effect"
-import { Effect, Schema, Stream } from "effect"
+import { Effect, Option, Schema, Stream } from "effect"
 import { FSUtil } from "@quati/util/fs-util"
 import { isRecord } from "@quati/util/record"
 import { ContextIndex } from "../../context-index/service.js"
@@ -11,7 +11,9 @@ import { ContextIndexSkill } from "../../context-index/skill.js"
 import { Flag } from "../../flag.js"
 import { Skill } from "../../skill.js"
 import { lazyGuidance, listHeading, shortenDescription } from "../../skill/instructions.js"
+import { SkillOutline } from "../../skill/outline.js"
 import { SkillSearch } from "../../skill/search.js"
+import { SessionStore } from "../../session/store.js"
 import { Permission } from "../../permission.js"
 import type { Tool } from "../../tool.js"
 
@@ -49,9 +51,9 @@ export const Match = Schema.Struct({
 })
 export const LazyOutput = Schema.Union([Output, Schema.Struct({ matches: Schema.Array(Match) })])
 export const lazyDescription = [
-  "Find and load skills: This MUST be your first tool call on each new request from the user, even if you already know how to do the task; load every listed or suggested skill that may fit by its ID (several may apply), otherwise search with a query.",
+  "Find and load skills: When the message after the user's request lists skills that may fit, your first tool call MUST be the skill tool, before you read, run or write anything, even if you already know how to do the task. Load every listed skill that may fit by its ID (several may apply). If the message says no skill fits, continue without a skill call.",
   `- id: loads that skill's instructions and resources into the conversation. It must be an available skill or one the user explicitly referenced. ${Skill.sharedNames}`,
-  `- query: returns up to ${SkillSearch.limit} skills with their descriptions, most relevant first, without loading any. Say what the request needs in English keywords, such as "review contract". If nothing fits, search again in the user's language. Load every match that fits by its ID.`,
+  `- query: returns up to ${SkillSearch.limit} skills with their descriptions, most relevant first, without loading any. Use it only when the user names a skill that was not listed. Say what the request needs in keywords, such as "review contract"; the search matches other languages too, so use the user's words. If nothing fits, continue without a skill. Load every match that fits by its ID, each distinct skill once.`,
   "Pass one of them, not both.",
 ].join("\n")
 
@@ -114,6 +116,18 @@ export const Plugin = {
     const permission = yield* Permission.Service
     const index = yield* ContextIndex.Service
     const flags = yield* Flag.Service
+    const store = Option.getOrUndefined(yield* Effect.serviceOption(SessionStore.Service))
+    // Loading or searching never repeats a skill already in this conversation.
+    const loadedSkills = (sessionID: Tool.Context["sessionID"]) =>
+      store === undefined
+        ? Effect.succeed(new Set<string>())
+        : store.messages({ sessionID, order: "asc", type: "skill" }).pipe(
+            Effect.orElseSucceed(() => []),
+            Effect.map(
+              (messages) =>
+                new Set(messages.flatMap((message) => (message.type === "skill" ? [String(message.skill)] : []))),
+            ),
+          )
 
     // Same visibility as the skill list and loading by ID: a policy-denied skill never surfaces.
     const invocation = (context: Pick<Tool.Context, "sessionID" | "agent"> & Partial<Tool.Context>) => ({
@@ -159,7 +173,31 @@ export const Plugin = {
       })
     })
 
+    /** An outline for a long body, with the file lines before the body so its ranges match what read returns. */
+    const outlineOf = Effect.fnUntraced(function* (skill: Skill.Info, body: string) {
+      if (body.length <= SkillOutline.THRESHOLD) return undefined
+      let lineOffset = 0
+      if (Skill.locate(skill)._tag === "disk") {
+        const raw = yield* fs.readFileStringSafe(skill.path).pipe(Effect.orElseSucceed(() => undefined))
+        if (raw !== undefined) {
+          const rawLines = raw.replaceAll("\r\n", "\n").split("\n")
+          const bodyLines = body.replaceAll("\r\n", "\n").split("\n")
+          const tail = rawLines.slice(Math.max(0, rawLines.length - bodyLines.length))
+          if (tail.length === bodyLines.length && tail.join("\n").trimEnd() === bodyLines.join("\n").trimEnd())
+            lineOffset = rawLines.length - bodyLines.length
+        }
+      }
+      return SkillOutline.outline(body, String(skill.path), lineOffset)
+    })
+
     const load = Effect.fnUntraced(function* (id: Skill.ID, context: Tool.Context) {
+      if ((yield* loadedSkills(context.sessionID)).has(String(id))) {
+        return {
+          output: { directory: "", content: "" },
+          content: `Skill ${id} is already loaded in this conversation. Use the instructions already present; do not load it again.`,
+          metadata: { name: String(id), directory: "", alreadyLoaded: true },
+        }
+      }
       const skill = yield* skills.resolve(id).pipe(Effect.mapError((error) => unableToLoad(id, error)))
       if (!skill) return yield* yield* notFound(id, context)
       return yield* Effect.gen(function* () {
@@ -171,7 +209,7 @@ export const Plugin = {
         const body = yield* skills.instructions(skill.id)
         const { directory, output: content } = yield* Skill.prepare(
           fs,
-          { ...skill, content: body },
+          { ...skill, content: (yield* outlineOf(skill, body)) ?? body },
           yield* skills.files(skill.id),
         )
         if (flags.current().context_index.enabled) {
@@ -187,7 +225,10 @@ export const Plugin = {
 
     const search = Effect.fnUntraced(function* (query: string, context: Tool.Context) {
       const all = yield* skills.list()
-      const ranked = SkillSearch.suggest(all, query, all.length)
+      const loaded = yield* loadedSkills(context.sessionID)
+      const ranked = SkillSearch.suggest(all, query, all.length).filter(
+        (skill) => !loaded.has(String(skill.id)) && !loaded.has(skill.name),
+      )
       // One at a time: a larger chunk has its permissions checked whole, even past the limit.
       const matches = yield* Stream.fromIterable(ranked, { chunkSize: 1 }).pipe(
         Stream.filterEffect((skill) => visible(skill, context)),
@@ -199,7 +240,7 @@ export const Plugin = {
         output: { matches },
         content:
           matches.length === 0
-            ? `No skill matches ${JSON.stringify(query)}.`
+            ? `No skill matches ${JSON.stringify(query)}. Continue without loading a skill; do not search again.`
             : matches.map((skill) => `${skill.id}: ${skill.description.replace(/\s+/g, " ").trim()}`).join("\n"),
       }
     })
@@ -215,7 +256,7 @@ export const Plugin = {
       [
         "Skills that may fit this new request (not loaded yet):",
         ...skills.map((skill) => `- ${skill.id}: ${shortenDescription(skill.description)}`),
-        `Load each that fits with tools.skill({ id }) in Code Mode. Load several at once with Promise.all when more than one applies. Search with tools.skill({ query }) when none fits.`,
+        `Load each that fits with tools.skill({ id }) in Code Mode, each distinct skill once; never load the same skill twice. Load several at once with Promise.all when more than one applies. If none of them fits, continue without a skill.`,
         FIRST_CALL,
       ].join("\n")
 
@@ -262,7 +303,7 @@ export const Plugin = {
           if (available.length === 0) return
           addHint(
             event.messages,
-            `No skill matched this new request automatically. If a skill might help, call tools.skill({ query }) in Code Mode with English keywords, then load every match that fits, before starting. ${FIRST_CALL}`,
+            "No skill fits this new request. Continue without a skill call: the matcher already checked every skill, in several languages. Search with a query only if the user names a skill that was not listed.",
           )
           return
         }
