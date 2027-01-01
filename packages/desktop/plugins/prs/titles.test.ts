@@ -24,6 +24,8 @@ function desktop() {
     const dialogCalls: any[] = [];
     let selected: string | null = null;
     let generated = 0;
+    let gate: Promise<void> | null = null;
+    const pulls: Record<string, { title: string; state: string }> = {};
     const jobs: Array<() => any> = [];
     const timers: Array<() => void> = [];
     let now = 1_000_000;
@@ -98,6 +100,7 @@ function desktop() {
                 const id = decodeURIComponent(path.slice("/api/session/".length));
                 if (method === "PATCH" && typeof body?.title === "string") {
                     patches.push({ id, title: body.title, server: options?.server });
+                    if (body.title === "") await gate;
                     const session = sessions.find((s) => s.id === id);
                     if (session) session.title = body.title === "" ? `Generated ${++generated}` : body.title;
                 }
@@ -122,6 +125,10 @@ function desktop() {
         Process: {
             RunAsync: async ({ program, args, cwd }: { program: string; args: string[]; cwd?: string }) => {
                 if (program === "git") return { ok: true, stdout: "feat/thread-branch" };
+                const pull = pulls[args[2]];
+                if (args[0] === "pr" && args[1] === "view" && pull) {
+                    return { ok: true, stdout: JSON.stringify({ number: Number(args[2].split("/").pop()), url: args[2], ...pull }) };
+                }
                 if (args[0] === "pr" && args[1] === "view") {
                     const title = prTitles[cwd ?? ""];
                     if (title == null) return { ok: false, status: 1, stdout: "", stderr: "no pull requests found for branch", timedOut: false };
@@ -223,6 +230,7 @@ function desktop() {
         commands,
         sessions,
         prTitles,
+        pulls,
         patches,
         dialogCalls,
         modes,
@@ -231,6 +239,12 @@ function desktop() {
         sessionsChanged,
         setSelected(value: string | null) {
             selected = value;
+        },
+        // Keeps every title generation waiting on the model until the returned function runs.
+        holdGeneration() {
+            const held = Promise.withResolvers<void>();
+            gate = held.promise;
+            return held.resolve;
         },
         settle,
         drain,
@@ -319,4 +333,81 @@ test("o modo desligado não muda o título", async () => {
     app.fireEvent("session.execution.succeeded", { sessionID: "a" });
     await app.settle();
     expect(app.patches).toEqual([]);
+});
+
+test("o PR fixado numa thread em segundo plano é relido e renomeia a thread", async () => {
+    const app = desktop();
+    const url = "https://github.com/acme/app/pull/9";
+    app.pulls[url] = { title: "Fixado", state: "OPEN" };
+    app.linkedStore.Set("b", { pr: { number: 9, url, title: "Fixado", state: "OPEN" }, directory: "/project-b" });
+    app.titleModeStore.Set("b", "pr");
+    await app.flushTimers();
+    await app.settle();
+    expect(app.sessions[1].title).toBe("Fixado");
+
+    app.pulls[url] = { title: "Fixado renomeado", state: "OPEN" };
+    app.advance(2 * 60_000 + 1_000);
+    await app.flushTimers();
+    await app.settle();
+    expect(app.sessions[1].title).toBe("Fixado renomeado");
+});
+
+test("o modo automático volta a seguir o trabalho quando o PR fixado em segundo plano é mesclado", async () => {
+    const app = desktop();
+    const url = "https://github.com/acme/app/pull/9";
+    app.pulls[url] = { title: "Fixado", state: "OPEN" };
+    app.linkedStore.Set("c", { pr: { number: 9, url, title: "Fixado", state: "OPEN" }, directory: "/project-c" });
+    app.titleModeStore.Set("c", "auto");
+    await app.flushTimers();
+    await app.settle();
+    expect(app.sessions[2].title).toBe("Fixado");
+
+    app.pulls[url] = { title: "Fixado", state: "MERGED" };
+    app.advance(2 * 60_000 + 1_000);
+    await app.flushTimers();
+    await app.settle();
+    app.fireEvent("session.execution.started", { sessionID: "c" });
+    app.fireEvent("session.execution.succeeded", { sessionID: "c" });
+    await app.settle();
+    expect(app.sessions[2].title).toBe("Generated 1");
+});
+
+test("execuções concluídas durante a geração do título pedem uma única nova geração", async () => {
+    const app = desktop();
+    await app.settle();
+    app.titleModeStore.Set("b", "work");
+    const finish = () => {
+        app.fireEvent("session.execution.started", { sessionID: "b" });
+        app.fireEvent("session.execution.succeeded", { sessionID: "b" });
+    };
+    const release = app.holdGeneration();
+    finish();
+    const settled = app.settle();
+    finish();
+    finish();
+    expect(app.patches).toHaveLength(1);
+    release();
+    await settled;
+    expect(app.patches).toEqual([
+        { id: "b", title: "", server: "local" },
+        { id: "b", title: "", server: "local" },
+    ]);
+});
+
+test("desligar o modo durante a geração cancela a geração pendente", async () => {
+    const app = desktop();
+    await app.settle();
+    app.titleModeStore.Set("b", "work");
+    const finish = () => {
+        app.fireEvent("session.execution.started", { sessionID: "b" });
+        app.fireEvent("session.execution.succeeded", { sessionID: "b" });
+    };
+    const release = app.holdGeneration();
+    finish();
+    const settled = app.settle();
+    finish();
+    app.titleModeStore.Set("b", "off");
+    release();
+    await settled;
+    expect(app.patches).toHaveLength(1);
 });

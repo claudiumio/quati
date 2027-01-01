@@ -26,6 +26,15 @@ const TITLE_MODES = ["off", "pr", "work", "auto"];
 // The server waits for the title model while handling an empty-title PATCH.
 const TITLE_TIMEOUT_S = 120;
 
+// One thread's title generation: "idle", "running", or "stale" when more work finished after the
+// running one read the conversation. "ask" wants a title; "settled" ends a request whose thread
+// still follows its work, "dropped" one whose thread no longer does.
+function stepTitle(state, event) {
+    if (event === "ask") return state === "idle" ? { state: "running", send: true } : { state: "stale", send: false };
+    if (event === "settled" && state === "stale") return { state: "running", send: true };
+    return { state: "idle", send: false };
+}
+
 function prRepo(pr) {
     const match = pr?.url ? PR_URL.exec(pr.url) : null;
     return match ? match[1] : "";
@@ -84,16 +93,17 @@ module.exports = function conversation(ctx, env) {
     let querySession = null;
     const badgeDirs = new Map(); // checkout directory -> { loading, pr, at }
     const publishedBadges = new Map(); // sessionId -> short label set with Sessions.SetOwner
-    const badgeQueue = [];
+    const pinReads = new Map(); // sessionId -> { kind: "loading" | "ready", url, at } of its pinned pull request
+    const badgeQueue = []; // reads waiting for a free slot
     let badgeActive = 0;
     let badgeTimer = null;
     let badgeRefreshTimer = null;
     let tabTimer = null;
     let focused = true;
     // Title writes waiting for the server: the text a thread's title was last asked to become,
-    // whether its generation is running, and the title each thread had when its run started.
+    // where its generation stands, and the title each thread had when its run started.
     const pendingTitles = new Map(); // sessionId -> title being written
-    const regenerating = new Set(); // sessionId whose title is being generated
+    const titleRuns = new Map(); // sessionId -> stepTitle state, absent while idle
     const startedTitles = new Map(); // sessionId -> title when its execution started
     env.ligado.Changed.Connect(() => {
         if (!env.ligado.Get()) {
@@ -103,6 +113,7 @@ module.exports = function conversation(ctx, env) {
             pin = null;
             badgeQueue.length = 0;
             badgeDirs.clear();
+            pinReads.clear();
             badgeRefreshTimer?.cancel?.();
             badgeRefreshTimer = null;
         }
@@ -131,11 +142,19 @@ module.exports = function conversation(ctx, env) {
         }
         const rows = env.ligado.Get() ? badgeSessions() : [];
         const wanted = new Map();
+        const pins = new Set();
         for (const session of rows) {
             const pinned = followed(session);
             const pr = pinned?.number ? pinned : badgeDirs.get(session.directory)?.pr;
             if (pr?.number) wanted.set(session.id, `#${pr.number}`);
             if (!pinned?.number) queueBranchBadge(session.directory);
+            else if (["pr", "auto"].includes(modeOf(session.id))) {
+                pins.add(session.id);
+                queuePin(session, pinned);
+            }
+        }
+        for (const id of [...pinReads.keys()]) {
+            if (!pins.has(id)) pinReads.delete(id);
         }
         for (const id of [...publishedBadges.keys()]) {
             if (wanted.has(id)) continue;
@@ -206,11 +225,13 @@ module.exports = function conversation(ctx, env) {
         });
     }
 
-    // Asks the server to name the thread from its conversation; the server answers once the
-    // title model is done, so only one generation per thread is in flight.
-    function regenerateTitle(id) {
-        if (regenerating.has(id)) return;
-        regenerating.add(id);
+    // Asks the server to name the thread from its conversation. The server answers once the title
+    // model is done, so one generation per thread is in flight and later work waits for it.
+    function regenerateTitle(id, event = "ask") {
+        const next = stepTitle(titleRuns.get(id) ?? "idle", event);
+        if (next.state === "idle") titleRuns.delete(id);
+        else titleRuns.set(id, next.state);
+        if (!next.send) return;
         task.spawn(async () => {
             try {
                 await Server.RequestAsync("PATCH", titlePath(id), { title: "" }, {
@@ -220,7 +241,8 @@ module.exports = function conversation(ctx, env) {
             } catch {
                 // A failed generation leaves the current title in place.
             }
-            regenerating.delete(id);
+            const session = sessionOf(id);
+            regenerateTitle(id, titleSession(session) && followsWork(session, modeOf(id)) ? "settled" : "dropped");
         });
     }
 
@@ -276,29 +298,67 @@ module.exports = function conversation(ctx, env) {
         if (cached && Date.now() - cached.at < BADGE_TTL_MS) return;
         const request = { loading: true, pr: cached?.pr ?? null, at: cached?.at ?? 0 };
         badgeDirs.set(directory, request);
-        badgeQueue.push(directory);
+        badgeQueue.push(async () => {
+            if (badgeDirs.get(directory) !== request) return;
+            let pr = null;
+            try {
+                pr = await require("./client").load(Process, directory, { tab: "branch" });
+            } catch {
+                // No GitHub access, no repository, or no pull request for this branch: no badge.
+            }
+            if (badgeDirs.get(directory) !== request) return;
+            badgeDirs.set(directory, { loading: false, pr, at: Date.now() });
+            refreshBadges();
+        });
         pumpBadgeQueue();
+    }
+
+    // Reads a thread's pinned pull request again even while another thread is on screen, where
+    // the header never asks for it.
+    function queuePin(session, pinned) {
+        const held = pinReads.get(session.id);
+        if (held?.url === pinned.url && (held.kind === "loading" || Date.now() - held.at < BADGE_TTL_MS)) return;
+        const request = { kind: "loading", url: pinned.url };
+        pinReads.set(session.id, request);
+        badgeQueue.push(async () => {
+            if (pinReads.get(session.id) !== request) return;
+            // GitHub being unreachable is not proof that the pull request went away.
+            const pr = await require("./client")
+                .load(Process, session.directory, { tab: "link", pr: pinned })
+                .catch(() => pinned);
+            if (pinReads.get(session.id) !== request) return;
+            pinReads.set(session.id, { kind: "ready", url: pinned.url, at: Date.now() });
+            const now = sessionOf(session.id);
+            if (now?.directory !== session.directory || followed(now)?.url !== pinned.url) return;
+            storePin(session, pinned, pr);
+        });
+        pumpBadgeQueue();
+    }
+
+    // Keeps what GitHub answered about a pin: a merged or closed one goes away, a new title stays.
+    function storePin(session, pinned, pr) {
+        if (pr == null) {
+            // The branch may already carry the next pull request.
+            if (branch?.directory === session.directory) branch = null;
+            badgeDirs.delete(session.directory);
+            linked.Set(session.id, { pr: null, directory: session.directory });
+            return;
+        }
+        if (pr.title === pinned.title && pr.state === pinned.state) return;
+        linked.Set(session.id, { pr: require("./client").reference(pr), directory: session.directory });
     }
 
     function pumpBadgeQueue() {
         while (badgeActive < BADGE_CONCURRENCY && badgeQueue.length > 0) {
-            const directory = badgeQueue.shift();
-            const request = badgeDirs.get(directory);
-            if (!request?.loading) continue;
+            const read = badgeQueue.shift();
             badgeActive += 1;
             task.spawn(async () => {
-                let pr = null;
                 try {
-                    pr = await require("./client").load(Process, directory, { tab: "branch" });
-                } catch {
-                    // No GitHub access, no repository, or no pull request for this branch: no badge.
+                    await read();
+                } finally {
+                    badgeActive -= 1;
+                    pumpBadgeQueue();
                 }
-                badgeActive -= 1;
-                if (badgeDirs.get(directory) === request) {
-                    badgeDirs.set(directory, { loading: false, pr, at: Date.now() });
-                    refreshBadges();
-                }
-                pumpBadgeQueue();
             });
         }
     }
@@ -532,14 +592,7 @@ module.exports = function conversation(ctx, env) {
                     return;
                 }
                 pin = pr == null ? null : { kind: "ready", directory: request.directory, url: request.url, pr, error, at: Date.now() };
-                if (pr == null) {
-                    // Merged or closed: the branch may already carry the next pull request.
-                    branch = null;
-                    badgeDirs.delete(request.directory);
-                    linked.Set(session.id, { pr: null, directory: request.directory });
-                } else if (pr.title !== pinned.title || pr.state !== pinned.state) {
-                    linked.Set(session.id, { pr: require("./client").reference(pr), directory: request.directory });
-                }
+                storePin(session, pinned, pr);
                 changed.Fire();
             });
         }
