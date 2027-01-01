@@ -21,7 +21,7 @@ export const QuatiContent = quatiContent
 export const ReportContent = reportContent
 
 export const QuatiDescription =
-  "Use this skill for any question about Quati itself: its CLI, TUI, desktop app, server, SDK, or API; configuring Quati agents, commands, skills, tools, permissions, MCP servers, providers, models, themes, keybinds, or formatters; troubleshooting Quati; migrating from V1 to V2; or contributing to the Quati codebase."
+  "Use this skill for any question about Quati itself, including how Quati works, using or configuring it, migrating from V1 to V2, troubleshooting it, developing plugins or integrations, using the Quati SDK, clients, server, or API, and contributing to the Quati codebase. Also use it for Quati agents, commands, skills, tools, permissions, MCP servers, providers, models, themes, keybinds, formatters, the CLI, TUI, desktop app, and web app."
 const REPORT_DESCRIPTION =
   "Use when the user wants to report an quati issue or bug. Collect standard diagnostics, add user-specific reproduction context, and publish the issue with GitHub CLI."
 
