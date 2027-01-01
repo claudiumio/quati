@@ -1,7 +1,7 @@
 export * as ReadTool from "./read.js"
 
 import type { Context } from "@quati/plugin/effect/plugin"
-import { dirname, extname, isAbsolute, join, relative } from "path"
+import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "path"
 import { ToolFailure } from "@quati/ai/effect"
 import { Effect, Schema } from "effect"
 import { FSUtil } from "@quati/util/fs-util"
@@ -137,7 +137,11 @@ export const Plugin = {
                   limit: input.limit,
                 })
 
-              const requested = yield* access.authorizeRead(input.path, context)
+              const requested = yield* access.authorizeRead(
+                input.path,
+                context,
+                (yield* isLoadableManifest(input.path, context)) ? { externalAllowed: true } : undefined,
+              )
               const result = yield* read(requested).pipe(
                 Effect.map((content) => ({ content, target: requested, path: input.path })),
                 Effect.catchIf(
@@ -211,6 +215,25 @@ export const Plugin = {
         }),
       )
       .pipe(Effect.orDie)
+
+    // Loading a skill already hands over its SKILL.md, so reading that one file needs no external_directory approval.
+    const isLoadableManifest = Effect.fn("ReadTool.isLoadableManifest")(function* (
+      input: string,
+      context: FileAccess.Invocation,
+    ) {
+      const place = yield* access.locate(input)
+      // Skills are on this server; the same path on another machine is a different file.
+      if (place.environment.id !== Environment.localID || basename(place.absolute) !== Skill.manifest) return false
+      const skill = (yield* skills.list()).find(
+        (item) => Skill.locate(item)._tag === "disk" && resolve(item.path) === place.absolute,
+      )
+      if (!skill) return false
+      const approval = yield* skills.approval(skill.id)
+      return yield* permission.allows(
+        { action: "skill", resources: approval.resources, save: approval.save, ...Permission.invocation(context) },
+        { aliases: approval.aliases },
+      )
+    })
 
     const alternatePath = Effect.fn("ReadTool.alternatePath")(function* (target: FileAccess.Target) {
       // The path follows its environment's rules, whatever this server's platform joins with.
