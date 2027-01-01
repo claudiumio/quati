@@ -90,5 +90,17 @@
   "need.reply": "@{{name}} espera sua resposta",
   "need.ready": "Aprovado, pronto para integrar no GitHub",
   "mine": "Precisa de mim",
-  "noneMine": "Nenhum PR espera por você."
+  "noneMine": "Nenhum PR espera por você.",
+  "titleMode.menu": "Atualização do título…",
+  "titleMode.command": "Atualização do título…",
+  "titleMode.title": "Atualização do título",
+  "titleMode.body": "Deixe esta conversa renomear o título conforme o trabalho avança.",
+  "titleMode.option.off.label": "Manual",
+  "titleMode.option.off.description": "Mantém o título atual; renomeie você mesmo quando quiser.",
+  "titleMode.option.pr.label": "Seguir o pull request",
+  "titleMode.option.pr.description": "Usa o título do pull request e acompanha quando ele muda.",
+  "titleMode.option.work.label": "Seguir o trabalho do agente",
+  "titleMode.option.work.description": "Reescreve o título a partir do trabalho mais recente ao fim de cada execução.",
+  "titleMode.option.auto.label": "Automático",
+  "titleMode.option.auto.description": "Segue o pull request quando existe; se não, segue o trabalho do agente."
 }
