@@ -204,6 +204,11 @@ pub(crate) fn code_mode_level(s: &App, server: &ServerKey) -> Option<CodeModeLev
     Some(CodeModeLevel::from_flags(*flags.get("codemode")?, flags.get("full_codemode").copied().unwrap_or(false)))
 }
 
+/// Whether `server` has the `subagent_limit` flag and it is off. Servers that predate the flag always limit.
+pub(crate) fn subagent_limit_off(s: &App, server: &ServerKey) -> bool {
+    s.kernel.slots.get(&FLAGS).flags_for(server, None).is_some_and(|flags| flags.get("subagent_limit") == Some(&false))
+}
+
 /// Shows a saved Code Mode level until the server's flags are fetched again.
 pub(crate) fn set_cached_code_mode(s: &mut App, server: &ServerKey, level: CodeModeLevel) {
     let (codemode, full) = level.flags();

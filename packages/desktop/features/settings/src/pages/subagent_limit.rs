@@ -209,7 +209,7 @@ fn options(s: &dyn SettingsHost) -> Vec<(String, String)> {
 }
 
 fn visible(_: &crate::Settings, s: &dyn SettingsHost) -> bool {
-    shown(s).is_some()
+    shown(s).is_some() && !s.subagent_limit_off(&s.active_server_key())
 }
 
 fn enabled(s: &dyn SettingsHost) -> bool {
