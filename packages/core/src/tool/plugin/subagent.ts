@@ -224,7 +224,7 @@ export const Plugin = {
         tool.description = [
           tool.description,
           "",
-          `Up to ${yield* SubagentLimit.current(config)} subagents run at once per session; extra calls wait for a slot.`,
+          ...SubagentLimit.describe(yield* SubagentLimit.current(config, flags)),
           "Available subagents:",
           ...available.map(
             (agent) =>

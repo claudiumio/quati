@@ -168,7 +168,7 @@ Wait for every result first only when the next step needs all of them, such as d
 
 - A script can scout, pipeline per-item work, run multi-turn `worker.ask()` loops, and write final files in one run; intermediate results need not go back to the main session between turns.
 - Keep each agent's task small and specific, with a clear result. One agent per file or per finding beats one agent for everything.
-- A parent session runs only a few subagents at once; extra calls wait for a slot, so batch work thoughtfully instead of starting dozens at once.
+- When the `execute` description gives a subagent limit, extra calls wait for a slot, so batch work thoughtfully instead of starting dozens at once.
 - Agents that edit files at the same time can overwrite each other. Give them separate files, or have them return changes and apply them yourself.
 - Return the summary the user needs from the script, not every raw result: the script's return value is what you read next.
 - Scripts are JavaScript, not TypeScript, and have no timers. `console.log` lines come back with the result.

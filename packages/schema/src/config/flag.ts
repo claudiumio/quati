@@ -30,6 +30,8 @@ export const registry = {
     "Let subagent work join before it reports: mark a shell persistent to keep it running after its session reports.",
   subagent_autonomy:
     'Let the "subagents.autonomy" setting control how freely a thread delegates to subagents: off, on-request, auto (default) or always.',
+  subagent_limit:
+    'Queue subagents past "subagents.max_concurrent" (default 4) running at once under one parent session, instead of starting them all.',
   codemode_repl:
     "Keep Code Mode top-level declarations alive across execute calls within a session, persisted to SQLite with lazy unloading of cold bindings. Requires full_codemode.",
   codemode_shell_timeout:
