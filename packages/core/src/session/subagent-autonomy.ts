@@ -18,7 +18,12 @@ export const current = Effect.fn("SubagentAutonomy.current")(function* (
   flags: Pick<Flag.Interface, "current">,
 ) {
   if (!flags.current().subagent_autonomy.enabled) return DEFAULT
-  return Config.latest(yield* config.entries(), "subagents")?.autonomy ?? DEFAULT
+  // Read per field, so a project that sets only another `subagents` field keeps the user's global autonomy.
+  return (
+    (yield* config.entries())
+      .flatMap((entry) => (entry.type === "document" ? [entry.info.subagents?.autonomy] : []))
+      .findLast((autonomy) => autonomy !== undefined) ?? DEFAULT
+  )
 })
 
 const instructionsKey = Instructions.Key.make("core/subagent-autonomy")
@@ -35,15 +40,16 @@ Default to delegating: split the work into smaller parts and use subagents for s
 const guidance = (autonomy: ConfigSubagents.Autonomy) => (autonomy === "on-request" ? ON_REQUEST : ALWAYS)
 
 const REQUEST_SOURCE = [
-  String.raw`\bdelegat(?:e|es|ed|ing|ion)\b`,
-  String.raw`\bdeleg(?:ar|ue|a|am|ando|ação|acao)\b`,
+  String.raw`(?<!\b(?:the|an?|this|that)\s+)\bdelegat(?:e|ing)\b`,
+  String.raw`\bdeleg(?:ar|ue|a|am|ando)\b(?!ç)`,
   String.raw`\b(?:spawn|start|use|run|launch|create|invoke|usar|usem|utilize|utilizar|crie|criar|inicie|iniciar|rode|rodar|lance|lançar|lancar|chame|chamar|acione|acionar)\s+(?:(?:an?|some|multiple|two|three|several|dois|duas|vários|varias|alguns|algumas)\s+)?(?:sub)?(?:agents?|agentes?)\b`,
   String.raw`\b(?:parallel|concurrent|paralelos?|paralelas?|concorrentes?)\s+(?:sub)?(?:agents?|agentes?)\b`,
   String.raw`\b(?:sub)?(?:agents?|agentes?)\s+(?:in\s+parallel|em\s+paralelo)\b`,
   String.raw`\b(?:parallelize|paralelizar|paralelize)\b`,
   String.raw`\b(?:split|divide|dividir|divida)\s+(?:the\s+)?(?:work|trabalho|tarefa|task)\b`,
 ].join("|")
-const NEGATION = /\b(?:não|nao|never|without|sem|not|dont|don'?t)\b|\bno\s+(?:need|reason|point|sense|way)\b/i
+const NEGATION =
+  /\b(?:não|nao|nunca|jamais|never|without|sem|not|dont|don'?t|avoid|stop|instead\s+of|evit(?:e|ar|em)|par(?:a|e|ar|em)\s+de|nada\s+de|em\s+vez\s+de|ao\s+inv[eé]s\s+de)\b|\bno\s+(?:need|reason|point|sense|way)\b/i
 const NO_BEFORE = /\bno\s*$/i
 // A trailing clause can negate the request too: "Use subagents? No, do it yourself" or "Use subagents must not...".
 const NEGATION_AFTER = /^(?:\s*[?.!,;:—–-]\s*(?:no|não|nao|never|don'?t|dont)\b|\s+(?:must|should|may|can|will)\s+not\b)/i

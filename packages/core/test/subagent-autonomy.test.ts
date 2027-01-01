@@ -52,6 +52,20 @@ describe("SubagentAutonomy", () => {
     }),
   )
 
+  it.effect("keeps the global autonomy when a project sets only another subagents field", () =>
+    Effect.gen(function* () {
+      const project = new Document({
+        type: "document",
+        info: new Info({ subagents: new ConfigSubagents.Info({}) }),
+      })
+      const entries = [document("off"), project]
+      const autonomy = yield* Effect.gen(function* () {
+        return yield* SubagentAutonomy.current(yield* Config.Service, yield* Flag.Service)
+      }).pipe(Effect.provide(Layer.merge(Config.testLayer(entries), Flag.testLayer(entries))))
+      expect(autonomy).toBe("off")
+    }),
+  )
+
   it.effect("recognizes explicit delegation requests and ignores negated ones", () =>
     Effect.gen(function* () {
       for (const text of [
@@ -84,6 +98,15 @@ describe("SubagentAutonomy", () => {
         "There is no reason to delegate this",
         "não precisa usar subagentes",
         "Explain what subagents are",
+        "evite usar subagentes",
+        "jamais use subagentes",
+        "nada de usar subagentes",
+        "pare de usar agentes em paralelo",
+        "em vez de usar subagentes, faça você mesmo",
+        "instead of running parallel agents, do it yourself",
+        "explain how event delegation works in jQuery",
+        "rename the delegate property in AppDelegate.swift",
+        "corrija o bug de delegação de eventos",
       ])
         expect(SubagentAutonomy.explicitlyRequested(text)).toBe(false)
     }),
