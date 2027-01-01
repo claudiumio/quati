@@ -432,6 +432,20 @@ export const Plugin = {
         invocation: execution,
       })
 
+    const isTaskPrompt = (text: string, input: CodeModeAgents.AgentInput) =>
+      text === frame(input.prompt, input.output !== undefined, false) ||
+      text === frame(input.prompt, input.output !== undefined, true)
+
+    const countTasks = (childID: SessionSchema.ID, input: CodeModeAgents.AgentInput) =>
+      sessions
+        .messages({ sessionID: childID, type: "user" })
+        .pipe(
+          Effect.map(
+            (messages) =>
+              messages.filter((message) => message.type === "user" && isTaskPrompt(message.text, input)).length,
+          ),
+        )
+
     // Creates the child and wakes it, then returns the handle a resumed wait reconnects to.
     const startAgent = Effect.fn("CodeModeAgents.agent.start")(function* (
       input: CodeModeAgents.AgentInput,
@@ -516,10 +530,11 @@ export const Plugin = {
                 })
               return existing
             })
+      const priorTasks = existing === undefined ? 0 : yield* countTasks(child.id, input)
       // Wake it now, so it keeps running while the script waits, and across a suspend.
       const join = subagentJoin()
       yield* sessions.prompt({ sessionID: child.id, text: frame(input.prompt, output !== undefined, join) })
-      return { childSessionID: child.id }
+      return { childSessionID: child.id, ...(priorTasks === 0 ? {} : { priorTasks }) }
     })
 
     // Reconnects to the child and reads its result. The child outlives this process, so a resumed wait starts from
@@ -536,8 +551,6 @@ export const Plugin = {
       const retries = input.retries ?? 0
       const join = subagentJoin()
       const task = frame(input.prompt, output !== undefined, join)
-      const taskVariants = [frame(input.prompt, output !== undefined, false), frame(input.prompt, output !== undefined, true)]
-      const isTaskPrompt = (text: string) => taskVariants.some((variant) => variant === text)
 
       // Resuming joins the child's active run. When something else interrupts the child (e.g.
       // quati.session.interrupt), that run ends interrupted, and re-raising it here would interrupt the whole Code
@@ -573,13 +586,7 @@ export const Plugin = {
       // Every attempt sends exactly one task prompt, so this is also the total attempt budget for errors and
       // schema misses alike.
       const taskPrompts = () =>
-        sessions
-          .messages({ sessionID: childID, type: "user" })
-          .pipe(
-            Effect.map(
-              (messages) => messages.filter((message) => message.type === "user" && isTaskPrompt(message.text)).length,
-            ),
-          )
+        countTasks(childID, input).pipe(Effect.map((count) => count - (data.priorTasks ?? 0)))
 
       // A failed attempt retries the task in the same child while retries remain, counting attempts already recorded
       // in its history so a resume never starts the count over. A schema miss is a failed attempt too.
@@ -601,7 +608,7 @@ export const Plugin = {
       // turns or structured output. The anchor lives in the child's durable history, so a resume finds it too.
       const attemptCursor = Effect.fnUntraced(function* (): Effect.fn.Return<QuiescenceCursor, unknown> {
         const users = yield* sessions.messages({ sessionID: childID, order: "desc", type: "user" })
-        const anchor = users.find((message) => message.type === "user" && isTaskPrompt(message.text))
+        const anchor = users.find((message) => message.type === "user" && isTaskPrompt(message.text, input))
         if (anchor === undefined) return {}
         const seq = yield* messageSeq(childID, anchor.id)
         const messages = yield* sessions.messages({ sessionID: childID, order: "asc" })
@@ -631,7 +638,8 @@ export const Plugin = {
             if (Result.isFailure(resumed)) return yield* Effect.fail(resumed.failure)
             if (background !== undefined) return yield* Effect.fail(background)
             if (output === undefined) return SubagentCompletion.text(last)
-            const recorded = yield* recordedOutput(childID, output)
+            const { afterID } = yield* attemptCursor()
+            const recorded = yield* recordedOutput(childID, output, afterID)
             if (recorded !== undefined) return recorded.value
             // One reminder per attempt: a model that answered in text usually calls the tool when told. A resumed wait
             // finds that reminder as the latest user turn already, and resume above waited for its answer to settle.
@@ -640,7 +648,7 @@ export const Plugin = {
               return yield* failed(schemaMissError(childID))
             yield* sessions.prompt({ sessionID: childID, text: REMINDER_PROMPT })
             const reminder = yield* Effect.result(resume())
-            const reminded = yield* recordedOutput(childID, output)
+            const reminded = yield* recordedOutput(childID, output, afterID)
             if (reminded !== undefined) return reminded.value
             if (Result.isFailure(reminder)) {
               const lastReminder = yield* lastAssistant(childID)
@@ -699,7 +707,7 @@ export const Plugin = {
       const childID = SessionSchema.ID.make(data.childSessionID)
       // A background child is its own subagent job, so aborting the script does not cancel it.
       const current = yield* sessions.get(childID).pipe(Effect.orElseSucceed(() => undefined))
-      if (current !== undefined && current.metadata?.[CodeModeAgents.METADATA_KEY] === undefined) return
+      if (current !== undefined && CodeModeAgents.sessionMarker(childID, current.metadata) === undefined) return
       yield* closeAgent(childID)
     })
 

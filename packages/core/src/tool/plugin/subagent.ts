@@ -85,7 +85,14 @@ export const Plugin = {
           output: Output,
           execute: (input, context) =>
             Effect.gen(function* () {
-              const fail = (error: Subagent.Failure) => new ToolFailure({ message: error.message })
+              const fail = (error: Subagent.Failure) =>
+                new ToolFailure({
+                  message: error.message,
+                  ...(error.cause instanceof Permission.BlockedError ||
+                  error.cause instanceof Permission.CorrectedError
+                    ? { error: error.cause }
+                    : {}),
+                })
               const prepared = yield* Subagent.prepare(deps, {
                 sessionID: context.sessionID,
                 agent: input.agent,

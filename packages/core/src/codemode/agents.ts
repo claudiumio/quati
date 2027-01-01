@@ -153,6 +153,8 @@ export interface AgentInput {
  */
 export type AgentData = {
   readonly childSessionID: string
+  /** Identical task prompts a reopened child already had from earlier calls, which don't spend this call's retries. */
+  readonly priorTasks?: number
 }
 
 /** Wraps each LLM turn a worker runs with rate-limit circuit breaking and retries. */
