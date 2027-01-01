@@ -97,7 +97,9 @@ export type Invocation = Pick<Tool.Context, "sessionID" | "agent" | "messageID" 
 
 export interface ReadOptions {
   /** A target already authorized by this invocation, used for filename recovery. */
-  readonly siblingOf: Target
+  readonly siblingOf?: Target
+  /** The caller already established that this file may be read outside the Location; its read rules still apply. */
+  readonly externalAllowed?: boolean
 }
 
 export interface Interface {
@@ -437,18 +439,18 @@ const layer = Layer.effect(
       // A local sibling keeps the Location's resolution exactly as without recovery; a machine's candidate has no
       // Location to resolve against, so it takes the machine and the sibling's directory.
       const base =
-        options === undefined || options.siblingOf.environment.id === environment.id
+        options?.siblingOf === undefined || options.siblingOf.environment.id === environment.id
           ? undefined
           : parent(options.siblingOf)
       const target = yield* resolve({ path: file, base, kind: options ? "file" : undefined })
       const sibling =
-        options !== undefined &&
+        options?.siblingOf !== undefined &&
         target.environment.id === options.siblingOf.environment.id &&
         target.environment.path.dirname(target.absolute) ===
           options.siblingOf.environment.path.dirname(options.siblingOf.absolute)
 
       // Filename recovery shares the directory approval, but checks the recovered file's own read rules.
-      if (!sibling) yield* authorizeExternal([target], context)
+      if (!sibling && !options?.externalAllowed) yield* authorizeExternal([target], context)
       yield* permission.assert(
         {
           action: "read",

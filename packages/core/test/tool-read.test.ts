@@ -294,6 +294,52 @@ describe("ReadTool", () => {
     }),
   )
 
+  it.effect("reads a loadable skill's external SKILL.md without external_directory approval", () =>
+    Effect.gen(function* () {
+      const skills = yield* Skill.Service
+      const registry = yield* Tool.Service
+      const root = path.join(path.parse(process.cwd()).root, "external-skills")
+      const manifest = (id: string) => path.join(root, id, "SKILL.md")
+      const reference = path.join(root, "guide", "reference.md")
+      yield* Effect.forEach([manifest("guide"), manifest("locked"), manifest("unknown"), reference], (file) =>
+        seed(file, "hello"),
+      )
+      const actions = (file: string) =>
+        Effect.gen(function* () {
+          assertions.length = 0
+          expect(
+            yield* executeTool(registry, {
+              sessionID,
+              ...toolIdentity,
+              call: { type: "tool-call", id: "call-external-skill", name: "read", input: { path: file } },
+            }),
+          ).toMatchObject({ status: "completed" })
+          return assertions.map((input) => input.action)
+        })
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          yield* skills.transform((editor) => {
+            for (const id of ["guide", "locked"])
+              editor.add(
+                Skill.Info.make({
+                  id: Skill.ID.make(id),
+                  name: Skill.Name.make(id),
+                  path: AbsolutePath.make(manifest(id)),
+                  content: "hello",
+                }),
+              )
+          })
+          deniedResource = "locked"
+
+          expect(yield* actions(manifest("guide"))).toEqual(["read"])
+          expect(yield* actions(reference)).toEqual(["external_directory", "read"])
+          expect(yield* actions(manifest("locked"))).toEqual(["external_directory", "read"])
+          expect(yield* actions(manifest("unknown"))).toEqual(["external_directory", "read"])
+        }),
+      )
+    }),
+  )
+
   it.effect("returns a small PNG as native media instead of durable base64 text", () =>
     Effect.gen(function* () {
       const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
