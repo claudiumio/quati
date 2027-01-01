@@ -7,6 +7,9 @@ import { LayerNode } from "@quati/util/effect/layer-node"
 import { Permission } from "@quati/core/permission"
 import { AbsolutePath } from "@quati/core/schema"
 import { Session } from "@quati/core/session"
+import { Agent } from "@quati/core/agent"
+import { Model } from "@quati/core/model"
+import { Provider } from "@quati/core/provider"
 import { SessionMessage } from "@quati/core/session/message"
 import { SessionStore } from "@quati/core/session/store"
 import { Skill } from "@quati/core/skill"
@@ -34,7 +37,7 @@ import { tempLocationLayer } from "./fixture/location"
 const conversation: Array<SessionMessage.Info> = []
 const sessionStoreNode = makeLocationNode({
   name: "test/skill-tool-session-store",
-  layer: Layer.mock(SessionStore.Service, { messages: () => Effect.succeed(conversation) }),
+  layer: Layer.mock(SessionStore.Service, { context: () => Effect.succeed(conversation) }),
   deps: [],
 })
 
@@ -393,7 +396,9 @@ describe("SkillTool", () => {
         expect(yield* run({ query: "hidden" })).toMatchObject({
           status: "completed",
           output: { matches: [] },
-          content: [{ type: "text", text: 'No skill matches "hidden". Continue without loading a skill; do not search again.' }],
+          content: [
+            { type: "text", text: 'No skill matches "hidden". Continue without loading a skill; do not repeat this same query.' },
+          ],
         })
         expect(yield* matchIDs({ query: "denied" })).toEqual([])
         expect(yield* matchIDs({ query: "undescribed" })).toEqual([])
@@ -599,6 +604,7 @@ describe("SkillTool", () => {
         expect(yield* run({ id: "effect" })).toMatchObject({
           status: "completed",
           metadata: { name: "effect", alreadyLoaded: true },
+          output: { directory: "", content: expect.stringContaining("already loaded") },
           content: [{ type: "text", text: expect.stringContaining("already loaded") }],
         })
       }).pipe(
@@ -609,12 +615,63 @@ describe("SkillTool", () => {
       ),
     )
 
+    it.effect("treats a skill a tool result loaded as already loaded, even when its name differs from its id", () =>
+      Effect.gen(function* () {
+        conversation.push(
+          SessionMessage.Assistant.make({
+            id: SessionMessage.ID.create(),
+            type: "assistant",
+            agent: Agent.defaultID,
+            model: { id: Model.ID.make("model"), providerID: Provider.ID.make("provider") },
+            content: [
+              SessionMessage.AssistantTool.make({
+                type: "tool",
+                id: "call-codemode",
+                name: "execute",
+                state: {
+                  status: "completed",
+                  input: {},
+                  content: [
+                    {
+                      type: "text",
+                      text: JSON.stringify({
+                        content: '<skill_content name="Docs">\n# Skill: Docs\n</skill_content>',
+                      }),
+                    },
+                  ],
+                },
+                time: { created: DateTime.makeUnsafe(0) },
+              }),
+            ],
+            time: { created: DateTime.makeUnsafe(0) },
+          }),
+        )
+        expect(yield* matchIDs({ query: "documentation guides" })).toEqual([])
+        expect(yield* run({ id: "docs" })).toMatchObject({
+          status: "completed",
+          metadata: { name: "docs", alreadyLoaded: true },
+          output: { directory: "", content: expect.stringContaining("already loaded") },
+          content: [{ type: "text", text: expect.stringContaining("already loaded") }],
+        })
+      }).pipe(
+        Effect.ensuring(Effect.sync(() => void conversation.splice(0))),
+        Effect.provide(
+          virtualLayer([virtual("docs", "Write documentation and guides for users", { name: "Docs" })], lazy),
+        ),
+      ),
+    )
+
     it.effect("answers a query without words", () =>
       Effect.gen(function* () {
         expect(yield* run({ query: "???" })).toMatchObject({
           status: "completed",
           output: { matches: [] },
-          content: [{ type: "text", text: 'No skill matches "???". Continue without loading a skill; do not search again.' }],
+          content: [
+            {
+              type: "text",
+              text: 'No skill matches "???". Continue without loading a skill; do not repeat this same query.',
+            },
+          ],
         })
       }).pipe(Effect.provide(virtualLayer([virtual("effect", "Use Effect")], lazy))),
     )

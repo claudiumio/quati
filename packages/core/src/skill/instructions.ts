@@ -15,6 +15,10 @@ const Summary = Schema.Struct({
 })
 type Summary = typeof Summary.Type
 
+/** A skill may be loaded in any later step, not only when the request arrives. */
+const LATER =
+  "Later in the task, if it turns to another subject or you learn it needs a workflow, search with tools.skill({ query }) using that subject's words and load every match that fits."
+
 const userInvoked =
   "The user may also invoke a skill directly. When that happens, its instructions appear in the conversation as a <skill_content> block, the same shape the skill tool returns. A skill that is already present this way does not need to be invoked again."
 
@@ -104,6 +108,7 @@ const renderLazy = (skills: ReadonlyArray<Line>) =>
     "- When none of them fits, continue without a skill call; the list already names every skill.",
     "Each line is shortened, so a skill can cover more than its line says: when a line is close, load that skill instead of searching.",
     "Only small talk, a follow-up that continues the same work, and a skill already loaded in this conversation need no skill call.",
+    LATER,
     userInvoked,
     ...(skills.some((skill) => skill.id.includes(":")) ? [Skill.sharedNames] : []),
     listHeading,
@@ -131,8 +136,9 @@ export const lazyGuidance = [
   "When the user's message lists skills that may fit, your first tool call MUST be the skill tool to load them, before you read, run or write anything:",
   "- Pass each skill's ID to load it. Several skills may apply; load each distinct skill once and never the same one twice.",
   "- When the message says no skill fits, continue without a skill call; the matcher already checked every skill, in several languages.",
-  "- Search with a query only when the user names a skill that was not listed; use the user's words, since the search matches other languages too.",
+  "- Search with a query when the user names a skill that was not listed; use the user's words, since the search matches other languages too.",
   "Only small talk, a follow-up that continues the same work, and a skill already loaded in this conversation need no skill call.",
+  LATER,
   userInvoked,
 ].join("\n")
 
